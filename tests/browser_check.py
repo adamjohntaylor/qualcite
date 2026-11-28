@@ -134,9 +134,9 @@ def main():
 
             # ---- sources and one source -----------------------------------------------
             page.goto(base + "#/p/%s" % pid)
-            page.wait_for_selector("text=COORD_Helena")
+            page.wait_for_selector("table td a b")           # the Sources table, not the Prepare page's list
             names = page.locator("table td a b").all_inner_texts()
-            check("sources carry anonymised names", sorted(names) == ["COORD_Helena", "COORD_Sylvia", "VOL_Agnes", "VOL_Julian"])
+            check("sources carry anonymised names", sorted(names) == ["COORD_Helena", "COORD_Sylvia", "VOL_Agnes", "VOL_Julian"], str(names))
             shot(page, "03-sources")
             page.click("text=VOL_Julian")
             page.wait_for_selector("#tx .turn")
