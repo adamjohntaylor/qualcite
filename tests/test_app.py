@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 import unittest
+import xml.etree.ElementTree as ET
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -520,6 +521,44 @@ class PrepareAndCode(unittest.TestCase):
         self.assertEqual(self.sid("VOL_Julian"), sid)                         # the same source, not a new one
         kept = os.listdir(os.path.join(self.p["root"], "backups", "texts"))
         self.assertTrue(any(k.startswith(sid) for k in kept))                 # the old text is kept
+
+    def test_7a_the_qdpx_file_follows_a_re_anonymisation(self):
+        path = os.path.join(self.p["root"], "qdpx", "Shared-Ground.qdpx")
+
+        def settled():
+            for _ in range(150):
+                d = self.s.get(self.P + "qdpx/status")
+                if not d["pending"]:
+                    return d
+                time.sleep(0.2)
+            self.fail("the .qdpx file was still being written")
+
+        def texts():
+            with zipfile.ZipFile(path) as z:
+                return "\n".join(z.read(n).decode("utf-8") for n in z.namelist() if n.startswith("Sources/"))
+        before = settled()
+        self.assertTrue(before["exists"])
+        self.assertIn("The roster comes out", texts())
+        self.assertTrue(self.s.post(self.P + "prep/add", {"sheet": "Roles and descriptions", "term": "roster",
+                                                          "substitution": "[schedule]"})["ok"])
+        self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
+        self.s.post(self.P + "prep/finish", {"mode": "auto"})
+        after = settled()
+        self.assertIn("The [schedule] comes out", texts())
+        self.assertNotIn("The roster comes out", texts())
+        self.assertEqual(after["counts"]["codings"], sum(x["codings"] for x in self.s.get(self.P + "summary")["sources"]))
+        self.assertIn(after["validated"], ("valid", "not validated"))
+        self.assertEqual(after["n_problems"], 1 if after["validated"] == "not validated" else 0)
+        # the passages in the file are the passages on the new wording
+        ns = "{urn:QDA-XML:project:1.0}"
+        with zipfile.ZipFile(path) as z:
+            root = ET.fromstring(z.read("project.qde"))
+            src = next(x for x in root.iter(ns + "TextSource") if x.get("name") == "VOL_Julian")
+            text = z.read("Sources/%s.txt" % src.get("guid")).decode("utf-8")
+        said = [text[int(x.get("startPosition")):int(x.get("endPosition"))] for x in src.findall(ns + "PlainTextSelection")]
+        self.assertIn("I came after I retired from the, um, the [former workplace] in [suburb A].", said)
+        self.assertIn("Except nobody's hiring us.", said)
+        self.assertEqual(os.listdir(os.path.dirname(path)), ["Shared-Ground.qdpx"])
 
     def test_8_rows_tidied_from_an_earlier_wording_are_never_used(self):
         # VOL_Agnes was tidied in test 6. Anonymise again with a new replacement in her transcript.

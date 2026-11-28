@@ -554,10 +554,9 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 st = DESK.study(m.group(1))
                 with st.lock:
-                    self.project_post(st, m.group(2), data)
-                if m.group(2) != "qdpx/check":
-                    AUTO.touch(st)                     # the .qdpx file follows, a moment later
-                return
+                    if m.group(2) != "qdpx/check":
+                        AUTO.touch(st)                 # the .qdpx file follows, a moment after the change
+                    return self.project_post(st, m.group(2), data)
             return self.fail(404, "Not found")
         except KeyError as err:
             return self.fail(400, "Missing or unknown: %s" % str(err).strip("'"))

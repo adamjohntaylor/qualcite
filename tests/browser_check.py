@@ -14,6 +14,7 @@ import os
 import shutil
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +23,9 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, os.path.join(ROOT, "app"))
 import make_synthetic_study as syn      # noqa: E402
 import model                            # noqa: E402
+import qdpx                             # noqa: E402
 from test_app import Server             # noqa: E402
+from test_qdpx import NS, altered       # noqa: E402
 
 RESULTS = []
 
@@ -43,6 +46,7 @@ def main():
     base = "http://localhost:%d/" % server.port
     pid = model.Project(p["root"]).id
     errors = []
+    have_lxml = qdpx.validator().available()
 
     def shot(page, name):
         if a.shots:
@@ -244,10 +248,95 @@ def main():
             # ---- export, settings, help -----------------------------------------------------
             page.goto(base + "#/p/%s/export" % pid)
             page.wait_for_selector("text=Download .qdpx")
+            page.wait_for_function("(() => { const t = document.querySelector('#qx-status').textContent; "
+                                   "return t.includes('Last written') && !t.includes('brought up to date'); })()",
+                                   timeout=30000)
+            check("the Export page says when the file was last written, and what is in it",
+                  "Last written:" in page.inner_text("#qx-written") and "4 interviews" in page.inner_text("#qx-written")
+                  and "2 Sets" in page.inner_text("#qx-written"), page.inner_text("#qx-written"))
+            if have_lxml:
+                check("and that it is valid REFI-QDA", page.locator("#qx-valid .pill.ok", has_text="valid").count() == 1,
+                      page.inner_text("#qx-valid"))
+            else:
+                check("and that it was not validated, with what to do", "Install-pipeline-requirements.cmd"
+                      in page.inner_text("#qx-valid"), page.inner_text("#qx-valid"))
             with page.expect_download() as dl:
                 page.click("text=Download .qdpx")
             check("the .qdpx downloads", dl.value.suggested_filename.endswith(".qdpx"))
+            got = os.path.join(tmp, "downloaded.qdpx")
+            dl.value.save_as(got)
+            with open(got, "rb") as f1, open(os.path.join(p["root"], "qdpx", "Shared-Ground.qdpx"), "rb") as f2:
+                check("the download is the file the project keeps", f1.read() == f2.read())
             check("the Import page is gone", page.locator("#nav a", has_text="Import").count() == 0)
+            for dialog in ("i-qout", "i-qin", "i-qfile", "i-qcheck"):
+                page.click('button.info[data-dialog="%s"]' % dialog)
+                opened = page.locator("dialog#%s[open]" % dialog).count() == 1
+                page.click("dialog#%s [data-close]" % dialog)
+                check("the i button %s opens its explanation" % dialog, opened)
+
+            def elsewhere(root, texts):                    # work done in another program: one code, one coding
+                codes = root.find(NS + "CodeBook").find(NS + "Codes")
+                ET.SubElement(codes, NS + "Code", {"guid": "aaaaaaaa-0000-4000-8000-0000000000aa", "name": "Tools",
+                                                   "isCodable": "true"})
+                src = next(x for x in root.iter(NS + "TextSource") if x.get("name") == "COORD_Sylvia")
+                at = texts["Sources/%s.txt" % src.get("guid")].index("tool budget")
+                sel = ET.Element(NS + "PlainTextSelection", {"guid": "aaaaaaaa-0000-4000-8000-0000000000ab",
+                                                             "startPosition": str(at), "endPosition": str(at + 11)})
+                cod = ET.SubElement(sel, NS + "Coding", {"guid": "aaaaaaaa-0000-4000-8000-0000000000ac"})
+                ET.SubElement(cod, NS + "CodeRef", {"targetGUID": "aaaaaaaa-0000-4000-8000-0000000000aa"})
+                src.insert(1, sel)
+            back = altered(got, os.path.join(tmp, "from-elsewhere.qdpx"), elsewhere)
+            n_codes = len(server.get("/api/p/%s/summary" % pid)["codes"])
+            page.fill("#qi-path", back)
+            page.click("#qi-check")
+            page.wait_for_selector("#qi-go")
+            check("Check counts what would come in", "Import 1 new code and 1 new coding" in page.inner_text("#qi-go")
+                  and "Tools" in page.inner_text("#qi-out"), page.inner_text("#qi-out")[:200])
+            check("Check changes nothing", len(server.get("/api/p/%s/summary" % pid)["codes"]) == n_codes)
+            shot(page, "06a-export-check")
+            page.click("#qi-go")
+            page.wait_for_selector("#qi-done")
+            names = [c["name"] for c in server.get("/api/p/%s/summary" % pid)["codes"]]
+            check("Import brings the code and the coding in", "1 new code and 1 new coding" in page.inner_text("#qi-done")
+                  and "Tools" in names, page.inner_text("#qi-done"))
+            page.click("#qi-check")
+            page.wait_for_selector("#qi-none")
+            check("a second import of the same file has nothing to add", True)
+            page.wait_for_function("document.querySelector('#qx-written').textContent.includes('4 codes')", timeout=30000)
+            check("the project's own file follows the import", True)
+
+            # ---- a character JavaScript counts as two: the passage coded is the passage selected --------
+            sylvia = next(x for x in model.Project(p["root"]).sources if x["name"] == "COORD_Sylvia")
+            tpath = os.path.join(p["root"], "work", "text", sylvia["id"] + ".txt")
+            with open(tpath, encoding="utf-8") as f:
+                text = f.read()
+            with open(tpath, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text.replace("We have what we call", "\U0001F331 We have what we call \U0001D11E", 1))
+            page.goto(base + "#/p/%s/s/%s" % (pid, sylvia["id"]))
+            page.wait_for_selector("#tx .turn")
+            box = page.evaluate("""() => {
+                const span = [...document.querySelectorAll('#tx span[data-o]')].find(s => s.textContent.includes('First Sunday'));
+                const node = span.firstChild, i = node.textContent.indexOf('First Sunday'), j = node.textContent.indexOf('welcome.') + 8;
+                span.scrollIntoView({block: 'center'});
+                const r = document.createRange(); r.setStart(node, i); r.setEnd(node, j);
+                const rs = r.getClientRects(), a = rs[0], b = rs[rs.length - 1];
+                return [a.left + 1, a.top + a.height / 2, b.right - 1, b.top + b.height / 2];
+            }""")
+            page.mouse.move(box[0], box[1])
+            page.mouse.down()
+            page.mouse.move(box[2], box[3], steps=8)
+            page.mouse.up()
+            page.wait_for_selector("#selbox:not([hidden]) q")
+            page.click("#cb-tree [data-code] .nm >> text=Tools")
+            page.wait_for_selector("#tx span.c >> text=First Sunday")
+            want = "First Sunday of the month, everyone's welcome."
+            shown = [t for t in page.locator("#tx span.c").all_inner_texts() if "Sunday" in t]
+            view = server.get("/api/p/%s/source/%s" % (pid, sylvia["id"]))
+            new_text = open(tpath, encoding="utf-8").read()
+            kept = [new_text[c["start"]:c["end"]] for c in view["codings"]]
+            check("after an emoji, the passage highlighted is the passage selected", shown == [want], str(shown))
+            check("and the passage kept in the project is the same", want in kept, str(kept))
+            shot(page, "06b-astral")
             page.goto(base + "#/p/%s/settings" % pid)
             page.wait_for_selector("#sg input")
             page.wait_for_selector("#sl .locked-line")

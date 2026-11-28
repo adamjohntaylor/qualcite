@@ -441,7 +441,7 @@ def read_back(study, path, apply=False):
              "of those, differing only in line endings": 0, "not in the project": 0,
              "other kinds, not read": 0, "in the project but not in the file": 0}
     code_n = {"in the file": 0, "already in the project": 0, "differing (Qualcite's kept)": 0, "new": 0}
-    cod_n = {"in the file": 0, "already in the project": 0, "new": 0, "on sources not matched": 0,
+    cod_n = {"in the file": 0, "already in the project": 0, "new": 0, "on interviews not matched": 0,
              "not placed": 0, "in the project but not in the file": 0}
 
     # -- sources ---------------------------------------------------------
@@ -546,7 +546,7 @@ def read_back(study, path, apply=False):
         if el.tag == _q("TextSource") and id(el) not in matched_els:
             n = len(el.findall(_q("PlainTextSelection") + "/" + _q("Coding"))) + len(el.findall(_q("Coding")))
             cod_n["in the file"] += n
-            cod_n["on sources not matched"] += n
+            cod_n["on interviews not matched"] += n
     for el, s, removed, length in matched:
         passages = [(sel.get("startPosition"), sel.get("endPosition"), sel, sel.findall(_q("Coding")))
                     for sel in el.findall(_q("PlainTextSelection"))]
