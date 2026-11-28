@@ -251,6 +251,8 @@ def bring_in(study, mode="auto"):
             os.makedirs(os.path.dirname(tpath), exist_ok=True)
             with open(tpath, "w", encoding="utf-8", newline="\n") as f:
                 f.write(new)
+            study._texts.clear()               # the text has changed, whatever the disk says of its time
+            study._units.clear()
         src["built"] = {"vtt": file_sha(path), "mode": how, "turns": len(rows), "when": model.now()}
         lines.append(line + ("; " + notes[0] if notes else ""))
     study.save()
