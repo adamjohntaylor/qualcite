@@ -220,3 +220,5 @@ dialog.syntax.wide label{font-size:13px}
 .player .nomedia{padding:10px 12px;font-size:13px;line-height:1.45;color:#e5e7eb}
 .player .nomedia b{color:#fff}
 .stat code{background:none;padding:0}
+.qi-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start;gap:18px}
+.qi-grid table{margin:0}

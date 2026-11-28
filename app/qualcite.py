@@ -17,7 +17,8 @@ run the scripts in app/pipeline, which need openpyxl.
     qualcite.py sources <project folder> [--zoom-turns]
     qualcite.py ai-export <project folder>
     qualcite.py ai-import <project folder> <codings.json> [--user "Claude (auto)"]
-    qualcite.py export-qdpx <project folder> [<out.qdpx>]
+    qualcite.py export-qdpx <project folder> [<copy to this file>]
+    qualcite.py import-qdpx <project folder> <file.qdpx> [--check]
 
 Every command also takes --machine FILE (default config/projects.json).
 
@@ -35,7 +36,8 @@ work is done by the modules beside it:
     study.py      codebook, codings and the views the pages show
     sources.py    each source's working text; tidying; carrying codings across
     media.py      recordings, by source id, from the locked store
-    exchange.py   AI export and import, .qdpx export
+    exchange.py   AI coding: the export and the import of codings
+    qdpx.py       the .qdpx file: the one writer, and the narrow reading back
 """
 import argparse
 import csv
@@ -47,6 +49,7 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -61,12 +64,13 @@ if APP_DIR not in sys.path:
 import exchange                                   # noqa: E402
 import media                                      # noqa: E402
 import model                                      # noqa: E402
+import qdpx                                       # noqa: E402
 import sources                                    # noqa: E402
 from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
-from study import AI_USER, Study, safe_file       # noqa: E402
+from study import AI_USER, Study                  # noqa: E402
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -111,6 +115,7 @@ class Desk:
                 st = Study(root)
                 st.backup()
                 self.open[pid] = st
+                AUTO.touch(st)                         # the .qdpx file is brought up to date on opening
             return self.open[pid].fresh()
 
     def listing(self):
@@ -142,6 +147,80 @@ class Desk:
 
 
 DESK = Desk()
+
+
+class Keeper:
+    """Keeps each open project's .qdpx file current (docs/DESIGN.md section 10).
+
+    Every change made through the app touches the project; a moment after the last
+    touch the file is written in the background, under another name, and moved into
+    place. A request never waits for it, and a half-written file is never left under
+    the file's own name. If nothing of substance changed, nothing is written."""
+    DELAY = 1.5                                     # seconds after the last change
+
+    def __init__(self):
+        self.guard = threading.Lock()
+        self.timers, self.busy, self.said, self.errors = {}, set(), {}, {}
+
+    def touch(self, st):
+        pid = st.p.id
+        with self.guard:
+            old = self.timers.pop(pid, None)
+            if old:
+                old.cancel()
+            t = threading.Timer(self.DELAY, self._run, [pid])
+            t.daemon = True
+            self.timers[pid] = t
+            t.start()
+
+    def _run(self, pid):
+        with self.guard:
+            if self.timers.get(pid) is threading.current_thread():
+                del self.timers[pid]
+        st = DESK.open.get(pid)
+        if st is not None:
+            self.now(st)
+
+    def now(self, st):
+        """Write the file now if the project has changed. Never raises."""
+        pid = st.p.id
+        with self.guard:
+            self.busy.add(pid)
+        try:
+            with st.lock:
+                st.fresh()
+            r = qdpx.write(st, VERSION)
+            if r.get("changed") or pid not in self.said:
+                self.said[pid] = r.get("problems") or []
+            self.errors.pop(pid, None)
+            return r
+        except Exception as err:                     # the background must not die; the page is told
+            self.errors[pid] = "The .qdpx file could not be written (%s)." % type(err).__name__
+            return {}
+        finally:
+            with self.guard:
+                self.busy.discard(pid)
+
+    def flush(self, st):
+        with self.guard:
+            old = self.timers.pop(st.p.id, None)
+            if old:
+                old.cancel()
+        return self.now(st)
+
+    def status(self, st):
+        pid = st.p.id
+        d = qdpx.record(st.p)
+        d.pop("fingerprint", None)
+        with self.guard:
+            d["pending"] = pid in self.timers or pid in self.busy
+        d["package"] = bool(qdpx.validator().available())
+        d["problems"] = self.said.get(pid, [])
+        d["error"] = self.errors.get(pid) or d.get("error") or ""
+        return d
+
+
+AUTO = Keeper()
 
 
 def summary(st):
@@ -475,7 +554,10 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 st = DESK.study(m.group(1))
                 with st.lock:
-                    return self.project_post(st, m.group(2), data)
+                    self.project_post(st, m.group(2), data)
+                if m.group(2) != "qdpx/check":
+                    AUTO.touch(st)                     # the .qdpx file follows, a moment later
+                return
             return self.fail(404, "Not found")
         except KeyError as err:
             return self.fail(400, "Missing or unknown: %s" % str(err).strip("'"))
@@ -524,11 +606,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(c)
         if what == "matrix":
             return self.send_json(st.matrix())
-        if what == "export.qdpx":
-            name = safe_file(st.p.name).replace(" ", "_") + ".qdpx"
-            out = st.p.path("qdpx", name)
-            exchange.export_qdpx(st, out, VERSION)
-            return self.send_file(out, download=name)
+        if what == "qdpx/status":
+            return self.send_json(AUTO.status(st))
+        if what == "export.qdpx":                       # the same file the project keeps, made current first
+            AUTO.flush(st)
+            d = AUTO.status(st)
+            if not d.get("exists"):
+                return self.fail(400, d.get("error") or "The .qdpx file has not been written yet.")
+            return self.send_file(st.p.path("qdpx", d["file"]), download=d["file"])
         return self.fail(404, "Not found")
 
     def project_post(self, st, what, d):
@@ -585,6 +670,11 @@ class Handler(BaseHTTPRequestHandler):
                 with open(path, encoding="utf-8") as f:
                     spec = json.load(f)
             return self.send_json(exchange.ai_import(st, spec, d.get("user") or AI_USER))
+        if what in ("qdpx/check", "qdpx/import"):
+            path = (d.get("path") or "").strip().strip('"')
+            if not path:
+                raise ValueError("Choose the .qdpx file first.")
+            return self.send_json(qdpx.read_back(st, path, apply=what == "qdpx/import"))
         return self.fail(404, "Not found")
 
 
@@ -782,6 +872,17 @@ def show(step, r):
     return 0 if r.get("ok") else 1
 
 
+def keep_qdpx(st):
+    """Bring the project's .qdpx file up to date and say so in counts. Returns 0 or 1."""
+    r = qdpx.write(st, VERSION)
+    if r.get("error") or not r.get("file"):
+        print("[FAILED] .qdpx: not written")
+        return 1
+    print("[ok] .qdpx %s: %s; schema check: %s" % ("written" if r.get("changed") else "already current",
+                                                  json.dumps(r.get("counts", {}), sort_keys=True), r.get("validated")))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Qualcite %s. Commands print counts only." % VERSION)
     ap.add_argument("--machine", default=None, help="the machine file (default config/projects.json)")
@@ -819,9 +920,14 @@ def main(argv=None):
     s.add_argument("project")
     s.add_argument("file")
     s.add_argument("--user", default=AI_USER)
-    s = sub.add_parser("export-qdpx", help="write the project as a REFI-QDA .qdpx file")
+    s = sub.add_parser("export-qdpx", help="bring the project's .qdpx file up to date; optionally copy it")
     s.add_argument("project")
-    s.add_argument("out", nargs="?", default="")
+    s.add_argument("out", nargs="?", default="", help="also copy the file here")
+    s = sub.add_parser("import-qdpx", help="read codes and codings back from a .qdpx onto sources already "
+                                            "in the project")
+    s.add_argument("project")
+    s.add_argument("file")
+    s.add_argument("--check", action="store_true", help="count what would come in; change nothing")
     a = ap.parse_args(argv)
     DESK.machine_file = a.machine
     if a.cmd == "serve":
@@ -864,12 +970,17 @@ def main(argv=None):
             return 0
         st.backup()
         if a.cmd in ("scan", "build", "check", "apply", "tidy-prepare", "tidy-check"):
-            return show(a.cmd, prep_do(st, a.cmd, {}))
+            code = show(a.cmd, prep_do(st, a.cmd, {}))
+            if a.cmd == "apply":
+                st.fresh()
+                keep_qdpx(st)
+            return code
         if a.cmd == "add":
             return show("add", prep_do(st, "add", {"sheet": a.sheet, "term": a.term, "substitution": a.substitution,
                                                    "form": a.form}))
         if a.cmd == "sources":
-            return show("sources", prep_do(st, "finish", {"mode": "zoom" if a.zoom_turns else "auto"}))
+            code = show("sources", prep_do(st, "finish", {"mode": "zoom" if a.zoom_turns else "auto"}))
+            return keep_qdpx(st) or code
         if a.cmd == "ai-export":
             print("[ok] %s" % json.dumps(exchange.ai_export(st, VERSION), sort_keys=True))
             return 0
@@ -878,10 +989,24 @@ def main(argv=None):
                 r = exchange.ai_import(st, json.load(f), a.user)
             print("[ok] %d codings added (%d duplicates skipped, %d not placed, %d codes used)"
                   % (r["added"], r["duplicates"], len(r["failures"]), len(r["codes"])))
+            keep_qdpx(st)
             return 1 if r["failures"] else 0
         if a.cmd == "export-qdpx":
-            out = a.out or st.p.path("qdpx", safe_file(st.p.name).replace(" ", "_") + ".qdpx")
-            print("[ok] wrote %d anonymised sources to a .qdpx file" % exchange.export_qdpx(st, out, VERSION))
+            code = keep_qdpx(st)
+            if a.out and not code:
+                shutil.copyfile(st.p.path("qdpx", qdpx.file_name(st.p)), a.out)
+                print("[ok] copied")
+            return code
+        if a.cmd == "import-qdpx":
+            r = qdpx.read_back(st, a.file, apply=not a.check)
+            for part in ("sources", "codes", "codings"):
+                print("%s: %s" % (part.capitalize(), json.dumps(r[part], sort_keys=True)))
+            if r["applied"]:
+                print("[ok] brought in: %s. The project file was backed up first."
+                      % json.dumps(r["added"], sort_keys=True))
+                keep_qdpx(st)
+            else:
+                print("[ok] checked only; nothing was changed")
             return 0
     except ModelError as err:
         print("Not done. %s" % err)

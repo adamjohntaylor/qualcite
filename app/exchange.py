@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""exchange.py - what leaves the project and what comes back: the AI export, the
-import of an AI's codings, and the REFI-QDA (.qdpx) export.
+"""exchange.py - AI coding: the export an AI is asked to code, and the import of
+the codings it writes back.
 
 All of it is anonymised text from the project root. Standard library only.
+The .qdpx file is written, and read back, by qdpx.py.
+
+This is Qualcite's one route for AI coding. It does on the project file what
+auto_code.py 1.0.0 (AnonTranscripts kit and the qdpx-auto-code skill) does on
+a .qdpx: the same export, the same way of finding a passage, and the same two
+safeguards on import (app/pipeline/README.md says what was and was not taken).
 """
 import json
 import os
 import sys
-import uuid
-import xml.etree.ElementTree as ET
-import zipfile
 from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True
 
 from study import AI_USER, SEP, new_id, now, safe_file     # noqa: E402
 from text import parse_turns                               # noqa: E402
-
-QDA_NS = "urn:QDA-XML:project:1.0"
-SOURCE_NS = uuid.UUID("6f1d5b0e-7a51-4d0e-9a57-51a1c17e0001")     # makes a source's GUID from its id
 
 
 # -- AI coding ---------------------------------------------------------------
@@ -105,8 +105,14 @@ def locate(text, turns, c):
 
 
 def ai_import(study, spec, user=AI_USER):
+    # A code must be declared in the file's codebook or be in the project already: a
+    # misspelt code is then reported, not quietly made into a new one (from auto_code.py).
+    known = {study.code_path(c["id"]) for c in study.codes}
+    described = [" > ".join(p.strip() for p in entry["code"].split(SEP.strip()) if p.strip())
+                 for entry in spec.get("codebook", [])]
     for entry in spec.get("codebook", []):
         study.ensure_code_path(entry["code"], entry.get("description"))
+    known |= set(described)
     srcs = {s["name"]: s for s in study.readable()}
     failures, added, dupes = [], 0, 0
     per_code, per_code_src = Counter(), defaultdict(set)
@@ -126,6 +132,10 @@ def ai_import(study, spec, user=AI_USER):
             failures.append("coding %d (%s %s): %s" % (i, c["source"], c.get("n", c.get("t")), err))
             continue
         for path in c.get("codes", []):
+            path = " > ".join(p.strip() for p in path.split(SEP.strip()) if p.strip())
+            if path not in known:
+                failures.append("coding %d (%s): the code %r is not in the codebook" % (i, c["source"], path[:80]))
+                continue
             cid = study.ensure_code_path(path)
             if any(x["source"] == src["id"] and x["code"] == cid and x["start"] == start
                    and x["end"] == end for x in study.codings):
@@ -137,69 +147,8 @@ def ai_import(study, spec, user=AI_USER):
             per_code[path] += 1
             per_code_src[path].add(src["id"])
     study.save()
-    return {"added": added, "duplicates": dupes, "failures": failures, "user": user,
+    parents = {" > ".join(p.split(" > ")[:k]) for p in per_code for k in range(1, len(p.split(" > ")))}
+    unused = sorted(set(described) - set(per_code) - parents)        # declared, never used (from auto_code.py)
+    return {"added": added, "duplicates": dupes, "failures": failures, "user": user, "unused": unused,
             "codes": [{"code": p, "codings": per_code[p], "sources": len(per_code_src[p])}
                       for p in sorted(per_code)], "n_sources": len(srcs)}
-
-
-# -- REFI-QDA (.qdpx) --------------------------------------------------------
-def export_qdpx(study, out, version=""):
-    """Write the anonymised sources, the codebook and the codings as a REFI-QDA project.
-    Returns the number of sources written."""
-    ET.register_namespace("", QDA_NS)
-
-    def q(t):
-        return "{%s}%s" % (QDA_NS, t)
-    root = ET.Element(q("Project"), {"name": study.p.name, "origin": ("Qualcite " + version).strip(),
-                                     "creationDateTime": now()})
-    users = ET.SubElement(root, q("Users"))
-    uid = {}
-    for name in sorted({c["user"] for c in study.codings} | {study.coder()}):
-        uid[name] = new_id()
-        ET.SubElement(users, q("User"), {"guid": uid[name], "name": name})
-    codes = ET.SubElement(ET.SubElement(root, q("CodeBook")), q("Codes"))
-
-    def add_codes(parent_el, parent_id):
-        for c in study.codes:
-            if c.get("parent") == parent_id:
-                attrs = {"guid": c["id"], "name": c["name"], "isCodable": "true"}
-                if c.get("color"):
-                    attrs["color"] = c["color"]
-                el = ET.SubElement(parent_el, q("Code"), attrs)
-                if c.get("description"):
-                    ET.SubElement(el, q("Description")).text = c["description"]
-                add_codes(el, c["id"])
-    add_codes(codes, None)
-    sources = ET.SubElement(root, q("Sources"))
-    files, n = {}, 0
-    for s in study.sources:
-        text = study.text(s)
-        if text is None:
-            continue
-        guid = str(uuid.uuid5(SOURCE_NS, s["id"]))
-        files["Sources/%s.txt" % guid] = text
-        el = ET.SubElement(sources, q("TextSource"), {"guid": guid, "name": s["name"],
-                                                      "plainTextPath": "internal://%s.txt" % guid})
-        spans = defaultdict(list)
-        for c in study.codings:
-            if c["source"] == s["id"]:
-                spans[(c["start"], c["end"])].append(c)
-        for (a, b), cs in sorted(spans.items()):
-            sel = ET.SubElement(el, q("PlainTextSelection"), {
-                "guid": new_id(), "name": text[a:b][:60].replace("\n", " "),
-                "startPosition": str(a), "endPosition": str(b),
-                "creatingUser": uid[cs[0]["user"]], "creationDateTime": cs[0].get("created") or now()})
-            notes = [c["note"] for c in cs if c.get("note")]
-            if notes:
-                ET.SubElement(sel, q("Description")).text = " | ".join(notes)
-            for c in cs:
-                cod = ET.SubElement(sel, q("Coding"), {"guid": c["id"], "creatingUser": uid[c["user"]],
-                                                       "creationDateTime": c.get("created") or now()})
-                ET.SubElement(cod, q("CodeRef"), {"targetGUID": c["code"]})
-        n += 1
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("project.qde", ET.tostring(root, encoding="utf-8", xml_declaration=True))
-        for name, text in files.items():
-            z.writestr(name, text)
-    return n

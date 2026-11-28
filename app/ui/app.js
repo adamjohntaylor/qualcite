@@ -34,6 +34,14 @@
   function counts(c) {
     return Object.keys(c || {}).map(function (k) { return k + ': ' + c[k]; }).join('  ·  ');
   }
+  /* Positions in a text are counted in Unicode code points, as the server and the .qdpx standard count
+     them. JavaScript counts some characters (emoji, some rarer letters) as two, so where a text has
+     any of those the counting is done on its code points. */
+  function astral(t) { return /[\uD800-\uDBFF]/.test(t); }
+  function cpLen(t) { return astral(t) ? Array.from(t).length : t.length; }
+  function cpCut(t, a, b) { return astral(t) ? Array.from(t).slice(a, b).join('') : t.slice(a, b); }
+  function cpOf(t, u) { return astral(t) ? Array.from(t.slice(0, u)).length : u; }          /* code points before JavaScript position u */
+  function jsOf(t, cp) { return astral(t) ? Array.from(t).slice(0, cp).join('').length : cp; }  /* and back */
   function P(path) { return '/api/p/' + S.pid + '/' + path; }
   function link(path) { return '#/p/' + S.pid + (path ? '/' + path : ''); }
   function clock(t) {
@@ -332,7 +340,7 @@
     var d = V.data, html = [];
     var cods = d.codings.slice().sort(function (a, b) { return a.start - b.start; });
     d.blocks.forEach(function (b, i) {
-      var a = b.o, z = b.o + b.text.length;
+      var a = b.o, z = b.o + cpLen(b.text);
       var here = cods.filter(function (c) { return c.start < z && c.end > a; });
       var cuts = [a, z];
       here.forEach(function (c) { if (c.start > a) cuts.push(c.start); if (c.end < z) cuts.push(c.end); });
@@ -341,7 +349,7 @@
       for (var k = 0; k < cuts.length - 1; k++) {
         var s = cuts[k], e = cuts[k + 1];
         var act = here.filter(function (c) { return c.start <= s && c.end >= e; });
-        var txt = esc(b.text.slice(s - a, e - a));
+        var txt = esc(cpCut(b.text, s - a, e - a));
         if (!act.length) { body += '<span data-o="' + s + '">' + txt + '</span>'; continue; }
         var codes = act.map(function (c) { return c.code; }).filter(function (v, n, arr) { return arr.indexOf(v) === n; });
         body += '<span class="c' + (codes.length > 1 ? ' multi' : '') + '" data-o="' + s + '" data-ids="' +
@@ -406,12 +414,12 @@
   function absPos(node, offset, range, last) {
     var el = node.nodeType === 3 ? node.parentNode : node;
     if (node.nodeType === 3 && el.dataset && el.dataset.o !== undefined && $('#tx').contains(el)) {
-      return parseInt(el.dataset.o, 10) + offset;
+      return parseInt(el.dataset.o, 10) + cpOf(node.nodeValue, offset);
     }
     var spans = $$('#tx span[data-o]').filter(function (s) { return range.intersectsNode(s); });
     if (!spans.length) return null;
     var s = last ? spans[spans.length - 1] : spans[0];
-    return parseInt(s.dataset.o, 10) + (last ? s.textContent.length : 0);
+    return parseInt(s.dataset.o, 10) + (last ? cpLen(s.textContent) : 0);
   }
   function onSelect(e) {
     if (!V) return;
@@ -841,8 +849,11 @@
       };
       sr.addEventListener('toggle', function (e) { if (e.target.matches && e.target.matches('details.hits-wrap') && !e.target.open) closePane(); }, true);
     });
+    function jsSpans(h) {       /* the hit's marks, as JavaScript counts positions */
+      return astral(h.text) ? h.spans.map(function (s) { return [jsOf(h.text, s[0]), jsOf(h.text, s[1])]; }) : h.spans;
+    }
     function snippet(h) {
-      var t = h.text, sp = h.spans, first = sp.length ? sp[0][0] : 0;
+      var t = h.text, sp = jsSpans(h), first = sp.length ? sp[0][0] : 0;
       var a = Math.max(0, first - 110), b = Math.min(t.length, first + 190);
       if (a > 0) { var s1 = t.indexOf(' ', a); if (s1 >= 0 && s1 < first) a = s1 + 1; }
       if (b < t.length) { var s2 = t.lastIndexOf(' ', b); if (s2 > first) b = s2; }
@@ -870,7 +881,7 @@
             var here = b.i === h.i;
             return '<div class="cturn' + (here ? ' here' : '') + (b.researcher ? ' r' : '') + '">' +
               (c.transcript ? '<div class="head"><span class="ts">' + esc(b.ts) + '</span><span class="spk">' + esc(b.speaker) + '</span></div>' : '') +
-              '<div class="body">' + (here ? marked(b.text, h.spans, 0, b.text.length) : esc(b.text)) + '</div></div>';
+              '<div class="body">' + (here ? marked(b.text, jsSpans(h), 0, b.text.length) : esc(b.text)) + '</div></div>';
           }).join('') + '</div>';
         document.body.appendChild(pane);
         document.body.classList.add('split');
@@ -932,7 +943,8 @@
       infoDialog('ai-i-3', 'Import the codings', '<p class="lead">Reads the file the AI wrote and adds its codings to the project.</p>' +
         '<table><tr><td>Name</td><td>the codings are recorded under this name, so you can always tell them from your own</td></tr>' +
         '<tr><td>Not placed</td><td>a coding whose words Qualcite could not find in the turn it names. Nothing is guessed: it is listed and left out.</td></tr>' +
-        '<tr><td>Researchers\' turns</td><td>are never coded</td></tr></table><p>Treat the result as a draft: check it, remove what is wrong, and merge or rename codes on the Codebook page.</p>');
+        '<tr><td>Researchers\' turns</td><td>are never coded</td></tr>' +
+        '<tr><td>A code not in the codebook</td><td>a coding may use a code that is already in your codebook, or one the file itself declares. Any other is listed as not placed, so a misspelt code is not quietly made into a new one.</td></tr></table><p>Treat the result as a draft: check it, remove what is wrong, and merge or rename codes on the Codebook page.</p>');
     $('#ai-ex').onclick = function () {
       api(P('ai/export'), {}).then(function (r) {
         var o = $('#ai-exo'); o.hidden = false;
@@ -945,6 +957,7 @@
         $('#ai-imo').innerHTML = '<p><b>' + r.added + '</b> codings added, ' + r.duplicates + ' already present, <b>' +
           r.failures.length + '</b> not placed.</p>' +
           (r.failures.length ? '<pre class="out">' + esc(r.failures.join('\n')) + '</pre>' : '') +
+          ((r.unused || []).length ? '<p class="small muted">Codes in the file\'s codebook that no coding uses: ' + esc(r.unused.join('; ')) + '</p>' : '') +
           '<table><tr><th>Code</th><th class="num">Codings</th><th class="num">Sources</th></tr>' + r.codes.map(function (c) {
             return '<tr><td>' + esc(c.code) + '</td><td class="num">' + c.codings + '</td><td class="num">' + c.sources + ' of ' + r.n_sources + '</td></tr>';
           }).join('') + '</table>';
@@ -1133,21 +1146,99 @@
     load(false);
   }
 
-  /* ---------- export ---------- */
+  /* ---------- export: the project's .qdpx file, and reading one back ---------- */
   function exportPage() {
     chrome('export');
     main.innerHTML = '<h1>Export</h1><p class="lede">What leaves Qualcite is anonymised text, your codebook and your coding. Transcripts come in one way only: as raw Zoom files, through the Prepare page.</p>' +
-      '<div class="card"><h2 style="margin-top:0">Export a REFI-QDA project (.qdpx)' + info('i-qout', 'About exporting a .qdpx file') + '</h2><p class="small muted">Anonymised text, codebook and codings, ' +
-      'for NVivo, ATLAS.ti or MAXQDA. Recordings are not included.</p><p><a href="' + keyed(P('export.qdpx')) + '"><button>Download .qdpx</button></a> ' +
-      '<button data-open="qdpx">Open the folder of earlier exports</button></p></div>' +
+      '<div class="card"><h2 style="margin-top:0">The project\'s .qdpx file' + info('i-qout', 'About the .qdpx file') + '</h2><p class="small muted">Anonymised text, codebook, codings and a Set for each group, ' +
+      'for NVivo, ATLAS.ti or MAXQDA. Qualcite keeps this one file up to date by itself. Recordings are never in it.</p>' +
+      '<div id="qx-status"><p class="muted small">Looking&hellip;</p></div>' +
+      '<p style="margin-bottom:0"><a id="qx-dl" href="' + keyed(P('export.qdpx')) + '"><button>Download .qdpx</button></a> ' +
+      '<button data-open="qdpx">Open the folder it is kept in</button></p></div>' +
+      '<div class="card"><h2 style="margin-top:0">Bring codes and codings back from a .qdpx' + info('i-qin', 'About bringing codes and codings back') + '</h2>' +
+      '<p class="small muted">For a .qdpx you have worked on in NVivo or another program. Only its codebook and its codings come in, and only onto interviews already in this project whose text is unchanged. ' +
+      'No interview and no text is ever taken from the file.</p>' +
+      '<label>The .qdpx file' + info('i-qfile', 'About choosing the file') + '</label><div class="row"><input type="text" id="qi-path" spellcheck="false">' + browse('qi-path', 'file', '.qdpx') +
+      '<button class="primary" id="qi-check">Check the file</button>' + info('i-qcheck', 'About Check') + '</div>' +
+      '<div id="qi-out"></div></div>' +
       '<div class="card"><h2 style="margin-top:0">For an AI' + info('i-ai', 'About the AI export') + '</h2><p class="small muted">The export for AI coding is written from the <a href="' + link('ai') + '">AI coding</a> page.</p></div>' +
-      infoDialog('i-qout', 'Export a .qdpx file', '<p class="lead">Saves the project in the REFI-QDA exchange format, to open in NVivo, ATLAS.ti or MAXQDA or to hand to a colleague.</p>' +
-        '<table><tr><td>Included</td><td>the anonymised text of every interview that has been built into the project, the codebook with descriptions and colours, every coding with its coder and note</td></tr>' +
+      infoDialog('i-qout', 'The project\'s .qdpx file', '<p class="lead">One file in the project\'s <code>qdpx</code> folder, in the REFI-QDA exchange format that NVivo, ATLAS.ti and MAXQDA open. Qualcite rewrites it a moment after any change to the codebook, a coding, an interview\'s text, the groups or the project\'s name. There are no dated copies.</p>' +
+        '<table><tr><td>Included</td><td>the anonymised text of every interview built into the project; the codebook with descriptions and colours; every coding with its coder and note; one Set for each participant group, holding that group\'s interviews</td></tr>' +
         '<tr><td>Never included</td><td>recordings, raw transcripts, the Anonymisation Table</td></tr>' +
-        '<tr><td>Where it goes</td><td>your browser downloads it; a copy is also kept in the project\'s <code>qdpx</code> folder</td></tr></table>' +
-        '<p>Other programs count characters slightly differently, so check a few passages after opening the file elsewhere. Anonymised is not the same as unidentifiable: weigh what the text still tells before sharing it.</p>') +
+        '<tr><td>Last written</td><td>when the file was last rewritten. If nothing of substance has changed since, it is left alone.</td></tr>' +
+        '<tr><td>Checked against the standard</td><td><b>valid</b>: the file follows the REFI-QDA schema. <b>not validated</b>: the add-on that does the check is not installed; the file is written all the same. <b>not valid</b>: something is wrong with the file and Qualcite lists what; tell whoever looks after Qualcite.</td></tr>' +
+        '<tr><td>Download</td><td>gives you this same file, brought up to date first</td></tr></table>' +
+        '<p>Everything in the file keeps the same identity from one writing to the next, so another program sees the same interviews, codes and passages again. Anonymised is not the same as unidentifiable: weigh what the text still tells before sharing the file.</p>') +
+      infoDialog('i-qin', 'Bring codes and codings back', '<p class="lead">You can code in NVivo, export the project from there as a <code>.qdpx</code>, and bring the result back. Qualcite reads two things from the file: its codebook and its codings.</p>' +
+        '<table><tr><td>Interviews</td><td>each interview in the file is matched to the same interview here, and its text in the file must be exactly the text here. If the text differs at all, that interview is left out and counted. An interview that is not in this project is never added.</td></tr>' +
+        '<tr><td>Codes</td><td>a code this project does not have is added, in its place in the tree. A code this project already has is left exactly as it is here, even if it was renamed, described differently or moved in the other program; the differences are listed.</td></tr>' +
+        '<tr><td>Codings</td><td>a coding this project does not have is added, under its coder\'s name. One already here is skipped.</td></tr>' +
+        '<tr><td>Never</td><td>nothing is removed. A coding you removed in the other program stays here; it is counted, and you remove it here if you wish.</td></tr></table>' +
+        '<p>Check the file first. Nothing is changed until you click Import, and a copy of the project file is put in <code>backups</code> before anything is.</p>') +
+      infoDialog('i-qfile', 'The .qdpx file', '<p class="lead">The file to read, anywhere on this computer, for example in Downloads.</p><p>It is only read. Qualcite does not copy it into the project folder and does not change it.</p>') +
+      infoDialog('i-qcheck', 'Check, then Import', '<table><tr><td>Check the file</td><td>reads the file and counts what would come in and what would be left out. It changes nothing.</td></tr>' +
+        '<tr><td>Import</td><td>appears after a check. It saves a copy of the project file in <code>backups</code>, then adds the new codes and codings.</td></tr></table>') +
       infoDialog('i-ai', 'The AI export', '<p class="lead">A folder called <code>ai_export</code> in the project folder: every interview as numbered turns of anonymised text, and the codebook.</p>' +
         '<p>An AI is given the project folder and nothing else. Never connect the OneDrive folder, a drive that stands for it, or <code>Qualcite-locked</code>.</p>');
+    function when(iso) {
+      var d = new Date(iso);
+      return isNaN(d) ? iso : d.toLocaleString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+    function showStatus(d) {
+      var box = $('#qx-status');
+      if (!box) return;
+      var c = d.counts || {}, html = '';
+      if (!d.file || !d.exists) {
+        html = '<p class="muted" id="qx-written">' + (d.pending ? 'Being written now&hellip;' : 'Not written yet.') + '</p>';
+      } else {
+        html = '<p id="qx-written"><b>Last written:</b> ' + esc(when(d.written)) + (d.pending ? ' <span class="pill">being brought up to date&hellip;</span>' : '') +
+          '<br><span class="small muted">' + esc(d.file) + ' &middot; ' + (c.sources || 0) + ' interviews, ' + (c.codes || 0) + ' codes, ' + (c.codings || 0) + ' codings, ' + (c.sets || 0) + ' Sets</span></p>' +
+          '<p id="qx-valid"><b>Checked against the REFI-QDA standard:</b> ' +
+          (d.validated === 'valid' ? '<span class="pill ok">valid</span>' :
+            d.validated === 'invalid' ? '<span class="pill warn">not valid</span> ' + d.n_problems + ' problem' + (d.n_problems === 1 ? '' : 's') + ' found. The file was written all the same.' :
+              '<span class="pill warn">not validated</span> The file was written, but the add-on that checks it is not installed. Close Qualcite, double-click <b>Install-pipeline-requirements.cmd</b> in the <b>tools</b> folder inside the Qualcite folder, and start Qualcite again.') + '</p>' +
+          (d.validated === 'invalid' && (d.problems || []).length ? '<pre class="out">' + esc(d.problems.join('\n')) + '</pre>' : '');
+      }
+      if (d.error) html += '<div class="error">' + esc(d.error) + '</div>';
+      if (box.dataset.was !== html) { box.innerHTML = html; box.dataset.was = html; }
+    }
+    function loadStatus() { return api(P('qdpx/status'), null, true).then(showStatus, function () {}); }
+    loadStatus();
+    var timer = setInterval(function () { if (!$('#qx-status')) { clearInterval(timer); return; } loadStatus(); }, 2000);
+    function table(title, o) {
+      return '<table class="qi"><tr><th>' + title + '</th><th class="num"></th></tr>' + Object.keys(o).map(function (k) {
+        return '<tr><td>' + esc(k) + '</td><td class="num">' + o[k] + '</td></tr>';
+      }).join('') + '</table>';
+    }
+    function showCheck(r, path) {
+      var nCodes = r.codes['new'], nCod = r.codings['new'], refused = r.sources['refused: text differs'];
+      var html = '<div class="grid qi-grid">' + table('Interviews', r.sources) + table('Codes', r.codes) + table('Codings', r.codings) + '</div>';
+      if (refused) html += '<div class="notice">' + refused + ' interview' + (refused === 1 ? '' : 's') + ' in the file ' + (refused === 1 ? 'has' : 'have') + ' text that is not exactly the text in this project, so ' + (refused === 1 ? 'its' : 'their') +
+        ' codings are left out. This happens when the text was edited in the other program, or when the interview has been anonymised or tidied again here since the file was made.</div>';
+      if (r.codings['in the project but not in the file']) html += '<p class="small muted">' + r.codings['in the project but not in the file'] + ' coding(s) are in this project but not in the file. They stay: nothing is ever removed by an import.</p>';
+      if (r.differing.length) html += '<h3>Codes that differ: Qualcite\'s version is kept</h3><table><tr><th>In Qualcite</th><th>In the file</th><th>Differs in</th></tr>' + r.differing.map(function (x) {
+        return '<tr><td>' + esc(x.qualcite) + '</td><td>' + esc(x.file) + '</td><td>' + esc(x.what.join(', ')) + '</td></tr>';
+      }).join('') + '</table>';
+      if (r.new_codes.length) html += '<h3>New codes</h3><p class="small">' + r.new_codes.map(esc).join('<br>') + '</p>';
+      if (r.applied) {
+        html = '<p id="qi-done"><b>Imported:</b> ' + r.added.codes + ' new code' + (r.added.codes === 1 ? '' : 's') + ' and ' + r.added.codings + ' new coding' + (r.added.codings === 1 ? '' : 's') +
+          '. A copy of the project file from before the import is in <code>backups</code>.</p>' + html;
+      } else {
+        html += '<p style="margin-bottom:0">' + (nCodes || nCod ? '<button class="primary" id="qi-go">Import ' + nCodes + ' new code' + (nCodes === 1 ? '' : 's') + ' and ' + nCod + ' new coding' + (nCod === 1 ? '' : 's') + '</button>' +
+          info('i-qcheck', 'About Import') : '<span class="muted" id="qi-none">There is nothing new in this file to import.</span>') + '</p>';
+      }
+      $('#qi-out').innerHTML = html;
+      if ($('#qi-go')) $('#qi-go').onclick = function () {
+        this.disabled = true;
+        api(P('qdpx/import'), { path: path }).then(function (r2) { showCheck(r2, path); return loadSummary().then(loadStatus); }, function () { if ($('#qi-go')) $('#qi-go').disabled = false; });
+      };
+    }
+    $('#qi-check').onclick = function () {
+      var path = $('#qi-path').value.trim();
+      if (!path) return toast('Choose the .qdpx file first.', true);
+      $('#qi-out').innerHTML = '<p class="muted small">Reading the file&hellip;</p>';
+      api(P('qdpx/check'), { path: path }).then(function (r) { showCheck(r, path); }, function () { $('#qi-out').innerHTML = ''; });
+    };
     main.onclick = function (e) {
       var o = e.target.closest('[data-open]');
       if (o) api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders for you on Windows.', !r.opened); }, function () {});
