@@ -14,6 +14,7 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 | `config/projects.json` | Projects opened on this computer (machine-specific) | live |
 | `images/`, `tools/` | Icon; one-off installers and shortcut maker | live |
 | `docs/CHANGELOG.md` | Version history to 0.6.2 | live |
+| `docs/DESIGN.md` | The settled design: project root and locked store, enforced rules, media, migration | new 2026-11-28 |
 | `docs/ROADMAP.md` | The merge plan and open questions | new 2026-11-28 |
 | `upstream/` | Frozen snapshots of the merge inputs. Read, never edit. Manifest: `upstream/README.md` | new 2026-11-28 |
 | `CLAUDE.md`, `CLAUDE-reference.md`, `CLAUDE-log.md` | Hub, this file, log | new 2026-11-28 |
@@ -48,7 +49,7 @@ Snapshot: `upstream/anontranscripts/`. Its `README.txt` (eighth revision) is the
 
 - Front ends: `AnonTranscripts.ps1` (menu, about 34 KB) and `ui/server.py` 1.2.0 with `ui/index.html` (browser UI on 127.0.0.1:8765, per-start key, runs the same scripts).
 - Build kit: `scripts/web/kit/` holds `qdpx-to-website/scripts/build_site.py` (a cohort-extended fork, see section 3), `media_sync.py` 1.0.1, `auto_code.py` 1.0.0, `nvivo_build.py` 2.0.0, and `assets/` (`cohort.js`, `style.css`, search).
-- Cohorts: `scripts/spark/kit/cohorts.py` 1.3.0. Already data-driven through `cohorts.json` (codes, prefixes, Sets, site labels, schedule-specific codes).
+- Cohorts: `scripts/spark/kit/cohorts.py` 1.3.0 and the site builder read them from `cohorts.json` (codes, prefixes, Sets, site labels, schedule-specific codes). **Not so `anon_table.py` 2.1.1**, which hard-codes GenIFER's four codes (`PST`, `BT`, `MT`, `ITE`), defaults blanks to `PST` and builds the Excel drop-down from that list; `anonymise_vtt.py` names the same four in `_cohorts.json`. Both must be made configurable before they serve another study (corrected 2026-11-28).
 - Configuration surface, all GenIFER paths: `settings.json` (Part A folders, table, pattern), `update_web.json`, `build_nvivo.json`, `spark.json`, `ui/ui_settings.json`.
 - Hard-coded "GenIFER" strings in code: `build_nvivo.py` lines 156 and 162 (default output names); `spark.py` lines 65, 1054, 1055 (dataset name and wording). Nothing else.
 
@@ -83,13 +84,14 @@ The merged app must hold **one** copy of each. Until then, treat the AnonTranscr
 
 ## 4. The lock, as Qualcite will keep it
 
-Two sides, kept in separate folders that are never both connected to an AI.
+Full statement: `docs/DESIGN.md`. In brief:
 
-- **Locked side (identifiable):** raw Zoom `.vtt`, recordings, `Anonymisation_Table.xlsx` (the audit key, and the only identifiable artefact Qualcite itself produces), the review workbook, audit logs, backups of the table.
-- **Anonymised side:** `*_anon.vtt`, tidying work, the anonymised `.qdpx` (uncoded and coded), codings files, cohort records, numbers-only run records. The only folder an AI session is given.
-- **The site:** anonymised text, but it plays the recordings, so in use it is identifiable. Local only. Its folder is not connected to an AI either.
-- Only numbers-only records cross back to the AI (counts, step results, Zoom file names).
+- **Project root** (the research folder): anonymised material only. The only folder an AI session is given, and safe to connect whole.
+- **Locked store** (on OneDrive at `<OneDrive root>\Qualcite-locked\<project>`, outside the project root, never inside it or containing it; path recorded in Qualcite's machine-specific config): raw Zoom `.vtt`, recordings, `Anonymisation_Table.xlsx` (the audit key, and the only identifiable artefact Qualcite itself produces), the review workbook, audit logs, backups of the table.
+- **The site:** its pages are in the project root and hold anonymised text and neutral media ids. Recordings are served by Qualcite's local server from the locked store, so playback is identifiable in use and local only.
+- Only numbers-only records cross back from the locked store.
 - Anonymised is not unidentifiable: occupations, circumstances and stories remain, and a small cohort can make a participant recognisable.
+- GenIFER differs: its `Data_locked` and `Data_anonymised` are siblings inside the project folder, and its site is identifiable. Do not take GenIFER's layout as the model.
 
 ## 5. Conventions carried forward
 

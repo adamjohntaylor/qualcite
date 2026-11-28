@@ -1,0 +1,102 @@
+# Qualcite — design
+
+The settled design. Decisions are Adam's (dates given); anything marked *proposal* is Claude's and awaits his word. Phasing is in `ROADMAP.md`.
+
+## 1. Two places, never one inside the other
+
+Decided 2026-11-28: there is no identifiable view, and the un-anonymised raw transcripts and the recordings are kept **outside the root of the research folder** in which a project is set up.
+
+Every Qualcite project therefore has two locations.
+
+| | **Project root** (the research folder) | **Locked store** (outside that root) |
+|---|---|---|
+| Holds | Anonymised material only | Everything identifiable |
+| Contents | project file; `*_anon.vtt`; tidying work; codebook and codings; the anonymised `.qdpx`; AI export; the site's pages; numbers-only run records; backups of anonymised text | raw Zoom `.vtt` files; recordings (`.mp4`, `.m4a`); `Anonymisation_Table.xlsx` (the audit key); the review workbook; audit logs; dated backups of the table; the record of which recording belongs to which source |
+| Who reads it | the researcher, Qualcite, and an AI session | the researcher and Qualcite only. Never an AI |
+| May be shared or synced | yes, as anonymised research data | under the study's ethics approval and data management plan only |
+
+Why outside the root, not beside it inside one parent: in GenIFER the two folders (`Data_locked`, `Data_anonymised`) are siblings under the project folder, so connecting the project folder to an AI session exposes both. With the locked store outside the root, the whole research folder can be connected, shared or backed up as one thing and nothing identifiable goes with it.
+
+## 2. Rules Qualcite enforces
+
+1. **Separation.** When a project is created or opened, Qualcite refuses a locked store that is the project root, lies inside it, or contains it. Paths are compared after resolving drive mappings (`O:` and its OneDrive path are the same place), junctions and letter case.
+2. **One-way flow.** Identifiable files are read from the locked store and nothing identifiable is written into the project root. The anonymising step is the only crossing, and it writes anonymised text.
+3. **What crosses back.** Only numbers-only records: counts, step results, and each transcript's anonymised name. No transcript text, speaker name, real file name or error message that could quote one.
+4. **Raw files stay where they are put.** Qualcite does not copy raw `.vtt` files or recordings anywhere. On the Prepare page the researcher points at the locked store; a raw file found inside the project root stops the step with an instruction to move it out.
+5. **The table is the only identifiable thing Qualcite makes**, and it is made in the locked store. It exists for research auditing (tracing anonymised data back to the raw data), not as a research tool. Nothing in the app displays its contents; the researcher opens it in Excel.
+6. **No identifiable text anywhere in the app.** No twins, no identifiable project, no version switch, no word alignment between versions.
+
+## 3. Where the locked store is, and where its path is recorded
+
+Decided 2026-11-28.
+
+**Location.** The locked store is on OneDrive, at `\Qualcite-locked\<project>` directly under the OneDrive root. On Hannah that is `D:\OneDrive - The University of Melbourne\Qualcite-locked\<project>` (`O:\Qualcite-locked\<project>`). Local storage is not acceptable: Qualcite does not offer a local disk and refuses a locked store that is not under `<OneDrive root>\Qualcite-locked`.
+
+- Qualcite finds the OneDrive root from Windows (the `OneDriveCommercial` setting, then `OneDrive`) and shows it for confirmation; it creates `Qualcite-locked\<project>` when a project is set up.
+- A research folder is normally elsewhere under the same OneDrive root (for example `O:\Research\<study>`). That satisfies rule 2.1, because neither folder is inside the other. It follows that a project root can never be the OneDrive root itself, nor `Qualcite-locked` or anything inside it; Qualcite refuses both.
+- The protection depends on what is connected to an AI session: a research folder, never the OneDrive root or `O:\` as a whole, which would take `Qualcite-locked` with it. Qualcite cannot enforce that; it is stated in the Help page and in `CLAUDE.md`.
+- OneDrive may hold recordings online only. Playback needs the file on the computer, so Qualcite reports a recording that is not downloaded instead of failing silently, and the researcher sets `Qualcite-locked` to "Always keep on this device" where playback is wanted.
+
+**Where the path is recorded.** In Qualcite's machine-specific `config/projects.json` (outside version control), keyed by the project's id. Not in the project file. The research folder then says nothing about where the identifiable material is, and a shared copy carries no path. On a second computer the researcher confirms the store once. A project opened with no known store works fully for reading, coding, search and AI coding; only Prepare and playback are unavailable, and the app says why.
+
+## 4. Media without a path in the site
+
+Agreed 2026-11-28. Synced playback is a core feature and every site is a local edition, but the recordings are now outside the root, and the site's pages sit inside it.
+
+- The site's pages hold anonymised text and, for each source, a neutral media id. They hold no file path and no recording file name.
+- Qualcite's local server (127.0.0.1) serves a recording by that id, looking it up in the record kept in the locked store. Range requests are supported so that clicking a timestamp plays from there.
+- Consequence: playback works only while Qualcite is running on a computer that has the locked store. Pages opened straight from disk are readable and searchable but silent. This replaces GenIFER's `media.json`, which records the recordings' folder relative to the site.
+- The text is anonymised; the recording is not. A real name spoken aloud will be heard. That is accepted under "local edition only" unless Adam decides otherwise (roadmap question 4).
+
+## 5. Layout on disk (*proposal*)
+
+```
+<research folder>\<project>\            PROJECT ROOT - anonymised only
+    qualcite-project.json               id, name, groups, sources, codebook, codings
+    anonymised\                         *_anon.vtt, one per interview
+    work\                               tidying chunks and rows; review candidates
+    qdpx\                               the anonymised project, uncoded and coded
+    ai_export\                          what an AI is asked to code
+    site\                               the built pages (anonymised text)
+    records\                            numbers-only records of each run
+    backups\                            earlier anonymised texts; lost-codings lists
+
+<OneDrive root>\Qualcite-locked\<project>\             LOCKED STORE - identifiable
+    raw\                                Zoom *.vtt as downloaded
+    recordings\                         *.mp4, *.m4a
+    Anonymisation_Table.xlsx            the audit key
+    Anonymisation_Review.xlsx           the researcher's working sheet
+    audit\                              per-transcript audit, manifest, media record
+    backups\                            dated copies of the table and review workbook
+```
+
+The location of the locked store is fixed by section 3. The folder names inside the two locations remain a proposal.
+
+## 6. Version 0.6.2 and its projects
+
+Decided 2026-11-28: **0.6.2 is retired.** Qualcite starts again; there is no compatibility with 0.6.2, no migration of its projects, and no runnable copy kept alongside. Its code stays in the repository history at the tag `v0.6.2` as a source to draw on, not as a version to maintain.
+
+- The merged app does not open a 0.6.2 project. It recognises one, says so, and changes nothing in it.
+- An old project is brought forward by **starting a new Qualcite project from its raw data**: the researcher places the raw Zoom `.vtt` files and recordings in the new project's locked store (`<OneDrive root>\Qualcite-locked\<project>`) and runs Prepare afresh. The new project has a new root, anonymised only.
+- Nothing is read from the old project's `project.json`, texts or codings. Old project folders are left as they are; what becomes of them is the researcher's decision.
+- **Governance is the first project** to be made this way, and the first real use of the new Qualcite.
+
+Still open (roadmap question 1): whether an existing Anonymisation Table may be placed in the new locked store and reused, so that earlier anonymisation decisions are not made twice, and whether hand coding done in 0.6.2 is to be carried across by any route or redone.
+
+## 7. What an AI session is given
+
+The project root, and nothing else. Because the root holds no identifiable material and no path to any, connecting it whole is safe by construction, not by habit. The rule that the AI never opens raw transcripts, recordings or a table stands unchanged; the layout now makes it the default.
+
+## 8. Participant groups, not GenIFER's cohorts
+
+Decided 2026-11-28: the cohort list hard-coded in AnonTranscripts' `anon_table.py` 2.1.1 (`PST`, `BT`, `MT`, `ITE`, with blank cells read as `PST` and an Excel drop-down built from those four) is **not** to be built into Qualcite or into the generalised skills. `anonymise_vtt.py` names the same four in the record it writes and is covered by the same decision.
+
+What Qualcite does instead:
+
+1. **Groups belong to the project.** The researcher defines them when setting the project up: for each, a short code, a label, and the name of its REFI-QDA Set. They are stored in the project file. Nothing about any group is written into the code.
+2. **A project may have no groups.** Then the table has no group column, the build step asks no group question, source names carry no prefix, and the site has no group filter or matrix page.
+3. **No default group.** A blank cell is blank. Qualcite reports sources with no group and asks; it never assigns one, and never infers one from what a participant says.
+4. **The table's drop-down is built from the project's own groups**, and is absent when there are none.
+5. **A group is not an identifier**, so it may cross to the project root, as the cohort does in GenIFER. The researcher should still weigh whether a very small group makes a participant recognisable.
+
+Consequences for the merge: the cohort-aware `anon_table.py` and `anonymise_vtt.py` are not adopted as they stand. Phase 2 takes the 2.0.0 line already in `app/pipeline/` as the base and Phase 3 adds project-defined groups to it, drawing on the 2.1.1 logic but not its list. The site builder's fork and `cohorts.py` already read groups from a settings file and need only their GenIFER wording removed. GenIFER itself becomes a Qualcite project that happens to define four groups.

@@ -6,15 +6,16 @@
 
 **Home:** `D:\Projects\Qualcite` on Hannah. Claude.ai Project: "Qualcite".
 
-**Phase:** Setup complete (2026-11-28). Next: Phase 1 of `docs/ROADMAP.md`. No code has been merged yet; the app in `app/` is still Qualcite 0.6.2, unchanged and working.
+**Phase:** Setup complete and storage design settled (2026-11-28). Next: Phase 1 of `docs/ROADMAP.md`. No code has been merged yet; `app/` still holds the retired 0.6.2 code.
 
 ## Read order for any session
 
 1. This file.
 2. `CLAUDE-reference.md` — folder map, the three inputs and their versions, script provenance, the lock, conventions.
 3. `CLAUDE-log.md` — status log and decisions; append, never overwrite.
-4. `docs/ROADMAP.md` — the merge plan, phase by phase, and the open questions.
-5. Before changing the app: `README.md`, `docs/CHANGELOG.md`, and the whole of `app/qualcite.py` and `app/ui/`.
+4. `docs/DESIGN.md` — the settled design: the project root and the locked store, the rules Qualcite enforces, media, migration.
+5. `docs/ROADMAP.md` — the merge plan, phase by phase, and the open questions.
+6. Before changing the app: `README.md`, `docs/CHANGELOG.md`, and the whole of `app/qualcite.py` and `app/ui/`.
 
 ## Fixed assumptions and decisions (Adam, 2026-11-28)
 
@@ -24,13 +25,18 @@
 4. **One merged app.** The 0.6.2 live coding app and the AnonTranscripts workflow (with its static-site build) become a single application.
 5. **Local edition only.** Every site plays the recordings, so every site is treated as identifiable in use and stays on the researcher's computer. No shareable, media-free edition is built.
 6. **No identifiable outputs.** No identifiable twin texts, no identifiable project, no identifiable NVivo file. The one exception is the **Anonymisation Table** (`.xlsx`), which Qualcite builds and keeps so that anonymised data can be audited back to the raw data. It is a research-audit record, not a research tool.
+7. **No identifiable view.** The app shows anonymised text only. Existing 0.6.2 projects are not a reason to keep the view.
+8. **Identifiable material lives outside the research folder.** Raw `.vtt` files, recordings and the Anonymisation Table are kept in a locked store that is outside the root of the folder where the project is set up. The project root holds anonymised material only. The locked store is on OneDrive at `\Qualcite-locked\<project>` under the OneDrive root; local storage is not acceptable. Its path is recorded in Qualcite's machine-specific config, not in the project.
+9. **No GenIFER cohorts in Qualcite or in the generalised skills.** The four codes hard-coded in AnonTranscripts' `anon_table.py` 2.1.1 (`PST`, `BT`, `MT`, `ITE`), its default of `PST` for a blank cell and its fixed Excel drop-down are not to be carried over. Participant groups are defined by the researcher for each project, and a project may have none (`docs/DESIGN.md` section 8).
+10. **0.6.2 is retired; Qualcite starts again.** No compatibility with 0.6.2 and no migration. The new app does not open a 0.6.2 project; a new project is started from an old project's raw data. **Governance is the first project.** The 0.6.2 code remains at the tag `v0.6.2` to draw on (`docs/DESIGN.md` section 6).
 
 ## Hard constraints
 
 - **The AI reads anonymised text only.** Never open raw `.vtt` files, recordings, an Anonymisation Table, a review workbook, audit logs or any identifiable transcript. Command-line work on a real project prints counts only.
-- **Develop against synthetic data.** Never run or test Qualcite against a real study folder from an AI session. Sessions for this project connect `D:\Projects\Qualcite` only; everything needed from AnonTranscripts and the skills is snapshotted in `upstream/`.
+- **Develop against synthetic data.** Never run or test Qualcite against a real study folder from an AI session. Sessions for this project connect `D:\Projects\Qualcite` only, and never the OneDrive root, `O:\` or `Qualcite-locked`; everything needed from AnonTranscripts and the skills is snapshotted in `upstream/`.
 - **No network.** Qualcite listens on 127.0.0.1 only and makes no outbound connections: no API calls, no external scripts or fonts.
-- **Do not break 0.6.2 until its replacement is tested.** It is in use (see `config/projects.json`). Do not edit `upstream/`; it is a frozen baseline.
+- **Do not edit `upstream/`;** it is a frozen baseline. The skills are left as they are until Qualcite is the source of truth.
+- **Commit routinely.** Commit each coherent change as it is finished, with a plain message; no remote exists, so nothing is pushed.
 - **Dependency-light.** Python standard library for the app; `openpyxl` (table) and `lxml` (site builder) only where already required. Plain JavaScript, no build step. Pure ASCII in `.py` and `.cmd`; CRLF in `.cmd`.
 - **Folder hygiene.** New files go in the folder for their kind, never loose at the top. Superseded files go to an `archive\` folder with a `YYYY-MM-DD_` prefix; never delete.
 
