@@ -35,6 +35,8 @@
 
 13. **Decided for Phase 6 (2026-11-28).** The site is a separate, read-only set of pages; the app stays the place where the work is done. Every interview plays in full against its recording: spoken names are accepted under "local edition only", and no turn is left unlinked. The anonymised NVivo file with media is dropped. Qualcite ships an editable template for the Ethics and About pages, kept in the project file once edited.
 
+14. **Decided for Phase 7 (2026-11-28).** The Spark route comes into Qualcite as a second AI route, for tidying and for coding, by copy and paste; the upkeep of a Spark dataset of coded examples is not taken. The hand-over report has a page of its own. Claude's second look returns as a file the app reads, accepted or rejected row by row; the four boxes stay for the researcher's own rows. The Phase 6 choices on the site (every code has a page; the Groups page counts interviews; coders' names and notes shown; the link to `localhost:8791` on a page opened from disk) are kept.
+
 ## Hard constraints
 
 - **The AI reads anonymised text only.** Never open raw `.vtt` files, recordings, an Anonymisation Table, a review workbook, audit logs or any identifiable transcript. Command-line work on a real project prints counts only.
