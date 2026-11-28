@@ -1,0 +1,3 @@
+# Store every file exactly as it is on disk: no line-ending conversion
+# (.cmd files must stay CRLF; .py files stay as written).
+* -text

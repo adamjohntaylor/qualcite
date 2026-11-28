@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qualcite</title>
+<link rel="icon" type="image/svg+xml" href="/ui/icon.svg">
+<link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#/"><img src="/ui/icon.svg" alt="" width="22" height="22" style="vertical-align:-4px;margin-right:7px">Qualcite</a>
+  <nav id="nav"></nav>
+  <a id="helplink" href="#/help" title="How to use Qualcite">Help</a>
+  <div id="track" hidden>
+    <button data-track="anon" title="Pseudonyms and placeholders. This is the text AI coding reads.">Anonymised</button>
+    <button data-track="ident" title="Real names, as recorded. Never leaves this computer.">Identifiable</button>
+  </div>
+</header>
+<div id="banner" hidden>Identifiable view: real names are on screen. Do not share or record this window.</div>
+<main id="main"></main>
+<div id="toast" hidden></div>
+<script src="/ui/app.js"></script>
+</body>
+</html>

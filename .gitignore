@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+desktop.ini
+Thumbs.db
+*.lnk
+# machine-specific list of opened projects (paths to research data)
+config/projects.json
+# never commit research data or test output
+/scratch/
+*.vtt
+*.mp4
+*.m4a
+*.xlsx
+*.qdpx

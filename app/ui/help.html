@@ -1,0 +1,175 @@
+<div class="help">
+<h1>Help</h1>
+<p class="lede">How to use Qualcite, in plain language. Every page of the app is covered below.</p>
+<nav class="toc" id="help-toc"></nav>
+
+<h2 id="what">What Qualcite is</h2>
+<p>Qualcite is a program for working with interview transcripts on your own computer. You read the transcripts, play the recordings alongside them, mark passages with codes, search, and ask an AI for a first pass at coding. Everything stays on this computer. Qualcite never connects to the internet.</p>
+
+<h2 id="start">Starting and stopping</h2>
+<ul>
+<li><strong>Start:</strong> double-click <code>Qualcite.cmd</code> in the Qualcite folder. A black window opens and your browser shows Qualcite.</li>
+<li><strong>Stop:</strong> close the black window.</li>
+<li>If the browser tab is closed by accident, go to <code>http://localhost:8765</code> while the black window is still open.</li>
+<li>Your work is saved as you go. There is no Save button.</li>
+</ul>
+
+<h2 id="projects">Projects</h2>
+<p>A project is one study. It lives in a folder that you choose, and that folder should sit with your research data, not inside the Qualcite program folder.</p>
+<ul>
+<li>The <strong>Projects</strong> page (click the word Qualcite, top left) lists the projects you have opened on this computer.</li>
+<li>To make a new project, browse to where it should go, add a name for the new folder to the end of the path, give the project a name, and click Open.</li>
+<li>To open a project made on another computer, browse to its folder and click Open.</li>
+<li>"Remove from list" only takes the project off the list. It deletes nothing.</li>
+</ul>
+
+<h2 id="versions">The two versions of each transcript</h2>
+<p>Each interview can be held in two versions:</p>
+<ul>
+<li><strong>Anonymised:</strong> names replaced by pseudonyms and placeholders, and the wording tidied. This is the version an AI is allowed to read.</li>
+<li><strong>Identifiable:</strong> real names, with the words as Zoom heard them. This version never leaves the computer.</li>
+</ul>
+<p>The switch at the top right chooses which version is on screen. When the identifiable version is showing, the bar at the top turns amber as a reminder not to share your screen.</p>
+<p>You only code once. A passage coded in either version shows up in both, because Qualcite lines the two versions up by their timestamps and their words.</p>
+
+<h2 id="prepare">Preparing transcripts: from Zoom to a project</h2>
+<p>The <strong>Prepare</strong> page takes Zoom's transcript files and turns them into a project you can read, play and code. It has six steps. Real names are replaced before any AI sees the text.</p>
+<ol>
+<li><strong>Where the Zoom transcripts are.</strong> Choose the folder of <code>.vtt</code> files from Zoom, and the recordings folder if it is a different one.</li>
+<li><strong>Decide what to replace.</strong> Click <em>Find the names</em>. Qualcite writes an Excel workbook listing every speaker and every likely name. Open it, give each speaker a pseudonym, and mark each name replace, keep or ignore. Save it, then click <em>Build the table</em>.</li>
+<li><strong>Anonymise.</strong> Qualcite applies your table to every transcript and saves anonymised copies.</li>
+<li><strong>A second look by Claude (optional).</strong> Claude reads the anonymised copies and points out anything that could still identify someone. Add what you agree with, then run step 3 again.</li>
+<li><strong>Tidy the wording (optional).</strong> Claude joins Zoom's fragments into readable turns without changing what was said.</li>
+<li><strong>Bring them into this project.</strong> Qualcite builds the turns and adds each interview in both versions, with its recording.</li>
+</ol>
+<ul>
+<li>Each step shows a label on the right saying whether it is done. Each has an <span class="i">i</span> button with more detail.</li>
+<li><strong>Folding.</strong> Click a step's heading to fold it away, and again to open it. <em>Fold all</em> and <em>Unfold all</em> are at the top of the page. Folding changes nothing; it only clears the screen.</li>
+<li><strong>Skipping.</strong> Steps 2 to 5 each have a <em>Skip</em> box. A skipped step is left out and the later steps adjust. Steps 1 and 6 cannot be skipped: without them nothing comes in.</li>
+<li><strong>Transcripts that are already anonymised.</strong> Tick <em>Skip</em> on step 3 (step 2 is skipped with it). Qualcite then takes every <code>.vtt</code> file in the step 1 folder as anonymised, exactly as it is. There will be no identifiable version, and nothing checks the files for names, so only do this when every real name has already been replaced. The folder must hold only the anonymised files. If step 3 has already been run in a project, it cannot be skipped there.</li>
+<li>Skipping step 5 makes step 6 use Zoom's own turns.</li>
+<li>You can do the whole thing with no AI at all: skip steps 4 and 5 and choose "No AI" in step 6.</li>
+<li><strong>Going back is safe.</strong> If you spot a missed name later, add it in step 4, run step 3, then step 6 again. Your coding is moved onto the new text.</li>
+<li>The working files live in a <code>prep</code> folder inside the project. Your anonymisation table, with the real names, is in <code>prep/_anonymisation</code>.</li>
+<li>Step 6 can also write each transcript as a Word table for NVivo, into a folder called <code>NVivo-formatted-transcripts</code>. Qualcite itself does not use those files.</li>
+</ul>
+<p>The first time, steps 2 to 4 need a small add-on for Python. If the page says so, close Qualcite, double-click <code>Install-pipeline-requirements.cmd</code> in the <code>tools</code> folder inside the Qualcite folder, and start Qualcite again.</p>
+
+<h2 id="import">Bringing in transcripts made elsewhere</h2>
+<p>If your transcripts were already prepared outside Qualcite, use <strong>Import / export</strong> instead of the Prepare page.</p>
+<ul>
+<li><strong>Add a study folder</strong> takes a folder holding the two folders <code>nvivo</code> and <code>identifiable</code>, as written by the older Claude skills.</li>
+<li><strong>Add transcripts</strong> takes single files or a folder of one kind: Word tables, Zoom <code>.vtt</code> files, or plain text.</li>
+<li>Importing a transcript again after it has changed replaces the text and moves your coding onto it. The old text is kept in the project's <code>backups</code> folder.</li>
+</ul>
+<p>Each box on the Import / export page has an <span class="i">i</span> button with more detail.</p>
+
+<h2 id="reading">Reading a transcript and playing the recording</h2>
+<ul>
+<li>On the <strong>Sources</strong> page, click an interview to open it.</li>
+<li>Click any timestamp to play the recording from that point.</li>
+<li>While it plays, the turn being spoken is highlighted. With <strong>follow</strong> ticked, the page scrolls to keep up.</li>
+<li>The speed menu sits beside follow. <kbd>Ctrl</kbd>+<kbd>Space</kbd> plays or pauses.</li>
+<li>Researchers' turns are shown in grey so participants' words stand out.</li>
+</ul>
+<p>If the player says the recording could not be opened, the file has probably moved or is a OneDrive file that has not been downloaded. Download it, or attach the recordings again from Import / export.</p>
+
+<h2 id="coding">Coding by hand</h2>
+<ol>
+<li>Open a source and select some text with the mouse.</li>
+<li>A blue box appears on the right showing what you selected. Add a note if you wish.</li>
+<li>Click a code in the Codebook list to apply it. To use a code that does not exist yet, type its name in <strong>New code</strong>, choose what it sits under, and click Add.</li>
+</ol>
+<ul>
+<li>A passage can carry several codes. Select it again, or apply another code straight away.</li>
+<li>Click any highlighted passage to see its codes, who applied them and their notes. From there you can edit the note or remove a code.</li>
+<li>With nothing selected, clicking a code hides every other highlight so you see only that code. Click it again to show everything.</li>
+<li>Hover over a code to outline its passages in the transcript.</li>
+<li><kbd>Esc</kbd> clears the selection.</li>
+</ul>
+
+<h2 id="codebook">The codebook</h2>
+<p>The <strong>Codebook</strong> page shows every code as a tree, with the number of passages beside each. A number in brackets includes the sub-codes.</p>
+<ul>
+<li>Click a code to edit its name, its description, what it sits under and its colour. Sub-codes take the colour of the code above them unless given their own.</li>
+<li><strong>Merge</strong> moves every passage from one code into another and then deletes the first.</li>
+<li><strong>Delete</strong> removes the code, its sub-codes and their codings. This cannot be undone, so Qualcite asks first.</li>
+<li><strong>Passages</strong> opens every passage for that code, grouped by interview, each with a link back to its place in the transcript.</li>
+<li><strong>Codes by source</strong>, lower on the page, is a table of how many times each code was used in each interview.</li>
+</ul>
+<p>A good description says what belongs in the code. It is what you, a colleague or the AI will rely on later.</p>
+
+<h2 id="search">Searching</h2>
+<p>Search works the same way as PDFSearch. A hit is one turn: everything you ask for must be in the same turn.</p>
+<table class="plain">
+<tr><td><code>classroom management</code></td><td>both words in the same turn</td></tr>
+<tr><td><code>"classroom management"</code></td><td>the exact phrase</td></tr>
+<tr><td><code>classroom w/5 management</code></td><td>within 5 words of each other, either order</td></tr>
+<tr><td><code>classroom pre/5 management</code></td><td>"classroom" first, then "management" within 5 words</td></tr>
+<tr><td><code>mentor OR supervisor</code></td><td>either word</td></tr>
+<tr><td><code>placement NOT theory</code></td><td>turns with the first word but not the second</td></tr>
+<tr><td><code>prepar*</code></td><td>any word starting that way: prepare, prepared, preparation</td></tr>
+<tr><td><code>(mentor OR teacher) w/10 feedback</code></td><td>brackets group alternatives</td></tr>
+</table>
+<ul>
+<li><strong>Matching:</strong> Stemming finds other forms of a word (mentor also finds mentoring). Exact finds only what you typed.</li>
+<li><strong>Speakers:</strong> search everyone, participants only, or researchers only.</li>
+<li><strong>Source name contains:</strong> limit the search to interviews whose name contains some text.</li>
+<li><strong>Coded as:</strong> limit the search to turns you have coded with a particular code.</li>
+<li><strong>Results</strong> are folded up by interview. Click an interview name to unfold it, or use "expand all".</li>
+<li>Click a snippet to see the turn in context at the bottom of the window. From there, "open in source" goes to the transcript and "play from here" starts the recording.</li>
+<li><strong>Search within these results</strong> runs a second search over only the interviews found by the first.</li>
+<li><strong>Export CSV</strong> saves the hits as a spreadsheet. Recent searches are kept in the menu on the right.</li>
+<li>Arrow keys: Down and Up move between hits, Right unfolds an interview, Left folds it.</li>
+</ul>
+<p>Capital letters and accents make no difference. Punctuation separates words, so search for <code>"pre service"</code> as a phrase.</p>
+
+<h2 id="ai">AI coding</h2>
+<p>Claude can make a first pass at coding. It only ever reads the anonymised version.</p>
+<ol>
+<li>On the <strong>AI coding</strong> page, click <strong>Write AI export</strong>. Qualcite writes the anonymised transcripts and your codebook to a folder called <code>ai_export</code> inside the project.</li>
+<li>In Claude, with the project folder connected, ask it to use the Qualcite skill to code the AI export. Claude reads that folder and writes a file of codings back into it.</li>
+<li>Back on the AI coding page, click <strong>Import codings</strong>. Qualcite lists each code with how many passages it received, and anything it could not place.</li>
+</ol>
+<ul>
+<li>AI codings are labelled <span class="pill ai">Claude (auto)</span> so you can always tell them from your own.</li>
+<li>If you already have codes, Claude uses them and only adds new ones where the data does not fit.</li>
+<li>Treat the result as a draft. Check it, remove what is wrong, and merge or rename codes on the Codebook page.</li>
+</ul>
+
+<h2 id="exchange">Working with NVivo and other programs</h2>
+<p>Import / export can read and write <code>.qdpx</code> files, the exchange format that NVivo, ATLAS.ti and MAXQDA understand. Only anonymised text, the codebook and the codings travel this way. Identifiable text and recordings are never included.</p>
+
+<h2 id="settings">Settings</h2>
+<ul>
+<li><strong>Project name</strong> is what appears in the bar at the top.</li>
+<li><strong>Your name as coder</strong> is recorded on every passage you code from then on.</li>
+<li><strong>Researcher speaker labels</strong> tells Qualcite which speakers are researchers, beyond the usual labels such as [Researcher 1] or Interviewer.</li>
+</ul>
+
+<h2 id="safety">Where things are kept, and backups</h2>
+<ul>
+<li>The project folder holds <code>project.json</code> (the codebook and every coding), <code>anonymised</code> and <code>identifiable</code> (the transcript text), and <code>backups</code>.</li>
+<li>Each time Qualcite opens a project it saves a copy of <code>project.json</code> in <code>backups</code>. The last 40 copies are kept. To go back, close Qualcite and copy one over <code>project.json</code>.</li>
+<li>Recordings are never copied. Qualcite remembers where they are.</li>
+<li>The project folder contains real names. Keep it wherever your ethics approval allows identifiable data to be kept, and do not share it.</li>
+</ul>
+
+<h2 id="trouble">If something goes wrong</h2>
+<table class="plain">
+<tr><td>Double-clicking <code>Qualcite.cmd</code> shows an error about Python</td><td>Python is not installed, or Windows cannot find it. Install Python 3 from python.org and tick "Add Python to PATH".</td></tr>
+<tr><td>The browser says the site cannot be reached</td><td>The black window has been closed. Start Qualcite again.</td></tr>
+<tr><td>A project shows "folder not found"</td><td>The folder has moved, or the drive (such as O:) is not connected. Reconnect it, or open the project from its new place.</td></tr>
+<tr><td>The recording will not play</td><td>The file has moved or is not downloaded from OneDrive. Download it, or attach the recordings again.</td></tr>
+<tr><td>A red message appears at the bottom of the window</td><td>It says what went wrong, usually a path that does not exist. Nothing has been changed.</td></tr>
+<tr><td>The Identifiable button is greyed out</td><td>No identifiable transcripts have been added to this project.</td></tr>
+</table>
+
+<h2 id="keys">Keyboard</h2>
+<table class="plain">
+<tr><td><kbd>Esc</kbd></td><td>clear the selection, or close a pop-up or the search pane</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>play or pause the recording</td></tr>
+<tr><td><kbd>Enter</kbd> in the search box</td><td>search</td></tr>
+<tr><td>Arrow keys on search results</td><td>move between hits, unfold and fold interviews</td></tr>
+</table>
+</div>
