@@ -490,6 +490,165 @@ def main():
                   "Where things are kept" in text and "two versions of each transcript" not in text.lower())
             shot(page, "07-help")
 
+            # ---- hand-over: what is waiting for an AI, the Claude route, the second look, copy and paste ----
+            page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base.rstrip("/"))
+
+            def clip():
+                return page.evaluate("navigator.clipboard.readText()")
+            page.goto(base + "#/p/%s/handover" % pid)
+            page.wait_for_selector("#ho-n")
+            check("the Hand-over page is in the menu and counts the anonymised transcripts",
+                  page.locator("#nav a", has_text="Hand-over").count() == 1 and page.inner_text("#ho-n") == "4")
+            check("it says how many are waiting for an AI, by job",
+                  "4 waiting" in page.inner_text("#hs-review") and "4 waiting" in page.inner_text("#hs-tidy")
+                  and "waiting" in page.inner_text("#hs-code"), page.inner_text("#ho-sum"))
+            check("the folder an AI is given is the project folder", page.inner_text("#ho-path") == p["root"], page.inner_text("#ho-path"))
+            page.click('#ho-folder [data-copy="ho-path"]')
+            check("Copy the path puts the project folder on the clipboard", clip() == p["root"], clip())
+            for dialog in ("ho-i-folder", "ho-i-review", "ho-i-tidy", "ho-i-code", "ho-i-claude", "ho-i-paste", "ho-i-ready",
+                           "ho-i-src"):
+                page.locator('button.info[data-dialog="%s"]' % dialog).first.click()
+                opened = page.locator("dialog#%s[open]" % dialog).count() == 1
+                page.click("dialog#%s [data-close]" % dialog)
+                check("the i button %s opens its explanation" % dialog, opened)
+            say = page.inner_text("#ho-say-review")
+            check("the sentence for Claude names the project folder and its instructions, and nothing identifiable",
+                  say.startswith("Review the anonymised transcripts") and p["root"] in say and "HOW-TO-REVIEW.md" in say
+                  and "Qualcite-locked" not in say and p["onedrive"] not in say, say)
+            page.click('#hc-review [data-copy="ho-say-review"]')
+            check("Copy the sentence puts it on the clipboard", clip() == say, clip())
+            page.click('[data-ready="review"]')
+            page.wait_for_selector("#ho-ready-review.ok")
+            check("Make it ready writes the instructions into the project folder",
+                  os.path.isfile(os.path.join(p["root"], "work", "review", "HOW-TO-REVIEW.md")))
+            with open(os.path.join(p["root"], "work", "review", "suggestions.json"), "w", encoding="utf-8") as f:
+                json.dump({"reviewed": ["COORD_Helena", "VOL_Julian"], "suggestions": [      # stands in for Claude
+                    {"term": "post office", "sheet": "Roles and descriptions", "substitution": "[former workplace]",
+                     "where": "VOL_Julian 00:00:21 Julian", "certain": False, "why": "a former employer"},
+                    {"term": "bless him", "sheet": "Places", "substitution": "[x]", "where": "COORD_Helena"},
+                    {"term": "[suburb A] hall", "sheet": "Places", "substitution": "[hall A]", "where": "COORD_Sylvia"}]}, f)
+            page.reload()
+            page.wait_for_selector("#ho-sug")
+            check("what Claude wrote is taken in: two transcripts fewer wait, and three suggestions do",
+                  "2 waiting" in page.inner_text("#hs-review") and "3 suggestions are waiting" in page.inner_text("#ho-sug"),
+                  page.inner_text("#hs-review") + " / " + page.inner_text("#ho-sug"))
+            shot(page, "14-handover")
+            page.click("#ho-sug a")
+            page.wait_for_selector("#pg table.sug tr[data-row]")
+            check("step 4 of Prepare lists the suggestions", page.locator("#pg tr[data-row]").count() == 3
+                  and "post office" in page.inner_text("#pg") and "judgement call" in page.inner_text("#pg"))
+            check("a phrase that holds a replacement cannot be accepted",
+                  page.locator('#pg tr:has-text("[suburb A] hall") [data-sug="accept"]').is_disabled()
+                  and "contains a replacement" in page.inner_text('#pg tr:has-text("[suburb A] hall")'))
+            check("the sentence for the second look is on the Prepare page too", page.inner_text("#pp-say-review") == say)
+            page.click('#pg tr:has-text("bless him") [data-sug="reject"]')
+            page.wait_for_function("document.querySelectorAll('#pg tr[data-row]').length === 2")
+            check("a rejected suggestion leaves the list", "bless him" not in page.inner_text("#pg"))
+            page.fill('#pg tr:has-text("post office") input', "[former employer]")
+            page.click('#pg tr:has-text("post office") [data-sug="accept"]')
+            page.wait_for_selector("#sc-4:not([hidden])", timeout=60000)
+            check("an accepted suggestion is added to the table and leaves the list",
+                  "Added to the table" in page.inner_text("#sc-4") and "post office" not in page.inner_text("#pg"),
+                  page.inner_text("#sc-4"))
+            shot(page, "15-prepare-suggestions")
+            # tidying by copy and paste
+            page.goto(base + "#/p/%s/handover" % pid)
+            page.wait_for_selector("#pt-src")
+            agnes = next(x for x in model.Project(p["root"]).sources if x["name"] == "VOL_Agnes")
+            page.select_option("#pt-src", agnes["id"])
+            page.wait_for_selector("#pt-copy")
+            check("a transcript chosen for copy and paste shows its first piece", "Piece 1 of 1" in page.inner_text("#pt-which"))
+            page.click("#pt-copy")
+            copied = clip()
+            check("Copy puts the rules and the piece on the clipboard, anonymised text only",
+                  "Reply with a JSON list of rows" in copied and "[1] 00:00:" in copied
+                  and not [x for x in syn.LEAKS if x in copied], copied[:80])
+            page.click('button.info[data-dialog="ho-i-reply"]')
+            check("the i button ho-i-reply opens its explanation", page.locator("dialog#ho-i-reply[open]").count() == 1)
+            page.click("dialog#ho-i-reply [data-close]")
+            with open(os.path.join(p["root"], "work", "tidy", "VOL_Agnes_anon", "cues.json"), encoding="utf-8") as f:
+                cues = json.load(f)["cues"]
+            rows, prev = [], None                      # stands in for the AI
+            for c in cues:
+                if c["speaker"] != prev:
+                    rows.append({"cue": c["n"], "content": c["text"]})
+                else:
+                    rows[-1]["content"] += " " + c["text"]
+                prev = c["speaker"]
+            bad = json.loads(json.dumps(rows))
+            at = next(i for i, x in enumerate(bad) if "[" in x["content"])
+            bad[at]["content"] = re.sub(r"\[[^\]]+\]", "someone", bad[at]["content"])
+            page.fill("#pt-reply", json.dumps(bad))
+            page.click("#pt-go")
+            page.wait_for_selector("#pt-bad")
+            check("a reply that drops a replacement is not saved, and the page says why",
+                  "Not saved" in page.inner_text("#pt-bad") and "dropped anonymisation marker" in page.inner_text("#pt-bad")
+                  and page.locator("#pt-accept").count() == 0, page.inner_text("#pt-bad")[:160])
+            page.click("#pt-fix")
+            check("the correction request is copied for pasting back to the AI", "Return the complete corrected JSON" in clip())
+            page.fill("#pt-reply", "Here you are.\n" + json.dumps(rows) + "\nNOTES: no names seen.")
+            page.click("#pt-go")
+            page.wait_for_selector("#pt-all", timeout=30000)
+            check("a good reply is saved, and the page says every piece is in",
+                  page.locator("#pt-saved").count() == 1 and "no names seen" in page.inner_text("#pt-notes")
+                  and os.path.isfile(os.path.join(p["root"], "work", "tidy", "VOL_Agnes_anon", "rows-01.json")))
+            page.click("#pt-check")
+            page.wait_for_function("document.querySelector('#pt-checkout').textContent.includes('errors: 0')", timeout=60000)
+            check("what was pasted passes the check Claude's work passes", "transcripts checked: 1" in page.inner_text("#pt-checkout"),
+                  page.inner_text("#pt-checkout"))
+            # coding by copy and paste
+            helena = next(x for x in model.Project(p["root"]).sources if x["name"] == "COORD_Helena")
+            page.select_option("#pc-src", helena["id"])
+            page.wait_for_selector("#pc-copy")
+            page.click("#pc-copy")
+            copied = clip()
+            check("for coding, Copy puts the rules, the codebook and a section on the clipboard",
+                  "EXISTING CODEBOOK" in copied and "INTERVIEW COORD_Helena, section 1 of 1" in copied
+                  and not [x for x in syn.LEAKS if x in copied], copied[:80])
+            view = server.get("/api/p/%s/source/%s" % (pid, helena["id"]))
+            turn = next(b for b in view["blocks"] if "Well, nobody" in b["text"])
+            page.fill("#pc-reply", json.dumps({"codebook": [{"code": "Uncertainty", "description": "not knowing the criteria"}],
+                                               "codings": [{"t": turn["ts"], "from": "Well, nobody", "to": "what they want",
+                                                            "codes": ["Uncertainty"]},
+                                                           {"t": turn["ts"], "quote": "words that were never said",
+                                                            "codes": ["Uncertainty"]}]}))
+            page.click("#pc-go")
+            page.wait_for_selector("#pc-bad")
+            check("a coding whose words are not in the turn it names is refused",
+                  "1 placed, 1 could not be placed" in page.inner_text("#pc-bad") and "text not found in the turn" in page.inner_text("#pc-bad"),
+                  page.inner_text("#pc-bad")[:160])
+            page.click("#pc-drop")
+            page.wait_for_selector("#pc-import", timeout=30000)
+            check("the rest is kept, and the proposed code is listed", "1 coding kept" in page.inner_text("#pc-kept")
+                  and "Uncertainty" in page.inner_text("#pc-kept"), page.inner_text("#pc-kept"))
+            page.click('button.info[data-dialog="ho-i-import"]')
+            check("the i button ho-i-import opens its explanation", page.locator("dialog#ho-i-import[open]").count() == 1)
+            page.click("dialog#ho-i-import [data-close]")
+            page.click("#pc-import")
+            page.wait_for_selector("#pc-done", timeout=30000)
+            check("the codings are imported under a name of their own",
+                  "1 codings added" in page.inner_text("#pc-done").replace("\n", " ") and "Spark (auto)" in page.inner_text("#pc-done"),
+                  page.inner_text("#pc-done"))
+            check("and the import was the one the Claude route uses",
+                  "Spark (auto)" in server.get("/api/p/%s/summary" % pid)["users"])
+            shot(page, "16-handover-paste")
+            page.goto(base + "#/p/%s/ai" % pid)
+            page.wait_for_selector("#ai-say")
+            check("the AI coding page points to Hand-over and gives the sentence for Claude",
+                  page.locator("#ai-ho a", has_text="Hand-over").count() == 1
+                  and page.inner_text("#ai-say").startswith("Code the AI export") and p["root"] in page.inner_text("#ai-say"))
+            page.goto(base + "#/p/%s/settings" % pid)
+            page.wait_for_selector("#st-paste")
+            check("Settings names the AI used by copy and paste", page.input_value("#st-paste") == "Spark")
+            page.click('button.info[data-dialog="se-i-paste"]')
+            check("the i button se-i-paste opens its explanation", page.locator("dialog#se-i-paste[open]").count() == 1)
+            page.click("dialog#se-i-paste [data-close]")
+            page.click("#helplink")
+            page.wait_for_selector(".help h2#handover")
+            check("Help has a section on handing over to an AI, with both routes",
+                  "by copy and paste" in page.inner_text(".help").lower() and "with claude" in page.inner_text(".help").lower()
+                  and "qualcite itself never contacts an ai" in page.inner_text(".help").lower())
+
             # ---- a computer that does not know the locked store ---------------------------------
             other = Server(os.path.join(tmp, "elsewhere", "projects.json"))
             other.post("/api/onedrive", {"folder": p["onedrive"]})      # that computer's own OneDrive folder

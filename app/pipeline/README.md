@@ -66,11 +66,33 @@ Compared in Phase 5: `auto_code.py` 1.0.0 (AnonTranscripts kit; the same text is
 
 **Changed on the way in:** positions in the search data are counted as a browser counts them (in the fork a character outside the Basic Multilingual Plane shifted every later interview); the search's rule for a researcher's turn is the app's; a search hit links to its turn by the turn's id.
 
-## Still to come into this folder
+## Handing over to an AI is not in this folder either
 
-| Script | From | Phase |
+Phase 7 (0.13.0) was to bring `handover.py`, `spark.py` and `rows_tool.py` here. None of them needs a package, so, by the rule that this folder holds only what cannot be done with the standard library beside the app, what was wanted from them was written into two modules beside the app: `app/handover.py` and `app/paste.py` (`docs/DESIGN.md` section 12). Nothing more is to come into this folder.
+
+| Taken | From | Where now |
 |---|---|---|
-| `handover.py`, `spark.py`, `rows_tool.py` | AnonTranscripts | 7 |
+| The survey of what is waiting for an AI, worked out from the anonymised side alone | `handover.py` 1.2.0: `survey` | `handover.report`, on the project file and `work/`, with more stages (second look, ready, part tidied, anonymised again, built, coded) |
+| The count of raw transcripts with no anonymised transcript, by way of the anonymiser's manifest | `handover.py`: `not_anonymised` | `model.Prepare.n_not_anonymised`: the same reckoning, but a number only, never a file name |
+| A sentence to give Claude, with a way to copy it | `handover.py`: `SAY_NEW`, `sentence`, `--prompt-only`; `ui/index.html`: `drawHandover` | `handover.say` and the Hand-over page; the sentences are Qualcite's own, and name an instruction file in the project folder |
+| Finding the answer inside a pasted reply | `spark.py` 1.2.0: `find_json`, `tidy_notes` | `paste.find_json`, `paste.notes_of` |
+| Checking tidied rows piece by piece (in range, in order, starting at the piece's first cue), then with the whole-transcript check, keeping only the messages that concern this piece | `spark.py`: `chunk_range`, `hard_check`, `in_chunk`, `collect_rows` | `paste.hard_check`, `paste._in_piece`, `paste.tidy_reply` |
+| The correction request to paste back to the AI, for rows and for codings | `spark.py`: `collect_rows`, `collect_codings` | `paste.tidy_reply`, `paste.code_reply` |
+| Cutting an interview into sections of about 2,500 words for coding, as numbered turns marked P or R | `spark.py`: `make_sections` | `paste._sections`, `paste.code_piece` |
+| Placing each coding on its passage before it is kept; a code must be known or proposed; drop what cannot be placed; choose which proposed codes to keep | `spark.py`: `check_codings`, `collect_codings`, `cmd_code` | `paste.check_codings` (which calls `exchange.locate`, the import's own rule), `paste.code_reply`, `paste.code_import` |
+| Carrying on from the next piece after stopping; the AI's notes kept beside each piece | `spark.py`: `collect_rows`, `cmd_naturalise` | `paste.tidy_piece`, `paste.code_piece`; `work/tidy/<name>/notes-NN.txt` |
+
+**Left behind**, and why:
+
+- Every cohort: `DEFAULT_COHORTS`, `COHORT_WORD`, `cohorts.json`, `_cohorts.json`, "changed cohort", and the whole of `cohorts.py` (`sets`, `place`, `add`, `retext`, `sync`). Groups are in the project file, a source keeps its id when its group changes, and the `.qdpx` is written from the project. `tests/test_handover.py` fails if a cohort or a GenIFER word appears in `handover.py`, `paste.py` or the interface.
+- "GenIFER coded examples", `cmd_examples`, `refresh_examples`, `dataset_behind`, `cmd_dataset` and `dataset_uploaded.json`: the Spark dataset of coded examples and its upkeep (Adam, 2026-11-28: not taken). The codebook travels with each section instead.
+- `spark.json` and its settings (the Spark addresses, the two project names "Qualcite 1 Naturalise" and "Qualcite 2 Code", the coder's name, the file names of the `.qdpx` projects): Qualcite needs no project set up in the AI, because every paste carries its own instructions; the one setting kept is the AI's name, in the project file.
+- The clipboard driven through PowerShell, the prompts in a console window, and `SPARK_FAKE_CLIPBOARD`: the page copies with the browser, and the reply is pasted into a box.
+- Everything that edited a `.qdpx` or filed a text by cohort: `add_to_projects`, `finish_rows` (`rows.final.json`, the corpus text, the Word copy, `rows_tool.py source`, `cohorts.py place`), `auto_code.py apply`, the master codings file, backups to `~archive`. Tidied rows go where Claude's go and step 6 builds from them; codings go through `exchange.ai_import`.
+- `rows_tool.py`: `json` turned "cue|content" lines into JSON, and `source` wrote a source text. Replies are read as JSON, and `sources.py` builds the text.
+- `last_run.json`, `history.jsonl`, `README_AI.md`, `last_update.json` and "is the site behind": the Site page says when the site is out of date.
+- Codings recorded under the researcher's own name: in Qualcite an AI's codings are always under a name of their own.
+- From `4_Handover.bat`, `AnonTranscripts.ps1` and `ui/server.py`: nothing but the idea of two routes side by side.
 
 ## Rules
 

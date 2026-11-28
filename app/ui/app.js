@@ -1154,7 +1154,7 @@
         api(P('paste/' + X.kind + '/clear'), { source: X.src, k: p.k }).then(function () { return load(); }).then(function () { return loadPiece(X, p.k); });
       };
       if ($('#pt-check') && X.kind === 'tidy') $('#pt-check').onclick = function () {
-        api(P('prep/tidy-check'), {}).then(function (r) { $('#pt-checkout').textContent = ' ' + (r.ok === false ? 'Not finished. ' : '') + counts(r.counts); });
+        api(P('prep/tidy-check'), {}).then(function (r) { $('#pt-checkout').textContent = ' ' + (r.counts.errors ? 'There are errors to fix: see step 5 of Prepare. ' : '') + 'Across all transcripts: ' + counts(r.counts); });
       };
       if (X.kind === 'code' && p.all_saved) drawKept();
       if (X.last) showResult(X, X.last);
@@ -1166,7 +1166,7 @@
       $('#' + b + '-go').disabled = true;
       api(P('paste/' + X.kind), body).then(function (r) {
         if (r.saved) {
-          toast((X.kind === 'tidy' ? r.rows + ' rows' : r.placed + ' codings') + ' saved');
+          toast((X.kind === 'tidy' ? plural(r.rows, 'row') : plural(r.placed, 'coding')) + ' saved');
           X.last = null;
           return load().then(function () { return loadPiece(X, r.left ? null : p.k); });
         }

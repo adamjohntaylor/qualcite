@@ -7,6 +7,7 @@
 <p>Qualcite is a program for working with interview transcripts on your own computer. It takes the transcript files Zoom gives you, replaces the names in them, and gives you anonymised transcripts to read, play against their recordings, mark with codes, search, and hand to an AI for a first pass at coding.</p>
 <ul>
 <li>Qualcite shows <strong>anonymised text only</strong>. There is no view with real names.</li>
+<li>The <strong>Hand-over</strong> page shows what is waiting for an AI and the two ways of handing it over: to Claude, or by copy and paste. See <a href="#/help/handover">Handing over to an AI</a>.</li>
 <li>It can also build a <strong>site</strong>: read-only pages of the project for reading and presenting, on which each interview plays against its recording. See <a href="#/help/site">The site</a>.</li>
 <li>Everything stays on this computer. Qualcite never connects to the internet.</li>
 <li>Anonymised is not the same as unidentifiable. Occupations, circumstances and stories remain, and in a small group a participant may still be recognisable. Treat the anonymised material as research data.</li>
@@ -67,7 +68,7 @@
 <li><strong>Where the identifiable files are.</strong> The page shows where this project's locked store is on this computer, and how many Zoom transcripts and recordings are in it. Use the buttons to open its folders in File Explorer, and put the <code>.vtt</code> files in <code>raw</code> and the recordings in <code>recordings</code>. Leave the recordings with the names Zoom gave them.</li>
 <li><strong>Decide what to replace.</strong> Click <em>Find the names</em>. Qualcite writes an Excel workbook listing every speaker and every likely name. Open it, give each speaker a pseudonym (and a group, if the project has groups), and mark each name replace, keep or ignore. Save it, then click <em>Build the table</em>.</li>
 <li><strong>Anonymise.</strong> Qualcite applies your table to every transcript and writes the anonymised copies into the project folder.</li>
-<li><strong>A second look by Claude (optional).</strong> Claude reads the anonymised copies and points out anything that could still point to someone. Add what you agree with, then run step 3 again.</li>
+<li><strong>A second look by Claude (optional).</strong> Claude reads the anonymised copies and points out anything that could still point to someone. Its suggestions are listed in this step: accept or reject each, add anything of your own, then run step 3 again.</li>
 <li><strong>Tidy the wording (optional).</strong> Claude joins Zoom's fragments into readable turns without changing what was said.</li>
 <li><strong>Build into the project.</strong> Qualcite builds the turns of each interview and makes them the text you read, code and search.</li>
 </ol>
@@ -76,6 +77,7 @@
 <li><strong>Folding.</strong> Click a step's heading to fold it away, and again to open it. Folding changes nothing; it only clears the screen.</li>
 <li><strong>Skipping.</strong> Steps 4 and 5 each have a <em>Skip</em> box. Skipping step 5 makes step 6 use Zoom's own turns. The other steps cannot be skipped: every transcript is anonymised by Qualcite, from its raw Zoom file.</li>
 <li>You can do the whole thing with no AI at all: skip steps 4 and 5.</li>
+<li>Steps 4 and 5 show the sentence to give Claude, with a button that copies it. What is waiting for an AI, and the other way of handing it over (copy and paste), are on the Hand-over page: see <a href="#/help/handover">Handing over to an AI</a>.</li>
 <li><strong>Interviews with no group.</strong> Step 3 says how many there are. Open the table, go to the Participants sheet, choose each participant's group in the Group column, save, and run step 3 again.</li>
 <li><strong>Going back is safe.</strong> If you spot a missed name later, add it in step 4, run step 3, then step 6. Your coding is moved onto the new wording. The earlier text is kept in the project's <code>backups</code> folder, and any coding that could not be placed is listed there.</li>
 <li><strong>After fixing a missed name</strong>, remember that the earlier text in <code>backups</code>, and any earlier AI export, still contain it. Delete those yourself once you are satisfied with the new text. Tidied wording made before the fix is set aside automatically; tidy that transcript again.</li>
@@ -148,11 +150,65 @@
 </ul>
 <p>Capital letters and accents make no difference. Punctuation separates words, so search for <code>"pre service"</code> as a phrase.</p>
 
+<h2 id="handover">Handing over to an AI</h2>
+<p>Three jobs in Qualcite can be given to an AI, and all three are optional: a second look at the anonymised text, tidying the wording, and a first pass at coding. The <strong>Hand-over</strong> page shows what in the project is waiting for each, and what to do about it. An AI reads anonymised text and nothing else. <strong>Qualcite itself never contacts an AI</strong>: handing over is something you do, in one of the two ways below.</p>
+<h3>What the page shows</h3>
+<table class="plain">
+<tr><td>The numbers at the top</td><td>How many transcripts have been anonymised, how many are waiting for an AI, and how many for each job. Everything is given as counts and anonymised names.</td></tr>
+<tr><td>First, on your side</td><td>Shown only when something of yours comes first: a raw transcript in the locked store that has no anonymised transcript yet (a number only; Qualcite never names the file); an interview with no group; a transcript not yet built into the project, or changed since it was.</td></tr>
+<tr><td>The folder an AI is given</td><td>The project folder, with a button that copies its path. Connect that folder to Claude and nothing else.</td></tr>
+<tr><td>1. A second look</td><td>Transcripts whose present wording has not been looked at by Claude. A transcript you anonymise again goes back on the list, because its wording has changed.</td></tr>
+<tr><td>2. Tidying</td><td>Transcripts not yet made ready (not cut into pieces), ready but not tidied, tidied in part, or anonymised again since they were made ready.</td></tr>
+<tr><td>3. Coding</td><td>Interviews that are built into the project and have no coding at all.</td></tr>
+</table>
+<p>If step 4 or step 5 is ticked <em>Skip</em> on the Prepare page, that job lists nothing.</p>
+<h3>With Claude</h3>
+<p>Claude, in the Claude desktop app, is given the project folder and one sentence. Each job on the page sets out the same steps:</p>
+<ol>
+<li><strong>Make it ready.</strong> Qualcite writes, into the project folder, a plain set of instructions for the job and whatever goes with it: the list of transcripts to read and its guidance on identifiers (second look); the numbered pieces of each transcript (tidying); every interview as numbered turns, with your codebook (coding). Click it again when the project has changed.</li>
+<li><strong>Connect the project folder</strong> to Claude, and nothing else.</li>
+<li><strong>Say the sentence.</strong> Click <em>Copy the sentence</em> and paste it to Claude. It names the folder and the instructions to follow, so Claude does not have to guess where anything is.</li>
+<li><strong>Come back to Qualcite.</strong> Claude writes its work into the project folder, and each job says what you do with it.</li>
+</ol>
+<table class="plain">
+<tr><td>Second look</td><td>Claude writes a file of suggestions. Step 4 of the Prepare page lists them: the phrase, the sheet of your table it belongs on, what to replace it with, and where Claude saw it. <strong>Accept</strong> adds the row to your table, exactly as if you had typed it (change the sheet or the replacement first if you wish). <strong>Reject</strong> removes it, and it is not offered again. Then run step 3 again.</td></tr>
+<tr><td>Tidying</td><td>Claude writes tidied turns beside each piece. Click <em>Check Claude's work</em> (Prepare, step 5), then <em>Build into the project</em> (step 6).</td></tr>
+<tr><td>Coding</td><td>Claude writes a file of codings. Click <em>Import codings</em> on the AI coding page.</td></tr>
+</table>
+<ul>
+<li>A suggested phrase that contains a replacement in square brackets is not the wording of the raw transcript, so it cannot be accepted. Find the raw wording yourself and add it with the four boxes under <em>A row of your own</em>.</li>
+<li>The file of suggestions shrinks as you decide: a row you accept or reject is taken out of it, so a phrase that has been dealt with is not left lying in the project folder.</li>
+</ul>
+<h3>By copy and paste</h3>
+<p>For an AI that cannot be given a folder, such as the University's Spark. It is offered for tidying and for coding. You carry the text across yourself, one interview at a time, one piece at a time.</p>
+<ol>
+<li>On the Hand-over page, under <em>By copy and paste</em>, choose the interview. (For tidying, click <em>Get the transcripts ready</em> first. For coding, the interview must be built into the project.)</li>
+<li>Click <strong>Copy</strong>. The instructions and one piece of anonymised text are now on the clipboard. Paste them into the AI and send. Keep one conversation for one interview.</li>
+<li>When the AI has finished, copy its <em>whole</em> reply, paste it into the box, and click <strong>Check and save</strong>. Qualcite finds the answer inside the reply, checks it, and moves to the next piece.</li>
+<li>When every piece of a transcript is tidied: <em>Check the tidied wording</em>, then step 6 of Prepare. When every section of an interview is coded: untick any new code you do not want, and click <strong>Import</strong>.</li>
+</ol>
+<table class="plain">
+<tr><td>Not saved</td><td>The reply did not pass, and nothing was kept. The page lists what is wrong. <em>Copy the correction request</em> puts a message on the clipboard that tells the AI exactly that; paste it into the same conversation, and paste the new reply here.</td></tr>
+<tr><td>Accept the rows as they are</td><td>For tidying, when there are warnings but no errors (a corrected word, say). Read the warnings first. An error cannot be accepted.</td></tr>
+<tr><td>Leave those out and keep the rest</td><td>For coding, when some codings could not be placed: the others are kept.</td></tr>
+<tr><td>Do this piece again</td><td>Sets aside what was saved for it. For tidying, the later pieces of that transcript go with it, since each is checked against the ones before.</td></tr>
+<tr><td>Stopping</td><td>What is saved is kept. Come back later and carry on from the next piece.</td></tr>
+</table>
+<ul>
+<li><strong>The same checks either way.</strong> Tidied turns that arrive by paste are saved where Claude's would be and pass the same check: nothing dropped, added or reordered, and every replacement in square brackets kept. A coding is kept only if its words are found in the turn it names, in a participant's turn, with a code that is in your codebook or proposed with it; the import is the same one.</li>
+<li><strong>Qualcite sends nothing.</strong> The text leaves this computer only when you paste it, and what is copied is anonymised text.</li>
+<li>Codings that come back this way are recorded under the AI's name with <em>(auto)</em> after it, such as <span class="pill ai">Spark (auto)</span>. The name is set on the Settings page.</li>
+<li>The AI's own notes on each piece (a possible missed name, a word it was unsure of) are shown under the piece. A missed name is fixed in your table, not in the tidied text: add it in step 4 and run step 3 again.</li>
+<li>Use one way or the other for an interview, not both.</li>
+<li>Anonymised is not the same as unidentifiable. Check that your ethics approval allows anonymised text to go to the AI you use.</li>
+</ul>
+<p>From the command line, <code>qualcite.py handover &lt;project folder&gt;</code> prints the same counts, and nothing else.</p>
+
 <h2 id="ai">AI coding</h2>
-<p>Claude can make a first pass at coding. It reads anonymised text and nothing else.</p>
+<p>Claude can make a first pass at coding. It reads anonymised text and nothing else. This page is the Claude route; to code by copy and paste with another AI, and to see which interviews are waiting, use the Hand-over page (<a href="#/help/handover">Handing over to an AI</a>).</p>
 <ol>
 <li>On the <strong>AI coding</strong> page, click <strong>Write AI export</strong>. Qualcite writes the anonymised transcripts and your codebook to a folder called <code>ai_export</code> inside the project folder.</li>
-<li>In Claude, with the project folder and nothing else connected, ask it to code the AI export. Claude reads that folder and writes a file of codings back into it.</li>
+<li>In Claude, with the project folder and nothing else connected, paste the sentence the page shows (<em>Copy the sentence</em>). Claude reads that folder, follows the instructions Qualcite wrote in it, and writes a file of codings back into it.</li>
 <li>Back on the AI coding page, click <strong>Import codings</strong>. Qualcite lists each code with how many passages it received, and anything it could not place.</li>
 </ol>
 <ul>
@@ -256,6 +312,7 @@
 <li><strong>Project name</strong> is what appears in the bar at the top.</li>
 <li><strong>Your name as coder</strong> is recorded on every passage you code from then on.</li>
 <li><strong>Researcher speaker labels</strong> tells Qualcite which speakers are researchers, beyond the usual labels such as [Researcher 1] or Interviewer.</li>
+<li><strong>Name of the AI you use by copy and paste</strong> is the name the Hand-over page uses for it, and the name its codings are recorded under. It starts as Spark. It is a name only: Qualcite never contacts the AI.</li>
 <li><strong>Participant groups</strong> adds, renames and removes the project's groups. See <a href="#/help/groups">Participant groups</a>.</li>
 <li><strong>The locked store on this computer</strong> shows where it is, or offers <em>Confirm the locked store</em> when this computer does not know.</li>
 </ul>
@@ -286,6 +343,10 @@
 <tr><td>"The project's 'site' folder holds files that Qualcite did not put there"</td><td>Something of yours is in the <code>site</code> folder, and building would replace it. Move it somewhere else and build again.</td></tr>
 <tr><td>"The site folder could not be replaced"</td><td>Another program has one of the site's files open, or OneDrive is busy with the folder. Close it, wait a moment, and build again. The earlier site is left as it was.</td></tr>
 <tr><td>A page of the site says the project has changed since it was built</td><td>Go to the Site page and click <strong>Build the site</strong>.</td></tr>
+<tr><td>On the Hand-over page, "No complete list of rows was found" or "No complete set of codings was found"</td><td>What was pasted did not hold a whole answer. The AI may have stopped part-way: ask it to give the piece again, copy the whole reply, and paste that.</td></tr>
+<tr><td>"The pieces of a transcript are done in order"</td><td>An earlier piece of that transcript has not been saved yet. Go back to it with <em>previous</em>.</td></tr>
+<tr><td>A transcript says "anonymised again: make ready first"</td><td>It was anonymised after it was cut into pieces. Click <em>Get the transcripts ready</em>; its earlier tidied turns are not used.</td></tr>
+<tr><td>"The file of suggestions could not be read"</td><td>Claude's file (<code>work/review/suggestions.json</code> in the project folder) is damaged. Ask Claude to write it again.</td></tr>
 <tr><td>A red message appears at the bottom of the window</td><td>It says what went wrong. Nothing has been changed.</td></tr>
 </table>
 
