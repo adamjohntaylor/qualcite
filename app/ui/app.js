@@ -84,7 +84,9 @@
       '<div class="row"><input type="text" class="pk-path" spellcheck="false"><button class="pk-up">Up</button></div>' +
       '<div class="pk-places"></div><div class="pk-list"></div><div class="pk-foot"><span class="muted small pk-note"></span>' +
       '<button class="pk-cancel">Cancel</button>' + (wantDir ? '<button class="primary pk-ok">Choose this folder</button>' : '') + '</div></div>';
-    document.body.appendChild(ov);
+    /* a dialog that is open sits above the page, so the picker has to go inside it to be seen */
+    var openDialogs = $$('dialog[open]');
+    (openDialogs.length ? openDialogs[openDialogs.length - 1] : document.body).appendChild(ov);
     var cur = { path: '' };
     function close(value) {
       document.removeEventListener('keydown', onKey, true);
@@ -237,7 +239,7 @@
       $('#op-go').onclick = function () {
         var folder = $('#op-folder').value.trim();
         if (!folder) return toast('Choose the project folder first.', true);
-        api('/api/projects/open', { folder: folder }).then(function (j) { location.hash = '#/p/' + j.id; });
+        api('/api/projects/open', { folder: folder }).then(function (j) { location.hash = '#/p/' + j.id; }, function () {});
       };
       $$('[data-rm]').forEach(function (b) {
         b.onclick = function () {
@@ -1106,7 +1108,7 @@
       if (o) {
         api(P('prep/open'), { what: o.dataset.open }).then(function (r) {
           toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders and workbooks for you on Windows.', !r.opened);
-        });
+        }, function () {});
         return;
       }
       var b = e.target.closest('[data-act]');
@@ -1148,7 +1150,7 @@
         '<p>An AI is given the project folder and nothing else. Never connect the OneDrive folder, a drive that stands for it, or <code>Qualcite-locked</code>.</p>');
     main.onclick = function (e) {
       var o = e.target.closest('[data-open]');
-      if (o) api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders for you on Windows.', !r.opened); });
+      if (o) api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders for you on Windows.', !r.opened); }, function () {});
     };
   }
 
@@ -1215,7 +1217,7 @@
     });
     main.onclick = function (e) {
       var o = e.target.closest('[data-open]');
-      if (o) api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders for you on Windows.', !r.opened); });
+      if (o) api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders for you on Windows.', !r.opened); }, function () {});
     };
   }
 

@@ -7,20 +7,21 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 | Path | What it is | Status |
 |---|---|---|
 | `Qualcite.cmd` | Launcher: `py -3 -B app\qualcite.py serve --open`, http://localhost:8791 (next free port if taken) | 0.7.0, live |
-| `README.md` | User-facing description of 0.6.2 | live |
-| `app/qualcite.py` | Server and all logic (about 2,600 lines, standard library only) | 0.6.2 |
-| `app/model.py` | The project model: project root and locked store, the separation checks, `qualcite-project.json`, groups, the machine file, and Prepare (scan, build, apply) run between the two places. Command line: `new`, `status`, `scan`, `build`, `check`, `add`, `apply` | new 0.9.0; not yet used by the pages |
-| `app/ui/` | `index.html`, `app.js`, `app.css`, `help.html`, `icon.svg` (plain JavaScript) | 0.6.2 |
-| `app/pipeline/` | `anon_table.py` 2.3.0, `anonymise_vtt.py`, `nvivo_build.py` 2.0.0, `references/`, `README.md` (origin of each script) | Qualcite's own since 0.8.0; the only copy it uses |
-| `config/projects.json` | Projects opened on this computer (machine-specific) | 0.6.2 pages only; retired in Phase 4 |
-| `config/machine.json` | For the new model: the OneDrive folder and each project's locked store on this computer (machine-specific, untracked) | new 0.9.0 |
+| `README.md` | User-facing description of the app | 0.10.0 |
+| `app/qualcite.py` | The one entry point: web server and command line (`serve`, `new`, `open`, `confirm-locked`, `status`, `scan`, `build`, `check`, `add`, `apply`, `tidy-prepare`, `tidy-check`, `sources`, `ai-export`, `ai-import`, `export-qdpx`). Request checks: localhost `Host` with the port, `X-Qualcite` header on writes, per-start key on everything but the interface files and `/api/ping` | 0.10.0 |
+| `app/text.py`, `search.py`, `study.py`, `sources.py`, `media.py`, `exchange.py` | One job each: turns and carrying positions to a newer wording; the query language; codebook, codings and views; each source's text, tidying and carrying codings; recordings by source id from the locked store; AI export and import, `.qdpx` export | new 0.10.0 |
+| `app/model.py` | The project model: project root and locked store, the separation checks, `qualcite-project.json`, groups, the machine file, and Prepare (scan, build, apply) run between the two places. No command line of its own since 0.10.0 | 0.9.0; used by everything since 0.10.0 |
+| `app/ui/` | `index.html` (carries the per-start key), `app.js`, `app.css`, `help.html`, `icon.svg` (plain JavaScript). Pages: Projects (New project dialog), Prepare, Sources, Codebook, Search, AI coding, Export, Settings, Help | 0.10.0 |
+| `app/pipeline/` | `anon_table.py` 2.4.0, `anonymise_vtt.py`, `nvivo_build.py` 2.1.0 (turns only), `references/`, `README.md` (origin of each script) | Qualcite's own since 0.8.0; the only copy it uses |
+| `config/projects.json` | The machine file: the OneDrive folder, and each project's root and locked store on this computer (machine-specific, untracked). A 0.6.2 list found under this name is moved, unread, to `config/archive/YYYY-MM-DD_projects-0.6.2.json` the first time the file is written | 0.10.0 |
 | `images/`, `tools/` | Icon; one-off installers and shortcut maker | live |
-| `docs/CHANGELOG.md` | Version history to 0.6.2 | live |
+| `docs/CHANGELOG.md` | Version history | live |
 | `docs/DESIGN.md` | The settled design: project root and locked store, enforced rules, media, migration | new 2026-11-28 |
-| `docs/PHASE-4-PROMPT.md` | The brief for the session that builds Phase 4: set-up, rules, the work item by item, testing, pushing, questions to ask first | new 2026-11-28 |
+| `docs/archive/` | Superseded documents, dated: the brief that Phase 4 was built from |  |
 | `docs/ROADMAP.md` | The merge plan and open questions | new 2026-11-28 |
 | `tools/make_synthetic_study.py` | Builds the invented study "Shared-Ground" in `scratch/synthetic` (git-ignored): a project root and a locked store laid out as `DESIGN.md` section 5, four interviews, recordings, table, anonymised transcripts, and `SYNTHETIC_KEY.json` (answer key and the list of strings that must never reach the root) | new 2026-11-28 |
-| `tests/` | `unittest` checks on the synthetic study and on the choice of port: `python -B -m unittest discover -s tests` | new 2026-11-28 |
+| `tests/` | `unittest` checks on the synthetic study, the model, the pipeline, the port and (`test_app.py`) the server's API over HTTP: `python -B -m unittest discover -s tests` (94 checks at 0.10.0). `browser_check.py` drives the interface in a headless browser (Playwright and Chrome; not part of discover) | 0.10.0 |
+| `tools/Check-on-Windows.cmd`, `tools/check_on_windows.py` | Runs the checks on Hannah and prints four facts: Python version, pass and fail counts, OneDrive found, subst drive resolved | new 0.10.0 |
 | `upstream/` | Frozen snapshots of the merge inputs. Read, never edit. Manifest: `upstream/README.md` | new 2026-11-28 |
 | `CLAUDE.md`, `CLAUDE-reference.md`, `CLAUDE-log.md` | Hub, this file, log | new 2026-11-28 |
 
@@ -28,7 +29,9 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 
 ## 2. The three inputs
 
-### 2a. Qualcite 0.6.2 (this folder, last changed 2026-11-16)
+### 2a. Qualcite 0.6.2 (retired; in the history at the tags `v0.6.2` and `v0.9.0`, last changed 2026-11-16)
+
+No longer in the working tree: since 0.10.0 `app/` holds none of it that concerned identifiable text. What follows describes it as a source to draw on.
 
 A live local coding app. Command line: `serve`, `new`, `import-qdpx`, `add-transcripts`, `add-study`, `prep` (`status`, `scan`, `build`, `check`, `apply`, `add`, `prepare`, `rowcheck`, `finish`), `attach-media`, `ai-export`, `ai-import`, `export-qdpx`.
 
@@ -103,7 +106,7 @@ Full statement: `docs/DESIGN.md`. In brief:
 - Plain-language interface and Help written for a researcher, not a developer.
 - Search stays in line with PDFSearch (`D:\Users\adam\Utilities\pdfSearch`): same query language and page design.
 - Every decision element has an i button; Help is updated in the same change as the feature.
-- Every write endpoint requires a header check and a localhost `Host`; the AnonTranscripts UI adds a per-start key. Keep the stronger of the two.
+- Every request must be addressed to localhost at Qualcite's own port and carry the per-start key (header `X-Qualcite-Key`; in the address only for a recording or a download); every write also needs the `X-Qualcite` header. This is the stronger of the 0.6.2 and AnonTranscripts checks combined.
 - Bump `VERSION`, note the change in `docs/CHANGELOG.md`, update the Files list in `README.md` when a file is added or moved.
 - Test before hand-over on a synthetic project with a headless browser, and say plainly what was and was not tested.
 - Personal scripts and utilities live on D:, not C:.

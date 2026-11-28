@@ -37,7 +37,7 @@ Decided 2026-11-28.
 - The protection depends on what is connected to an AI session: a research folder, never the OneDrive root or `O:\` as a whole, which would take `Qualcite-locked` with it. Qualcite cannot enforce that; it is stated in the Help page and in `CLAUDE.md`.
 - OneDrive may hold recordings online only. Playback needs the file on the computer, so Qualcite reports a recording that is not downloaded instead of failing silently, and the researcher sets `Qualcite-locked` to "Always keep on this device" where playback is wanted.
 
-**Where the path is recorded.** In Qualcite's machine-specific config (outside version control), keyed by the project's id. As built in 0.9.0 the file is `config/machine.json`, because `config/projects.json` is still the 0.6.2 list of projects. Decided 2026-11-28: in Phase 4, when the 0.6.2 pages go, the old list is archived and the machine file is renamed `config/projects.json`. Each locked store also holds a small marker, `qualcite-store.json`, naming the project it belongs to, so two projects cannot share a store and a second computer can confirm it has the right one. Not in the project file. The research folder then says nothing about where the identifiable material is, and a shared copy carries no path. On a second computer the researcher confirms the store once. A project opened with no known store works fully for reading, coding, search and AI coding; only Prepare and playback are unavailable, and the app says why.
+**Where the path is recorded.** In Qualcite's machine-specific config (outside version control), keyed by the project's id: `config/projects.json` (since 0.10.0; a 0.6.2 list of projects found under that name is moved, unread, to `config/archive/` the first time the file is written). Each locked store also holds a small marker, `qualcite-store.json`, naming the project it belongs to, so two projects cannot share a store and a second computer can confirm it has the right one. Not in the project file. The research folder then says nothing about where the identifiable material is, and a shared copy carries no path. On a second computer the researcher confirms the store once. A project opened with no known store works fully for reading, coding, search and AI coding; only Prepare and playback are unavailable, and the app says why.
 
 ## 4. Media without a path in the site
 
@@ -54,7 +54,9 @@ Agreed 2026-11-28. Synced playback is a core feature and every site is a local e
 <research folder>\<project>\            PROJECT ROOT - anonymised only
     qualcite-project.json               id, name, groups, sources, codebook, codings
     anonymised\                         <Group>_<Pseudonym>_anon.vtt, one per interview
-    work\                               tidying chunks and rows; review\candidates.md
+    work\                               text\<source id>.txt, the text that is read and coded;
+                                        tidy\<name>\, pieces for Claude and the rows it writes;
+                                        review\candidates.md
     qdpx\                               the anonymised project, uncoded and coded
     ai_export\                          what an AI is asked to code
     site\                               the built pages (anonymised text)
@@ -66,7 +68,7 @@ Agreed 2026-11-28. Synced playback is a core feature and every site is a local e
     recordings\                         *.mp4, *.m4a
     Anonymisation_Table.xlsx            the audit key
     Anonymisation_Review.xlsx           the researcher's working sheet
-    audit\                              per-transcript audit, manifest, media record
+    audit\                              per-transcript audit, manifest.json, media.json
     backups\                            dated copies of the table and review workbook
 ```
 
@@ -106,3 +108,19 @@ What Qualcite does instead:
 5. **A group is not an identifier**, so it may cross to the project root, as the cohort does in GenIFER. The researcher should still weigh whether a very small group makes a participant recognisable.
 
 Consequences for the merge: the cohort-aware `anon_table.py` and `anonymise_vtt.py` are not adopted as they stand. Phase 2 takes the 2.0.0 line already in `app/pipeline/` as the base and Phase 3 adds project-defined groups to it, drawing on the 2.1.1 logic but not its list. The site builder's fork and `cohorts.py` already read groups from a settings file and need only their GenIFER wording removed. GenIFER itself becomes a Qualcite project that happens to define four groups.
+
+## 9. How the app is put together (built 0.10.0)
+
+Decided by Claude in Phase 4, as the brief asked, and recorded here.
+
+**Small modules, one job each, beside `model.py`.** `qualcite.py` is the one entry point and holds only the web server and the command line. `text.py` parses turns and carries positions from one wording to a newer one; `search.py` is the query language; `study.py` is the codebook, the codings and the views the pages show; `sources.py` builds each source's text, runs tidying and carries codings across; `media.py` finds recordings; `exchange.py` writes the AI export, imports an AI's codings and writes the `.qdpx`. Only `model.py` and `media.py` touch the locked store, and only `model.py` runs the pipeline scripts that read raw transcripts.
+
+**A source's working text.** Each source has one text, `work/text/<source id>.txt`, one turn per paragraph. It is built from the source's `*_anon.vtt`: from the tidied rows where Claude has tidied every piece of that transcript, from Zoom's own turns otherwise. Codings are character positions in it. The project file records, for each source, the fingerprint of the `.vtt` its text was built from, so the Prepare page can say which sources have changed since.
+
+**Anonymising again.** The new text is built, the codings are carried to the new wording by aligning old and new turn by turn and word by word (the alignment that 0.6.2 used between its two versions, now used only between an older and a newer anonymised text), the old text goes to `backups/texts/`, and codings that cannot be placed are listed in `backups/`. Rows tidied from the earlier wording are never used, because they could still hold what has since been replaced: the pieces cut for Claude record the cues they were cut from, and tidied rows count only while those cues are the transcript's current ones. Earlier texts in `backups/` and earlier AI exports are not purged; Help tells the researcher to delete them after fixing a missed name.
+
+**Recordings.** `media.py` writes `audit/media.json` in the locked store: for each source id, the recording's file name, found through the anonymiser's manifest (which raw file made which output) and Zoom's file names. Pages receive only a state (`ok`, `none`, `gone`, `online`, `nostore`) and a kind (audio or video). A file whose Windows attributes mark it as held online by OneDrive is reported as not downloaded and is not opened, since opening it would start a download.
+
+**Requests.** A request must be addressed to `localhost` or `127.0.0.1` at Qualcite's own port. Everything except the interface's own files and `/api/ping` must carry the key made at that start, which the page is given when it loads; a recording or a download carries it in its address because a page cannot give those a header. Writes also need the `X-Qualcite` header and take the key from the header only.
+
+**What goes to the page from Prepare.** The counts each step returns, and the pipeline's own output, which names files in the locked store. That output is for the researcher's screen only: the record kept in the project root holds the counts and nothing else, and the command line prints counts only.

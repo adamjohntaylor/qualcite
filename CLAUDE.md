@@ -6,7 +6,7 @@
 
 **Home:** `D:\Projects\Qualcite` on Hannah. Claude.ai Project: "Qualcite".
 
-**Phase:** Phases 1 to 3 of `docs/ROADMAP.md` done (2026-11-28, version 0.9.0): synthetic study, tests, port, one pipeline, and the project model in `app/model.py` (two places, one project file, project-defined groups). Next: Phase 4, which moves the app's pages onto the model and removes the identifiable view; `docs/PHASE-4-PROMPT.md` is the brief for the session that builds it. `app/qualcite.py` and `app/ui/` are still the 0.6.2 code apart from the port change and do not use the model yet.
+**Phase:** Phases 1 to 4 of `docs/ROADMAP.md` done (2026-11-28, version 0.10.0): synthetic study, tests, port, one pipeline, the project model, and the app itself on that model, showing anonymised text only. Nothing of the identifiable side is left in `app/`. Next: Phase 5, the `.qdpx` as the interchange (written on every change of substance, validated against the schema, Sets per group, and a narrow import of codebook and codings onto existing sources).
 
 ## Read order for any session
 
@@ -16,7 +16,7 @@
 4. `app/pipeline/README.md` — the one pipeline: each script, its origin and what has changed.
 5. `docs/DESIGN.md` — the settled design: the project root and the locked store, the rules Qualcite enforces, media, migration.
 6. `docs/ROADMAP.md` — the merge plan, phase by phase, and the open questions.
-7. Before changing the app: `README.md`, `docs/CHANGELOG.md`, and the whole of `app/qualcite.py` and `app/ui/`.
+7. Before changing the app: `README.md`, `docs/CHANGELOG.md`, and the whole of `app/*.py` and `app/ui/`.
 
 ## Fixed assumptions and decisions (Adam, 2026-11-28)
 
@@ -30,6 +30,7 @@
 8. **Identifiable material lives outside the research folder.** Raw `.vtt` files, recordings and the Anonymisation Table are kept in a locked store that is outside the root of the folder where the project is set up. The project root holds anonymised material only. The locked store is on OneDrive at `\Qualcite-locked\<project>` under the OneDrive root; local storage is not acceptable. Its path is recorded in Qualcite's machine-specific config, not in the project.
 9. **No GenIFER cohorts in Qualcite or in the generalised skills.** The four codes hard-coded in AnonTranscripts' `anon_table.py` 2.1.1 (`PST`, `BT`, `MT`, `ITE`), its default of `PST` for a blank cell and its fixed Excel drop-down are not to be carried over. Participant groups are defined by the researcher for each project, and a project may have none (`docs/DESIGN.md` section 8).
 10. **0.6.2 is retired; Qualcite starts again.** No compatibility with 0.6.2 and no migration. The new app does not open a 0.6.2 project; a new project is started from an old project's raw data. **Governance is the first project.** The 0.6.2 code remains at the tag `v0.6.2` to draw on (`docs/DESIGN.md` section 6).
+11. **Decided at the start of Phase 4 (2026-11-28).** Every transcript is anonymised by Qualcite from its raw Zoom file: there is no route for transcripts anonymised elsewhere. Nothing is imported (no Word, text or study-folder transcripts; `.qdpx` import returns in Phase 5 for codebook and codings onto existing sources only). No Word transcripts for NVivo: the `.qdpx` is the route. One copy of the program: `D:\Projects\Qualcite` is both the development copy and the copy that is run; revisit at close-out.
 
 ## Hard constraints
 
@@ -38,7 +39,7 @@
 - **No network.** Qualcite listens on 127.0.0.1 only and makes no outbound connections: no API calls, no external scripts or fonts.
 - **Do not edit `upstream/`;** it is a frozen baseline. The skills are left as they are until Qualcite is the source of truth.
 - **Commit routinely.** Commit each coherent change as it is finished, with a plain message. The remote `origin` is the private GitHub repository `adamjohntaylor/qualcite` (Adam, 2026-11-28). The shell on Hannah cannot push: a Claude session pushes by bundling the repository into `scratch/`, staging the bundle to its cloud workspace and pushing from there (branches only; tags are refused, so Adam pushes those with `git push origin --tags`). Nothing from a real study is ever committed.
-- **Dependency-light.** Python standard library for the app; `openpyxl` (table) and `lxml` (site builder) only where already required. Plain JavaScript, no build step. Pure ASCII in `.py` and `.cmd`; CRLF in `.cmd`.
+- **Dependency-light.** Python standard library for the app; `openpyxl` (table) only inside `app/pipeline`, and `lxml` (site builder) only where a later phase requires it. Plain JavaScript, no build step. Pure ASCII in `.py` and `.cmd`; CRLF in `.cmd`.
 - **Folder hygiene.** New files go in the folder for their kind, never loose at the top. Superseded files go to an `archive\` folder with a `YYYY-MM-DD_` prefix; never delete.
 
 ## Keep this file lean

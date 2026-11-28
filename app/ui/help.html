@@ -4,75 +4,98 @@
 <nav class="toc" id="help-toc"></nav>
 
 <h2 id="what">What Qualcite is</h2>
-<p>Qualcite is a program for working with interview transcripts on your own computer. You read the transcripts, play the recordings alongside them, mark passages with codes, search, and ask an AI for a first pass at coding. Everything stays on this computer. Qualcite never connects to the internet.</p>
+<p>Qualcite is a program for working with interview transcripts on your own computer. It takes the transcript files Zoom gives you, replaces the names in them, and gives you anonymised transcripts to read, play against their recordings, mark with codes, search, and hand to an AI for a first pass at coding.</p>
+<ul>
+<li>Qualcite shows <strong>anonymised text only</strong>. There is no view with real names.</li>
+<li>Everything stays on this computer. Qualcite never connects to the internet.</li>
+<li>Anonymised is not the same as unidentifiable. Occupations, circumstances and stories remain, and in a small group a participant may still be recognisable. Treat the anonymised material as research data.</li>
+</ul>
 
 <h2 id="start">Starting and stopping</h2>
 <ul>
-<li><strong>Start:</strong> double-click <code>Qualcite.cmd</code> in the Qualcite folder. A black window opens and your browser shows Qualcite.</li>
-<li><strong>Stop:</strong> close the black window.</li>
-<li>If the browser tab is closed by accident, go to <code>http://localhost:8791</code> while the black window is still open. (If another program was already using that address, the black window shows the one Qualcite chose instead.)</li>
+<li><strong>Start:</strong> double-click <code>Qualcite.cmd</code> in the Qualcite folder. A blue window opens and your browser shows Qualcite.</li>
+<li><strong>Stop:</strong> close the blue window.</li>
+<li>If the browser tab is closed by accident, go to <code>http://localhost:8791</code> while the blue window is still open. (If another program was already using that address, the blue window shows the one Qualcite chose instead.)</li>
 <li>Your work is saved as you go. There is no Save button.</li>
+<li>If Qualcite has been stopped and started again, a page left open from before says it is out of date. Reload it (F5).</li>
+</ul>
+
+<h2 id="places">Where things are kept</h2>
+<p>Every project has two places, and neither is inside the other.</p>
+<table class="plain">
+<tr><td><strong>The project folder</strong></td><td>Anonymised material only: the anonymised transcripts, the text you read and code, your codebook and coding, the exports, and backups of these. It is a folder you choose, kept with the study. One file in it, <code>qualcite-project.json</code>, holds the codebook and every coding.</td></tr>
+<tr><td><strong>The locked store</strong></td><td>Everything identifiable: the raw Zoom transcripts (<code>raw</code>), the recordings (<code>recordings</code>), the Anonymisation Table and the review workbook, and the audit records. Qualcite makes it for you in your OneDrive folder, at <code>Qualcite-locked</code>, in a folder named after the project. A local disk is not accepted.</td></tr>
+</table>
+<ul>
+<li>Nothing identifiable is ever written into the project folder. If a raw transcript, a recording or an anonymisation workbook turns up there, Qualcite stops and tells you to move it to the locked store.</li>
+<li>The project folder says nothing about where the locked store is. Each computer remembers that for itself.</li>
+<li>The <strong>Anonymisation Table</strong> is the only identifiable thing Qualcite makes. It is the audit key for the study: it lets anonymised data be traced back to the raw data. Qualcite never shows what is in it; you open it in Excel.</li>
+<li>Recordings are never copied. Qualcite plays them from the locked store.</li>
+</ul>
+<h3>What must never be connected to an AI</h3>
+<ul>
+<li><strong>Connect the project folder, and only that.</strong> It holds anonymised material and nothing else, so connecting it whole is safe.</li>
+<li><strong>Never connect</strong> your OneDrive folder, a drive letter that stands for it (such as <code>O:</code>), or <code>Qualcite-locked</code>. Any of these would hand over the raw transcripts, the recordings and the table.</li>
+<li>Qualcite cannot check what you connect to an AI. This rule is yours to keep.</li>
 </ul>
 
 <h2 id="projects">Projects</h2>
-<p>A project is one study. It lives in a folder that you choose, and that folder should sit with your research data, not inside the Qualcite program folder.</p>
+<p>A project is one study. The <strong>Projects</strong> page (click the word Qualcite, top left) lists the projects opened on this computer.</p>
 <ul>
-<li>The <strong>Projects</strong> page (click the word Qualcite, top left) lists the projects you have opened on this computer.</li>
-<li>To make a new project, browse to where it should go, add a name for the new folder to the end of the path, give the project a name, and click Open.</li>
-<li>To open a project made on another computer, browse to its folder and click Open.</li>
+<li><strong>New project</strong> asks for a name, the project folder, the participant groups if the study has any, and shows where the locked store will be made. If Qualcite refuses the folder, the message says why: for example, the project folder cannot be the OneDrive folder itself, or anything inside <code>Qualcite-locked</code>.</li>
+<li><strong>Open an existing project</strong> takes the folder of a project that is not in the list, such as one made on another computer.</li>
 <li>"Remove from list" only takes the project off the list. It deletes nothing.</li>
+<li><strong>Projects from Qualcite 0.6.2 or earlier are not opened</strong>, and nothing in them is changed. To bring such a study forward, start a new project, put its raw Zoom transcripts and recordings in the new locked store, and prepare them afresh. An Anonymisation Table you already have can be reused: put it in the new locked store before step 2.</li>
 </ul>
+<h3>On a second computer</h3>
+<p>A project opened on a computer that has not used it before works for reading, coding, searching and AI coding straight away. Preparing transcripts and playing recordings need the locked store, and Qualcite says so. Once OneDrive has brought <code>Qualcite-locked</code> down to that computer, go to <strong>Settings</strong> and click <strong>Confirm the locked store</strong>. Qualcite checks the folder belongs to this project before accepting it.</p>
 
-<h2 id="versions">The two versions of each transcript</h2>
-<p>Each interview can be held in two versions:</p>
+<h2 id="groups">Participant groups</h2>
+<p>Groups are yours to define, and a project may have none. Examples: principals and board chairs; coordinators and volunteers.</p>
 <ul>
-<li><strong>Anonymised:</strong> names replaced by pseudonyms and placeholders, and the wording tidied. This is the version an AI is allowed to read.</li>
-<li><strong>Identifiable:</strong> real names, with the words as Zoom heard them. This version never leaves the computer.</li>
+<li>Each group has a short <strong>code</strong> (such as <code>PRIN</code>), a <strong>label</strong>, and the name of its <strong>Set</strong> in NVivo and other programs.</li>
+<li>Each interview belongs to at most one group. You choose it in Excel: in the <strong>Group</strong> column of the Speakers sheet of the review workbook for a new participant, or of the Participants sheet of the table for one already there.</li>
+<li>Qualcite never assumes a group and never guesses one. Interviews with no group are counted and shown, with the instruction for fixing them.</li>
+<li>An anonymised transcript is named from its group and pseudonym, for example <code>PRIN_Helena</code>. If you change a participant's group and anonymise again, the transcript is renamed and keeps its coding.</li>
+<li>Groups are edited on the <strong>Settings</strong> page. A group that still has interviews cannot be removed.</li>
 </ul>
-<p>The switch at the top right chooses which version is on screen. When the identifiable version is showing, the bar at the top turns amber as a reminder not to share your screen.</p>
-<p>You only code once. A passage coded in either version shows up in both, because Qualcite lines the two versions up by their timestamps and their words.</p>
 
-<h2 id="prepare">Preparing transcripts: from Zoom to a project</h2>
-<p>The <strong>Prepare</strong> page takes Zoom's transcript files and turns them into a project you can read, play and code. It has six steps. Real names are replaced before any AI sees the text.</p>
+<h2 id="prepare">Preparing transcripts: from Zoom to sources</h2>
+<p>The <strong>Prepare</strong> page takes Zoom's transcript files and turns them into anonymised sources you can read, play and code. It has six steps. Real names are replaced before any AI sees the text. Transcripts come in this way only, as raw Zoom files.</p>
 <ol>
-<li><strong>Where the Zoom transcripts are.</strong> Choose the folder of <code>.vtt</code> files from Zoom, and the recordings folder if it is a different one.</li>
-<li><strong>Decide what to replace.</strong> Click <em>Find the names</em>. Qualcite writes an Excel workbook listing every speaker and every likely name. Open it, give each speaker a pseudonym, and mark each name replace, keep or ignore. Save it, then click <em>Build the table</em>.</li>
-<li><strong>Anonymise.</strong> Qualcite applies your table to every transcript and saves anonymised copies.</li>
-<li><strong>A second look by Claude (optional).</strong> Claude reads the anonymised copies and points out anything that could still identify someone. Add what you agree with, then run step 3 again.</li>
+<li><strong>Where the identifiable files are.</strong> The page shows where this project's locked store is on this computer, and how many Zoom transcripts and recordings are in it. Use the buttons to open its folders in File Explorer, and put the <code>.vtt</code> files in <code>raw</code> and the recordings in <code>recordings</code>. Leave the recordings with the names Zoom gave them.</li>
+<li><strong>Decide what to replace.</strong> Click <em>Find the names</em>. Qualcite writes an Excel workbook listing every speaker and every likely name. Open it, give each speaker a pseudonym (and a group, if the project has groups), and mark each name replace, keep or ignore. Save it, then click <em>Build the table</em>.</li>
+<li><strong>Anonymise.</strong> Qualcite applies your table to every transcript and writes the anonymised copies into the project folder.</li>
+<li><strong>A second look by Claude (optional).</strong> Claude reads the anonymised copies and points out anything that could still point to someone. Add what you agree with, then run step 3 again.</li>
 <li><strong>Tidy the wording (optional).</strong> Claude joins Zoom's fragments into readable turns without changing what was said.</li>
-<li><strong>Bring them into this project.</strong> Qualcite builds the turns and adds each interview in both versions, with its recording.</li>
+<li><strong>Build into the project.</strong> Qualcite builds the turns of each interview and makes them the text you read, code and search.</li>
 </ol>
 <ul>
-<li>Each step shows a label on the right saying whether it is done. Each has an <span class="i">i</span> button with more detail.</li>
-<li><strong>Folding.</strong> Click a step's heading to fold it away, and again to open it. <em>Fold all</em> and <em>Unfold all</em> are at the top of the page. Folding changes nothing; it only clears the screen.</li>
-<li><strong>Skipping.</strong> Steps 2 to 5 each have a <em>Skip</em> box. A skipped step is left out and the later steps adjust. Steps 1 and 6 cannot be skipped: without them nothing comes in.</li>
-<li><strong>Transcripts that are already anonymised.</strong> Tick <em>Skip</em> on step 3 (step 2 is skipped with it). Qualcite then takes every <code>.vtt</code> file in the step 1 folder as anonymised, exactly as it is. There will be no identifiable version, and nothing checks the files for names, so only do this when every real name has already been replaced. The folder must hold only the anonymised files. If step 3 has already been run in a project, it cannot be skipped there.</li>
-<li>Skipping step 5 makes step 6 use Zoom's own turns.</li>
-<li>You can do the whole thing with no AI at all: skip steps 4 and 5 and choose "No AI" in step 6.</li>
-<li><strong>Going back is safe.</strong> If you spot a missed name later, add it in step 4, run step 3, then step 6 again. Your coding is moved onto the new text.</li>
-<li>The working files live in a <code>prep</code> folder inside the project. Your anonymisation table, with the real names, is in <code>prep/_anonymisation</code>.</li>
-<li>Step 6 can also write each transcript as a Word table for NVivo, into a folder called <code>NVivo-formatted-transcripts</code>. Qualcite itself does not use those files.</li>
+<li>Each step shows a label on the right saying whether it is done, the numbers it counted when you ran it, and an <span class="i">i</span> button with more detail.</li>
+<li><strong>Folding.</strong> Click a step's heading to fold it away, and again to open it. Folding changes nothing; it only clears the screen.</li>
+<li><strong>Skipping.</strong> Steps 4 and 5 each have a <em>Skip</em> box. Skipping step 5 makes step 6 use Zoom's own turns. The other steps cannot be skipped: every transcript is anonymised by Qualcite, from its raw Zoom file.</li>
+<li>You can do the whole thing with no AI at all: skip steps 4 and 5.</li>
+<li><strong>Interviews with no group.</strong> Step 3 says how many there are. Open the table, go to the Participants sheet, choose each participant's group in the Group column, save, and run step 3 again.</li>
+<li><strong>Going back is safe.</strong> If you spot a missed name later, add it in step 4, run step 3, then step 6. Your coding is moved onto the new wording. The earlier text is kept in the project's <code>backups</code> folder, and any coding that could not be placed is listed there.</li>
+<li><strong>After fixing a missed name</strong>, remember that the earlier text in <code>backups</code>, and any earlier AI export, still contain it. Delete those yourself once you are satisfied with the new text. Tidied wording made before the fix is set aside automatically; tidy that transcript again.</li>
 </ul>
-<p>The first time, steps 2 to 4 need a small add-on for Python. If the page says so, close Qualcite, double-click <code>Install-pipeline-requirements.cmd</code> in the <code>tools</code> folder inside the Qualcite folder, and start Qualcite again.</p>
-
-<h2 id="import">Bringing in transcripts made elsewhere</h2>
-<p>If your transcripts were already prepared outside Qualcite, use <strong>Import / export</strong> instead of the Prepare page.</p>
-<ul>
-<li><strong>Add a study folder</strong> takes a folder holding the two folders <code>nvivo</code> and <code>identifiable</code>, as written by the older Claude skills.</li>
-<li><strong>Add transcripts</strong> takes single files or a folder of one kind: Word tables, Zoom <code>.vtt</code> files, or plain text.</li>
-<li>Importing a transcript again after it has changed replaces the text and moves your coding onto it. The old text is kept in the project's <code>backups</code> folder.</li>
-</ul>
-<p>Each box on the Import / export page has an <span class="i">i</span> button with more detail.</p>
+<p>Steps 2 and 3 need a small add-on for Python. If the page says so, close Qualcite, double-click <code>Install-pipeline-requirements.cmd</code> in the <code>tools</code> folder inside the Qualcite folder, and start Qualcite again.</p>
 
 <h2 id="reading">Reading a transcript and playing the recording</h2>
 <ul>
-<li>On the <strong>Sources</strong> page, click an interview to open it.</li>
+<li>On the <strong>Sources</strong> page, click an interview to open it. An interview that says "not built into the project yet" needs step 6 of Prepare.</li>
 <li>Click any timestamp to play the recording from that point.</li>
 <li>While it plays, the turn being spoken is highlighted. With <strong>follow</strong> ticked, the page scrolls to keep up.</li>
 <li>The speed menu sits beside follow. <kbd>Ctrl</kbd>+<kbd>Space</kbd> plays or pauses.</li>
 <li>Researchers' turns are shown in grey so participants' words stand out.</li>
 </ul>
-<p>If the player says the recording could not be opened, the file has probably moved or is a OneDrive file that has not been downloaded. Download it, or attach the recordings again from Import / export.</p>
+<p><strong>The text is anonymised; the recording is not.</strong> A real name spoken aloud will be heard. Play recordings only where that is acceptable.</p>
+<p>When there is nothing to play, the player says why:</p>
+<table class="plain">
+<tr><td>Recording not downloaded to this computer</td><td>OneDrive is holding the file online. In File Explorer, right-click <code>Qualcite-locked</code>, choose <em>Always keep on this device</em>, wait for the green tick, and reload the page.</td></tr>
+<tr><td>No locked store on this computer</td><td>This computer does not know where the project's locked store is. Confirm it on the Settings page.</td></tr>
+<tr><td>No recording for this interview</td><td>Nothing in the <code>recordings</code> folder has a name that begins as this interview's Zoom transcript does. Put the recording there under the name Zoom gave it.</td></tr>
+</table>
 
 <h2 id="coding">Coding by hand</h2>
 <ol>
@@ -114,7 +137,7 @@
 <ul>
 <li><strong>Matching:</strong> Stemming finds other forms of a word (mentor also finds mentoring). Exact finds only what you typed.</li>
 <li><strong>Speakers:</strong> search everyone, participants only, or researchers only.</li>
-<li><strong>Source name contains:</strong> limit the search to interviews whose name contains some text.</li>
+<li><strong>Source name contains:</strong> limit the search to interviews whose name contains some text. Names start with the group code, so a group code here searches that group.</li>
 <li><strong>Coded as:</strong> limit the search to turns you have coded with a particular code.</li>
 <li><strong>Results</strong> are folded up by interview. Click an interview name to unfold it, or use "expand all".</li>
 <li>Click a snippet to see the turn in context at the bottom of the window. From there, "open in source" goes to the transcript and "play from here" starts the recording.</li>
@@ -125,44 +148,51 @@
 <p>Capital letters and accents make no difference. Punctuation separates words, so search for <code>"pre service"</code> as a phrase.</p>
 
 <h2 id="ai">AI coding</h2>
-<p>Claude can make a first pass at coding. It only ever reads the anonymised version.</p>
+<p>Claude can make a first pass at coding. It reads anonymised text and nothing else.</p>
 <ol>
-<li>On the <strong>AI coding</strong> page, click <strong>Write AI export</strong>. Qualcite writes the anonymised transcripts and your codebook to a folder called <code>ai_export</code> inside the project.</li>
-<li>In Claude, with the project folder connected, ask it to use the Qualcite skill to code the AI export. Claude reads that folder and writes a file of codings back into it.</li>
+<li>On the <strong>AI coding</strong> page, click <strong>Write AI export</strong>. Qualcite writes the anonymised transcripts and your codebook to a folder called <code>ai_export</code> inside the project folder.</li>
+<li>In Claude, with the project folder and nothing else connected, ask it to code the AI export. Claude reads that folder and writes a file of codings back into it.</li>
 <li>Back on the AI coding page, click <strong>Import codings</strong>. Qualcite lists each code with how many passages it received, and anything it could not place.</li>
 </ol>
 <ul>
 <li>AI codings are labelled <span class="pill ai">Claude (auto)</span> so you can always tell them from your own.</li>
 <li>If you already have codes, Claude uses them and only adds new ones where the data does not fit.</li>
 <li>Treat the result as a draft. Check it, remove what is wrong, and merge or rename codes on the Codebook page.</li>
+<li>Check that your ethics approval allows anonymised text to go to an AI before using this page.</li>
 </ul>
 
 <h2 id="exchange">Working with NVivo and other programs</h2>
-<p>Import / export can read and write <code>.qdpx</code> files, the exchange format that NVivo, ATLAS.ti and MAXQDA understand. Only anonymised text, the codebook and the codings travel this way. Identifiable text and recordings are never included.</p>
+<p>The <strong>Export</strong> page writes a <code>.qdpx</code> file, the exchange format that NVivo, ATLAS.ti and MAXQDA understand. It carries the anonymised text, the codebook and the codings. Recordings, raw transcripts and the table are never included. A copy of each export is kept in the project's <code>qdpx</code> folder.</p>
+<p>Qualcite does not import transcripts or projects made elsewhere. Every transcript comes in as a raw Zoom file through the Prepare page, so that every one has been anonymised by your table and can be audited back to its source.</p>
 
 <h2 id="settings">Settings</h2>
 <ul>
 <li><strong>Project name</strong> is what appears in the bar at the top.</li>
 <li><strong>Your name as coder</strong> is recorded on every passage you code from then on.</li>
 <li><strong>Researcher speaker labels</strong> tells Qualcite which speakers are researchers, beyond the usual labels such as [Researcher 1] or Interviewer.</li>
+<li><strong>Participant groups</strong> adds, renames and removes the project's groups. See <a href="#/help/groups">Participant groups</a>.</li>
+<li><strong>The locked store on this computer</strong> shows where it is, or offers <em>Confirm the locked store</em> when this computer does not know.</li>
 </ul>
 
-<h2 id="safety">Where things are kept, and backups</h2>
+<h2 id="safety">Backups</h2>
 <ul>
-<li>The project folder holds <code>project.json</code> (the codebook and every coding), <code>anonymised</code> and <code>identifiable</code> (the transcript text), and <code>backups</code>.</li>
-<li>Each time Qualcite opens a project it saves a copy of <code>project.json</code> in <code>backups</code>. The last 40 copies are kept. To go back, close Qualcite and copy one over <code>project.json</code>.</li>
-<li>Recordings are never copied. Qualcite remembers where they are.</li>
-<li>The project folder contains real names. Keep it wherever your ethics approval allows identifiable data to be kept, and do not share it.</li>
+<li>Each time Qualcite opens a project it saves a copy of <code>qualcite-project.json</code> in the project's <code>backups</code> folder. The last 40 copies are kept. To go back, close Qualcite and copy one over <code>qualcite-project.json</code>.</li>
+<li>When a transcript's text is replaced, the earlier text is kept in <code>backups/texts</code>, and codings that could not be carried across are listed in <code>backups</code>.</li>
+<li>The Anonymisation Table is backed up in the locked store each time it is built.</li>
+<li>The locked store is on OneDrive, which keeps its own history. The project folder is backed up by whatever backs up the place you keep it.</li>
 </ul>
 
 <h2 id="trouble">If something goes wrong</h2>
 <table class="plain">
 <tr><td>Double-clicking <code>Qualcite.cmd</code> shows an error about Python</td><td>Python is not installed, or Windows cannot find it. Install Python 3 from python.org and tick "Add Python to PATH".</td></tr>
-<tr><td>The browser says the site cannot be reached</td><td>The black window has been closed. Start Qualcite again.</td></tr>
+<tr><td>The browser says the site cannot be reached</td><td>The blue window has been closed. Start Qualcite again.</td></tr>
+<tr><td>"This page is out of date. Reload it (F5)."</td><td>Qualcite was stopped and started again while the page was open. Press F5.</td></tr>
 <tr><td>A project shows "folder not found"</td><td>The folder has moved, or the drive (such as O:) is not connected. Reconnect it, or open the project from its new place.</td></tr>
-<tr><td>The recording will not play</td><td>The file has moved or is not downloaded from OneDrive. Download it, or attach the recordings again.</td></tr>
-<tr><td>A red message appears at the bottom of the window</td><td>It says what went wrong, usually a path that does not exist. Nothing has been changed.</td></tr>
-<tr><td>The Identifiable button is greyed out</td><td>No identifiable transcripts have been added to this project.</td></tr>
+<tr><td>"No OneDrive folder was found on this computer"</td><td>Sign in to OneDrive, or choose the OneDrive folder in the New project dialog.</td></tr>
+<tr><td>A step stops because the project folder "holds files that belong in the locked store"</td><td>A raw <code>.vtt</code>, a recording or an anonymisation workbook is in the project folder. Move it to the locked store and run the step again.</td></tr>
+<tr><td>"This folder is a project made by Qualcite 0.6.2 or earlier"</td><td>That project is left as it is. Start a new project from its raw Zoom transcripts.</td></tr>
+<tr><td>The recording will not play</td><td>See <a href="#/help/reading">Reading a transcript and playing the recording</a>.</td></tr>
+<tr><td>A red message appears at the bottom of the window</td><td>It says what went wrong. Nothing has been changed.</td></tr>
 </table>
 
 <h2 id="keys">Keyboard</h2>
