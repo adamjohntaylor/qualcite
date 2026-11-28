@@ -135,6 +135,7 @@ class Places(Temp):
     def test_second_computer_confirms_the_store_once(self):
         project, locked = self.new()
         other = model.Machine(os.path.join(self.tmp, "other-computer.json"))
+        other.set_onedrive_root(self.od)                   # that computer's own OneDrive folder, not this one's
         self.assertEqual(other.locked_for(project), "")
         with self.assertRaises(model.ModelError):          # reading and coding work; Prepare does not
             model.Prepare(project, other)

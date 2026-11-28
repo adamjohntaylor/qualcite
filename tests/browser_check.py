@@ -266,6 +266,7 @@ def main():
 
             # ---- a computer that does not know the locked store ---------------------------------
             other = Server(os.path.join(tmp, "elsewhere", "projects.json"))
+            other.post("/api/onedrive", {"folder": p["onedrive"]})      # that computer's own OneDrive folder
             try:
                 page2 = browser.new_page(viewport={"width": 1380, "height": 900})
                 page2.on("pageerror", lambda e: errors.append(str(e)))

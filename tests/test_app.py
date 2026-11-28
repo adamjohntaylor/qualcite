@@ -225,6 +225,8 @@ class Projects(unittest.TestCase):
         self.s.stop()
         elsewhere = os.path.join(self.tmp, "second-computer", "projects.json")
         self.s = Server(elsewhere)
+        # that computer's own OneDrive folder (on Windows the real one would otherwise be found)
+        self.assertEqual(self.s.post("/api/onedrive", {"folder": self.od})["onedrive"], os.path.abspath(self.od))
         self.assertEqual(self.s.post("/api/projects/open", {"folder": root})["id"], pid)
         s = self.s.get("/api/p/%s/summary" % pid)
         self.assertFalse(s["locked_known"])
