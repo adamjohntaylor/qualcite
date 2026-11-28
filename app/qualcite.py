@@ -17,7 +17,7 @@ run the scripts in app/pipeline, which need openpyxl.
     qualcite.py sources <project folder> [--zoom-turns]
     qualcite.py handover <project folder>
     qualcite.py ai-export <project folder>
-    qualcite.py ai-import <project folder> <codings.json> [--user "Claude (auto)"]
+    qualcite.py ai-import <project folder> <codings.json> [--user NAME]
     qualcite.py export-qdpx <project folder> [<copy to this file>]
     qualcite.py import-qdpx <project folder> <file.qdpx> [--check]
     qualcite.py build-site <project folder>
@@ -78,9 +78,9 @@ import sitebuild                                  # noqa: E402
 import sources                                    # noqa: E402
 from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
-from study import AI_USER, Study                  # noqa: E402
+from study import Study                  # noqa: E402
 
-VERSION = "0.13.1"
+VERSION = "0.14.0"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -291,7 +291,7 @@ def prep_status(st):
          "groups": [g["code"] for g in st.p.groups],
          "no_group": len([s for s in st.p.ungrouped() if not s.get("missing")]),
          "skip": [n for n in st.settings.get("skip") or [] if n in (4, 5)],
-         "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0,
+         "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0, "decisions": 0,
          "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
          "suggestions": handover.suggestions(st)}
     if not locked:
@@ -302,7 +302,8 @@ def prep_status(st):
     except ModelError as err:
         d.update(locked_known=False, why=str(err))
         return d
-    d.update(raw=s["raw transcripts"], recordings=s["recordings"], review=s["review workbook"], table=s["table"])
+    d.update(raw=s["raw transcripts"], recordings=s["recordings"], review=s["review workbook"], table=s["table"],
+             decisions=model.Prepare(st.p, m).n_decisions())
     d["with_recording"] = len([1 for v in media.states(st.p, locked).values() if v["state"] in ("ok", "online")])
     return d
 
@@ -328,13 +329,20 @@ def handover_report(st):
 
 def suggest_do(st, d):
     """Accept or reject one row of Claude's second look. An accepted row goes into the
-    table in the locked store, as a row typed into the four boxes does."""
+    table in the locked store, as a row typed into the four boxes does. Either way the
+    phrase and the decision are written to a record in the locked store before the
+    row leaves the file in the project folder."""
     row = handover.find_row(st, d.get("id") or "")
+    if d.get("action") not in ("accept", "reject"):
+        raise KeyError("action")
+    if not DESK.locked(st):
+        raise ModelError("A suggestion is decided on a computer that has the project's locked store, because "
+                         "each decision is recorded there. Use 'Confirm the locked store' on the Settings page.")
+    prep = model.Prepare(st.p, DESK.machine())
     if d.get("action") == "reject":
+        prep.note_decision("rejected", row, who=st.coder())
         handover.reject(st, row["id"])
         return {"ok": True, "rejected": True, "suggestions": handover.suggestions(st)}
-    if d.get("action") != "accept":
-        raise KeyError("action")
     if row["marker"]:
         raise ValueError("This phrase contains a replacement in square brackets, so it is not the wording of the "
                          "raw transcript and cannot go into the table as it stands. Find the raw wording yourself "
@@ -351,9 +359,12 @@ def suggest_do(st, d):
         raise ValueError("This step needs the Python package openpyxl. Double-click "
                          "Install-pipeline-requirements.cmd in the tools folder inside the Qualcite folder, "
                          "then try again.")
-    r = model.Prepare(st.p, DESK.machine()).add(sheet, row["term"], sub, "second look")
+    prep.can_note_decision()                     # no row goes into the table without its record
+    r = prep.add(sheet, row["term"], sub, "second look")
     st.mtime = st.stamp()
     if r.get("ok"):
+        added = r.get("counts", {}).get("rows added")
+        prep.note_decision("accepted" if added else "accepted (already in the table)", row, sheet, sub, st.coder())
         handover.accepted(st, row["id"])
     return dict(r, suggestions=handover.suggestions(st))
 
@@ -364,7 +375,8 @@ def open_here(st, what):
     locked = DESK.locked(st)
     j = os.path.join
     inside_locked = {"locked": "", "raw": "raw", "recordings": "recordings", "audit": "audit",
-                     "review": model.REVIEW_NAME, "table": model.TABLE_NAME, "check": j("audit", "table_check.md")}
+                     "review": model.REVIEW_NAME, "table": model.TABLE_NAME, "check": j("audit", "table_check.md"),
+                     "decisions": j("audit", model.DECISIONS_NAME)}
     inside_root = {"project": "", "anonymised": "anonymised", "candidates": j("work", "review", "candidates.md"),
                    "backups": "backups", "ai_export": "ai_export", "qdpx": "qdpx", "site": "site"}
     if what in inside_locked:
@@ -827,7 +839,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("No codings file was found there.")
                 with open(path, encoding="utf-8") as f:
                     spec = json.load(f)
-            return self.send_json(exchange.ai_import(st, spec, d.get("user") or AI_USER))
+            return self.send_json(exchange.ai_import(st, spec, " ".join(str(d.get("user") or "").split())[:60] or st.ai_user()))
         if what == "site/build":
             return self.send_json(sitebuild.build(st, VERSION))
         if what == "site/text":
@@ -1090,7 +1102,8 @@ def main(argv=None):
     s = sub.add_parser("ai-import", help="import an AI's codings")
     s.add_argument("project")
     s.add_argument("file")
-    s.add_argument("--user", default=AI_USER)
+    s.add_argument("--user", default=None, help="the name the codings are recorded under (default: the "
+                                                 "project's own setting, 'Claude (auto)' until changed)")
     s = sub.add_parser("export-qdpx", help="bring the project's .qdpx file up to date; optionally copy it")
     s.add_argument("project")
     s.add_argument("out", nargs="?", default="", help="also copy the file here")
@@ -1164,7 +1177,7 @@ def main(argv=None):
             return 0
         if a.cmd == "ai-import":
             with open(a.file, encoding="utf-8") as f:
-                r = exchange.ai_import(st, json.load(f), a.user)
+                r = exchange.ai_import(st, json.load(f), a.user or st.ai_user())
             print("[ok] %d codings added (%d duplicates skipped, %d not placed, %d codes used)"
                   % (r["added"], r["duplicates"], len(r["failures"]), len(r["codes"])))
             keep_qdpx(st)

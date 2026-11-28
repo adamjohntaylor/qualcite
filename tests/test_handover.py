@@ -8,6 +8,7 @@ as a file, and the copy-and-paste route for tidying and coding.
 Everything runs on the synthetic study. Nothing here reads a real study, and
 no AI is called: the replies an AI would give are written by the tests.
 """
+import csv
 import json
 import os
 import re
@@ -223,6 +224,55 @@ class HandOver(unittest.TestCase):
         rec = read(os.path.join(self.p["root"], "records", "review.json"))
         for term in ("post office", "seventy-three", "hall"):
             self.assertNotIn(term, rec)
+        # each decision, with its phrase, is recorded in the locked store and nowhere in the project folder
+        with open(os.path.join(self.p["audit"], model.DECISIONS_NAME), encoding="utf-8-sig", newline="") as f:
+            kept = list(csv.DictReader(f))
+        self.assertEqual([(k["decision"], k["phrase"], k["replace with"]) for k in kept],
+                         [("rejected", "seventy-three", "[age]"), ("accepted", "post office", "[former employer]"),
+                          ("rejected", "[suburb A] hall", "[hall A]"), ("rejected", "post office", "[former workplace]")])
+        self.assertEqual((kept[0]["sheet"], kept[1]["judgement call"], kept[0]["decided by"]),
+                         ("Roles and descriptions", "yes", "Researcher"))
+        self.assertTrue(all(k["when"] for k in kept))
+        self.assertEqual(self.s.get(self.P + "prep/status")["decisions"], 4)
+        for d, _dirs, files in os.walk(self.p["root"]):
+            self.assertNotIn(model.DECISIONS_NAME, files)
+
+    def test_06b_no_decision_without_its_record(self):
+        path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
+        before = read(path)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"reviewed": [], "suggestions": [
+                {"term": "=cmd|' /C calc'!A0", "sheet": "Places", "substitution": "[x]"},
+                {"term": "Tuesdays", "sheet": "Dates", "substitution": "[weekday]"}]}, f)
+        rows = {r["term"]: r for r in self.s.get(self.P + "prep/status")["suggestions"]["rows"]}
+        record = os.path.join(self.p["audit"], model.DECISIONS_NAME)
+        held = record + ".held"
+        os.rename(record, held)
+        os.mkdir(record)                                   # stands in for the record being open in Excel
+        try:
+            for action in ("reject", "accept"):
+                e = self.s.post(self.P + "prep/suggest", {"id": rows["Tuesdays"]["id"], "action": action}, ok=400)
+                self.assertIn("could not be written", e["error"])
+                self.assertNotIn(self.p["locked"], e["error"])
+            self.assertIn("Tuesdays", read(path))                              # nothing was decided
+            self.assertNotIn("Tuesdays", subprocess.run(
+                [sys.executable, "-B", "-c", "import openpyxl,sys;wb=openpyxl.load_workbook(sys.argv[1]);"
+                 "print([c.value for ws in wb for r in ws.iter_rows() for c in r if c.value])", self.p["table"]],
+                capture_output=True, text=True).stdout)
+        finally:
+            os.rmdir(record)
+            os.rename(held, record)
+        # a phrase that a spreadsheet would read as a formula is written so that it is not
+        self.s.post(self.P + "prep/suggest", {"id": next(r["id"] for t, r in rows.items() if t.startswith("=")),
+                                              "action": "reject"})
+        self.s.post(self.P + "prep/suggest", {"id": rows["Tuesdays"]["id"], "action": "reject"})
+        with open(record, encoding="utf-8-sig", newline="") as f:
+            kept = list(csv.DictReader(f))
+        self.assertEqual(len(kept), 6)
+        self.assertTrue(kept[4]["phrase"].startswith("'="))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(before)
+        self.s.get(self.P + "prep/status")                 # taken in now, as it was before this check
 
     def test_07_anonymising_again_puts_a_transcript_back_for_its_second_look(self):
         self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
@@ -478,8 +528,56 @@ class HandOver(unittest.TestCase):
             self.assertEqual(r["interviews"], 4)
             row = other.get("/api/p/%s/prep/status" % pid)["suggestions"]
             self.assertEqual(row["rows"], [])
+            # a suggestion cannot be decided here: its record belongs in the locked store
+            path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
+            before = read(path) if os.path.isfile(path) else None
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"reviewed": [], "suggestions": [{"term": "allotment", "sheet": "Places",
+                                                            "substitution": "[x]"}]}, f)
+            row = other.get("/api/p/%s/prep/status" % pid)["suggestions"]["rows"][0]
+            for action in ("reject", "accept"):
+                e = other.post("/api/p/%s/prep/suggest" % pid, {"id": row["id"], "action": action}, ok=400)
+                self.assertIn("locked store", e["error"])
+            self.assertIn("allotment", read(path))
+            if before is None:
+                os.remove(path)
+            else:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(before)
         finally:
             other.stop()
+
+    def test_17b_the_name_on_claudes_codings_and_the_address_of_the_other_ai_are_settings(self):
+        s = self.s
+        got = s.get(self.P + "summary")
+        self.assertEqual((got["ai_user"], got["paste_url"]), ("Claude (auto)", ""))
+        v = s.get(self.P + "source/" + self.sid("COORD_Helena"))
+        turns = [b for b in v["blocks"] if not b["researcher"]]
+        spec = lambda b: {"codebook": [{"code": "Named", "description": "for this check"}],          # noqa: E731
+                          "codings": [{"source": "COORD_Helena", "n": b["n"], "whole": True, "codes": ["Named"]}]}
+        s.post(self.P + "settings", {"ai_user": "  Claude   for A. Researcher "})
+        self.assertEqual(s.get(self.P + "summary")["ai_user"], "Claude for A. Researcher")
+        r = s.post(self.P + "ai/import", {"json": spec(turns[0])})
+        self.assertEqual((r["added"], r["user"]), (1, "Claude for A. Researcher"))
+        r = s.post(self.P + "ai/import", {"json": spec(turns[1]), "user": "One import only"})   # the box on the page
+        self.assertEqual((r["added"], r["user"]), (1, "One import only"))
+        s.post(self.P + "settings", {"ai_user": ""})                                          # empty: back to the default
+        r = s.post(self.P + "ai/import", {"json": spec(turns[2])})
+        self.assertEqual((r["added"], r["user"]), (1, "Claude (auto)"))
+        code = next(c["id"] for c in s.get(self.P + "summary")["codes"] if c["name"] == "Named")
+        s.post(self.P + "code/delete", {"id": code})
+        # the address: a link for the researcher to click, or nothing
+        for bad in ("spark.example.edu", "javascript:alert(1)", "file:///C:/x", "https://a.example/ b",
+                    'https://a.example/"onmouseover="x', "https://a.example/<script>", "ftp://a.example/"):
+            e = s.post(self.P + "settings", {"paste_url": bad, "coder": "Never Saved"}, ok=400)
+            self.assertIn("https://", e["error"])
+        got = s.get(self.P + "summary")
+        self.assertEqual((got["paste_url"], got["coder"]), ("", "Researcher"))               # a refusal saves nothing
+        s.post(self.P + "settings", {"paste_url": "  https://ai.example.edu/chat?x=1 "})
+        self.assertEqual(s.get(self.P + "summary")["paste_url"], "https://ai.example.edu/chat?x=1")
+        self.assertEqual(self.report()["interviews"], 4)                                    # and nothing asks for it
+        s.post(self.P + "settings", {"paste_url": ""})
+        self.assertEqual(s.get(self.P + "summary")["paste_url"], "")
 
     def test_18_nothing_identifiable_is_in_the_project_folder_after_all_of_it(self):
         self.assertEqual(leaks_in(self.p["root"], [x for x in syn.LEAKS if x != "Qualcite-locked"]), [])

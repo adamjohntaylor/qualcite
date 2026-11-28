@@ -597,8 +597,8 @@ Write one file, ai_export/codings.json, and nothing else (codings.template.json 
 Tell the researcher: the codebook as a table (code, description, codings, interviews); what is common
 and what rests on one or two interviews; contrasting cases; codes that follow an interviewer's prompt;
 what you were unsure of. Do not call codes themes. Then say that the next step is theirs: on
-Qualcite's AI coding page, "Import codings". The codings are recorded under a name of their own, so
-they can always be told from the researcher's.
+Qualcite's AI coding page, "Import codings". The codings are recorded under the name the researcher
+has set for an AI's codings in Qualcite.
 """ % (version, study.p.name, RULES, _listing(todo, "(none: every interview has some coding)"), _listing(done))
     _write(study.p.path(*CODE_BRIEF), text)
     model.write_json(study.p.path(*EXPORT_RECORD), {"written": model.now(), "fingerprint": export_fingerprint(study),

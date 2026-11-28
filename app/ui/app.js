@@ -935,7 +935,7 @@
       '<blockquote class="say" id="ai-say">' + esc(S.sum.say.code) + '</blockquote><p>' + copyBtn('ai-say', 'Copy the sentence') + '</p>' +
       '<p class="small muted" style="margin-bottom:0">Claude reads <code>ai_export</code>, follows the instructions Qualcite wrote there (<code>HOW-TO-CODE.md</code>) and writes <code>ai_export/codings.json</code>.</p></div>' +
       '<div class="card"><h2 style="margin-top:0">3. Import the codings' + info('ai-i-3', 'About importing codings') + '</h2><label>Codings file (leave blank for ai_export/codings.json)</label>' +
-      '<div class="row"><input type="text" id="ai-path">' + browse('ai-path', 'file', '.json') + '</div><label>Record these codings under the name</label><input type="text" id="ai-user" value="Claude (auto)">' +
+      '<div class="row"><input type="text" id="ai-path">' + browse('ai-path', 'file', '.json') + '</div><label>Record these codings under the name</label><input type="text" id="ai-user" value="' + esc(S.sum.ai_user) + '">' +
       '<p><button class="primary" id="ai-im">Import codings</button></p><div id="ai-imo"></div></div>' +
       infoDialog('ai-i-1', 'Write the export', '<p class="lead">Writes what the AI is asked to code: the anonymised text of every interview that has been built into the project, and your codebook.</p>' +
         '<p>Run it again whenever the transcripts or the codebook have changed. Interviews not yet built into the project (Prepare, step 6) are left out and counted.</p>') +
@@ -944,7 +944,7 @@
         '<p><strong>Never connect</strong> the OneDrive folder, a drive that stands for it (such as O:), or <code>Qualcite-locked</code>. Those hold the raw transcripts, the recordings and the Anonymisation Table.</p>' +
         '<p>Anonymised is not the same as unidentifiable. Check that your ethics approval allows anonymised text to go to an AI before using this page.</p>') +
       infoDialog('ai-i-3', 'Import the codings', '<p class="lead">Reads the file the AI wrote and adds its codings to the project.</p>' +
-        '<table><tr><td>Name</td><td>the codings are recorded under this name, so you can always tell them from your own</td></tr>' +
+        '<table><tr><td>Name</td><td>the codings are recorded under this name. It starts as the name set on the Settings page for Claude\'s codings. Keep it different from your own coder name, or these codings cannot be told from your own.</td></tr>' +
         '<tr><td>Not placed</td><td>a coding whose words Qualcite could not find in the turn it names. Nothing is guessed: it is listed and left out.</td></tr>' +
         '<tr><td>Researchers\' turns</td><td>are never coded</td></tr>' +
         '<tr><td>A code not in the codebook</td><td>a coding may use a code that is already in your codebook, or one the file itself declares. Any other is listed as not placed, so a misspelt code is not quietly made into a new one.</td></tr></table><p>Treat the result as a draft: check it, remove what is wrong, and merge or rename codes on the Codebook page.</p>');
@@ -999,7 +999,7 @@
         '<span class="state" id="hs-' + id + '"></span></h2><div id="hw-' + id + '"></div><div class="routes">' +
         route('hc-' + id, 'With Claude', 'ho-i-claude', '<div id="hcb-' + id + '"></div>') +
         (id === 'review' ? route('hp-review', 'By copy and paste', 'ho-i-paste', '<p class="small muted">The second look is not offered by copy and paste: it needs every transcript read in full, side by side. Use Claude, or read the anonymised transcripts yourself.</p>')
-          : route('hp-' + id, 'By copy and paste: ' + esc(ai), 'ho-i-paste', '<div id="' + (id === 'tidy' ? 'pt' : 'pc') + '"></div>')) +
+          : route('hp-' + id, 'By copy and paste: ' + esc(ai), 'ho-i-paste', (S.sum.paste_url ? '<p class="small" data-open-ai><a href="' + esc(S.sum.paste_url) + '" target="_blank" rel="noopener noreferrer">Open ' + esc(ai) + '</a> <span class="muted">in a new tab. The address is the one on the Settings page; Qualcite itself contacts nothing.</span></p>' : '') + '<div id="' + (id === 'tidy' ? 'pt' : 'pc') + '"></div>')) +
         '</div></div>';
     }
     main.innerHTML = '<h1>Hand over to an AI</h1><p class="lede">What in this project is waiting for an AI, and what to do about it. An AI reads anonymised text and nothing else. ' +
@@ -1029,7 +1029,7 @@
       infoDialog('ho-i-code', 'A first pass at coding', '<p class="lead">An AI reads the interviews and your codebook and suggests coded passages. Treat the result as a draft.</p>' +
         '<table><tr><td>Waiting</td><td>an interview that is built into the project and has no coding at all.</td></tr>' +
         '<tr><td>Checked</td><td>every coding is placed on its passage before it is kept: its words must be found in the turn it names, in a participant\'s turn, with a code that is in your codebook or declared with the coding.</td></tr>' +
-        '<tr><td>Labelled</td><td>AI codings are recorded under a name of their own (<em>Claude (auto)</em>, or <em>' + esc(ai) + ' (auto)</em>), so you can always tell them from yours.</td></tr></table>') +
+        '<tr><td>Labelled</td><td>AI codings are recorded under a name of their own (<em>' + esc(S.sum.ai_user) + '</em> for Claude, <em>' + esc(ai) + ' (auto)</em> by copy and paste), so you can tell them from yours. The names are set on the Settings page.</td></tr></table>') +
       infoDialog('ho-i-claude', 'Handing over to Claude', '<p class="lead">Claude, in the Claude desktop app, reads the folder you connect and writes its work back into it.</p>' +
         '<table><tr><td>1. Make it ready</td><td>Qualcite writes, in the project folder, a plain set of instructions for the job and whatever goes with it. Click it again whenever the project has changed.</td></tr>' +
         '<tr><td>2. Connect the folder</td><td>the project folder, and only that.</td></tr>' +
@@ -1080,7 +1080,7 @@
       var you = '', store = '';
       if (R.raw_without) you += '<li><b>' + plural(R.raw_without, 'raw transcript') + '</b> in the locked store ' + (R.raw_without === 1 ? 'has' : 'have') + ' no anonymised transcript, so an AI cannot be given ' + (R.raw_without === 1 ? 'it' : 'them') +
         '. The usual cause is a speaker who is not in your table yet: on the Prepare page, find the names again (step 2), fill in the new speaker, build the table and anonymise (step 3).</li>';
-      if (R.raw_without === null) store = '<li id="ho-nostore">This computer does not know where the locked store is, so Qualcite cannot say whether every raw transcript has been anonymised, and a suggestion from a second look cannot be accepted into the table here. Everything below works on what is in the project folder. <a href="' + link('settings') + '">Confirm the locked store on the Settings page</a></li>';
+      if (R.raw_without === null) store = '<li id="ho-nostore">This computer does not know where the locked store is, so Qualcite cannot say whether every raw transcript has been anonymised, and a suggestion from a second look cannot be accepted or rejected here, because each decision is recorded in the locked store. Everything below works on what is in the project folder. <a href="' + link('settings') + '">Confirm the locked store on the Settings page</a></li>';
       if (w.no_group.n) you += '<li><b>' + plural(w.no_group.n, 'interview has', 'interviews have') + ' no group:</b> ' + w.no_group.names.map(esc).join(', ') + '. Enter the group in Excel (Prepare, step 3 says how).</li>';
       if (w.not_built.n) you += '<li><b>' + plural(w.not_built.n, 'transcript is', 'transcripts are') + ' not built into the project yet:</b> ' + w.not_built.names.map(esc).join(', ') + '. Step 6 of Prepare does that; an interview can only be coded once it is built in.</li>';
       if (w.changed.n) you += '<li><b>' + plural(w.changed.n, 'interview has', 'interviews have') + ' changed since ' + (w.changed.n === 1 ? 'it was' : 'they were') + ' built into the project:</b> ' + w.changed.names.map(esc).join(', ') + '. Run step 6 of Prepare again.</li>';
@@ -1289,6 +1289,7 @@
           '<blockquote class="say" id="pp-say-review">' + esc(st.say.review) + '</blockquote><p>' + copyBtn('pp-say-review', 'Copy the sentence') +
           ' <span class="small muted">First make it ready for Claude on the <a href="' + link('handover') + '">Hand-over</a> page.</span></p>' +
           '<h3>Claude\'s suggestions</h3><div id="pg"></div>' +
+          '<p class="small muted" id="pg-rec">Each decision is recorded in the locked store, with the phrase: <span id="pg-recn"></span> <button type="button" data-open="decisions"' + off + '>Open the record of decisions</button></p>' +
           '<h3>A row of your own</h3><p class="small muted">For anything you have found yourself. Then run step 3 again.</p>' +
           '<div class="row"><div><label>Sheet</label><input type="text" id="pa-sheet" list="pa-sheets" value="Organisations"><datalist id="pa-sheets">' +
           ['Organisations', 'Places', 'Third parties', 'Roles and descriptions', 'Dates', 'Contacts', 'Retained verbatim'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></div>' +
@@ -1332,6 +1333,7 @@
           '<table><tr><td>Claude\'s suggestions</td><td>Claude writes its suggestions to a file in the project folder, and they are listed here. For each: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where Claude saw it.</td></tr>' +
           '<tr><td>Accept</td><td>adds the row to your table, exactly as if you had typed it. You can change the sheet and the replacement first. The row then leaves the list.</td></tr>' +
           '<tr><td>Reject</td><td>the row leaves the list and is not offered again, even if Claude suggests it another time.</td></tr>' +
+          '<tr><td>The record of decisions</td><td>every suggestion you accept or reject is written, with the phrase, what was decided, when and by whom, to <code>second_look.csv</code> in the <code>audit</code> folder of the locked store. It opens in Excel. It is kept there, not in the project folder, because a suggested phrase may be a name your table missed. Close it in Excel before deciding more rows.</td></tr>' +
           '<tr><td>In square brackets</td><td>a phrase that contains a replacement already made is not the wording of the raw transcript, so it cannot be accepted. Find the raw wording yourself and add it as a row of your own.</td></tr>' +
           '<tr><td>A row of your own</td><td>the four boxes, for anything you have found yourself.</td></tr></table>' +
           '<p>After accepting, run step 3 again, and step 6 if the interviews are already in the project. A transcript that changes goes back on the list for a second look. Repeat until nothing new turns up.</p>' +
@@ -1372,12 +1374,13 @@
               '<td><input type="text" value="' + esc(r.substitution) + '"' + (r.marker ? ' disabled' : '') + '></td>' +
               '<td class="small muted">' + esc(r.where) + (r.why ? '<br>' + esc(r.why) : '') + '</td>' +
               '<td class="acts"><button type="button" data-sug="accept" data-id="' + r.id + '"' + (r.marker || !st.locked_known ? ' disabled title="' + (r.marker ? 'Contains a replacement: add the raw wording yourself' : 'Needs the locked store on this computer') + '"' : '') + '>Accept</button> ' +
-              '<button type="button" data-sug="reject" data-id="' + r.id + '">Reject</button></td></tr>';
+              '<button type="button" data-sug="reject" data-id="' + r.id + '"' + (st.locked_known ? '' : ' disabled title="Needs the locked store on this computer"') + '>Reject</button></td></tr>';
           }).join('') + '</table>'
             : '<p class="small muted" id="pg-none">' + (sg.exists ? 'No suggestions are waiting for a decision.' : 'Claude has not written any suggestions yet.') +
               (sg.accepted ? ' ' + sg.accepted + ' accepted so far.' : '') + '</p>') +
           (sg.rejected_before ? '<p class="small muted">' + sg.rejected_before + ' suggestion' + (sg.rejected_before === 1 ? '' : 's') + ' you rejected before ' + (sg.rejected_before === 1 ? 'is' : 'are') + ' not shown again.</p>' : '');
       }
+      if ($('#pg-recn')) $('#pg-recn').textContent = !st.locked_known ? 'not available on this computer.' : st.decisions ? st.decisions + (st.decisions === 1 ? ' decision so far.' : ' decisions so far.') : 'none yet.';
       $$('input[name=pmode]').forEach(function (r) {
         r.checked = r.value === (skipped(5) ? 'zoom' : 'auto');
         if (r.value === 'auto' && skipped(5)) { r.disabled = true; r.parentNode.classList.add('muted'); r.parentNode.title = 'Step 5 is skipped'; }
@@ -1671,7 +1674,11 @@
       '<label>Your name as coder (recorded on each passage you code)</label><input type="text" id="st-coder" value="' + esc(s.coder) + '">' +
       '<label>Researcher speaker labels, separated by commas (besides [Researcher 1], Interviewer, Moderator)</label>' +
       '<input type="text" id="st-res" value="' + esc(s.researchers.join(', ')) + '">' +
+      '<label>Name Claude\'s codings are recorded under' + info('se-i-aiuser', 'About the name on Claude\'s codings') + '</label><input type="text" id="st-aiuser" value="' + esc(s.ai_user) + '">' +
+      '<div class="notice" id="st-same" hidden>This is the same as your name as coder, so Claude\'s codings will not be told apart from your own, here or in NVivo.</div>' +
       '<label>Name of the AI you use by copy and paste' + info('se-i-paste', 'About the AI used by copy and paste') + '</label><input type="text" id="st-paste" value="' + esc(s.paste_ai) + '">' +
+      '<label>Its web address, if you want a link to it on the Hand-over page (leave empty for none)</label><input type="text" id="st-pasteurl" value="' + esc(s.paste_url) + '">' +
+      '<div class="error" id="st-err" hidden></div>' +
       '<p><button class="primary" id="st-go">Save</button></p>' +
       '<p class="small muted" style="margin-bottom:0">Project folder: ' + esc(s.folder) + '<br>A copy of the project file is kept in its <code>backups</code> folder each time Qualcite opens it.</p></div>' +
       '<div class="card" style="max-width:760px"><h2 style="margin-top:0">Participant groups' + info('se-i-groups', 'About participant groups') + '</h2>' +
@@ -1681,8 +1688,12 @@
       infoDialog('se-i-proj', 'This project', '<table><tr><td>Project name</td><td>what appears in the bar at the top and in the list of projects. Changing it does not rename any folder.</td></tr>' +
         '<tr><td>Your name as coder</td><td>recorded on every passage you code from then on.</td></tr>' +
         '<tr><td>Researcher speaker labels</td><td>tells Qualcite which speakers are researchers, beyond the usual labels such as [Researcher 1] or Interviewer. Researchers\' turns are shown in grey and are not coded by an AI.</td></tr></table>') +
+      infoDialog('se-i-aiuser', 'The name on Claude\'s codings', '<p class="lead">Codings that Claude writes and you import on the AI coding page are recorded under this name. It is shown beside each passage, on the site, and as the coder in NVivo.</p>' +
+        '<p>It starts as <em>Claude (auto)</em>. An empty box goes back to that. You may put any name here, but if it is exactly your own name as coder, a passage coded by Claude can no longer be told from one you coded by hand. A name such as <em>Claude for</em> followed by your own keeps the two apart.</p>' +
+        '<p>Codings already imported keep the name they were imported under. The box on the AI coding page starts with this name and can be changed for one import.</p>') +
       infoDialog('se-i-paste', 'The AI used by copy and paste', '<p class="lead">The Hand-over page offers a second way of giving work to an AI: you copy a piece of anonymised text, paste it into the AI yourself, and paste its reply back. This is the name the page uses for that AI.</p>' +
-        '<p>It starts as <em>Spark</em>, the University of Melbourne\'s own AI service. Change it if you use another. It is a name only: Qualcite never contacts the AI. Codings that come back this way are recorded under this name with <em>(auto)</em> after it.</p>') +
+        '<p>It starts as <em>Spark</em>, the University of Melbourne\'s own AI service. Change it if you use another. It is a name only: Qualcite never contacts the AI. Codings that come back this way are recorded under this name with <em>(auto)</em> after it.</p>' +
+        '<p><b>Its web address</b> is optional. If you give one, the Hand-over page shows a link, <em>Open</em> and the AI\'s name, that opens it in a new tab. It is a link for you to click: Qualcite never asks that address for anything, and nothing is sent to it but what you paste there yourself. It must begin with <code>https:</code> and two slashes.</p>') +
       infoDialog('se-i-groups', 'Participant groups', '<p class="lead">The groups of this study, if it has any. They are yours to define; nothing is assumed.</p>' +
         '<table><tr><td>Code</td><td>a short word of letters and numbers. It is the choice offered in the Group column in Excel, and it starts the name of each of that group\'s transcripts.</td></tr>' +
         '<tr><td>Label and Set name</td><td>the group in words, and the name of its Set in NVivo and other programs.</td></tr>' +
@@ -1692,9 +1703,16 @@
         '<p>On a computer that has not used this project before, Qualcite does not know where the locked store is. Wait for OneDrive to bring <code>Qualcite-locked</code> down, then click <strong>Confirm the locked store</strong>. Qualcite checks that the folder is this project\'s own before accepting it.</p>' +
         '<p>Until then the project still opens for reading, coding, searching and AI coding. Preparing transcripts and playing recordings wait for the locked store.</p>');
     $('#st-go').onclick = function () {
-      api(P('settings'), { name: $('#st-name').value, coder: $('#st-coder').value, researchers: $('#st-res').value.split(','), paste_ai: $('#st-paste').value })
-        .then(loadSummary).then(function () { toast('Saved'); chrome('settings'); });
+      $('#st-err').hidden = true;
+      api(P('settings'), { name: $('#st-name').value, coder: $('#st-coder').value, researchers: $('#st-res').value.split(','), paste_ai: $('#st-paste').value,
+                          paste_url: $('#st-pasteurl').value, ai_user: $('#st-aiuser').value })
+        .then(loadSummary).then(function () { toast('Saved'); chrome('settings'); same(); }, function (e) { $('#st-err').hidden = false; $('#st-err').textContent = e.message; });
     };
+    function same() {
+      var a = $('#st-aiuser').value.trim().replace(/\s+/g, ' ').toLowerCase(), c = $('#st-coder').value.trim().replace(/\s+/g, ' ').toLowerCase();
+      $('#st-same').hidden = !a || a !== c;
+    }
+    $('#st-aiuser').oninput = same; $('#st-coder').oninput = same; same();
     function drawGroups() {
       $('#sg').innerHTML = groups.length ? '<tr><th>Code</th><th>Label</th><th>Set name</th><th class="num">Interviews</th><th></th></tr>' + groups.map(function (g, i) {
         var n = S.sum.sources.filter(function (x) { return x.group === g.code && !x.missing; }).length;

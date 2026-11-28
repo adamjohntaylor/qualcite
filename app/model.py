@@ -18,6 +18,7 @@ point (qualcite.py new, status, scan, build, check, add, apply).
 Standard library only; the Prepare steps run the scripts in app/pipeline,
 which need openpyxl.
 """
+import csv
 import datetime
 import json
 import ntpath
@@ -43,6 +44,9 @@ ROOT_DIRS = ("anonymised", "work", "qdpx", "ai_export", "site", "records", "back
 LOCKED_DIRS = ("raw", "recordings", "audit", "backups")
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
+DECISIONS_NAME = "second_look.csv"           # in the locked store's audit folder: each suggestion, and what was decided
+DECISIONS_HEAD = ["when", "decision", "phrase", "sheet", "replace with", "where it was seen", "judgement call",
+                  "why it was suggested", "decided by"]
 RECORDING_EXT = (".mp4", ".m4v", ".mov", ".webm", ".m4a", ".mp3", ".wav", ".ogg", ".aac", ".flac")
 GROUP_CODE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,11}$")
 
@@ -587,6 +591,53 @@ class Prepare:
         return self.run("add", "anon_table.py", ["add", "--table", self.table, "--sheet", sheet, "--term", term,
                                                  "--substitution", substitution, "--form", form],
                         lambda out: {"rows added": 1 if out.startswith("Added") else 0})
+
+    # -- the record of the second look: kept here, in the locked store ------------
+    def decisions_file(self):
+        return os.path.join(self.audit, DECISIONS_NAME)
+
+    def _decisions_open(self):
+        """Open the record to add to it, with its heading if it is new."""
+        path = self.decisions_file()
+        os.makedirs(self.audit, exist_ok=True)
+        new = not os.path.isfile(path) or os.path.getsize(path) == 0
+        try:
+            f = open(path, "a", encoding="utf-8-sig" if new else "utf-8", newline="")
+        except OSError:
+            raise ModelError("The record of the second look (%s, in the audit folder of the locked store) could "
+                             "not be written. If it is open in Excel, close it and try again. Nothing has been "
+                             "changed." % DECISIONS_NAME)
+        return f, new
+
+    def can_note_decision(self):
+        """Raise, in plain words, if the record cannot be written now. Asked before a row
+        goes into the table, so that a decision is never made without its record."""
+        f, _new = self._decisions_open()
+        f.close()
+
+    def note_decision(self, decision, row, sheet="", substitution="", who=""):
+        """Add one line to the record of the second look: a phrase an AI suggested and
+        what the researcher decided. The phrase may be a name the table missed, which
+        is why the record is kept here and not in the project folder."""
+        def cell(v):
+            v = " ".join(str(v or "").split())
+            return "'" + v if v[:1] in "=+-@" else v        # a spreadsheet must not read a phrase as a formula
+        f, new = self._decisions_open()
+        with f:
+            w = csv.writer(f, lineterminator="\r\n")
+            if new:
+                w.writerow(DECISIONS_HEAD)
+            w.writerow([now(), decision, cell(row.get("term")), cell(sheet or row.get("sheet")),
+                        cell(substitution if decision.startswith("accepted") else row.get("substitution")),
+                        cell(row.get("where")), "" if row.get("certain") else "yes", cell(row.get("why")), cell(who)])
+
+    def n_decisions(self):
+        """How many decisions the record holds. A number only."""
+        try:
+            with open(self.decisions_file(), encoding="utf-8-sig", newline="") as f:
+                return max(0, sum(1 for _ in csv.reader(f)) - 1)
+        except OSError:
+            return 0
 
     def apply(self):
         if not self.n_raw():

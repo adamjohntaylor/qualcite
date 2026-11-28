@@ -72,7 +72,8 @@ Agreed 2026-11-28. Synced playback is a core feature and every site is a local e
     recordings\                         *.mp4, *.m4a
     Anonymisation_Table.xlsx            the audit key
     Anonymisation_Review.xlsx           the researcher's working sheet
-    audit\                              per-transcript audit, manifest.json, media.json
+    audit\                              per-transcript audit, manifest.json, media.json,
+                                        second_look.csv (each suggestion of a second look, and the decision)
     backups\                            dated copies of the table and review workbook
 ```
 
@@ -225,6 +226,13 @@ Adam's decisions (2026-11-28, at the start of Phase 7): the **Spark route** come
 - *Nothing is sent.* The page copies with the browser's clipboard; the reply is pasted into a box. The tests run both routes with every network call replaced by a failure, and the browser check fails if any page asks for anything outside this computer.
 
 **Choices by Claude, for Adam to overrule.** (a) Codings that arrive by paste are recorded under "<AI's name> (auto)", for example "Spark (auto)", not under the researcher's own name as in AnonTranscripts: in Qualcite an AI's codings are always told apart from a person's. (b) The second look is not offered by copy and paste. (c) No address of Spark is held and no link to it is shown. (d) A decided suggestion is removed from Claude's file. (e) "Reviewed" lapses whenever a transcript is anonymised again, even if the change was small. (f) A step ticked Skip lists nothing as waiting for an AI, though "not built" and "no group" are still shown. (g) Pieces for tidying must be pasted in order. (h) "Write AI export" on the AI coding page and `ai-export` now also write the instructions and `export.json`. (i) The section size for coding (2,500 words) and the piece size for tidying (2,000) are fixed in the code, not settings.
+
+**Decided by Adam (2026-11-29, at the start of Phase 8; built 0.14.0).** He went through the nine choices above.
+
+- *(a) changed in part.* "Spark (auto)" stays for the copy-and-paste route. The name Claude's codings are recorded under is a setting of the project (`ai_user`), "Claude (auto)" until changed. Qualcite accepts any name; where it equals the researcher's own coder name the Settings page says that the two can no longer be told apart, and does not refuse.
+- *(c) changed.* An optional address for the copy-and-paste AI is a setting of the project (`paste_url`). With one given, each copy-and-paste job on the Hand-over page shows a link that opens it in a new tab. Only `http` or `https` with a host is accepted, and nothing that could break out of a link. It is a link the researcher clicks: no page and no module asks for it, so "Qualcite never calls an AI" and "no network" stand, and the tests that refuse every network call still pass with an address set.
+- *(d) kept, with a record added.* A decided row still leaves `work/review/suggestions.json`. Before it does, the phrase and the decision are written to `audit/second_look.csv` in the locked store (`model.Prepare.note_decision`; `handover.py` still knows nothing of the locked store, so `qualcite.suggest_do` does the ordering). In the locked store because a suggested phrase may be a name the table missed. Consequences: a decision is refused if the record cannot be written, checked before a row goes into the table; a suggestion can be neither accepted nor rejected where the locked store is not known (rejecting was possible there before); a cell beginning `=`, `+`, `-` or `@` is written with a leading apostrophe so that Excel does not read a phrase as a formula. What crosses back to the project root is a number: how many decisions the record holds.
+- *(b), (e), (f), (g), (h), (i) kept as built.* On (e) he chose the stricter rule: a transcript goes back on the list whenever it is anonymised again.
 
 **For Phase 9: where the skills and the app now differ.** Recorded, not fixed, since the skills are not to be touched until then.
 

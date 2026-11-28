@@ -92,6 +92,16 @@ class Study:
     def researchers(self):
         return self.settings.get("researchers") or []
 
+    def ai_user(self):
+        """The name Claude's codings are recorded under: the project's own setting,
+        'Claude (auto)' until it is changed."""
+        return " ".join(str(self.settings.get("ai_user") or "").split())[:60] or AI_USER
+
+    def paste_url(self):
+        """The address the researcher opens the copy-and-paste AI at, or ''. A link for
+        them to click: Qualcite never asks for it."""
+        return clean_address(self.settings.get("paste_url") or "", strict=False)
+
     # -- lookups --------------------------------------------------------
     def source(self, sid):
         return next((s for s in self.sources if s["id"] == sid), None)
@@ -262,6 +272,11 @@ class Study:
 
     def set_settings(self, d):
         name = " ".join(str(d.get("name") or "").split())
+        url = clean_address(d["paste_url"]) if "paste_url" in d else None      # refused before anything is saved
+        if url is not None:
+            self.settings["paste_url"] = url
+        if "ai_user" in d:
+            self.settings["ai_user"] = " ".join(str(d["ai_user"] or "").split())[:60]
         if name:
             self.d["name"] = name
         if d.get("coder"):
@@ -281,6 +296,7 @@ class Study:
         return {"id": self.p.id, "name": self.p.name, "folder": self.root, "coder": self.coder(),
                 "researchers": self.researchers(), "groups": self.p.groups,
                 "paste_ai": " ".join(str(self.settings.get("paste_ai") or "Spark").split()) or "Spark",
+                "paste_url": self.paste_url(), "ai_user": self.ai_user(),
                 "no_group": len([s for s in self.p.ungrouped() if not s.get("missing")]),
                 "sources": [{"id": s["id"], "name": s["name"], "group": s.get("group"),
                              "text": self.text(s) is not None, "missing": bool(s.get("missing")),
@@ -431,6 +447,22 @@ class Study:
             docs = [d for d in docs if d["hits"]]
         return {"docs": docs, "unit_hits": unit_hits, "truncated": truncated, "read": ast.show(),
                 "searched": len(cands), "dated": any(d["date"] for d in docs), "sorts": SORTS}
+
+
+def clean_address(value, strict=True):
+    """An address for a link the researcher clicks: http or https, a host, and nothing
+    that could break out of a link. '' is no address. With strict, anything else is
+    refused in plain words; without, it is read as no address."""
+    url = str(value or "").strip()
+    if not url:
+        return ""
+    m = re.match(r"^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^\s\"'<>`\\]*)?$", url)
+    if m and len(url) <= 300:
+        return url
+    if strict:
+        raise ValueError("The address of the AI must be a web address that begins with https:// (or http://), "
+                         "with no spaces. Leave the box empty for no link.")
+    return ""
 
 
 def safe_file(name):

@@ -643,6 +643,53 @@ def main():
             page.click('button.info[data-dialog="se-i-paste"]')
             check("the i button se-i-paste opens its explanation", page.locator("dialog#se-i-paste[open]").count() == 1)
             page.click("dialog#se-i-paste [data-close]")
+            # ---- 0.14.0: the name on Claude's codings, the address of the other AI, the record of decisions ----
+            check("Settings gives the name Claude's codings are recorded under, and no address yet",
+                  page.input_value("#st-aiuser") == "Claude (auto)" and page.input_value("#st-pasteurl") == ""
+                  and page.is_hidden("#st-same"))
+            page.click('button.info[data-dialog="se-i-aiuser"]')
+            check("the i button se-i-aiuser opens its explanation", page.locator("dialog#se-i-aiuser[open]").count() == 1)
+            page.click("dialog#se-i-aiuser [data-close]")
+            page.fill("#st-aiuser", page.input_value("#st-coder"))
+            check("the page says so when Claude's codings would carry the researcher's own name", page.is_visible("#st-same"))
+            page.fill("#st-aiuser", "Claude for the researcher")
+            check("and stops saying so when the names differ", page.is_hidden("#st-same"))
+            page.fill("#st-pasteurl", "javascript:alert(1)")
+            page.click("#st-go")
+            page.wait_for_selector("#st-err:not([hidden])")
+            check("an address that is not a web address is refused in plain words, and nothing is saved",
+                  "https://" in page.inner_text("#st-err") and server.get("/api/p/%s/summary" % pid)["ai_user"] == "Claude (auto)")
+            page.fill("#st-pasteurl", "https://ai.example.edu/chat")
+            page.click("#st-go")
+            page.wait_for_function("document.querySelector('#st-err').hidden")
+            page.wait_for_timeout(300)
+            got = server.get("/api/p/%s/summary" % pid)
+            check("the name and the address are saved", (got["ai_user"], got["paste_url"]) ==
+                  ("Claude for the researcher", "https://ai.example.edu/chat"), got)
+            page.goto(base + "#/p/%s/ai" % pid)
+            page.wait_for_selector("#ai-user")
+            check("the AI coding page starts with the name from Settings", page.input_value("#ai-user") == "Claude for the researcher")
+            page.goto(base + "#/p/%s/handover" % pid)
+            page.wait_for_selector("#hp-tidy [data-open-ai] a")
+            lk = page.locator("#hp-code [data-open-ai] a")
+            check("with an address, Hand-over shows a link to the AI under copy and paste, opening in a new tab",
+                  lk.inner_text() == "Open Spark" and lk.get_attribute("href") == "https://ai.example.edu/chat"
+                  and lk.get_attribute("target") == "_blank" and "noopener" in lk.get_attribute("rel")
+                  and page.locator("#hp-review [data-open-ai]").count() == 0)
+            page.goto(base + "#/p/%s/prepare" % pid)
+            page.wait_for_selector("#pg-recn")
+            page.wait_for_function("document.querySelector('#pg-recn').textContent.length > 0")
+            check("step 4 of Prepare says how many decisions are recorded in the locked store, and offers the record",
+                  "2 decisions so far" in page.inner_text("#pg-rec")
+                  and page.locator('#pg-rec [data-open="decisions"]:not([disabled])').count() == 1, page.inner_text("#pg-rec"))
+            with open(os.path.join(p["audit"], "second_look.csv"), encoding="utf-8-sig") as f:
+                kept = f.read()
+            check("the record holds the phrase and the decision, and is not in the project folder",
+                  "rejected,bless him" in kept and "accepted," in kept
+                  and not any("second_look.csv" in fs for _d, _ds, fs in os.walk(p["root"])), kept)
+            server.post("/api/p/%s/settings" % pid, {"ai_user": "", "paste_url": ""})
+            page.goto(base + "#/p/%s/settings" % pid)
+            page.wait_for_selector("#st-paste")
             page.click("#helplink")
             page.wait_for_selector(".help h2#handover")
             check("Help has a section on handing over to an AI, with both routes",
@@ -666,6 +713,7 @@ def main():
                 check("without the locked store, Hand-over says so and points to Settings, not Prepare",
                       page2.get_attribute("#ho-nostore a", "href").endswith("/settings")
                       and "locked store" in page2.inner_text("#ho-nostore"), page2.inner_text("#ho-yours"))
+                check("and that a suggestion cannot be decided there", "accepted or rejected" in page2.inner_text("#ho-nostore"))
                 page2.goto("http://localhost:%d/#/p/%s" % (other.port, pid))
                 page2.wait_for_selector("text=COORD_Helena")
                 page2.click("text=COORD_Helena")

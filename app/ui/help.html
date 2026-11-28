@@ -171,13 +171,15 @@
 <li><strong>Come back to Qualcite.</strong> Claude writes its work into the project folder, and each job says what you do with it.</li>
 </ol>
 <table class="plain">
-<tr><td>Second look</td><td>Claude writes a file of suggestions. Step 4 of the Prepare page lists them: the phrase, the sheet of your table it belongs on, what to replace it with, and where Claude saw it. <strong>Accept</strong> adds the row to your table, exactly as if you had typed it (change the sheet or the replacement first if you wish). <strong>Reject</strong> removes it, and it is not offered again. Then run step 3 again.</td></tr>
+<tr><td>Second look</td><td>Claude writes a file of suggestions. Step 4 of the Prepare page lists them: the phrase, the sheet of your table it belongs on, what to replace it with, and where Claude saw it. <strong>Accept</strong> adds the row to your table, exactly as if you had typed it (change the sheet or the replacement first if you wish). <strong>Reject</strong> removes it, and it is not offered again. Then run step 3 again. Each decision is recorded in the locked store: see below.</td></tr>
 <tr><td>Tidying</td><td>Claude writes tidied turns beside each piece. Click <em>Check Claude's work</em> (Prepare, step 5), then <em>Build into the project</em> (step 6).</td></tr>
 <tr><td>Coding</td><td>Claude writes a file of codings. Click <em>Import codings</em> on the AI coding page.</td></tr>
 </table>
 <ul>
 <li>A suggested phrase that contains a replacement in square brackets is not the wording of the raw transcript, so it cannot be accepted. Find the raw wording yourself and add it with the four boxes under <em>A row of your own</em>.</li>
 <li>The file of suggestions shrinks as you decide: a row you accept or reject is taken out of it, so a phrase that has been dealt with is not left lying in the project folder.</li>
+<li><strong>The record of decisions.</strong> Every suggestion you accept or reject is written to <code>second_look.csv</code> in the <code>audit</code> folder of the locked store: the phrase, the sheet, the replacement, where Claude saw it and why, what you decided, when, and your name as coder. <em>Open the record of decisions</em> in step 4 opens it in Excel. It is kept in the locked store, not the project folder, because a suggested phrase may be a name your table missed. Close it in Excel before deciding more rows: while it is open Qualcite cannot add to it, and it will not decide a row it cannot record.</li>
+<li>A suggestion can be decided only on a computer that has the locked store, for the same reason.</li>
 </ul>
 <h3>By copy and paste</h3>
 <p>For an AI that cannot be given a folder, such as the University's Spark. It is offered for tidying and for coding. You carry the text across yourself, one interview at a time, one piece at a time.</p>
@@ -198,6 +200,7 @@
 <li><strong>The same checks either way.</strong> Tidied turns that arrive by paste are saved where Claude's would be and pass the same check: nothing dropped, added or reordered, and every replacement in square brackets kept. A coding is kept only if its words are found in the turn it names, in a participant's turn, with a code that is in your codebook or proposed with it; the import is the same one.</li>
 <li><strong>Qualcite sends nothing.</strong> The text leaves this computer only when you paste it, and what is copied is anonymised text.</li>
 <li>Codings that come back this way are recorded under the AI's name with <em>(auto)</em> after it, such as <span class="pill ai">Spark (auto)</span>. The name is set on the Settings page.</li>
+<li>If you give the AI's web address on the Settings page, each copy-and-paste job shows a link, <em>Open Spark</em>, that opens it in a new tab. It is only a link for you to click. Qualcite asks that address for nothing.</li>
 <li>The AI's own notes on each piece (a possible missed name, a word it was unsure of) are shown under the piece. A missed name is fixed in your table, not in the tidied text: add it in step 4 and run step 3 again.</li>
 <li>Use one way or the other for an interview, not both.</li>
 <li>Anonymised is not the same as unidentifiable. Check that your ethics approval allows anonymised text to go to the AI you use.</li>
@@ -212,7 +215,7 @@
 <li>Back on the AI coding page, click <strong>Import codings</strong>. Qualcite lists each code with how many passages it received, and anything it could not place.</li>
 </ol>
 <ul>
-<li>AI codings are labelled <span class="pill ai">Claude (auto)</span> so you can always tell them from your own.</li>
+<li>Claude's codings are recorded under a name of their own, <span class="pill ai">Claude (auto)</span> unless you change it on the Settings page, so you can tell them from your own. The box above <em>Import codings</em> starts with that name and can be changed for one import.</li>
 <li>If you already have codes, Claude uses them and only adds new ones where the data does not fit.</li>
 <li>A coding may use a code that is already in your codebook, or one that the AI's file itself declares. Any other is listed as not placed, so a misspelt code is not quietly made into a new one. Codes the file declares but never uses are listed too.</li>
 <li>Treat the result as a draft. Check it, remove what is wrong, and merge or rename codes on the Codebook page.</li>
@@ -312,7 +315,9 @@
 <li><strong>Project name</strong> is what appears in the bar at the top.</li>
 <li><strong>Your name as coder</strong> is recorded on every passage you code from then on.</li>
 <li><strong>Researcher speaker labels</strong> tells Qualcite which speakers are researchers, beyond the usual labels such as [Researcher 1] or Interviewer.</li>
+<li><strong>Name Claude's codings are recorded under</strong> starts as <em>Claude (auto)</em>; an empty box goes back to that. Any name is accepted. If it is exactly your own name as coder, the page warns you: a passage Claude coded could then not be told from one you coded by hand, in Qualcite or in NVivo. Codings already imported keep the name they came in under.</li>
 <li><strong>Name of the AI you use by copy and paste</strong> is the name the Hand-over page uses for it, and the name its codings are recorded under. It starts as Spark. It is a name only: Qualcite never contacts the AI.</li>
+<li><strong>Its web address</strong> is optional. Give it, beginning <code>https:</code> and two slashes, and the Hand-over page shows a link that opens the AI in a new tab. Leave it empty for no link.</li>
 <li><strong>Participant groups</strong> adds, renames and removes the project's groups. See <a href="#/help/groups">Participant groups</a>.</li>
 <li><strong>The locked store on this computer</strong> shows where it is, or offers <em>Confirm the locked store</em> when this computer does not know.</li>
 </ul>
@@ -346,6 +351,8 @@
 <tr><td>On the Hand-over page, "No complete list of rows was found" or "No complete set of codings was found"</td><td>What was pasted did not hold a whole answer. The AI may have stopped part-way: ask it to give the piece again, copy the whole reply, and paste that.</td></tr>
 <tr><td>"The pieces of a transcript are done in order"</td><td>An earlier piece of that transcript has not been saved yet. Go back to it with <em>previous</em>.</td></tr>
 <tr><td>A transcript says "anonymised again: make ready first"</td><td>It was anonymised after it was cut into pieces. Click <em>Get the transcripts ready</em>; its earlier tidied turns are not used.</td></tr>
+<tr><td>"The record of the second look ... could not be written"</td><td>The record (<code>second_look.csv</code>, in the <code>audit</code> folder of the locked store) is open in Excel, or OneDrive is busy with it. Close it and click Accept or Reject again. Nothing was changed.</td></tr>
+<tr><td>Accept and Reject are greyed out in step 4</td><td>This computer does not know where the locked store is, and each decision is recorded there. Confirm the locked store on the Settings page.</td></tr>
 <tr><td>"The file of suggestions could not be read"</td><td>Claude's file (<code>work/review/suggestions.json</code> in the project folder) is damaged. Ask Claude to write it again.</td></tr>
 <tr><td>A red message appears at the bottom of the window</td><td>It says what went wrong. Nothing has been changed.</td></tr>
 </table>
