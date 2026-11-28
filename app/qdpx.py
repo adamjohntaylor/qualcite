@@ -436,8 +436,12 @@ def _open(path):
     return root, text_of
 
 
-def _same_but_line_ends(a, b):
-    return a.replace("\r\n", "\n").replace("\r", "\n") == b.replace("\r\n", "\n").replace("\r", "\n")
+def plain_ends(text):
+    """(the text with every line end written as a single line feed, where a carriage
+    return was dropped to make it so). NVivo writes each line end as two characters and
+    counts both; Qualcite writes and counts one. The words are the same."""
+    dropped = [m.start() for m in re.finditer("\r\n", text)]
+    return text.replace("\r\n", "\n").replace("\r", "\n"), dropped
 
 
 def read_back(study, path, apply=False):
@@ -450,7 +454,7 @@ def read_back(study, path, apply=False):
     has (Qualcite keeps its own name, description and place), or a removal."""
     root, text_of = _open(path)
     src_n = {"in the file": 0, "matched": 0, "matched by their text": 0, "refused: text differs": 0,
-             "of those, differing only in line endings": 0, "not in the project": 0,
+             "not in the project": 0,
              "other kinds, not read": 0, "in the project but not in the file": 0}
     code_n = {"in the file": 0, "already in the project": 0, "differing (Qualcite's kept)": 0, "new": 0}
     cod_n = {"in the file": 0, "already in the project": 0, "new": 0, "on interviews not matched": 0,
@@ -465,31 +469,32 @@ def read_back(study, path, apply=False):
         cleaned, removed = clean(text)
         mine[source_guid(s["id"])] = (s, cleaned, removed)
         by_text[cleaned].append(source_guid(s["id"]))
-    matched, used = [], set()                        # (element, source, removed, length)
+    by_name = {s["name"]: source_guid(s["id"]) for s in study.sources}
+    matched, used = [], set()                        # (element, source, places dropped, length in the file)
     sources_el = root.find(_q("Sources"))
     for el in (list(sources_el) if sources_el is not None else []):
         if el.tag != _q("TextSource"):
             src_n["other kinds, not read"] += 1
             continue
         src_n["in the file"] += 1
-        theirs = text_of(el)
+        raw = text_of(el)
+        theirs, dropped = plain_ends(raw) if raw is not None else (None, [])
         guid = as_guid(el.get("guid"))
         how = "matched"
-        if guid not in mine:
-            same = [g for g in by_text.get(theirs, [])] if theirs is not None else []
+        if guid not in mine:                         # NVivo gives every source a new GUID when it exports
+            same = [g for g in by_text.get(theirs, []) if g not in used] if theirs is not None else []
             if len(same) != 1:
-                src_n["not in the project"] += 1
+                known = by_name.get(" ".join((el.get("name") or "").split()))
+                src_n["refused: text differs" if known in mine and known not in used else "not in the project"] += 1
                 continue
             guid, how = same[0], "matched by their text"
         s, cleaned, removed = mine[guid]
         if theirs != cleaned or guid in used:
             src_n["refused: text differs"] += 1
-            if theirs is not None and _same_but_line_ends(theirs, cleaned):
-                src_n["of those, differing only in line endings"] += 1
             continue
         used.add(guid)
         src_n[how] += 1
-        matched.append((el, s, removed, len(cleaned)))
+        matched.append((el, s, (dropped, removed), len(raw)))
     src_n["in the project but not in the file"] = len(mine) - len(used)
 
     # -- codes: by GUID, then by name and place in the tree ----------------
@@ -571,7 +576,9 @@ def read_back(study, path, apply=False):
             except (TypeError, ValueError):
                 a = b = -1
             ok = 0 <= a < b <= length
-            start, end = (from_file(a, removed), from_file(b, removed)) if ok else (0, 0)
+            dropped, stripped = removed
+            start, end = [from_file(to_file(x, dropped), stripped) for x in (a, b)] if ok else (0, 0)
+            ok = ok and start < end
             d = sel.find(_q("Description")) if sel is not None else None
             note = (d.text or "").strip() if d is not None else ""
             for cod in cods:

@@ -479,7 +479,6 @@ class ReadingBack(unittest.TestCase):
         altered(self.file, self.out, change)
         r = qdpx.read_back(self.st, self.out, apply=True)
         self.assertEqual((r["sources"]["matched"], r["sources"]["refused: text differs"]), (2, 1))
-        self.assertEqual(r["sources"]["of those, differing only in line endings"], 0)
         self.assertEqual((r["codings"]["new"], r["codings"]["on interviews not matched"]), (1, 2))
         st = Study(self.st.root)
         omar = sid(st, "VOL_Omar")
@@ -487,15 +486,82 @@ class ReadingBack(unittest.TestCase):
         self.assertEqual(st.text(st.source(omar)), OMAR)                              # the project's text is untouched
         self.assertEqual(leaks_in(st.root, ["potatoes"]), [])
 
-    def test_a_text_that_differs_only_in_line_endings_is_still_refused_but_named(self):
+    def as_nvivo_exports(self, root, texts):
+        """What NVivo 15 was seen to do to a Qualcite file on its way back (28 November
+        2026): a new GUID for every source, code, passage and coding; each text with a
+        byte-order mark and with line ends written as two characters, both counted in
+        the positions; its own colours; no names on the passages."""
+        n = [0]
+
+        def fresh():
+            n[0] += 1
+            return "12345678-0000-4000-8000-%012d" % n[0]
+        for c in list(root.iter(NS + "Code")):
+            old, new = c.get("guid"), fresh()
+            c.set("guid", new)
+            c.set("color", "#199BD8")
+            for ref in root.iter(NS + "CodeRef"):
+                if qdpx.as_guid(ref.get("targetGUID")) == qdpx.as_guid(old):
+                    ref.set("targetGUID", new)
+        for src in list(root.iter(NS + "TextSource")):
+            old, new = src.get("guid"), fresh()
+            text = texts.pop("Sources/%s.txt" % old)
+            src.set("guid", new)
+            src.set("plainTextPath", "internal://%s.txt" % new)
+            src.set("richTextPath", "internal://%s.docx" % new)
+            texts["Sources/%s.docx" % new] = "not read"
+            texts["Sources/%s.txt" % new] = "\ufeff" + text.replace("\n", "\r\n")
+            for m in root.iter(NS + "MemberSource"):
+                if m.get("targetGUID") == old:
+                    m.set("targetGUID", new)
+            for sel in src.findall(NS + "PlainTextSelection"):
+                sel.set("guid", fresh())
+                sel.set("name", "")
+                for key in ("startPosition", "endPosition"):
+                    at = int(sel.get(key))
+                    sel.set(key, str(at + text[:at].count("\n")))
+                for cod in sel.findall(NS + "Coding"):
+                    cod.set("guid", fresh())
+
+    def test_a_file_as_nvivo_exports_it_is_recognised_and_adds_nothing(self):
+        altered(self.file, self.out, self.as_nvivo_exports)
+        r = qdpx.read_back(self.st, self.out, apply=True)
+        self.assertEqual((r["sources"]["matched"], r["sources"]["matched by their text"],
+                          r["sources"]["refused: text differs"], r["sources"]["not in the project"]), (0, 3, 0, 0))
+        self.assertEqual((r["codes"]["new"], r["codes"]["already in the project"],
+                          r["codes"]["differing (Qualcite's kept)"]), (0, 2, 0))
+        self.assertEqual((r["codings"]["new"], r["codings"]["already in the project"], r["codings"]["not placed"],
+                          r["codings"]["in the project but not in the file"]), (0, 3, 0, 0))
+        self.assertEqual(len(Study(self.st.root).codings), 3)
+        self.assertIsNone(Study(self.st.root).code(self.top).get("color"))       # Qualcite's own is kept
+
+    def test_codings_made_in_nvivo_land_on_the_words_they_were_made_on(self):
         def change(root, texts):
-            for key in texts:
-                texts[key] = texts[key].replace("\n", "\r\n")
+            self.add_elsewhere(root, texts)
+            self.as_nvivo_exports(root, texts)
+        altered(self.file, self.out, change)
+        r = qdpx.read_back(self.st, self.out, apply=True)
+        self.assertEqual(r["added"], {"codes": 2, "codings": 2, "codes used": 2})
+        st = Study(self.st.root)
+        said = sorted(st.text(st.source(c["source"]))[c["start"]:c["end"]] for c in st.codings)
+        self.assertEqual(said, ["I stayed for the tomatoes.", "Nobody asked us first.", "The roster just appears.",
+                                "They never replied.", "d\u00e9j\u00e0 vu \U0001D11E every week"])
+        for s in st.sources:                                        # and no text was touched: no CR, no BOM
+            raw = open(st.text_path(s), "rb").read()
+            self.assertNotIn(b"\r", raw)
+            self.assertFalse(raw.startswith(b"\xef\xbb\xbf"))
+        self.assertEqual(qdpx.read_back(st, self.out, apply=True)["added"], {"codes": 0, "codings": 0, "codes used": 0})
+
+    def test_a_source_of_the_same_name_with_other_words_is_refused_not_called_unknown(self):
+        def change(root, texts):
+            self.as_nvivo_exports(root, texts)
+            src = next(s for s in root.iter(NS + "TextSource") if s.get("name") == "VOL_Omar")
+            key = "Sources/%s.txt" % src.get("guid")
+            texts[key] = texts[key].replace("tomatoes", "potatoes")
         altered(self.file, self.out, change)
         r = qdpx.read_back(self.st, self.out)
-        self.assertEqual((r["sources"]["matched"], r["sources"]["refused: text differs"],
-                          r["sources"]["of those, differing only in line endings"]), (0, 3, 3))
-        self.assertEqual(r["codings"]["new"], 0)
+        self.assertEqual((r["sources"]["matched by their text"], r["sources"]["refused: text differs"],
+                          r["sources"]["not in the project"]), (2, 1, 0))
 
     def test_a_source_the_project_does_not_have_is_never_added(self):
         def change(root, texts):
