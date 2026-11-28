@@ -17,6 +17,7 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 | `images/`, `tools/` | Icon; one-off installers and shortcut maker | live |
 | `docs/CHANGELOG.md` | Version history | live |
 | `docs/DESIGN.md` | The settled design: project root and locked store, enforced rules, media, migration | new 2026-11-28 |
+| `docs/PHASE-5-PROMPT.md` | The brief for the session that builds Phase 5: set-up, rules, the work item by item, testing, pushing, questions to ask first | new 2026-11-28 |
 | `docs/archive/` | Superseded documents, dated: the brief that Phase 4 was built from |  |
 | `docs/ROADMAP.md` | The merge plan and open questions | new 2026-11-28 |
 | `tools/make_synthetic_study.py` | Builds the invented study "Shared-Ground" in `scratch/synthetic` (git-ignored): a project root and a locked store laid out as `DESIGN.md` section 5, four interviews, recordings, table, anonymised transcripts, and `SYNTHETIC_KEY.json` (answer key and the list of strings that must never reach the root) | new 2026-11-28 |

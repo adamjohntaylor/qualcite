@@ -6,7 +6,7 @@
 
 **Home:** `D:\Projects\Qualcite` on Hannah. Claude.ai Project: "Qualcite".
 
-**Phase:** Phases 1 to 4 of `docs/ROADMAP.md` done (2026-11-28, version 0.10.0): synthetic study, tests, port, one pipeline, the project model, and the app itself on that model, showing anonymised text only. Nothing of the identifiable side is left in `app/`. Next: Phase 5, the `.qdpx` as the interchange (written on every change of substance, validated against the schema, Sets per group, and a narrow import of codebook and codings onto existing sources).
+**Phase:** Phases 1 to 4 of `docs/ROADMAP.md` done (2026-11-28, version 0.10.0): synthetic study, tests, port, one pipeline, the project model, and the app itself on that model, showing anonymised text only. Nothing of the identifiable side is left in `app/`. Next: Phase 5, the `.qdpx` as the interchange (written on every change of substance, validated against the schema, Sets per group, and a narrow import of codebook and codings onto existing sources); `docs/PHASE-5-PROMPT.md` is the brief for the session that builds it.
 
 ## Read order for any session
 

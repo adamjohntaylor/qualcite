@@ -51,3 +51,4 @@ Each phase ends with a version bump, a CHANGELOG line, a log row, and a test on 
 15. **Skipping the anonymising step.** *Settled 2026-11-28:* dropped. Every transcript is anonymised by Qualcite from its raw Zoom file; a study anonymised elsewhere is brought in from its raw files, reusing its table.
 16. **Import routes.** *Settled 2026-11-28:* none. The Import / export page is export only. `.qdpx` import returns in Phase 5 in the narrow form given there.
 17. **Word transcripts for NVivo.** *Settled 2026-11-28:* dropped, with the plain-text corpus copies; the `.qdpx` is the route into NVivo.
+18. **Phase 5, answered 2026-11-28.** Adam will open a Qualcite-made `.qdpx` in NVivo 15 and report; a package for schema validation is acceptable inside `app/pipeline` only; the automatic `.qdpx` is one fixed file, with no dated copies; import is limited to codebook and codings onto sources already in the project.
