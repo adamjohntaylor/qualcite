@@ -45,7 +45,7 @@ class Study:
     def __init__(self, root):
         self.lock = threading.RLock()
         self.p = model.Project(root)
-        self.mtime = os.path.getmtime(self.p.file)
+        self.mtime = self.stamp()
         self._texts, self._units = {}, {}
 
     # -- storage --------------------------------------------------------
@@ -56,17 +56,23 @@ class Study:
     sources = property(lambda self: self.p.d["sources"])
     settings = property(lambda self: self.p.d["settings"])
 
+    def stamp(self):
+        """What tells one writing of the project file from the next: its time and its
+        size (some disks keep the time only to the second)."""
+        st = os.stat(self.p.file)
+        return (st.st_mtime_ns, st.st_size)
+
     def fresh(self):
         """Read the project file again if something else has written it."""
         with self.lock:
-            if os.path.getmtime(self.p.file) != self.mtime:
+            if self.stamp() != self.mtime:
                 self.p = model.Project(self.p.root)
-                self.mtime = os.path.getmtime(self.p.file)
+                self.mtime = self.stamp()
         return self
 
     def save(self):
         self.p.save()
-        self.mtime = os.path.getmtime(self.p.file)
+        self.mtime = self.stamp()
 
     def backup(self):
         """A dated copy of the project file in backups/; the last 40 are kept."""

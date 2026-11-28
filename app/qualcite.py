@@ -244,7 +244,7 @@ def prep_do(st, action, d):
         r = prep.add(sheet, term, sub or term, (d.get("form") or "").strip())
     else:
         r = getattr(prep, action)()
-    st.mtime = os.path.getmtime(st.p.file)            # the step may have saved the project file
+    st.mtime = st.stamp()            # the step may have saved the project file
     if action == "apply" and r.get("ok"):
         r["recordings"] = media.build_record(st.p, prep.locked)
     return r
@@ -561,7 +561,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True})
         if what == "groups":
             st.p.set_groups(d.get("groups") or [])       # refuses to remove a group that has interviews
-            st.mtime = os.path.getmtime(st.p.file)
+            st.mtime = st.stamp()
             return self.send_json({"groups": st.p.groups})
         if what == "locked/confirm":
             m = DESK.machine()
