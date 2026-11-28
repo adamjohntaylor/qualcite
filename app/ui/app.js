@@ -1759,10 +1759,92 @@
       $('#help-toc').innerHTML = $$('.help h2[id]').map(function (h) {
         return '<a href="#/help/' + h.id + '">' + esc(h.textContent) + '</a>';
       }).join('');
+      $$('.help h2[id]').forEach(function (h) {            /* each section in a wrapper of its own, so that it can fold */
+        var s = document.createElement('section'), n = h, next;
+        s.className = 'hsec';
+        h.parentNode.insertBefore(s, h);
+        do { next = n.nextSibling; s.appendChild(n); n = next; } while (n && !(n.nodeType === 1 && n.tagName === 'H2'));
+      });
+      foldDress();
       var el = section && document.getElementById(section);
+      foldOpen(el);
       if (el) el.scrollIntoView(); else window.scrollTo(0, 0);
     });
   }
+
+  /* ---------- folding, on every page that has sections (0.15.0) ----------
+     Prepare folds its own steps (above). Everywhere else a card that opens with a heading, and each
+     section of Help, folds on a click of its heading, with Fold all and Unfold all above them.
+     Folding changes nothing but the screen. What is folded is remembered on this computer, page by page. */
+  var FOLD = { key: null, map: {} };
+  function foldStore() {
+    var k = 'qc-folds:' + (location.hash.replace(/^#\/?/, '').split('?')[0].replace(/^help(\/.*)?$/, 'help') || 'home');
+    if (k !== FOLD.key) {
+      FOLD.key = k;
+      try { FOLD.map = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { FOLD.map = {}; }
+    }
+    return FOLD.map;
+  }
+  function foldSave() { try { localStorage.setItem(FOLD.key, JSON.stringify(FOLD.map)); } catch (e) {} }
+  function foldName(c) {
+    var h = c.firstElementChild;
+    return c.id || h.id || Array.prototype.filter.call(h.childNodes, function (n) { return n.nodeType === 3; })
+      .map(function (n) { return n.nodeValue; }).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  function foldSet(c, on) {
+    c.classList.toggle('folded', on);
+    var b = $('button.fold', c.firstElementChild);
+    if (b) b.setAttribute('aria-expanded', on ? 'false' : 'true');
+    if (on) FOLD.map[c.dataset.foldname] = 1; else delete FOLD.map[c.dataset.foldname];
+  }
+  function foldOpen(el) {                       /* a link into a folded section opens it */
+    var c = el && el.closest('.foldable');
+    if (c && c.classList.contains('folded')) { foldStore(); foldSet(c, false); foldSave(); }
+  }
+  function foldDress() {                        /* safe to run again and again: it changes nothing already dressed */
+    var map = foldStore(), live = [];
+    $$('#main .card, #main section.hsec').forEach(function (c) {
+      var h = c.firstElementChild;
+      if (!h || h.tagName !== 'H2' || c.classList.contains('step') || c.closest('dialog')) return;
+      if (!c.dataset.foldname) {
+        var name = foldName(c);
+        if (!name) return;
+        c.dataset.foldname = name;
+        c.classList.add('foldable');
+        if (map[name]) c.classList.add('folded');
+      }
+      if (!$('button.fold', h)) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'fold';
+        b.setAttribute('aria-expanded', c.classList.contains('folded') ? 'false' : 'true');
+        b.setAttribute('aria-label', 'Fold or unfold this section');
+        h.insertBefore(b, h.firstChild);
+        h.title = 'Click to fold or unfold this section';
+      }
+      Array.prototype.slice.call(c.childNodes).forEach(function (n) {     /* loose words fold with the rest */
+        if (n.nodeType === 3 && n.nodeValue.trim()) { var s = document.createElement('span'); c.replaceChild(s, n); s.appendChild(n); }
+      });
+      live.push(c);
+    });
+    if (!live.length || $('#main .foldbar') || $('#main [data-foldall]')) return;
+    var bar = document.createElement('p'), at = $('#main .help .toc') || $('#main > .lede') || $('#main > h1');
+    bar.className = 'small foldbar';
+    bar.innerHTML = '<button type="button" class="link" data-foldpage="1">Fold all</button> &middot; ' +
+      '<button type="button" class="link" data-foldpage="0">Unfold all</button>';
+    if (at) at.parentNode.insertBefore(bar, at.nextSibling); else live[0].parentNode.insertBefore(bar, live[0]);
+  }
+  new MutationObserver(foldDress).observe(main, { childList: true, subtree: true });
+  document.addEventListener('click', function (e) {
+    var all = e.target.closest('[data-foldpage]');
+    if (all) {
+      foldStore();
+      $$('#main .foldable').forEach(function (c) { foldSet(c, all.dataset.foldpage === '1'); });
+      foldSave(); return;
+    }
+    var h = e.target.closest('.foldable > h2');
+    if (!h || e.target.closest('button:not(.fold), a, input, select, textarea, label')) return;
+    foldStore(); foldSet(h.parentNode, !h.parentNode.classList.contains('folded')); foldSave();
+  });
 
   /* ---------- router ---------- */
   function route() {
@@ -1781,7 +1863,7 @@
     main.onclick = null; main.onkeydown = null; main.onchange = null;
     if (parts[0] !== 'help') window.scrollTo(0, 0);
     if (parts[0] === 'help') {
-      if ($('.help') && parts[1] && document.getElementById(parts[1])) { document.getElementById(parts[1]).scrollIntoView(); return; }
+      if ($('.help') && parts[1] && document.getElementById(parts[1])) { foldOpen(document.getElementById(parts[1])); document.getElementById(parts[1]).scrollIntoView(); return; }
       return helpPage(parts[1]);
     }
     if (parts[0] !== 'p' || !parts[1]) return home();

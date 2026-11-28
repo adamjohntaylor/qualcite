@@ -490,6 +490,60 @@ def main():
                   "Where things are kept" in text and "two versions of each transcript" not in text.lower())
             shot(page, "07-help")
 
+            # ---- 0.15.0: the footer on every page, and folding on every page that has sections ----
+            credit = page.inner_text("#credit")
+            check("the footer names the author, Claude Code and the version",
+                  re.fullmatch(r"By ajt, developed with Claude Code\. Version \d+\.\d+\.\d+", credit) is not None, credit)
+            check("Help has Fold all and Unfold all, once", page.locator("#main [data-foldpage]").count() == 2)
+            sections = page.locator(".help section.foldable").count()
+            page.click('#main [data-foldpage="1"]')
+            check("Fold all folds every section of Help, leaving the headings",
+                  sections >= 10 and page.locator(".help section.folded").count() == sections
+                  and not page.locator(".help section.foldable > p").first.is_visible()
+                  and page.locator(".help h2#places").is_visible())
+            shot(page, "07b-help-folded")
+            page.click(".help h2#places")
+            check("a click on a heading unfolds that section only",
+                  page.locator(".help section.folded").count() == sections - 1
+                  and page.locator("#places button.fold").get_attribute("aria-expanded") == "true")
+            page.evaluate("location.hash = '#/help/handover'")
+            page.wait_for_function("!document.querySelector('#handover').parentNode.classList.contains('folded')")
+            check("a link into a folded section of Help opens it", True)
+            page.click('#main [data-foldpage="0"]')
+            check("Unfold all opens them all", page.locator(".help section.folded").count() == 0)
+            page.goto(base + "#/p/%s/settings" % pid)
+            page.wait_for_selector("#main .card.foldable")
+            check("the footer is on a project's pages too", page.inner_text("#credit") == credit)
+            cards = page.locator("#main .card.foldable").count()
+            page.locator("#main .card.foldable > h2").first.click()
+            check("a card folds on a click of its heading",
+                  cards >= 3 and page.locator("#main .card.folded").count() == 1
+                  and not page.locator("#main .card.folded > :not(h2):not(dialog)").first.is_visible())
+            shot(page, "07c-settings-folded")
+            page.locator("#main .card.foldable").nth(1).locator("button.info").click()
+            check("the i button in a heading opens its note and folds nothing",
+                  page.locator("dialog[open]").count() == 1 and page.locator("#main .card.folded").count() == 1)
+            page.keyboard.press("Escape")
+            page.reload()
+            page.wait_for_selector("#main .card.foldable")
+            check("what is folded is remembered", page.locator("#main .card.folded").count() == 1)
+            page.click('#main [data-foldpage="0"]')
+            check("and Unfold all clears it", page.locator("#main .card.folded").count() == 0)
+            for where, h1 in (("", ""), ("ai", "AI coding"), ("handover", "Hand over to an AI"), ("export", "Export"), ("site", "Site")):
+                page.goto(base + ("#/p/%s/%s" % (pid, where)).rstrip("/"))
+                page.wait_for_function("h => { var e = document.querySelector('#main h1'); return e && (h ? e.textContent === h : e.textContent !== 'Settings'); }", arg=h1)
+                page.wait_for_load_state("networkidle")       # each page finishes drawing before the next is asked for
+                page.wait_for_timeout(200)
+                n, bars = page.locator("#main .card.foldable").count(), page.locator('#main [data-foldpage="1"]').count()
+                check("page '%s': Fold all is offered wherever there are sections, once" % (where or "sources"),
+                      bars == (1 if n else 0) and (n > 0) == (where != ""), "%d cards, %d bars" % (n, bars))
+            page.goto(base + "#/p/%s/prepare" % pid)
+            page.wait_for_selector("#st-1")
+            check("Prepare keeps its own Fold all, and gains no second one",
+                  page.locator("#main [data-foldall]").count() == 2 and page.locator("#main [data-foldpage]").count() == 0)
+            page.goto(base + "#/help")
+            page.wait_for_selector(".help h2#places")
+
             # ---- hand-over: what is waiting for an AI, the Claude route, the second look, copy and paste ----
             page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base.rstrip("/"))
 

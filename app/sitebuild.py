@@ -359,10 +359,12 @@ class Site:
 
     def close(self, depth=0, scripts=""):
         root = "../" * depth
-        return ('</main>\n<footer class="site-footer">\n  <p>%s &middot; anonymised text &middot; built by Qualcite%s '
+        return ('</main>\n<footer class="site-footer">\n  <p>%s &middot; anonymised text &middot; built by Qualcite '
                 'on %s. Recordings are not part of this site: they play only when it is opened through Qualcite on '
-                'the researcher\'s computer.</p>\n</footer>\n%s<script src="%sassets/site.js"></script>\n</body>\n</html>\n'
-                % (esc(self.title), (" " + esc(self.version)) if self.version else "", esc(self.when), scripts, root))
+                'the researcher\'s computer.</p>\n  <p class="credit">By ajt, developed with Claude Code.%s</p>\n'
+                '</footer>\n%s<script src="%sassets/site.js"></script>\n</body>\n</html>\n'
+                % (esc(self.title), esc(self.when), (" Version " + esc(self.version)) if self.version else "",
+                   scripts, root))
 
     def group_script(self, depth=0):
         return '<script src="%sassets/group.js"></script>\n' % ("../" * depth)

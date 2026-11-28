@@ -99,7 +99,7 @@ class Built(unittest.TestCase):
         nav = read(self.st, "index.html")
         for href in ("sources.html", "codebook.html", "groups.html", "search.html", "ethics.html", "about.html"):
             self.assertIn('href="%s"' % href, nav)
-        self.assertIn("built by Qualcite 9.9.9", nav)
+        self.assertIn("By ajt, developed with Claude Code. Version 9.9.9</p>", nav)
 
     def test_every_link_between_pages_leads_to_a_page(self):
         sitebuild.build(self.st)

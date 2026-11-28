@@ -80,7 +80,7 @@ from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
 from study import Study                  # noqa: E402
 
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -607,7 +607,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path in ("/", "/index.html"):
                 with open(os.path.join(APP_DIR, "ui", "index.html"), encoding="utf-8") as f:
-                    page = f.read().replace("__KEY__", KEY)
+                    page = f.read().replace("__KEY__", KEY).replace("__VERSION__", VERSION)
                 return self.send_text(page.encode("utf-8"), TYPES[".html"])
             if path == "/favicon.ico":
                 self.send_response(204)

@@ -20,7 +20,8 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:26px 0 8px}h3{font-siz
 #nav{display:flex;gap:16px;flex:1;font-size:14px;align-items:center}
 #nav a.on{font-weight:600;color:var(--fg)}
 #nav .pname{font-weight:600;color:var(--fg);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-main{max-width:1280px;margin:0 auto;padding:22px 20px 60px}
+main{max-width:1280px;margin:0 auto;padding:22px 20px 40px}
+#credit{max-width:1280px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:13px}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
 th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
@@ -198,6 +199,13 @@ h2 button.info.small,label button.info.small{margin-left:6px}
 .step.folded button.fold::before{content:"\25B8"}
 .step.folded h2{margin-bottom:0}
 .step.folded .body{display:none}
+.foldable>h2{cursor:pointer;user-select:none}
+.foldable>h2>button.fold{border:0;background:none;padding:0;width:16px;margin-right:4px;flex:0 0 auto;color:var(--muted);font-size:13px;line-height:1;vertical-align:1px}
+.foldable>h2>button.fold::before{content:"\25BE"}
+.foldable.folded>h2>button.fold::before{content:"\25B8"}
+.foldable.folded>h2{margin-bottom:0}
+.foldable.folded>:not(h2):not(dialog){display:none}
+.help section.folded>h2{margin-top:12px}
 .step h2 label.skip{display:inline-flex;align-items:center;font-size:12.5px;font-weight:400;color:var(--muted);white-space:nowrap;cursor:pointer;margin-left:4px}
 .step h2 label.skip input{margin-right:4px}
 .step .state.skip{color:#92400e;border-color:#fde68a;background:#fffbeb}

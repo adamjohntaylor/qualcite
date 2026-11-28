@@ -161,7 +161,10 @@ class Requests(unittest.TestCase):
     def test_the_interface_files_are_served(self):
         for name in ("app.js", "app.css", "help.html", "icon.svg"):
             self.assertEqual(self.s.raw("GET", "/ui/" + name)[0], 200, name)
-        self.assertNotIn(b"__KEY__", self.s.raw("GET", "/")[2])
+        page = self.s.raw("GET", "/")[2]
+        self.assertNotIn(b"__KEY__", page)
+        self.assertNotIn(b"__VERSION__", page)
+        self.assertRegex(page.decode("utf-8"), r"By ajt, developed with Claude Code\. Version \d+\.\d+\.\d+</footer>")
 
 
 class Projects(unittest.TestCase):
