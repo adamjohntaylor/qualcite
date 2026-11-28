@@ -7,22 +7,23 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 | Path | What it is | Status |
 |---|---|---|
 | `Qualcite.cmd` | Launcher: `py -3 -B app\qualcite.py serve --open`, http://localhost:8791 (next free port if taken) | 0.7.0, live |
-| `README.md` | User-facing description of the app | 0.10.0 |
-| `app/qualcite.py` | The one entry point: web server and command line (`serve`, `new`, `open`, `confirm-locked`, `status`, `scan`, `build`, `check`, `add`, `apply`, `tidy-prepare`, `tidy-check`, `sources`, `ai-export`, `ai-import`, `export-qdpx`). Request checks: localhost `Host` with the port, `X-Qualcite` header on writes, per-start key on everything but the interface files and `/api/ping` | 0.10.0 |
-| `app/text.py`, `search.py`, `study.py`, `sources.py`, `media.py`, `exchange.py` | One job each: turns and carrying positions to a newer wording; the query language; codebook, codings and views; each source's text, tidying and carrying codings; recordings by source id from the locked store; AI export and import, `.qdpx` export | new 0.10.0 |
+| `README.md` | User-facing description of the app | 0.11.0 |
+| `app/qualcite.py` | The one entry point: web server and command line (`serve`, `new`, `open`, `confirm-locked`, `status`, `scan`, `build`, `check`, `add`, `apply`, `tidy-prepare`, `tidy-check`, `sources`, `ai-export`, `ai-import`, `export-qdpx`, `import-qdpx`). Request checks: localhost `Host` with the port, `X-Qualcite` header on writes, per-start key on everything but the interface files and `/api/ping`. Its `Keeper` keeps each open project's `.qdpx` file current | 0.11.0 |
+| `app/text.py`, `search.py`, `study.py`, `sources.py`, `media.py`, `exchange.py` | One job each: turns and carrying positions to a newer wording; the query language; codebook, codings and views; each source's text, tidying and carrying codings; recordings by source id from the locked store; AI coding (export, and import of an AI's codings) | new 0.10.0 |
+| `app/qdpx.py` | The `.qdpx` file: the one writer (one fixed file in `qdpx/`, the same identities every time, a Set per group) and the narrow reading back (codebook and codings onto existing sources). Standard library only; `docs/DESIGN.md` section 10 | new 0.11.0 |
 | `app/model.py` | The project model: project root and locked store, the separation checks, `qualcite-project.json`, groups, the machine file, and Prepare (scan, build, apply) run between the two places. No command line of its own since 0.10.0 | 0.9.0; used by everything since 0.10.0 |
 | `app/ui/` | `index.html` (carries the per-start key), `app.js`, `app.css`, `help.html`, `icon.svg` (plain JavaScript). Pages: Projects (New project dialog), Prepare, Sources, Codebook, Search, AI coding, Export, Settings, Help | 0.10.0 |
-| `app/pipeline/` | `anon_table.py` 2.4.0, `anonymise_vtt.py`, `nvivo_build.py` 2.1.0 (turns only), `references/`, `README.md` (origin of each script) | Qualcite's own since 0.8.0; the only copy it uses |
+| `app/pipeline/` | `anon_table.py` 2.4.0, `anonymise_vtt.py`, `nvivo_build.py` 2.1.0 (turns only), `qdpx_validate.py` with `schema/Project.xsd` (the only use of `lxml`), `references/`, `README.md` (origin of each script, and what was taken from `build_qdpx.py` and `auto_code.py`) | Qualcite's own since 0.8.0; the only copy it uses |
 | `config/projects.json` | The machine file: the OneDrive folder, and each project's root and locked store on this computer (machine-specific, untracked). A 0.6.2 list found under this name is moved, unread, to `config/archive/YYYY-MM-DD_projects-0.6.2.json` the first time the file is written | 0.10.0 |
 | `images/`, `tools/` | Icon; one-off installers and shortcut maker | live |
 | `docs/CHANGELOG.md` | Version history | live |
 | `docs/DESIGN.md` | The settled design: project root and locked store, enforced rules, media, migration | new 2026-11-28 |
-| `docs/PHASE-5-PROMPT.md` | The brief for the session that builds Phase 5: set-up, rules, the work item by item, testing, pushing, questions to ask first | new 2026-11-28 |
-| `docs/archive/` | Superseded documents, dated: the brief that Phase 4 was built from |  |
+| `docs/PHASE-6-PROMPT.md` | The brief for the session that builds Phase 6: set-up, rules, the work item by item, testing, pushing, questions to ask first | new 2026-11-28 |
+| `docs/archive/` | Superseded documents, dated: the briefs that Phases 4 and 5 were built from |  |
 | `docs/ROADMAP.md` | The merge plan and open questions | new 2026-11-28 |
 | `tools/make_synthetic_study.py` | Builds the invented study "Shared-Ground" in `scratch/synthetic` (git-ignored): a project root and a locked store laid out as `DESIGN.md` section 5, four interviews, recordings, table, anonymised transcripts, and `SYNTHETIC_KEY.json` (answer key and the list of strings that must never reach the root) | new 2026-11-28 |
-| `tests/` | `unittest` checks on the synthetic study, the model, the pipeline, the port and (`test_app.py`) the server's API over HTTP: `python -B -m unittest discover -s tests` (94 checks at 0.10.0). `browser_check.py` drives the interface in a headless browser (Playwright and Chrome; not part of discover) | 0.10.0 |
-| `tools/Check-on-Windows.cmd`, `tools/check_on_windows.py` | Runs the checks on Hannah and prints four facts: Python version, pass and fail counts, OneDrive found, subst drive resolved | new 0.10.0 |
+| `tests/` | `unittest` checks on the synthetic study, the model, the pipeline, the port and (`test_app.py`) the server's API over HTTP: `python -B -m unittest discover -s tests` (127 checks at 0.11.0; `test_qdpx.py` holds those on the `.qdpx`, and the checks against the schema are skipped without `lxml`). `browser_check.py` drives the interface in a headless browser (58 checks; Playwright and Chrome; not part of discover) | 0.11.0 |
+| `tools/Check-on-Windows.cmd`, `tools/check_on_windows.py` | Runs the checks on Hannah and prints five facts: Python version, pass and fail counts, OneDrive found, subst drive resolved, `lxml` installed | 0.11.0 |
 | `upstream/` | Frozen snapshots of the merge inputs. Read, never edit. Manifest: `upstream/README.md` | new 2026-11-28 |
 | `CLAUDE.md`, `CLAUDE-reference.md`, `CLAUDE-log.md` | Hub, this file, log | new 2026-11-28 |
 
@@ -87,9 +88,10 @@ A static `qdpx-to-website` build with `media-sync`: pages Overview, Corpus, Code
 | `nvivo_build.py` | 2.0.0 | identical | identical (`scripts/web/kit/`) | same everywhere |
 | `build_site.py` | 1.8.0 | not present | **fork** with cohort filters and Cohorts page | AnonTranscripts fork; skill has not received the cohort work |
 | `media_sync.py` | 1.0.1, inside SKILL.md | not present | 1.0.1 as a file | compare text before trusting |
-| `auto_code.py` | 1.0.0, inside SKILL.md | not present | 1.0.0 as a file | compare text before trusting |
+| `auto_code.py` | 1.0.0, inside SKILL.md | not taken: the app's `ai-export` and `ai-import` are the one route; two safeguards taken (0.11.0) | 1.0.0 as a file | Qualcite's own route |
+| `build_qdpx.py`, `validate_qdpx.py`, `Project.xsd` | 1.4.0 (scripts 1.3.2) | `app/qdpx.py` (Qualcite's own writer, drawing on `build_qdpx.py`); `qdpx_validate.py`; `schema/Project.xsd` unchanged (0.11.0) | not present | Qualcite |
 
-The merged app must hold **one** copy of each. Since 0.8.0 that is true of the three scripts in `app/pipeline/`; the remaining rows arrive in Phases 5 to 7 (`app/pipeline/README.md`). The AnonTranscripts copies remain the reference for GenIFER's cohort logic only.
+The merged app must hold **one** copy of each. Since 0.8.0 that is true of the three scripts in `app/pipeline/`; the `.qdpx` rows since 0.11.0; the remaining rows arrive in Phases 6 and 7 (`app/pipeline/README.md`). The AnonTranscripts copies remain the reference for GenIFER's cohort logic only.
 
 ## 4. The lock, as Qualcite will keep it
 

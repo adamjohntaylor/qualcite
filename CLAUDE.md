@@ -6,7 +6,7 @@
 
 **Home:** `D:\Projects\Qualcite` on Hannah. Claude.ai Project: "Qualcite".
 
-**Phase:** Phases 1 to 4 of `docs/ROADMAP.md` done (2026-11-28, version 0.10.0): synthetic study, tests, port, one pipeline, the project model, and the app itself on that model, showing anonymised text only. Nothing of the identifiable side is left in `app/`. Next: Phase 5, the `.qdpx` as the interchange (written on every change of substance, validated against the schema, Sets per group, and a narrow import of codebook and codings onto existing sources); `docs/PHASE-5-PROMPT.md` is the brief for the session that builds it.
+**Phase:** Phases 1 to 5 of `docs/ROADMAP.md` built (2026-11-28, version 0.11.0): synthetic study, tests, port, one pipeline, the project model, the app on that model showing anonymised text only, and the `.qdpx` as the interchange (one fixed file written on every change of substance, validated against the schema, a Set per group, the same identities every time, and a narrow reading back of codebook and codings onto existing sources; `docs/DESIGN.md` section 10). Phase 5 is finished when Adam's run of `tools\Check-on-Windows.cmd` is clean and he has opened the file in NVivo 15; `CLAUDE-log.md` says where that stands. Next: Phase 6, the site with media; `docs/PHASE-6-PROMPT.md` is the brief for the session that builds it.
 
 ## Read order for any session
 
@@ -31,6 +31,7 @@
 9. **No GenIFER cohorts in Qualcite or in the generalised skills.** The four codes hard-coded in AnonTranscripts' `anon_table.py` 2.1.1 (`PST`, `BT`, `MT`, `ITE`), its default of `PST` for a blank cell and its fixed Excel drop-down are not to be carried over. Participant groups are defined by the researcher for each project, and a project may have none (`docs/DESIGN.md` section 8).
 10. **0.6.2 is retired; Qualcite starts again.** No compatibility with 0.6.2 and no migration. The new app does not open a 0.6.2 project; a new project is started from an old project's raw data. **Governance is the first project.** The 0.6.2 code remains at the tag `v0.6.2` to draw on (`docs/DESIGN.md` section 6).
 11. **Decided at the start of Phase 4 (2026-11-28).** Every transcript is anonymised by Qualcite from its raw Zoom file: there is no route for transcripts anonymised elsewhere. Nothing is imported (no Word, text or study-folder transcripts; `.qdpx` import returns in Phase 5 for codebook and codings onto existing sources only). No Word transcripts for NVivo: the `.qdpx` is the route. One copy of the program: `D:\Projects\Qualcite` is both the development copy and the copy that is run; revisit at close-out.
+12. **Decided for Phase 5 (2026-11-28).** The automatic `.qdpx` is one fixed file, replaced each time. A validation package is acceptable inside `app/pipeline` only. A `.qdpx` is read back for its codebook and codings onto sources already in the project, and for nothing else: never a source, never a text. A code that differs in a returning file keeps Qualcite's version. The import never removes a coding. The anonymised NVivo file with media is left to Phase 6. Adam opens Qualcite's `.qdpx` in NVivo 15 himself; nothing is claimed to work there until he has.
 
 ## Hard constraints
 
@@ -39,7 +40,7 @@
 - **No network.** Qualcite listens on 127.0.0.1 only and makes no outbound connections: no API calls, no external scripts or fonts.
 - **Do not edit `upstream/`;** it is a frozen baseline. The skills are left as they are until Qualcite is the source of truth.
 - **Commit routinely.** Commit each coherent change as it is finished, with a plain message. The remote `origin` is the private GitHub repository `adamjohntaylor/qualcite` (Adam, 2026-11-28). The shell on Hannah cannot push: a Claude session pushes by bundling the repository into `scratch/`, staging the bundle to its cloud workspace and pushing from there (branches only; tags are refused, so Adam pushes those with `git push origin --tags`). Nothing from a real study is ever committed.
-- **Dependency-light.** Python standard library for the app; `openpyxl` (table) only inside `app/pipeline`, and `lxml` (site builder) only where a later phase requires it. Plain JavaScript, no build step. Pure ASCII in `.py` and `.cmd`; CRLF in `.cmd`.
+- **Dependency-light.** Python standard library for the app; packages only inside `app/pipeline`: `openpyxl` (table) and `lxml` (schema validation of the `.qdpx` since 0.11.0; the site builder in Phase 6). Plain JavaScript, no build step. Pure ASCII in `.py` and `.cmd`; CRLF in `.cmd`.
 - **Folder hygiene.** New files go in the folder for their kind, never loose at the top. Superseded files go to an `archive\` folder with a `YYYY-MM-DD_` prefix; never delete.
 
 ## Keep this file lean

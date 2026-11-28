@@ -1,5 +1,15 @@
 # Qualcite: changes
 
+- 0.11.0: the `.qdpx` as the interchange (roadmap Phase 5).
+  - **One file, kept current.** The project has one `.qdpx` file, `qdpx/<project name>.qdpx`. Qualcite rewrites it a moment after any change to the codebook, a coding, an interview's text, the groups or the project's name, and leaves it alone otherwise. It is written under another name and moved into place, so a half-written file is never seen, and no request waits for it. No dated copies. Download gives the same file.
+  - **Valid REFI-QDA.** Every file written is checked against the REFI-QDA schema (`Project.xsd`), which needs the add-on `lxml` (`tools\Install-pipeline-requirements.cmd` now installs it). Without it the file is still written and the Export page says plainly that it was not validated. Characters XML forbids are stripped, and positions are counted in Unicode code points.
+  - **Sets.** Each participant group is a Set, named by the group's Set name, holding that group's interviews. A project without groups has none.
+  - **The same identities every time.** Interviews, codes, passages, codings, coders and Sets keep their identities from one writing to the next.
+  - **Bring codes and codings back.** The Export page has Check and Import for a `.qdpx` worked on elsewhere (`qualcite.py import-qdpx` from the command line). Codebook and codings only, onto interviews already in the project whose text is identical; anything else is left out and counted. A code the project already has keeps Qualcite's name, description and place, and the difference is shown. Nothing is removed. The project file is backed up before an import.
+  - **Export page** shows when the file was last written, what is in it, and whether it validated.
+  - **AI coding:** a coding that uses a code neither in the codebook nor declared in the AI's file is now reported as not placed, and declared codes that no coding uses are listed (both from `auto_code.py`).
+  - **Fixed:** on the Sources and Search pages a character that browsers count as two (an emoji, for example) shifted every highlight and selection after it in that turn. Positions are now counted as the project file counts them.
+  - Code: `app/qdpx.py` is the one writer and reader; the writing left `app/exchange.py`. `app/pipeline/qdpx_validate.py` and `app/pipeline/schema/Project.xsd` are new.
 - 0.10.0: the app moves onto the project model and shows anonymised text only (roadmap Phase 4).
   - **Gone:** the identifiable view, the version switch and its amber bar, the second (identifiable) copy of each transcript and the word-by-word matching between the two, the Import page (study folders, Word, text and `.vtt` transcripts, recordings, `.qdpx` import), the Skip box on the anonymising step, and Word transcripts for NVivo. Transcripts now come in one way: as raw Zoom files, through Prepare.
   - **New project dialog:** name, project folder, optional participant groups, and the OneDrive folder shown for confirmation. Refusals are shown as worded. A project from 0.6.2 or earlier is recognised, refused and left untouched.

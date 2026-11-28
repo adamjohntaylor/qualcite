@@ -1,5 +1,5 @@
 @echo off
-rem Runs Qualcite's checks on this computer and prints four facts. Nothing from a real study is read.
+rem Runs Qualcite's checks on this computer and prints five facts. Nothing from a real study is read.
 title Qualcite: check on Windows
 cd /d "%~dp0.."
 where py >nul 2>nul

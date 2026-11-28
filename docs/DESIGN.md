@@ -57,10 +57,11 @@ Agreed 2026-11-28. Synced playback is a core feature and every site is a local e
     work\                               text\<source id>.txt, the text that is read and coded;
                                         tidy\<name>\, pieces for Claude and the rows it writes;
                                         review\candidates.md
-    qdpx\                               the anonymised project, uncoded and coded
+    qdpx\                               <project name>.qdpx: the project as REFI-QDA, one file, replaced
+                                        each time (section 10)
     ai_export\                          what an AI is asked to code
     site\                               the built pages (anonymised text)
-    records\                            numbers-only records of each run; sources.json
+    records\                            numbers-only records of each run; sources.json; qdpx.json
     backups\                            earlier anonymised texts; lost-codings lists
 
 <OneDrive root>\Qualcite-locked\<project>\             LOCKED STORE - identifiable
@@ -113,7 +114,7 @@ Consequences for the merge: the cohort-aware `anon_table.py` and `anonymise_vtt.
 
 Decided by Claude in Phase 4, as the brief asked, and recorded here.
 
-**Small modules, one job each, beside `model.py`.** `qualcite.py` is the one entry point and holds only the web server and the command line. `text.py` parses turns and carries positions from one wording to a newer one; `search.py` is the query language; `study.py` is the codebook, the codings and the views the pages show; `sources.py` builds each source's text, runs tidying and carries codings across; `media.py` finds recordings; `exchange.py` writes the AI export, imports an AI's codings and writes the `.qdpx`. Only `model.py` and `media.py` touch the locked store, and only `model.py` runs the pipeline scripts that read raw transcripts.
+**Small modules, one job each, beside `model.py`.** `qualcite.py` is the one entry point and holds only the web server and the command line. `text.py` parses turns and carries positions from one wording to a newer one; `search.py` is the query language; `study.py` is the codebook, the codings and the views the pages show; `sources.py` builds each source's text, runs tidying and carries codings across; `media.py` finds recordings; `exchange.py` writes the AI export and imports an AI's codings; `qdpx.py` (since 0.11.0) writes the `.qdpx` file and reads one back (section 10). Only `model.py` and `media.py` touch the locked store, and only `model.py` runs the pipeline scripts that read raw transcripts.
 
 **A source's working text.** Each source has one text, `work/text/<source id>.txt`, one turn per paragraph. It is built from the source's `*_anon.vtt`: from the tidied rows where Claude has tidied every piece of that transcript, from Zoom's own turns otherwise. Codings are character positions in it. The project file records, for each source, the fingerprint of the `.vtt` its text was built from, so the Prepare page can say which sources have changed since.
 
@@ -124,3 +125,35 @@ Decided by Claude in Phase 4, as the brief asked, and recorded here.
 **Requests.** A request must be addressed to `localhost` or `127.0.0.1` at Qualcite's own port. Everything except the interface's own files and `/api/ping` must carry the key made at that start, which the page is given when it loads; a recording or a download carries it in its address because a page cannot give those a header. Writes also need the `X-Qualcite` header and take the key from the header only.
 
 **What goes to the page from Prepare.** The counts each step returns, and the pipeline's own output, which names files in the locked store. That output is for the researcher's screen only: the record kept in the project root holds the counts and nothing else, and the command line prints counts only.
+
+## 10. The `.qdpx` as the interchange (built 0.11.0)
+
+Adam's decisions (2026-11-28): the project file is the working store and the `.qdpx` is written from it on every change of substance; the automatic file is one fixed file with no dated copies; a package for schema validation is acceptable inside `app/pipeline` only; a `.qdpx` is read back for its codebook and codings onto sources already in the project and for nothing else; when a returning code differs from the project's, Qualcite keeps its own; the import never removes. How each is met was decided by Claude in Phase 5 and is recorded here.
+
+**One writer.** `app/qdpx.py` writes the file and nothing else does. It is standard library only. What NVivo needs was taken from `build_qdpx.py` of the `qdpx-augment` skill (`app/pipeline/README.md` lists it): the attributes on the root, sources and passages, an empty `Description` where one is expected, the fixed order of the top-level elements, no `CodeBook` when there are no codes, text files named by GUID in `Sources/`, and stripping what XML 1.0 forbids from the text.
+
+**The fixed file.** `<root>/qdpx/<project name>.qdpx`, with spaces as underscores. If the project is renamed the file takes the new name and the old-named file is removed, so there is always one.
+
+**Written on every change of substance.** Every write request to a project touches a timer; 1.5 seconds after the last touch a background thread takes a copy of what the file is made from (holding the project's lock only for that), builds the file, and compares its fingerprint with the last one written. Only if it differs is the file written: to `<name>.qdpx.writing`, then moved over the real name in one step, so no half-written file ever has the file's name, and no request waits. Opening a project touches it too, which brings the file up to date after a change made while Qualcite was not running. The fingerprint is of everything in the file except the time of writing, so "of substance" means exactly "would change the file": the codebook, a coding or its note, a source's text, name or group, the groups, the project's name, the coder's name. Download and the command line write at once and do not wait for the timer. If the file cannot be replaced (another program has it open) the attempt is repeated four times, then reported on the Export page and made again at the next change; the earlier file is left whole. A change made in the last second and a half before Qualcite is closed is picked up the next time the project is opened.
+
+**Valid REFI-QDA.** Every file is validated before it is moved into place, by `app/pipeline/qdpx_validate.py` against `app/pipeline/schema/Project.xsd` (QDA-XML 1.0, 18 March 2019; the copy from the `qdpx-augment` skill). **Package: `lxml`**, not `xmlschema`. Reasons: it is what validated the files of the GenIFER work that NVivo opened, so the check is the same check; the site builder of Phase 6 needs `lxml` in any case, so one package serves both; it is quick enough to run on every writing; and it installs on Windows as a ready-made wheel. `xmlschema` is pure Python but brings a second package (`elementpath`) and is slower on a large project. Only `qdpx_validate.py` imports it. If it is missing the file is still written, the record says `not validated`, and the Export page says so with the instruction to install it. A file that fails the check is still written and is flagged `not valid` with what the schema said; a stale file would mislead more quietly.
+
+**Positions** are character positions in the source's text counted in Unicode code points, as REFI-QDA requires and as Python counts. The browser counts in UTF-16, so the page converts where a text has a character outside the Basic Multilingual Plane. If forbidden characters are stripped from a text on its way into the file, positions are shifted to match, and shifted back when the file is read.
+
+**Sets.** One Set for each participant group, named by the group's Set name, with the group's label as its description, holding the sources of that group that are in the file. A group with no sources yet is an empty Set. No groups, no `Sets` element. A source with no group is in none.
+
+**Identities.** Each GUID is either the item's own id or made from it, so it is the same in every writing: a code and a coding carry their own id (a GUID); a source's is made from the source's id; a user's from the project's id and the coder's name; a Set's from the project's id and the group's code; a passage (selection) from its source and its start and end. A passage therefore keeps its GUID for as long as it is the same passage, however many times the file is written; if the text is re-anonymised and the passage moves, it is a new passage, while its codings keep theirs.
+
+**The record.** `records/qdpx.json` holds the file's name, when it was written, the result of validation, counts, and the fingerprint. Numbers and a file name only.
+
+**Reading back.** `qdpx.read_back` runs the same pass for Check and for Import; Import backs up the project file first and then adds.
+
+- *Sources* are matched by GUID. If the file's GUID is unknown, a source is still matched when its text is identical to exactly one source in the project (another program may give sources new GUIDs; this never adds a source or a text, so it is within the narrow form). In either case the text in the file must be identical to the project's text for that source, or the source is refused and counted; where the only difference is line endings the count says so, to make a refusal of every source intelligible. A source not in the project is counted and ignored, as is any source that is not a text source.
+- *Codes* are matched by GUID, then by name under the same parent. A code not matched is new and is added under its parent. A code matched is left as it is in Qualcite; differences of name, description or place are counted and listed.
+- *Codings* are added when the project has no coding of that passage with that code; otherwise skipped. A coding takes its coder's name from the file ("Imported" if the file names none) and the passage's description as its note. A passage outside the text, or a coding whose code is not in the file's codebook, is counted as not placed.
+- *Never:* a new source; a change to any text; a change to an existing code; a removal. Codings in the project but not in the file are counted only.
+- The file being read may be anywhere on this computer and is only read. A file with a document type declaration, or larger than the limits in `qdpx.py`, is refused.
+
+**AI coding: one route.** The app's own (`exchange.py`: `ai-export`, `ai-import`), which works on the project file. `auto_code.py` does the same on a `.qdpx`, and its third command carries codings to an identifiable project, which Qualcite does not have. It is not brought into `app/pipeline`; two safeguards of its `apply` were taken (`app/pipeline/README.md`).
+
+**Not tested by any check:** the file in NVivo, ATLAS.ti or MAXQDA. Adam opens it in NVivo 15 and reports; until then nothing here claims it works there.
