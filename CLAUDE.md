@@ -6,7 +6,7 @@
 
 **Home:** `D:\Projects\Qualcite` on Hannah. Claude.ai Project: "Qualcite".
 
-**Phase:** Phases 1 to 5 of `docs/ROADMAP.md` built (2026-11-28, version 0.11.0): synthetic study, tests, port, one pipeline, the project model, the app on that model showing anonymised text only, and the `.qdpx` as the interchange (one fixed file written on every change of substance, validated against the schema, a Set per group, the same identities every time, and a narrow reading back of codebook and codings onto existing sources; `docs/DESIGN.md` section 10). Phase 5 is finished when Adam's run of `tools\Check-on-Windows.cmd` is clean and he has opened the file in NVivo 15; `CLAUDE-log.md` says where that stands. Next: Phase 6, the site with media; `docs/PHASE-6-PROMPT.md` is the brief for the session that builds it.
+**Phase:** Phases 1 to 5 of `docs/ROADMAP.md` done (2026-11-28, version 0.11.1): synthetic study, tests, port, one pipeline, the project model, the app on that model showing anonymised text only, and the `.qdpx` as the interchange (one fixed file written on every change of substance, validated against the schema, a Set per group, the same identities every time, and a narrow reading back of codebook and codings onto existing sources; `docs/DESIGN.md` section 10). Adam opened the file in NVivo 15 and brought codings made there back; what NVivo keeps and discards is in `docs/DESIGN.md` section 10 and the log. Next: Phase 6, the site with media; `docs/PHASE-6-PROMPT.md` is the brief for the session that builds it.
 
 ## Read order for any session
 

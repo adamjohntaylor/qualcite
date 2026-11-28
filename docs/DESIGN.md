@@ -158,4 +158,4 @@ Adam's decisions (2026-11-28): the project file is the working store and the `.q
 
 **AI coding: one route.** The app's own (`exchange.py`: `ai-export`, `ai-import`), which works on the project file. `auto_code.py` does the same on a `.qdpx`, and its third command carries codings to an identifiable project, which Qualcite does not have. It is not brought into `app/pipeline`; two safeguards of its `apply` were taken (`app/pipeline/README.md`).
 
-**Not tested by any check:** the file in NVivo, ATLAS.ti or MAXQDA. Adam opens it in NVivo 15 and reports; until then nothing here claims it works there.
+**In NVivo 15 (Adam, 2026-11-28, on the synthetic study).** The file opens without error: sources, text, turns, codes with descriptions, passages on exactly the right characters, Sets as static sets, the coder as an initial; colours become NVivo's nearest standard colour. A project exported from NVivo 15.7 comes back through Check and Import, and codings made there arrive on the words they were made on. Not seen in NVivo: a sub-code, a colour chosen by hand, a note on a coding, a code made or renamed there. Not tested at all: ATLAS.ti, MAXQDA.
