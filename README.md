@@ -4,7 +4,7 @@ A local qualitative coding app: transcripts, synced recordings, a codebook, manu
 
 ## Start
 
-Double-click `Qualcite.cmd`. A window opens and stays open while Qualcite runs; your browser opens at http://localhost:8765. Close the window to stop.
+Double-click `Qualcite.cmd`. A window opens and stays open while Qualcite runs; your browser opens at http://localhost:8791. Close the window to stop. If another program is already using that port, Qualcite takes the next free one and says so in its window.
 
 ## Projects
 
@@ -48,5 +48,6 @@ The **Prepare** page runs the anonymise-first pipeline inside Qualcite: raw Zoom
 - `app/`: the program. `qualcite.py` is the server and all logic; `ui/` is the interface (`index.html`, `app.js`, `app.css`, `icon.svg`) and the Help page text (`help.html`); `pipeline/` holds the anonymising and turn-building scripts and their reference notes.
 - `config/`: `projects.json`, the list of projects opened on this computer.
 - `images/`: the icon (`Qualcite.ico`, `Qualcite-icon.png`).
-- `tools/`: `Install-pipeline-requirements.cmd` (one-off install of `openpyxl` and `python-docx`) and `Create-desktop-shortcut.cmd` (puts a Desktop shortcut with the icon on this computer).
-- `docs/`: `CHANGELOG.md`, what changed in each version.
+- `tools/`: `Install-pipeline-requirements.cmd` (one-off install of `openpyxl` and `python-docx`), `Create-desktop-shortcut.cmd` (puts a Desktop shortcut with the icon on this computer) and `make_synthetic_study.py` (builds the invented study that Qualcite is tested on, in `scratch/synthetic`).
+- `tests/`: checks run on the synthetic study and on start-up: `python -B -m unittest discover -s tests`.
+- `docs/`: `CHANGELOG.md`, what changed in each version; `DESIGN.md` and `ROADMAP.md`, the design of the merged app and the plan for building it.

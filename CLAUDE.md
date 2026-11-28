@@ -6,7 +6,7 @@
 
 **Home:** `D:\Projects\Qualcite` on Hannah. Claude.ai Project: "Qualcite".
 
-**Phase:** Setup complete and storage design settled (2026-11-28). Next: Phase 1 of `docs/ROADMAP.md`. No code has been merged yet; `app/` still holds the retired 0.6.2 code.
+**Phase:** Phase 1 of `docs/ROADMAP.md` done (2026-11-28, version 0.7.0): synthetic study, tests, port. Next: Phase 2 (one pipeline). `app/` still holds the 0.6.2 code apart from the port change.
 
 ## Read order for any session
 
@@ -33,10 +33,10 @@
 ## Hard constraints
 
 - **The AI reads anonymised text only.** Never open raw `.vtt` files, recordings, an Anonymisation Table, a review workbook, audit logs or any identifiable transcript. Command-line work on a real project prints counts only.
-- **Develop against synthetic data.** Never run or test Qualcite against a real study folder from an AI session. Sessions for this project connect `D:\Projects\Qualcite` only, and never the OneDrive root, `O:\` or `Qualcite-locked`; everything needed from AnonTranscripts and the skills is snapshotted in `upstream/`.
+- **Develop against synthetic data** (`python -B tools/make_synthetic_study.py` builds it in `scratch/synthetic`; `python -B -m unittest discover -s tests` checks it). Never run or test Qualcite against a real study folder from an AI session. Sessions for this project connect `D:\Projects\Qualcite` only, and never the OneDrive root, `O:\` or `Qualcite-locked`; everything needed from AnonTranscripts and the skills is snapshotted in `upstream/`.
 - **No network.** Qualcite listens on 127.0.0.1 only and makes no outbound connections: no API calls, no external scripts or fonts.
 - **Do not edit `upstream/`;** it is a frozen baseline. The skills are left as they are until Qualcite is the source of truth.
-- **Commit routinely.** Commit each coherent change as it is finished, with a plain message; no remote exists, so nothing is pushed.
+- **Commit routinely.** Commit each coherent change as it is finished, with a plain message. The remote `origin` is the private GitHub repository `adamjohntaylor/qualcite` (Adam, 2026-11-28); push after committing where the session can, otherwise leave the push to Adam. Nothing from a real study is ever committed.
 - **Dependency-light.** Python standard library for the app; `openpyxl` (table) and `lxml` (site builder) only where already required. Plain JavaScript, no build step. Pure ASCII in `.py` and `.cmd`; CRLF in `.cmd`.
 - **Folder hygiene.** New files go in the folder for their kind, never loose at the top. Superseded files go to an `archive\` folder with a `YYYY-MM-DD_` prefix; never delete.
 

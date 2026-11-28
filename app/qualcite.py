@@ -4,7 +4,7 @@
 Runs a small web server on this computer only (127.0.0.1) and opens the
 interface in a browser. Standard library only; Python 3.8+.
 
-    qualcite.py serve [--port 8765] [--open]
+    qualcite.py serve [--port 8791] [--open]
     qualcite.py new <project_folder> [--name NAME]
     qualcite.py import-qdpx <project_folder> <file.qdpx>
     qualcite.py prep <project_folder> status|scan|build|check|apply|add|prepare|rowcheck|finish
@@ -50,7 +50,9 @@ from urllib.parse import parse_qs, unquote, urlparse
 sys.dont_write_bytecode = True                    # keep __pycache__ out of the program folder
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
 
-VERSION = "0.6.2"
+VERSION = "0.7.0"
+DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
+PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 APP_DIR = os.path.dirname(os.path.abspath(__file__))   # <Qualcite>/app: this file, ui/, pipeline/
 ROOT = os.path.dirname(APP_DIR)                        # <Qualcite>: launcher, config/, images/, tools/, docs/
 CONFIG_DIR = os.path.join(ROOT, "config")
@@ -2065,6 +2067,8 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/ui/"):
                 name = os.path.basename(path)
                 return self.send_file(os.path.join(APP_DIR, "ui", name))
+            if path == "/api/ping":                   # lets a second start recognise a running Qualcite
+                return self.send_json({"app": "Qualcite", "version": VERSION})
             if path == "/api/projects":
                 return self.send_json({"projects": REG.listing(), "version": VERSION})
             if path == "/api/fs":
@@ -2438,17 +2442,52 @@ def console_clicks(url, row):
         return False
 
 
+class LocalServer(ThreadingHTTPServer):
+    # On Windows the usual "reuse address" setting lets two programs listen on
+    # one port at once, which would hide a clash instead of reporting it.
+    allow_reuse_address = os.name != "nt"
+    daemon_threads = True
+
+
+def qualcite_on(port):
+    """True if the program already listening on this port is Qualcite.
+    Asks 127.0.0.1 only; nothing leaves this computer."""
+    import http.client
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
+        c.request("GET", "/api/ping", headers={"Host": "localhost:%d" % port})
+        r = c.getresponse()
+        ok = r.status == 200 and json.loads(r.read(4096).decode("utf-8")).get("app") == "Qualcite"
+        c.close()
+        return ok
+    except Exception:                                   # another program, or nothing we understand
+        return False
+
+
 def cmd_serve(a):
     vt = paint_console()
-    url = "http://localhost:%d/" % a.port
-    try:
-        httpd = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
-    except OSError:
-        print("Qualcite seems to be running already. Opening %s" % console_link(url, vt))
-        if a.open:
-            import webbrowser
-            webbrowser.open(url)
-        return 0
+    httpd, port, taken = None, a.port, []
+    for port in range(a.port, a.port + PORT_TRIES):
+        url = "http://localhost:%d/" % port
+        try:
+            httpd = LocalServer(("127.0.0.1", port), Handler)
+            break
+        except OSError:
+            if qualcite_on(port):
+                print("Qualcite is running already. Opening %s" % console_link(url, vt))
+                if a.open:
+                    import webbrowser
+                    webbrowser.open(url)
+                return 0
+            taken.append(port)
+    if httpd is None:
+        print("Qualcite could not start: ports %d to %d are all in use by other programs.\n"
+              "Close one of them, or start Qualcite with another number:  app\\qualcite.py serve --port 8900"
+              % (a.port, a.port + PORT_TRIES - 1))
+        return 1
+    if taken:
+        print("Port %s is in use by another program, so Qualcite is using %d instead.\n"
+              % (", ".join(str(t) for t in taken), port))
     print("Qualcite %s is running (this computer only).\n" % VERSION)
     sys.stdout.flush()
     row = console_row()
@@ -2471,7 +2510,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Qualcite " + VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("serve")
-    s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--port", type=int, default=DEFAULT_PORT)
     s.add_argument("--open", action="store_true")
     s = sub.add_parser("new")
     s.add_argument("project")

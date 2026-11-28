@@ -6,7 +6,7 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 
 | Path | What it is | Status |
 |---|---|---|
-| `Qualcite.cmd` | Launcher: `py -3 -B app\qualcite.py serve --open`, http://localhost:8765 | 0.6.2, live |
+| `Qualcite.cmd` | Launcher: `py -3 -B app\qualcite.py serve --open`, http://localhost:8791 (next free port if taken) | 0.7.0, live |
 | `README.md` | User-facing description of 0.6.2 | live |
 | `app/qualcite.py` | Server and all logic (about 2,600 lines, standard library only) | 0.6.2 |
 | `app/ui/` | `index.html`, `app.js`, `app.css`, `help.html`, `icon.svg` (plain JavaScript) | 0.6.2 |
@@ -16,6 +16,8 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 | `docs/CHANGELOG.md` | Version history to 0.6.2 | live |
 | `docs/DESIGN.md` | The settled design: project root and locked store, enforced rules, media, migration | new 2026-11-28 |
 | `docs/ROADMAP.md` | The merge plan and open questions | new 2026-11-28 |
+| `tools/make_synthetic_study.py` | Builds the invented study "Shared-Ground" in `scratch/synthetic` (git-ignored): a project root and a locked store laid out as `DESIGN.md` section 5, four interviews, recordings, table, anonymised transcripts, and `SYNTHETIC_KEY.json` (answer key and the list of strings that must never reach the root) | new 2026-11-28 |
+| `tests/` | `unittest` checks on the synthetic study and on the choice of port: `python -B -m unittest discover -s tests` | new 2026-11-28 |
 | `upstream/` | Frozen snapshots of the merge inputs. Read, never edit. Manifest: `upstream/README.md` | new 2026-11-28 |
 | `CLAUDE.md`, `CLAUDE-reference.md`, `CLAUDE-log.md` | Hub, this file, log | new 2026-11-28 |
 
