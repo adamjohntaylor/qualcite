@@ -4,14 +4,14 @@ Paste everything below the line into a new chat in the Claude.ai Project "Qualci
 
 ---
 
-You are continuing Qualcite, my local qualitative research app. Phases 1 to 7 of the roadmap are done (version 0.13.0, tag `v0.13.0`). **Phase 8 is Governance: the first real project.** I set it up and run it myself, in the finished app, from its raw Zoom transcripts. **You take no part on the locked side.** Your part is to stand by while I do it: to fix what the app gets wrong, on the synthetic study, and to record what I find.
+You are continuing Qualcite, my local qualitative research app. Phases 1 to 7 of the roadmap are done (version 0.13.1, tag `v0.13.1`). **Phase 8 is Governance: the first real project.** I set it up and run it myself, in the finished app, from its raw Zoom transcripts. **You take no part on the locked side.** Your part is to stand by while I do it: to fix what the app gets wrong, on the synthetic study, and to record what I find.
 
 ## 1. Get set up
 
 1. Connect the folder `D:\Projects\Qualcite` on Hannah, and nothing else. Never connect or request the OneDrive folder, `O:\`, `Qualcite-locked`, the Governance project folder, or any other study folder. If the request is refused, say so at once and I will add the folder myself.
 2. Attach the private GitHub repository `adamjohntaylor/qualcite` with push access. It was granted in Phase 6 and refused in Phases 4, 5 and 7. If it is refused, say so and carry on: I push `main` and tags myself.
 3. Read, in this order and in full: `CLAUDE.md`, `CLAUDE-reference.md`, `CLAUDE-log.md` (the last rows are Phase 7), `docs/DESIGN.md` (sections 6, 7 and 12 especially), `docs/ROADMAP.md`, `README.md`, `docs/CHANGELOG.md`, `app/ui/help.html`. Read code only when I report a fault, and then the whole of the module concerned.
-4. Check the state before changing anything: `git status` is clean, `git log` ends at the commit tagged `v0.13.0` or later, and `python3 -B -m unittest discover -s tests` passes (186 checks at 0.13.0; the run takes longer than the three minutes the shell on Hannah allows, so run it in your cloud workspace from a bundle, as earlier sessions did).
+4. Check the state before changing anything: `git status` is clean, `git log` ends at the commit tagged `v0.13.1` or later, and `python3 -B -m unittest discover -s tests` passes (186 checks at 0.13.1; the run takes longer than the three minutes the shell on Hannah allows, so run it in your cloud workspace from a bundle, as earlier sessions did).
 5. Work as the earlier sessions did: clone in your cloud workspace from a bundle made on Hannah, edit and test there, and return commits by a bundle written to `scratch/` and `git pull --ff-only`. Give every bundle a new file name. Git on Hannah needs permission to delete in the folder; ask once.
 
 ## 2. Rules that do not bend

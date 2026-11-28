@@ -661,6 +661,13 @@ def main():
                 page2.wait_for_selector("text=COORD_Helena")
                 check("without the locked store the project still opens, and says why Prepare and playback wait",
                       "locked store" in page2.inner_text(".notice"))
+                page2.goto("http://localhost:%d/#/p/%s/handover" % (other.port, pid))
+                page2.wait_for_selector("#ho-nostore")
+                check("without the locked store, Hand-over says so and points to Settings, not Prepare",
+                      page2.get_attribute("#ho-nostore a", "href").endswith("/settings")
+                      and "locked store" in page2.inner_text("#ho-nostore"), page2.inner_text("#ho-yours"))
+                page2.goto("http://localhost:%d/#/p/%s" % (other.port, pid))
+                page2.wait_for_selector("text=COORD_Helena")
                 page2.click("text=COORD_Helena")
                 page2.wait_for_selector("#player .nomedia")
                 check("the player says there is no locked store on this computer",

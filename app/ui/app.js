@@ -1077,14 +1077,15 @@
         '<div class="stat"><b>' + R.tidy.n + '</b>to tidy</div><div class="stat"><b>' + R.code.n + '</b>to code</div></div>' +
         (!R.interviews ? '<div class="notice">There are no anonymised transcripts yet, so nothing can be handed over. Start on the <a href="' + link('prepare') + '">Prepare</a> page.</div>'
           : !R.for_ai ? '<p class="counts" id="ho-none">Nothing is waiting for an AI.</p>' : '');
-      var you = '';
+      var you = '', store = '';
       if (R.raw_without) you += '<li><b>' + plural(R.raw_without, 'raw transcript') + '</b> in the locked store ' + (R.raw_without === 1 ? 'has' : 'have') + ' no anonymised transcript, so an AI cannot be given ' + (R.raw_without === 1 ? 'it' : 'them') +
         '. The usual cause is a speaker who is not in your table yet: on the Prepare page, find the names again (step 2), fill in the new speaker, build the table and anonymise (step 3).</li>';
-      if (R.raw_without === null) you += '<li>This computer does not know where the locked store is, so Qualcite cannot say whether every raw transcript has been anonymised. Everything below works on what is in the project folder.</li>';
+      if (R.raw_without === null) store = '<li id="ho-nostore">This computer does not know where the locked store is, so Qualcite cannot say whether every raw transcript has been anonymised, and a suggestion from a second look cannot be accepted into the table here. Everything below works on what is in the project folder. <a href="' + link('settings') + '">Confirm the locked store on the Settings page</a></li>';
       if (w.no_group.n) you += '<li><b>' + plural(w.no_group.n, 'interview has', 'interviews have') + ' no group:</b> ' + w.no_group.names.map(esc).join(', ') + '. Enter the group in Excel (Prepare, step 3 says how).</li>';
       if (w.not_built.n) you += '<li><b>' + plural(w.not_built.n, 'transcript is', 'transcripts are') + ' not built into the project yet:</b> ' + w.not_built.names.map(esc).join(', ') + '. Step 6 of Prepare does that; an interview can only be coded once it is built in.</li>';
       if (w.changed.n) you += '<li><b>' + plural(w.changed.n, 'interview has', 'interviews have') + ' changed since ' + (w.changed.n === 1 ? 'it was' : 'they were') + ' built into the project:</b> ' + w.changed.names.map(esc).join(', ') + '. Run step 6 of Prepare again.</li>';
-      $('#ho-you').innerHTML = you ? '<div class="card" id="ho-yours"><h2 style="margin-top:0">First, on your side</h2><ul class="plainlist">' + you + '</ul><p style="margin-bottom:0"><a href="' + link('prepare') + '">Go to Prepare</a></p></div>' : '';
+      $('#ho-you').innerHTML = you || store ? '<div class="card" id="ho-yours"><h2 style="margin-top:0">First, on your side</h2><ul class="plainlist">' + store + you + '</ul>' +
+        (you ? '<p style="margin-bottom:0"><a href="' + link('prepare') + '">Go to Prepare</a></p>' : '') + '</div>' : '';
       /* 1: the second look */
       state('review', R.review.n, skip4 ? 'skipped' : R.review.n ? R.review.n + ' waiting' : 'nothing waiting');
       $('#hw-review').innerHTML = skip4 ? '<p class="small muted">Step 4 is ticked Skip on the Prepare page, so no transcript is listed for a second look.</p>'
