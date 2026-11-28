@@ -222,3 +222,4 @@ dialog.syntax.wide label{font-size:13px}
 .stat code{background:none;padding:0}
 .qi-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start;gap:18px}
 .qi-grid table{margin:0}
+textarea.tall{min-height:260px;font-size:14px;line-height:1.5}

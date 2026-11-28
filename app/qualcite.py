@@ -19,6 +19,7 @@ run the scripts in app/pipeline, which need openpyxl.
     qualcite.py ai-import <project folder> <codings.json> [--user "Claude (auto)"]
     qualcite.py export-qdpx <project folder> [<copy to this file>]
     qualcite.py import-qdpx <project folder> <file.qdpx> [--check]
+    qualcite.py build-site <project folder>
 
 Every command also takes --machine FILE (default config/projects.json).
 
@@ -38,10 +39,13 @@ work is done by the modules beside it:
     media.py      recordings, by source id, from the locked store
     exchange.py   AI coding: the export and the import of codings
     qdpx.py       the .qdpx file: the one writer, and the narrow reading back
+    sitebuild.py  the site: read-only pages of the project, in <project>/site
 """
 import argparse
 import csv
 import datetime
+import hashlib
+import hmac
 import importlib.util
 import io
 import json
@@ -53,7 +57,7 @@ import shutil
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 sys.dont_write_bytecode = True                    # keep __pycache__ out of the program folder
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
@@ -65,12 +69,13 @@ import exchange                                   # noqa: E402
 import media                                      # noqa: E402
 import model                                      # noqa: E402
 import qdpx                                       # noqa: E402
+import sitebuild                                  # noqa: E402
 import sources                                    # noqa: E402
 from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
 from study import AI_USER, Study                  # noqa: E402
 
-VERSION = "0.11.1"
+VERSION = "0.12.0"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -223,6 +228,35 @@ class Keeper:
 AUTO = Keeper()
 
 
+# ==========================================================================
+# The site, as Qualcite serves it
+# ==========================================================================
+def site_pass(pid):
+    """What lets a browser read one project's built site and play its recordings
+    through this run of Qualcite. It is made from this run's key and is not the key:
+    it opens the site's pages and the recordings of that project, and nothing else
+    (no request that changes anything, and nothing of the app's own). The browser
+    holds it as a cookie for the session; no page ever holds it."""
+    return hmac.new(KEY.encode("utf-8"), ("site:" + pid).encode("utf-8"), hashlib.sha256).hexdigest()[:40]
+
+
+def site_cookie(port, pid):
+    return "qualcite_site_%d_%s" % (port, pid)
+
+
+def site_state(st):
+    """What a page of the site is told when it asks whether Qualcite is showing it:
+    where each recording stands, and whether the project has changed since the site
+    was built. States and kinds only: no file name and no folder."""
+    locked = DESK.locked(st)
+    states = media.states(st.p, locked)
+    for v in states.values():
+        v["why"] = media.WHY.get(v["state"], "")
+    rec = sitebuild.status(st)
+    return {"app": "Qualcite", "version": VERSION, "media": "/media/%s/" % st.p.id, "sources": states,
+            "stale": bool(rec.get("stale")), "built": rec.get("built")}
+
+
 def summary(st):
     s = st.summary()
     locked = DESK.locked(st)
@@ -273,7 +307,7 @@ def open_here(st, what):
     inside_locked = {"locked": "", "raw": "raw", "recordings": "recordings", "audit": "audit",
                      "review": model.REVIEW_NAME, "table": model.TABLE_NAME, "check": j("audit", "table_check.md")}
     inside_root = {"project": "", "anonymised": "anonymised", "candidates": j("work", "review", "candidates.md"),
-                   "backups": "backups", "ai_export": "ai_export", "qdpx": "qdpx"}
+                   "backups": "backups", "ai_export": "ai_export", "qdpx": "qdpx", "site": "site"}
     if what in inside_locked:
         if not locked:
             raise ModelError(NO_STORE)
@@ -400,12 +434,24 @@ class Handler(BaseHTTPRequestHandler):
         given = self.headers.get("X-Qualcite-Key") or (qs or {}).get("k") or ""
         return secrets.compare_digest(given.encode("utf-8"), KEY.encode("utf-8"))
 
-    def send_json(self, obj, status=200):
+    def passed(self, pid):
+        """True if the browser holds this run's pass for that project's site."""
+        want = site_pass(pid).encode("ascii")
+        name = site_cookie(self.server.server_port, pid)
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _eq, v = part.strip().partition("=")
+            if k == name and secrets.compare_digest(v.encode("utf-8", "replace"), want):
+                return True
+        return False
+
+    def send_json(self, obj, status=200, headers=()):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        for k, v in headers:
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
 
@@ -502,6 +548,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(os.path.join(APP_DIR, "ui", name))
             if path == "/api/ping":                   # lets a second start recognise a running Qualcite
                 return self.send_json({"app": "Qualcite", "version": VERSION})
+            m = re.match(r"/site/(\w+)(?:/(.*))?$", path)
+            if m:                                     # a project's built site: the key, or the site's own pass
+                return self.site_get(m.group(1), m.group(2) or "index.html", qs)
+            m = re.match(r"/media/(\w+)/([\w-]+)$", path)
+            if m and (self.keyed(qs) or self.passed(m.group(1))):
+                st = DESK.study(m.group(1))
+                state, _kind, mp = media.find(st.p, DESK.locked(st), m.group(2))
+                if not mp:
+                    return self.fail(409 if state == "online" else 404, media.WHY.get(state, "No recording."))
+                return self.send_file(mp)
             if not self.keyed(qs):
                 return self.fail(403, "This page is out of date. Reload it (F5).")
             if path == "/api/projects":
@@ -514,13 +570,6 @@ class Handler(BaseHTTPRequestHandler):
                 st = DESK.study(m.group(1))
                 with st.lock:
                     return self.project_get(st, m.group(2), qs)
-            m = re.match(r"/media/(\w+)/([\w-]+)$", path)
-            if m:
-                st = DESK.study(m.group(1))
-                state, _kind, mp = media.find(st.p, DESK.locked(st), m.group(2))
-                if not mp:
-                    return self.fail(409 if state == "online" else 404, media.WHY.get(state, "No recording."))
-                return self.send_file(mp)
             return self.fail(404, "Not found")
         except KeyError as err:
             return self.fail(404, str(err).strip("'"))
@@ -554,7 +603,7 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 st = DESK.study(m.group(1))
                 with st.lock:
-                    if m.group(2) != "qdpx/check":
+                    if m.group(2) not in ("qdpx/check", "site/build", "site/enter"):
                         AUTO.touch(st)                 # the .qdpx file follows, a moment after the change
                     return self.project_post(st, m.group(2), data)
             return self.fail(404, "Not found")
@@ -564,6 +613,28 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(400, str(err))
         except Exception as err:
             return self.fail(500, "%s: %s" % (type(err).__name__, err))
+
+    def site_get(self, pid, rel, qs):
+        """One file of a project's built site, or what its pages ask of Qualcite. A
+        browser that has neither the key nor the pass is sent to the app, which has
+        the key and lets it in; nothing of the site is given without one of them."""
+        if not (self.keyed(qs) or self.passed(pid)):
+            if rel.startswith("_qualcite/"):
+                return self.fail(403, "Open the site from the Site page in Qualcite.")
+            self.send_response(302)
+            self.send_header("Location", "/#/p/%s/site?open=%s" % (pid, quote(rel, safe="/")))
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        st = DESK.study(pid)
+        with st.lock:
+            if rel == "_qualcite/state":
+                return self.send_json(site_state(st))
+            path = sitebuild.resolve(st.p, rel)
+        if not path:
+            return self.fail(404, "That page is not in the site. Build the site again from the Site page in Qualcite.")
+        return self.send_file(path)
 
     def project_get(self, st, what, qs):
         if what == "summary":
@@ -607,6 +678,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(st.matrix())
         if what == "qdpx/status":
             return self.send_json(AUTO.status(st))
+        if what == "site/status":
+            return self.send_json(sitebuild.status(st))
         if what == "export.qdpx":                       # the same file the project keeps, made current first
             AUTO.flush(st)
             d = AUTO.status(st)
@@ -669,6 +742,17 @@ class Handler(BaseHTTPRequestHandler):
                 with open(path, encoding="utf-8") as f:
                     spec = json.load(f)
             return self.send_json(exchange.ai_import(st, spec, d.get("user") or AI_USER))
+        if what == "site/build":
+            return self.send_json(sitebuild.build(st, VERSION))
+        if what == "site/text":
+            sitebuild.set_text(st, d)
+            return self.send_json(sitebuild.status(st))
+        if what == "site/enter":                        # the page has the key; the browser is given the site's pass
+            if not sitebuild.record(st.p)["exists"]:
+                raise ValueError("The site has not been built yet. Click Build the site first.")
+            cookie = "%s=%s; Path=/; HttpOnly; SameSite=Strict" % (site_cookie(self.server.server_port, st.p.id),
+                                                                  site_pass(st.p.id))
+            return self.send_json({"url": "/site/%s/index.html" % st.p.id}, headers=[("Set-Cookie", cookie)])
         if what in ("qdpx/check", "qdpx/import"):
             path = (d.get("path") or "").strip().strip('"')
             if not path:
@@ -904,7 +988,8 @@ def main(argv=None):
                        ("apply", "anonymise the transcripts"),
                        ("tidy-prepare", "cut the anonymised transcripts into pieces for Claude"),
                        ("tidy-check", "check the rows Claude wrote"),
-                       ("ai-export", "write the anonymised text and codebook for an AI to code")):
+                       ("ai-export", "write the anonymised text and codebook for an AI to code"),
+                       ("build-site", "build the site: read-only pages of the project, in its 'site' folder")):
         sub.add_parser(name, help=text).add_argument("project")
     s = sub.add_parser("add", help="add one row to the table")
     s.add_argument("project")
@@ -982,6 +1067,10 @@ def main(argv=None):
             return keep_qdpx(st) or code
         if a.cmd == "ai-export":
             print("[ok] %s" % json.dumps(exchange.ai_export(st, VERSION), sort_keys=True))
+            return 0
+        if a.cmd == "build-site":
+            r = sitebuild.build(st, VERSION)
+            print("[ok] site built: %s" % json.dumps(r["counts"], sort_keys=True))
             return 0
         if a.cmd == "ai-import":
             with open(a.file, encoding="utf-8") as f:

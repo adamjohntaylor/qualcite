@@ -1,0 +1,1150 @@
+#!/usr/bin/env python3
+"""sitebuild.py - the site: read-only pages of the anonymised, coded project.
+
+"Build the site" writes static pages into <project>/site: Overview, Sources,
+Codebook, one page for each interview with its coded passages highlighted, one
+page for each code with every passage coded there, Search, Ethics and About,
+and, where the project has participant groups, group filters and a Groups page
+that sets each code against each group.
+
+BUILT FROM THE PROJECT. The pages are made from the same picture of the
+project that qdpx.py writes the .qdpx file from (qdpx.picture), so there is no
+second reader of the project and no .qdpx is read here. That is also why this
+module needs no package: nothing here parses XML.
+
+NO PATH IN THE SITE (docs/DESIGN.md sections 4 and 11). A page holds
+anonymised text and, on an interview's page, the interview's id. It holds no
+recording, no file name, no folder and no key. Recordings are played by
+Qualcite's own server from the locked store, by that id, when the site is
+opened through Qualcite. Opened straight from its folder the site can be read
+and searched, and is silent.
+
+REPLACED WHOLE. A build is written to a folder of its own under work/ and
+moved into place, so a half-built site is never seen under the name `site`.
+
+The pages, their styles and the search were taken from the group-aware fork of
+qdpx-to-website's build_site.py in the AnonTranscripts kit, and the player
+from media_sync.py 1.0.1; app/pipeline/README.md lists what was taken and what
+was left. Standard library only. Everything written here is in the project
+root.
+"""
+import datetime
+import hashlib
+import html as _html
+import json
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+from collections import Counter, defaultdict
+from urllib.parse import quote_plus
+
+sys.dont_write_bytecode = True
+
+import model                                        # noqa: E402
+import qdpx                                         # noqa: E402
+from text import PARA_RX, parse_turns               # noqa: E402
+
+FORMAT = 1                                          # raised when the pages themselves change, so a site built
+                                                    # by an earlier Qualcite is shown as out of date
+KIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sitekit")
+RECORD = "site.json"                                # in records/: when the site was last built, in numbers
+MARKER = "qualcite-site.json"                       # in site/: says the folder is Qualcite's to replace
+BUILDING, PREVIOUS = "site-building", "site-previous"   # in work/: where a build is written, and the site it replaces
+SERVED = (".html", ".css", ".js", ".json", ".svg")  # the kinds of file a site holds; nothing else is ever served
+SEP = " > "
+RSEP = " &rsaquo; "
+RGB_RX = re.compile(r"^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$")
+SLUG_RX = re.compile(r"[^A-Za-z0-9]+")
+AI_RX = re.compile(r"auto|\bAI\b", re.I)
+_LOCKS, _LOCKS_GUARD = {}, threading.Lock()
+
+# --------------------------------------------------------------------------
+# The words of the Ethics and About pages: a neutral template, the researcher's
+# to edit for each project (Adam, 2026-11-28). Kept in the project file once
+# edited; until then the template is what the site shows.
+# --------------------------------------------------------------------------
+PLACEHOLDER = "Replace this paragraph."
+DEFAULT_TEXT = {
+    "title": "",
+    "lede": "The anonymised interviews of this project, the codebook, and every coded passage, linked to one "
+            "another.",
+    "ethics": (
+        "## Anonymised text\n"
+        "The transcripts on this site are anonymised. Before any analysis, the researcher replaced the names of "
+        "people, organisations and places, and other details that could point to a person, using an Anonymisation "
+        "Table that is kept apart from this site. Participants appear under pseudonyms.\n\n"
+        "Anonymised is not the same as unidentifiable. Occupations, circumstances and stories remain, and in a "
+        "small group a participant may still be recognisable to someone who knows the setting.\n\n"
+        "## Recordings\n"
+        "The recordings are not anonymised. When this site is opened through Qualcite on the researcher's "
+        "computer, each interview can be played against its recording, and a real name spoken aloud will be "
+        "heard. For that reason this site is for the research team's own use on that computer. It is not to be "
+        "published, shared, or shown where the recordings should not be heard.\n\n"
+        "The recordings are not part of this site. They stay in a separate, locked folder and are played from "
+        "there by Qualcite. The pages hold no recording and nothing that says where one is kept, so a copy of the "
+        "pages alone is silent.\n\n"
+        "## Ethics approval\n"
+        "[Name the committee that approved the study, the approval number, and what participants consented to. "
+        + PLACEHOLDER + "]\n\n"
+        "## Use of AI\n"
+        "[Say whether an AI was used, and for what. In Qualcite an AI reads anonymised text only: it never sees a "
+        "raw transcript, a recording or the Anonymisation Table. " + PLACEHOLDER + "]\n"),
+    "about": (
+        "## What this site is\n"
+        "A read-only view of the project: every interview as anonymised text, the codebook, and every coded "
+        "passage, linked to one another. It was built by Qualcite from the project as it stood on the date at the "
+        "foot of each page. Work done in Qualcite since then appears once the site is built again.\n\n"
+        "## Finding your way\n"
+        "- Sources lists the interviews. Open one to read it with its coded passages highlighted. Hold the pointer "
+        "over a highlight to see its codes.\n"
+        "- Codebook shows the codes as a tree. Open a code to read every passage coded with it, each with a link "
+        "back to its place in the interview.\n"
+        "- Groups, where the project has participant groups, sets each code against each group.\n"
+        "- Search finds words, phrases, and words near one another, across all the interviews.\n\n"
+        "## Recordings\n"
+        "Opened through Qualcite, each interview plays against its recording: click a timestamp to play from "
+        "there. Opened straight from its folder, the site can be read and searched but is silent. The Ethics page "
+        "says why.\n"),
+}
+TEXT_LIMIT = 40000                                  # characters, for any one of the four
+
+
+def site_text(project):
+    """The site's words for this project: what the researcher has saved, and the
+    template for anything not saved. `title` empty means the project's name."""
+    kept = project.d.get("site") or {}
+    out = {}
+    for key, default in DEFAULT_TEXT.items():
+        value = kept.get(key)
+        out[key] = value if isinstance(value, str) and value.strip() else default
+    out["edited"] = sorted(k for k in DEFAULT_TEXT if isinstance(kept.get(k), str) and kept[k].strip())
+    out["placeholders"] = len([p for p in re.split(r"\n\s*\n", out["ethics"] + "\n\n" + out["about"])
+                               if PLACEHOLDER in p])
+    return out
+
+
+def set_text(study, d):
+    """Save the site's words in the project file. An empty box goes back to the
+    template; `reset` puts the template back everywhere."""
+    kept = {} if d.get("reset") else dict(study.d.get("site") or {})
+    if not d.get("reset"):
+        for key in DEFAULT_TEXT:
+            if key not in d:
+                continue
+            value = qdpx.clean(str(d[key] or "").replace("\r\n", "\n").replace("\r", "\n"))[0].strip()
+            if len(value) > TEXT_LIMIT:
+                raise ValueError("That text is too long for a page of the site (the limit is %d characters)."
+                                 % TEXT_LIMIT)
+            if key == "title":
+                value = " ".join(value.split())[:200]
+            if value and value != DEFAULT_TEXT[key].strip():
+                kept[key] = value
+            else:
+                kept.pop(key, None)
+    study.d["site"] = kept
+    study.save()
+    return site_text(study.p)
+
+
+# --------------------------------------------------------------------------
+# The picture the site is built from
+# --------------------------------------------------------------------------
+def picture(study):
+    """Everything the site is made from: qdpx.py's picture of the project, with the
+    two things a page shows that the .qdpx does not carry (which speakers are
+    researchers, and the site's own words). Take it with the study's lock held."""
+    pic = qdpx.picture(study)
+    pic["researchers"] = list(study.researchers())
+    pic["site"] = {k: v for k, v in site_text(study.p).items() if k in DEFAULT_TEXT}
+    return pic
+
+
+def fingerprint(pic):
+    """What a site is built from, as one number: the same project gives the same
+    one, and nothing of the time of day is in it."""
+    what = {"format": FORMAT, "name": pic["name"], "groups": pic["groups"], "researchers": pic["researchers"],
+            "site": pic["site"],
+            "sources": [[s["id"], s["name"], s.get("group"), s["text"]] for s in pic["sources"]],
+            "codes": [[c["id"], c["name"], c.get("parent"), c.get("description") or "", c.get("color")]
+                      for c in pic["codes"]],
+            "codings": sorted([c["id"], c["source"], c["code"], int(c["start"]), int(c["end"]), c.get("user") or "",
+                               c.get("note") or ""] for c in pic["codings"])}
+    return hashlib.sha1(json.dumps(what, sort_keys=True, ensure_ascii=True).encode("ascii")).hexdigest()
+
+
+# --------------------------------------------------------------------------
+# Small helpers
+# --------------------------------------------------------------------------
+def esc(s):
+    return _html.escape(str(s), quote=True)
+
+
+def fmt(n):
+    return "{:,}".format(n)
+
+
+def plural(n, one, many=None):
+    return "%s %s" % (fmt(n), one if n == 1 else (many or one + "s"))
+
+
+def slugify(name):
+    return SLUG_RX.sub("-", name).strip("-")
+
+
+def unique_slugs(items, name_of):
+    """Give each item a `slug` for its page's file name: letters and digits, with
+    -2, -3 where two would otherwise be the same file (case ignored, as Windows
+    and OneDrive ignore it)."""
+    taken = set()
+    for it in items:
+        base = slugify(name_of(it))[:80] or "item"
+        slug, n = base, 1
+        while slug.casefold() in taken:
+            n += 1
+            slug = "%s-%d" % (base, n)
+        taken.add(slug.casefold())
+        it["slug"] = slug
+
+
+def rich(text):
+    """The researcher's plain text as HTML. A blank line starts a new paragraph, a
+    line beginning with ## is a heading, lines beginning with - are a list.
+    Everything is escaped: no markup of the researcher's reaches the page."""
+    out, para, items = [], [], []
+
+    def flush():
+        if para:
+            out.append("<p>%s</p>" % "<br>\n".join(esc(x) for x in para))
+            del para[:]
+        if items:
+            out.append("<ul>\n%s\n</ul>" % "\n".join("  <li>%s</li>" % esc(x) for x in items))
+            del items[:]
+    for line in text.replace("\r\n", "\n").split("\n"):
+        s = line.strip()
+        if not s:
+            flush()
+        elif s.startswith("##"):
+            flush()
+            out.append("<h2>%s</h2>" % esc(s.lstrip("#").strip()))
+        elif s.startswith("- "):
+            if para:
+                flush()
+            items.append(s[2:].strip())
+        else:
+            if items:
+                flush()
+            para.append(s)
+    flush()
+    return "\n".join(out)
+
+
+def u16(text):
+    """The length of a text as a browser counts it (UTF-16), which is how the search
+    script cuts the texts apart again."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+# --------------------------------------------------------------------------
+# The project, arranged for the pages
+# --------------------------------------------------------------------------
+class Site:
+    def __init__(self, pic, version="", when=None):
+        self.pic, self.version = pic, version
+        when = when or datetime.datetime.now()
+        self.when = "%d %s %d" % (when.day, when.strftime("%B"), when.year)
+        self.text = pic["site"]
+        self.title = self.text.get("title") or pic["name"]
+        self.researchers = [r.strip() for r in pic.get("researchers") or [] if r.strip()]
+
+        self.groups = [dict(g, sources=[]) for g in pic["groups"]]
+        self.group = {g["code"]: g for g in self.groups}
+
+        self.sources = [dict(s) for s in pic["sources"]]
+        self.sources.sort(key=lambda s: s["name"].lower())
+        unique_slugs(self.sources, lambda s: s["name"])
+        self.source = {s["id"]: s for s in self.sources}
+        for s in self.sources:
+            s["group"] = s.get("group") if s.get("group") in self.group else None
+            if s["group"]:
+                self.group[s["group"]]["sources"].append(s)
+            turns = parse_turns(s["text"], self.researchers)
+            if len(turns) >= 3:                      # the same rule as text.blocks_of
+                s["transcript"] = True
+                s["blocks"] = [{"o": t["body"], "text": s["text"][t["body"]:t["end"]], "ts": t["ts"], "tsf": t["tsf"],
+                                "t": t["t"], "speaker": t["speaker"], "researcher": t["researcher"]} for t in turns]
+            else:
+                s["transcript"] = False
+                s["blocks"] = [{"o": m.start(), "text": m.group(0).rstrip(), "ts": "", "tsf": "", "t": None,
+                                "speaker": "", "researcher": False} for m in PARA_RX.finditer(s["text"])]
+
+        # ---- the codebook as a tree, in name order as the app shows it
+        self.code = {c["id"]: dict(c, kids=[], up=None, direct=0, below=0) for c in pic["codes"]}
+        for c in self.code.values():
+            parent, seen = self.code.get(c.get("parent")), {c["id"]}
+            walk = parent
+            while walk is not None and walk["id"] not in seen:      # a loop in the tree is cut, never followed
+                seen.add(walk["id"])
+                walk = self.code.get(walk.get("parent"))
+            c["up"] = parent if walk is None else None
+        self.tops = []
+        for c in sorted(self.code.values(), key=lambda c: (c["name"].lower(), c["id"])):
+            (c["up"]["kids"] if c["up"] else self.tops).append(c)
+            c["color"] = c["color"] if RGB_RX.match(c.get("color") or "") else "#e5e7eb"
+        self.codes = []                              # in tree order
+
+        def order(c, path):
+            c["path"] = path + [c["name"]]
+            self.codes.append(c)
+            for k in c["kids"]:
+                order(k, c["path"])
+        for top in self.tops:
+            order(top, [])
+        unique_slugs(self.codes, lambda c: c["name"])
+
+        # ---- codings: only a passage of a text that is in the site, with a code that is in the codebook
+        self.codings = []
+        for c in pic["codings"]:
+            s, code = self.source.get(c["source"]), self.code.get(c["code"])
+            try:
+                a, b = int(c["start"]), int(c["end"])
+            except (TypeError, ValueError):
+                continue
+            if s is None or code is None or not 0 <= a < b <= len(s["text"]):
+                continue
+            self.codings.append({"id": str(c["id"]), "source": s, "code": code, "start": a, "end": b,
+                                 "user": c.get("user") or "", "note": c.get("note") or ""})
+        self.codings.sort(key=lambda c: (c["source"]["name"].lower(), c["start"], -c["end"], SEP.join(c["code"]["path"]),
+                                         c["id"]))
+        self.by_source, self.by_code = defaultdict(list), defaultdict(list)
+        for c in self.codings:
+            self.by_source[c["source"]["id"]].append(c)
+            self.by_code[c["code"]["id"]].append(c)
+            c["code"]["direct"] += 1
+
+        def below(c):
+            c["below"] = sum(k["direct"] + below(k) for k in c["kids"])
+            return c["below"]
+        for top in self.tops:
+            below(top)
+
+    # ---- what a source is filed under ---------------------------------
+    def group_label(self, s):
+        if s.get("group"):
+            return self.group[s["group"]].get("label") or s["group"]
+        return "No group" if self.groups else ""
+
+    def path_html(self, code):
+        return RSEP.join(esc(p) for p in code["path"])
+
+    # ---- the frame of every page --------------------------------------
+    def open(self, title, depth=0, head="", body_class="", main_class=""):
+        root = "../" * depth
+        nav = [("index.html", "Overview"), ("sources.html", "Sources (%d)" % len(self.sources)),
+               ("codebook.html", "Codebook")]
+        if self.groups:
+            nav.append(("groups.html", "Groups"))
+        nav += [("search.html", "Search"), ("ethics.html", "Ethics"), ("about.html", "About")]
+        links = "\n".join('    <a href="%s%s">%s</a>' % (root, href, label) for href, label in nav)
+        return ('<!doctype html>\n<html lang="en" data-root="%s">\n<head>\n<meta charset="utf-8">\n'
+                '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+                '<meta name="generator" content="Qualcite">\n<title>%s - %s</title>\n'
+                '<link rel="stylesheet" href="%sassets/style.css">%s\n</head>\n<body%s>\n'
+                '<header class="site-header">\n  <a href="%sindex.html" class="site-title">%s</a>\n'
+                '  <nav class="site-nav">\n%s\n  </nav>\n</header>\n<div id="qc-note" hidden></div>\n<main%s>\n'
+                % (root, esc(title), esc(self.title), root, head, ' class="%s"' % body_class if body_class else "",
+                   root, esc(self.title), links, ' class="%s"' % main_class if main_class else ""))
+
+    def close(self, depth=0, scripts=""):
+        root = "../" * depth
+        return ('</main>\n<footer class="site-footer">\n  <p>%s &middot; anonymised text &middot; built by Qualcite%s '
+                'on %s. Recordings are not part of this site: they play only when it is opened through Qualcite on '
+                'the researcher\'s computer.</p>\n</footer>\n%s<script src="%sassets/site.js"></script>\n</body>\n</html>\n'
+                % (esc(self.title), (" " + esc(self.version)) if self.version else "", esc(self.when), scripts, root))
+
+    def group_script(self, depth=0):
+        return '<script src="%sassets/group.js"></script>\n' % ("../" * depth)
+
+    def filter_bar(self, counts, noun, total):
+        """The row of buttons that shows one group at a time. `counts` is per group code."""
+        out = ['<div class="group-filter" role="group" aria-label="Show one group">',
+               '<span class="cf-label">Group</span>',
+               '<button type="button" class="on" data-group="">All <span class="n">%s</span></button>' % fmt(total)]
+        for g in self.groups:
+            n = counts.get(g["code"], 0)
+            out.append('<button type="button" data-group="%s"%s%s>%s <span class="n">%s</span></button>'
+                       % (esc(g["code"]), "" if n else " disabled",
+                          "" if g["sources"] else ' title="No interviews in this group yet"',
+                          esc(g.get("label") or g["code"]), fmt(n)))
+        out.append('<span class="cf-unit">%s</span></div>\n' % esc(noun))
+        return "".join(out)
+
+    # ---- Overview ------------------------------------------------------
+    def page_index(self):
+        p = [self.open("Overview"), "<h1>%s</h1>\n" % esc(self.title),
+             '<p class="lede">%s</p>\n' % esc(self.text["lede"])]
+        metrics = [(len(self.sources), "interviews", "sources.html"), (len(self.codes), "codes", "codebook.html"),
+                   (len(self.codings), "coded passages", "codebook.html")]
+        if self.groups:
+            metrics.append((len(self.groups), "participant groups", "groups.html"))
+        p.append('<div class="metric-grid">%s</div>\n' % "".join(
+            '<a class="metric" href="%s"><span class="num">%s</span><span class="lbl">%s</span></a>'
+            % (href, fmt(n), label) for n, label, href in metrics))
+        p.append('<p class="note"><strong>The text is anonymised; the recordings are not.</strong> Opened through '
+                 'Qualcite on the researcher\'s computer, each interview plays against its recording, and a real '
+                 'name spoken aloud will be heard. Opened straight from its folder, the site can be read and '
+                 'searched but is silent. See <a href="ethics.html">Ethics</a>.</p>\n')
+        p.append("<h2>Top-level codes at a glance</h2>\n")
+        if self.tops:
+            p.append('<ul class="tree">\n')
+            for top in self.tops:
+                n = top["direct"] + top["below"]
+                p.append('  <li><div class="code-row"><span class="code-name"><span class="swatch" style="background:%s">'
+                         '</span> <a href="codebook.html#code-%s">%s</a></span><span class="code-count">%s</span>'
+                         '</div></li>\n' % (top["color"], esc(top["slug"]), esc(top["name"]), plural(n, "passage")))
+            p.append("</ul>\n")
+        else:
+            p.append('<p class="empty">No codes yet.</p>\n')
+        p.append(self.close())
+        return "".join(p)
+
+    # ---- Sources -------------------------------------------------------
+    def source_item(self, s):
+        n = len(self.by_source.get(s["id"], []))
+        return ('  <li><a href="sources/%s.html">%s</a><span class="source-meta">%s &middot; %s</span></li>\n'
+                % (s["slug"], esc(s["name"]), plural(n, "coded passage"),
+                   plural(len(s["blocks"]), "turn" if s["transcript"] else "paragraph")))
+
+    def page_sources(self):
+        n = len(self.sources)
+        p = [self.open("Sources"), "<h1>Sources</h1>\n"]
+        if not self.groups:
+            p.append('<p class="lede">%s. Click a name to read the interview with its coded passages highlighted.</p>\n'
+                     % plural(n, "interview"))
+            if self.sources:
+                p.append('<ul class="source-list">\n%s</ul>\n' % "".join(self.source_item(s) for s in self.sources))
+            else:
+                p.append('<p class="empty">No interviews have been built into the project yet.</p>\n')
+            p.append(self.close())
+            return "".join(p)
+        p.append('<p class="lede">%s, by participant group. Click a name to read the interview with its coded '
+                 'passages highlighted.</p>\n' % plural(n, "interview"))
+        p.append(self.filter_bar({g["code"]: len(g["sources"]) for g in self.groups}, "interviews", n))
+        for g in self.groups:
+            label = esc(g.get("label") or g["code"])
+            p.append('<section class="set-section" data-group-of="%s"><h2>%s <span class="badge">%s</span></h2>\n'
+                     % (esc(g["code"]), label, plural(len(g["sources"]), "interview")))
+            if g["sources"]:
+                p.append('<ul class="source-list">\n%s</ul>' % "".join(self.source_item(s) for s in g["sources"]))
+            else:
+                p.append('<p class="empty">No interviews in this group yet.</p>')
+            p.append("</section>\n")
+        rest = [s for s in self.sources if not s["group"]]
+        if rest:
+            p.append('<section class="set-section" data-group-of="-"><h2>No group <span class="badge">%s</span></h2>\n'
+                     '<ul class="source-list">\n%s</ul></section>\n'
+                     % (plural(len(rest), "interview"), "".join(self.source_item(s) for s in rest)))
+        p.append(self.close(scripts=self.group_script()))
+        return "".join(p)
+
+    # ---- Codebook ------------------------------------------------------
+    def tree_node(self, code):
+        out = ('<li id="code-%s"><div class="code-row"><span class="code-name"><span class="swatch" '
+               'style="background:%s"></span> <a href="codes/%s.html">%s</a></span><span class="code-count">%s</span>'
+               '</div>' % (esc(code["slug"]), code["color"], code["slug"], esc(code["name"]),
+                           fmt(code["direct"] + code["below"])))
+        if (code.get("description") or "").strip():
+            out += '<div class="code-desc">%s</div>' % esc(code["description"].strip())
+        if code["kids"]:
+            out += "<ul>\n%s</ul>\n" % "".join(self.tree_node(k) for k in code["kids"])
+        return out + "</li>\n"
+
+    def page_codebook(self):
+        p = [self.open("Codebook"), "<h1>Codebook</h1>\n",
+             '<p class="lede">The codes as a tree. The number beside each is how many passages are coded there; '
+             "a code with sub-codes counts theirs as well. Click a code to read its passages.</p>\n"]
+        if self.tops:
+            p.append('<ul class="tree">\n%s</ul>\n' % "".join(self.tree_node(t) for t in self.tops))
+        else:
+            p.append('<p class="empty">No codes yet.</p>\n')
+        p.append(self.close())
+        return "".join(p)
+
+    # ---- one interview -------------------------------------------------
+    def body_html(self, block, codings, anchored):
+        """One turn's words, with each coded passage marked. Positions are counted in
+        code points, as the project file counts them."""
+        a, z = block["o"], block["o"] + len(block["text"])
+        here = [c for c in codings if c["start"] < z and c["end"] > a]
+        if not here:
+            return esc(block["text"]).replace("\n", "<br>\n")
+        cuts = sorted({a, z} | {max(a, c["start"]) for c in here} | {min(z, c["end"]) for c in here})
+        out = []
+        for s, e in zip(cuts, cuts[1:]):
+            active = [c for c in here if c["start"] <= s and c["end"] >= e]
+            for c in active:                         # where a passage begins, for the link from its code's page
+                if c["id"] not in anchored:
+                    anchored.add(c["id"])
+                    out.append('<a id="sel-%s"></a>' % esc(c["id"]))
+            chunk = esc(block["text"][s - a:e - a]).replace("\n", "<br>\n")
+            if not active:
+                out.append(chunk)
+                continue
+            paths = []
+            for c in active:
+                path = SEP.join(c["code"]["path"])
+                if path not in paths:
+                    paths.append(path)
+            out.append('<mark style="background:%s" data-ids="%s" title="%s">%s</mark>'
+                       % (active[0]["code"]["color"], esc(" ".join(c["id"] for c in active)),
+                          esc(" | ".join(paths)), chunk))
+        return "".join(out)
+
+    def page_source(self, s):
+        codings = self.by_source.get(s["id"], [])
+        label = self.group_label(s)
+        unit = "turn" if s["transcript"] else "paragraph"
+        p = [self.open(s["name"], depth=1),
+             '<div class="crumbs"><a href="../index.html">Overview</a>%s<a href="../sources.html">Sources</a>%s%s%s</div>\n'
+             % (RSEP, RSEP, (esc(label) + RSEP) if label else "", esc(s["name"])),
+             "<h1>%s</h1>\n" % esc(s["name"]),
+             '<p class="lede">%sAnonymised text &middot; %s &middot; %s</p>\n'
+             % ((esc(label) + " &middot; ") if label else "", plural(len(s["blocks"]), unit),
+                plural(len(codings), "coded passage"))]
+        tops = Counter()
+        for c in codings:
+            top = c["code"]
+            while top["up"]:
+                top = top["up"]
+            tops[top["id"]] += 1
+        legend = "".join('<span class="lg"><span class="swatch" style="background:%s"></span>'
+                         '<a href="../codebook.html#code-%s">%s</a> (%d)</span>'
+                         % (t["color"], esc(t["slug"]), esc(t["name"]), tops[t["id"]])
+                         for t in self.tops if tops[t["id"]])
+        if legend:
+            p.append('<div class="legend">%s</div>\n' % legend)
+        p.append('<div class="layout">\n  <div><div class="transcript" id="tx">\n')
+        anchored, ids = set(), set()
+        for i, b in enumerate(s["blocks"]):
+            cls = "turn" + (" r" if b["researcher"] else "") + ("" if s["transcript"] else " para")
+            if s["transcript"] and i and s["blocks"][i - 1]["speaker"] == b["speaker"]:
+                cls += " cont"
+            ident = ("ts-" + re.sub(r"[^0-9]", "-", b["tsf"])) if b["tsf"] else "u-%d" % (i + 1)
+            if ident in ids:                         # two turns with one time: the first keeps the id
+                ident = "u-%d" % (i + 1)
+            ids.add(ident)
+            head = ""
+            if s["transcript"]:
+                head = ('<div class="head"><a class="ts" href="#t=%s" data-t="%s">%s</a><span class="spk">%s</span></div>'
+                        % (b["t"], b["t"], esc(b["ts"]), esc(b["speaker"])))
+            p.append('<div class="%s" id="%s"%s>%s<div class="body">%s</div></div>\n'
+                     % (cls, ident, ' data-t="%s"' % b["t"] if s["transcript"] else "", head,
+                        self.body_html(b, codings, anchored)))
+        if not s["blocks"]:
+            p.append('<p class="empty">This interview has no text.</p>\n')
+        p.append('  </div></div>\n  <aside class="side">\n')
+        if s["transcript"]:
+            # The interview's id and nothing else: Qualcite finds the recording by it. No file name, no folder.
+            p.append('    <div class="player" id="player" data-source="%s"><div class="silent"><b>Recording</b>'
+                     'The recording is not part of this site. It plays here when the site is opened through '
+                     'Qualcite.</div></div>\n' % esc(s["id"]))
+        p.append('    <div class="sidebar"><h3>Codes in this interview</h3><ul>')
+        used = Counter(c["code"]["id"] for c in codings)
+        for cid, n in sorted(used.items(), key=lambda kv: (-kv[1], self.code[kv[0]]["name"].lower())):
+            code = self.code[cid]
+            p.append('<li><span class="swatch" style="background:%s"></span><a href="../codes/%s.html" title="%s">%s</a> '
+                     '<span class="badge">%d</span></li>' % (code["color"], code["slug"], esc(SEP.join(code["path"])),
+                                                             esc(code["name"]), n))
+        if not used:
+            p.append('<li class="empty">Nothing is coded in this interview yet.</li>')
+        p.append("</ul></div>\n  </aside>\n</div>\n")
+        p.append(self.close(depth=1))
+        return "".join(p)
+
+    # ---- one code ------------------------------------------------------
+    def extract(self, c, color, window=200):
+        """A coded passage with a little of what surrounds it, never past the ends of
+        the turns it lies in."""
+        s = c["source"]
+        text, blocks = s["text"], s["blocks"]
+        first = next((b for b in blocks if b["o"] + len(b["text"]) > c["start"]), None)
+        last = next((b for b in reversed(blocks) if b["o"] < c["end"]), None)
+        lo = min(c["start"], first["o"]) if first else c["start"]
+        hi = max(c["end"], last["o"] + len(last["text"])) if last else c["end"]
+        a, b = max(lo, c["start"] - window), min(hi, c["end"] + window)
+        where = ""
+        if first and first["ts"]:
+            where = '<div class="who">%s %s</div>' % (esc(first["ts"]), esc(first["speaker"]))
+        label = self.group_label(s)
+        pill = ""
+        if c["user"]:
+            pill = '<span class="pill%s">%s</span>' % (" ai" if AI_RX.search(c["user"]) else "", esc(c["user"]))
+        return ('<div class="extract" style="border-left-color:%s"><div class="src"><a href="../sources/%s.html#sel-%s">%s</a>%s%s</div>'
+                '%s<div class="ctx">%s%s<span class="hit" style="background:%s">%s</span>%s%s</div>%s</div>\n'
+                % (color, s["slug"], esc(c["id"]), esc(s["name"]), (" &middot; " + esc(label)) if label else "", pill,
+                   where, "&hellip;" if a > lo else "", esc(text[a:c["start"]]), color, esc(text[c["start"]:c["end"]]),
+                   esc(text[c["end"]:b]), "&hellip;" if b < hi else "",
+                   '<div class="cnote">%s</div>' % esc(c["note"]) if c["note"].strip() else ""))
+
+    def page_code(self, code):
+        items = self.by_code.get(code["id"], [])
+        color = code["color"]
+        p = [self.open(code["name"], depth=1),
+             '<div class="crumbs"><a href="../index.html">Overview</a>%s<a href="../codebook.html#code-%s">Codebook</a>%s%s</div>\n'
+             % (RSEP, esc(code["slug"]), RSEP, self.path_html(code)),
+             '<h1>%s <span class="badge" style="background:%s;color:#1f2328">%s</span></h1>\n'
+             % (esc(code["name"]), color, plural(len(items), "passage"))]
+        if (code.get("description") or "").strip():
+            p.append('<p class="lede">%s</p>\n' % esc(code["description"].strip()))
+        if code["kids"]:
+            p.append('<p class="sub-codes">Sub-codes: %s</p>\n' % "".join(
+                '<a href="%s.html">%s</a> <span class="badge">%s</span> ' % (k["slug"], esc(k["name"]),
+                                                                            fmt(k["direct"] + k["below"]))
+                for k in code["kids"]))
+        p.append('<p class="note">Every passage coded directly to <em>%s</em>%s. Click an interview\'s name to see '
+                 "the passage in its place.</p>\n"
+                 % (esc(code["name"]), " (passages coded to its sub-codes are on their own pages)" if code["kids"] else ""))
+        if not items:
+            p.append('<p class="empty">No passages are coded here.</p>\n')
+            p.append(self.close(depth=1))
+            return "".join(p)
+        if not self.groups:
+            p.extend(self.extract(c, color) for c in items)
+            p.append(self.close(depth=1))
+            return "".join(p)
+        by_group = defaultdict(list)
+        for c in items:
+            by_group[c["source"]["group"] or ""].append(c)
+        p.append(self.filter_bar({k: len(v) for k, v in by_group.items()}, "passages", len(items)))
+        for g in self.groups:
+            mine = by_group.get(g["code"], [])
+            if g["sources"]:
+                badge = "%d of %s &middot; %s" % (len({c["source"]["id"] for c in mine}),
+                                                  plural(len(g["sources"]), "interview"), plural(len(mine), "passage"))
+            else:
+                badge = "no interviews yet"
+            p.append('<section class="group-section" data-group-of="%s"><h2>%s <span class="badge">%s</span></h2>\n'
+                     % (esc(g["code"]), esc(g.get("label") or g["code"]), badge))
+            if not mine:
+                p.append('<p class="empty">%s</p>\n' % ("No passages from this group." if g["sources"]
+                                                        else "No interviews in this group yet."))
+            p.extend(self.extract(c, color) for c in mine)
+            p.append("</section>\n")
+        rest = by_group.get("", [])
+        if rest:
+            p.append('<section class="group-section" data-group-of="-"><h2>No group <span class="badge">%s</span></h2>\n'
+                     % plural(len(rest), "passage"))
+            p.extend(self.extract(c, color) for c in rest)
+            p.append("</section>\n")
+        p.append(self.close(depth=1, scripts=self.group_script(1)))
+        return "".join(p)
+
+    # ---- Groups: each code against each group ---------------------------
+    def page_groups(self):
+        groups = self.groups
+        active = [g for g in groups if g["sources"]]
+        p = [self.open("Groups"), "<h1>Groups</h1>\n",
+             '<p class="lede">Each code against each participant group. A cell shows how many of the group\'s '
+             "interviews have at least one passage coded there, and that number as a share of the group. Click a "
+             "cell to read those passages.</p>\n"]
+
+        def own(code):
+            d = {g["code"]: [set(), 0] for g in groups}
+            for c in self.by_code.get(code["id"], []):
+                key = c["source"]["group"]
+                if key in d:
+                    d[key][0].add(c["source"]["id"])
+                    d[key][1] += 1
+            return d
+
+        def subtree(code):
+            d = own(code)
+            for k in code["kids"]:
+                sub = subtree(k)
+                d = {key: [d[key][0] | sub[key][0], d[key][1] + sub[key][1]] for key in d}
+            return d
+        rows = []                                    # (depth, code, is a parent row, numbers)
+
+        def walk(code, depth):
+            if code["kids"]:
+                rows.append((depth, code, True, subtree(code)))
+                if code["direct"]:                   # a parent that is also coded to directly
+                    rows.append((depth + 1, code, False, own(code)))
+                for k in code["kids"]:
+                    walk(k, depth + 1)
+            else:
+                rows.append((depth, code, False, own(code)))
+        for top in self.tops:
+            walk(top, 0)
+        rate_max = max([nums[g["code"]][1] / len(g["sources"]) for _d, _c, par, nums in rows if not par
+                        for g in active] or [0]) or 1.0
+
+        p.append('<div class="matrix-controls" role="group" aria-label="What the cells count">'
+                 '<span class="cf-label">Cells show</span>'
+                 '<button type="button" class="on" data-measure="p" title="Interviews with at least one passage coded '
+                 'here. A long interview counts once.">Interviews</button>'
+                 '<button type="button" data-measure="c" title="Coded passages. Longer interviews contribute more.">'
+                 'Codings</button><span class="matrix-legend"><span class="lg-txt mp">share of the group</span>'
+                 '<span class="lg-txt mc">codings per interview</span><span>low</span><span class="lg-bar"></span>'
+                 "<span>high</span></span></div>\n")
+        head = ['<div class="matrix-wrap"><table class="matrix" id="matrix">\n<thead><tr><th scope="col" class="code-col">Code</th>']
+        for g in groups:
+            n = len(g["sources"])
+            head.append('<th scope="col" class="group-col%s">%s<span class="sub">%s</span></th>'
+                        % ("" if n else " empty", esc(g.get("label") or g["code"]),
+                           plural(n, "interview") if n else "no interviews yet"))
+        p.append("".join(head) + "</tr></thead>\n<tbody>\n")
+        for depth, code, is_parent, nums in rows:
+            name = esc(code["name"])
+            link = '<a href="codes/%s.html">%s</a>' % (code["slug"], name)
+            if is_parent:
+                label = "<strong>%s</strong>" % name
+            elif code["kids"]:
+                label = link + ' <span class="direct">(coded directly)</span>'
+            else:
+                label = link
+            cells = ['<tr class="%s d%d"><th scope="row" class="code-col">%s</th>'
+                     % ("parent" if is_parent else "leaf", min(depth, 3), label)]
+            for g in groups:
+                n = len(g["sources"])
+                if not n:
+                    cells.append('<td class="cell none" title="No interviews in this group yet">&middot;</td>')
+                    continue
+                people, n_cod = len(nums[g["code"]][0]), nums[g["code"]][1]
+                share, rate = people / n, n_cod / n
+                inner = ('<span class="mp"><span class="v">%d</span><span class="s">%d%%</span></span>'
+                         '<span class="mc"><span class="v">%d</span><span class="s">%.1f/int</span></span>'
+                         % (people, round(100 * share), n_cod, rate))
+                if not is_parent and n_cod:
+                    inner = '<a href="codes/%s.html?group=%s">%s</a>' % (code["slug"], esc(g["code"]), inner)
+                cells.append('<td class="cell%s" style="--hp:%s;--hc:%s" title="%s: %d of %s (%d%%), %s">%s</td>'
+                             % ("" if n_cod else " zero", round(share, 3), round(rate / rate_max, 3),
+                                esc(g.get("label") or g["code"]), people, plural(n, "interview"), round(100 * share),
+                                plural(n_cod, "coding"), inner))
+            p.append("".join(cells) + "</tr>\n")
+        if not rows:
+            p.append('<tr><td class="empty" colspan="%d">No codes yet.</td></tr>\n' % (len(groups) + 1))
+        p.append("</tbody></table></div>\n")
+        notes = ["<strong>Interviews</strong> is the measure shown first, so that one long interview does not stand "
+                 "for its group. Rows in bold are codes with sub-codes, and take in everything coded beneath them."]
+        if len(active) < len(groups):
+            notes.append("Columns marked <em>no interviews yet</em> fill in as those interviews are added.")
+        ungrouped = len([s for s in self.sources if not s["group"]])
+        if ungrouped:
+            notes.append("%s no group and %s not counted here."
+                         % (plural(ungrouped, "interview has", "interviews have"), "is" if ungrouped == 1 else "are"))
+        p.append('<p class="note">%s</p>\n' % " ".join(notes))
+
+        leaves = [(code, nums) for _d, code, par, nums in rows if not par]
+        p.append("<h2>Across the groups</h2>\n")
+        if len(active) < 2:
+            p.append('<p class="empty">A comparison needs interviews in at least two groups. So far there %s %d.</p>\n'
+                     % ("is" if len(active) == 1 else "are", len(active)))
+        else:
+            everywhere, confined = [], []
+            for code, nums in leaves:
+                present = [g for g in active if nums[g["code"]][1]]
+                if len(present) == len(active):
+                    everywhere.append(code)
+                elif len(present) == 1:
+                    confined.append((code, present[0], nums))
+
+            def link(code):
+                up = '<span class="codepath-inline">%s%s</span>' % (esc(code["up"]["name"]), RSEP) if code["up"] else ""
+                return '%s<a href="codes/%s.html">%s</a>' % (up, code["slug"], esc(code["name"]))
+            among = ("all %d groups with interviews" if len(active) < len(groups) else "all %d groups") % len(active)
+            p.append('<div class="across"><section><h3>In %s <span class="badge">%d</span></h3>\n' % (among, len(everywhere)))
+            p.append("<ul>%s</ul>\n" % "".join("<li>%s</li>" % link(c) for c in everywhere) if everywhere
+                     else '<p class="empty">None.</p>\n')
+            p.append('</section><section><h3>Confined to one group <span class="badge">%d</span></h3>\n' % len(confined))
+            if confined:
+                p.append("<ul>%s</ul>\n" % "".join(
+                    '<li>%s <span class="where">%s: %d of %d</span></li>'
+                    % (link(code), esc(g.get("label") or g["code"]), len(nums[g["code"]][0]), len(g["sources"]))
+                    for code, g, nums in confined))
+            else:
+                p.append('<p class="empty">None.</p>\n')
+            p.append("</section></div>\n")
+        p.append(self.close(scripts=self.group_script()))
+        return "".join(p)
+
+    # ---- Ethics and About ----------------------------------------------
+    def page_words(self, title, heading, key):
+        return "".join([self.open(title), "<h1>%s</h1>\n" % esc(heading),
+                        '<div class="prose">\n%s\n</div>\n' % rich(self.text[key]), self.close()])
+
+    # ---- Search --------------------------------------------------------
+    def search_data(self):
+        """search/corpus.js: every interview's text in one piece, and where each begins.
+        One script, not files to fetch, so the search works from disk as well."""
+        docs, parts, offset = [], [], 0
+        low = [r.lower() for r in self.researchers]
+        for s in self.sources:
+            d = {"n": s["name"], "s": s["slug"], "o": offset, "l": u16(s["text"])}
+            if low:
+                d["r"] = low
+            if s["group"]:
+                d["g"] = s["group"]
+            docs.append(d)
+            parts.append(s["text"])
+            offset += u16(s["text"]) + 1             # the line feed that joins them
+        data = json.dumps({"manifest": {"docs": docs}, "text": "\n".join(parts)}, ensure_ascii=False,
+                          separators=(",", ":"))
+        # two characters JSON allows and older JavaScript does not
+        return "window.SEARCH_DATA = %s;\n" % data.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+    def example_terms(self):
+        """Words from these interviews for the example queries: frequent content words
+        found in many interviews, a frequent pair, and a stem with several forms."""
+        freq, docfreq, pairs = Counter(), Counter(), Counter()
+        for s in self.sources:
+            seen, prev = set(), None
+            for b in s["blocks"]:
+                prev = None
+                for m in WORD_RX.finditer(b["text"]):
+                    w = m.group(0).lower()
+                    if len(w) < 4 or w in STOP or "'" in w:
+                        prev = None
+                        continue
+                    freq[w] += 1
+                    seen.add(w)
+                    if prev and b["text"][prev[1]:m.start()].strip() == "":
+                        pairs[(prev[0], w)] += 1
+                    prev = (w, m.end())
+            docfreq.update(seen)
+        n_docs = max(1, len(self.sources))
+        least = 2 if n_docs >= 3 else 1
+        ranked = [w for w, _n in sorted(freq.items(), key=lambda kv: (-min(docfreq[kv[0]], n_docs), -kv[1], kv[0]))
+                  if docfreq[w] >= least]
+        words = []
+        for w in ranked + ["research", "practice", "school", "community"]:
+            if not any(w[:5] == v[:5] for v in words):
+                words.append(w)
+            if len(words) == 4:
+                break
+        phrase = next((" ".join(b) for b, c in pairs.most_common(50) if c >= 2 and b[0] != b[1]), " ".join(words[:2]))
+        prefix, forms = words[0][:4], [words[0]]
+        for cut in (lambda w: w, lambda w: w[:5] if len(w) >= 7 else w[:4]):
+            hit = None
+            for w in ranked[:60]:
+                fs = sorted((v for v in freq if v.startswith(cut(w)) and freq[v] >= 2), key=lambda v: (len(v), -freq[v]))
+                if len(fs) >= 3:
+                    hit = (cut(w), fs[:3])
+                    break
+            if hit:
+                prefix, forms = hit
+                break
+        return {"a": words[0], "b": words[1], "c": words[2], "d": words[3], "phrase": phrase, "prefix": prefix,
+                "forms": forms}
+
+    def page_search(self):
+        t = self.example_terms()
+        a, b, c, d, phrase, prefix = (esc(t[k]) for k in ("a", "b", "c", "d", "phrase", "prefix"))
+        has_res = any(bl["researcher"] for s in self.sources for bl in s["blocks"])
+        page = self.open("Search", head='\n<link rel="stylesheet" href="search/search.css">', body_class="sx-page",
+                         main_class="sx")
+        out = [page, '<h1>Search</h1>\n<p class="lede">Words, &ldquo;phrases&rdquo;, AND / OR / NOT, prefix<code>*</code> '
+               "and proximity across all %s.\nClick a hit to read it in context; <strong>open in interview</strong> "
+               "goes to its place in the interview.</p>\n" % plural(len(self.sources), "interview")]
+        filters = [
+            '    <label title="Stemming matches word forms (lead, leads, leading); Exact matches only the words as typed">matching\n'
+            '      <select id="m"><option value="stem">Stemming</option><option value="exact">Exact</option></select>\n'
+            '      <button type="button" class="info small" data-dlg="stemming" title="About stemming" aria-label="About stemming">i</button></label>',
+            '    <label title="Whether all the terms must fall in the same speaker turn, or anywhere in the same interview">terms in one\n'
+            '      <select id="sc"><option value="turn">speaker turn</option><option value="doc">interview</option></select>\n'
+            '      <button type="button" class="info small" data-dlg="scopeinfo" title="About turns and interviews" aria-label="About turns and interviews">i</button></label>']
+        if has_res:
+            filters.append(
+                '    <label title="Search what the participants said, what the researchers said, or both">speakers\n'
+                '      <select id="sp"><option value="all">everyone</option><option value="p">participants only</option><option value="r">researchers only</option></select>\n'
+                '      <button type="button" class="info small" data-dlg="speakerinfo" title="About the speaker filter" aria-label="About the speaker filter">i</button></label>')
+        filters.append('    <label title="Search one interview only">interview <select id="doc"><option value="">all</option></select></label>')
+        if self.groups:
+            opts = "".join('<option value="%s"%s>%s (%d)</option>'
+                           % (esc(g["code"]), "" if g["sources"] else " disabled", esc(g.get("label") or g["code"]),
+                              len(g["sources"])) for g in self.groups)
+            filters.append('    <label title="Search the interviews of one group only">group\n'
+                           '      <select id="gr"><option value="">all</option>%s</select></label>' % opts)
+        filters.append('    <label title="Order of the interviews in the results">sort by\n      <select id="sort">'
+                       '<option value="rel">most hits</option><option value="name">name</option></select></label>')
+        out.append('''
+<form id="sf" class="sx-form" autocomplete="off">
+  <div class="qrow">
+    <input class="q" id="q" type="text" spellcheck="false" autofocus aria-label="Query"
+      title="Words, &quot;phrases&quot;, AND / OR / NOT, prefix*, and proximity: %(a)s w/5 %(b)s (either order) or %(a)s pre/5 %(b)s (in that order). Press Enter to search; the i button has the full syntax.">
+    <button type="button" class="info" data-dlg="syntax" title="Query syntax" aria-label="Query syntax">i</button>
+    <button type="submit" class="go" id="go" disabled>Search</button>
+  </div>
+  <div class="filters">
+%(filters)s
+    <span class="tools">
+      <select id="recent" title="Your last 10 searches (kept in this browser)" aria-label="Recent searches"><option value="">recent searches&hellip;</option></select>
+      <a href="search.html" id="clear" title="Clear the query, filters and results">Clear</a>
+    </span>
+  </div>
+</form>
+
+<div id="status" class="sx-status">Loading the interviews&hellip;</div>
+<div id="err" class="sx-err" hidden></div>
+''' % {"a": a, "b": b, "filters": "\n".join(filters)})
+        queries = [("%s w/5 %s" % (t["a"], t["b"]), "within 5 words, either order"),
+                   ("%s pre/5 %s" % (t["a"], t["b"]), "in that order"), ('"%s"' % t["phrase"], "exact phrase"),
+                   ("(%s OR %s) w/10 %s" % (t["c"], t["d"], t["a"]), "groups as operands"),
+                   ("%s*" % t["prefix"], "prefix wildcard"), ("%s NOT %s" % (t["a"], t["b"]), "exclude a term")]
+        chips = "\n".join('    <a href="?q=%s"><code>%s</code> %s</a>' % (esc(quote_plus(q, safe="()*")), esc(q), note)
+                          for q, note in queries)
+        out.append('''
+<section class="start" id="start" aria-label="Getting started" hidden>
+  <h2>Query examples</h2>
+  <div class="chips">
+%s
+  </div>
+  <h2>Recent searches</h2>
+  <ul class="recent" id="recent-list"></ul>
+  <p class="none" id="recent-none">None yet in this browser.</p>
+</section>
+
+<div class="sx-out" id="out">
+  <div id="results"></div>
+  <aside id="pane" hidden aria-label="Passage in context">
+    <div class="pane-bar">
+      <span class="pname" id="pane-name"></span>
+      <button type="button" class="ctl" id="pane-wider" title="Show more of the conversation around the hit">wider context</button>
+      <a id="pane-open" href="#" target="_blank" rel="noopener" title="Open the interview at this turn, in a new tab">open in interview</a>
+      <button type="button" class="close" id="pane-close" aria-label="Close the pane" title="Close">&times;</button>
+    </div>
+    <div class="pane-body" id="pane-body"></div>
+  </aside>
+</div>
+''' % chips)
+
+        def dlg(ident, head, body):
+            return ('\n<dialog id="%s" class="syntax"><div class="box">\n  <div class="syntax-head"><strong>%s</strong>'
+                    '<button type="button" class="close" aria-label="Close">&times;</button></div>\n%s\n</div></dialog>\n'
+                    % (ident, head, body))
+        forms = ", ".join(esc(f) for f in t["forms"])
+        speakers = (" Timestamps and speaker names are not searched%s"
+                    % ("; use the <strong>speakers</strong> filter instead." if has_res else "."))
+        out.append(dlg("syntax", "Query syntax at a glance", '''  <table>
+    <tr><td><code>%(a)s %(b)s</code></td><td>both words in the same speaker turn (implicit AND)</td></tr>
+    <tr><td><code>%(a)s w/5 %(b)s</code></td><td>at most 5 words between them, either order</td></tr>
+    <tr><td><code>%(a)s pre/5 %(b)s</code></td><td>&ldquo;%(a)s&rdquo; followed by &ldquo;%(b)s&rdquo;, at most 5 words between</td></tr>
+    <tr><td><code>"%(phrase)s"</code></td><td>exact phrase</td></tr>
+    <tr><td><code>(%(c)s OR %(d)s) w/10 "%(phrase)s"</code></td><td>groups and phrases as proximity operands</td></tr>
+    <tr><td><code>%(prefix)s*</code></td><td>prefix wildcard: %(forms)s</td></tr>
+    <tr><td><code>%(a)s NOT %(b)s</code></td><td>exclude speaker turns containing the second term</td></tr>
+    <tr><td><code>a OR b AND c</code></td><td>precedence: proximity, then NOT, then AND, then OR; use parentheses</td></tr>
+  </table>
+  <p>Operators are read in capitals or lower case, so a lower-case <code>and</code>, <code>or</code> or <code>not</code> is an operator; to search for the word itself put it in a phrase: <code>"and"</code>. A hyphenated word such as <code>well-being</code> is searched as the phrase &ldquo;well being&rdquo;. Proximity never reaches across two speaker turns, nor across two interviews.%(speakers)s</p>'''
+                       % {"a": a, "b": b, "c": c, "d": d, "phrase": phrase, "prefix": prefix, "forms": forms,
+                          "speakers": speakers}))
+        out.append(dlg("stemming", "Stemming or Exact", '''  <p><strong>Stemming</strong> (the default) reduces every word to its stem before matching, so a search for one form finds the others:</p>
+  <table>
+    <tr><td><code>connect</code></td><td>connects, connected, connecting, connection</td></tr>
+    <tr><td><code>care</code></td><td>cares, cared, caring</td></tr>
+    <tr><td><code>"young person"</code></td><td>also <em>young persons</em>: stemming applies inside phrases and proximity operands too</td></tr>
+  </table>
+  <p><strong>Exact</strong> matches only the form you type. Use it when the form of the word matters, when stemming casts too wide a net, or for a pseudonym. Both ignore capital letters and accents. A wildcard (<code>lead*</code>) matches the word as written in either.</p>'''))
+        out.append(dlg("scopeinfo", "Terms in one speaker turn, or in one interview", '''  <p>All the terms of a query must normally fall in one <strong>speaker turn</strong>: one person speaking, from one timestamp to the next. That keeps <code>%(a)s AND %(b)s</code> to passages in which the two ideas actually meet.</p>
+  <p><strong>Interview</strong> lets the terms fall anywhere in the same interview, so <code>%(a)s AND %(b)s</code> lists every interview that mentions both, with every turn that has either. <code>NOT</code> then excludes whole interviews.</p>'''
+                       % {"a": a, "b": b}))
+        if has_res:
+            out.append(dlg("speakerinfo", "Speakers", '''  <p>Each turn carries its speaker's label from the transcript. <strong>Researchers</strong> are the turns labelled <em>[Researcher 1]</em>, Interviewer, Moderator or Facilitator, and any other label the project names as a researcher; <strong>participants</strong> are every other turn.</p>
+  <p>The filter is applied before the query, so with <em>participants only</em> a <code>NOT</code> looks only at what participants said, and proximity skips over the researchers' turns.</p>'''))
+        out.append(dlg("withininfo", "Search within these results", '''  <p>Runs a new query over <em>only the interviews in the current results</em>. An interview qualifies if it matched the earlier query anywhere, so the two queries need not land in the same turn. That is the difference from adding <code>AND</code> to the query, which demands both in one turn.</p>
+  <p>The trail above the summary shows the steps, and <strong>back out</strong> returns to the previous set. <strong>Clear</strong> drops it. Export CSV respects it.</p>'''))
+        site_js = json.dumps({"kind": "transcript", "title": "Search - %s" % self.title, "doc": "interview",
+                              "docs": "interviews",
+                              "groups": [{"k": g["code"], "label": g.get("label") or g["code"], "n": len(g["sources"])}
+                                         for g in self.groups],
+                              "recentKey": "qualcite.%s.search.recent" % self.pic["id"]},
+                             ensure_ascii=True).replace("</", "<\\/")
+        scripts = ('<script>\nwindow.SEARCH_SITE = %s;\n</script>\n<script src="search/corpus.js"></script>\n'
+                   '<script src="search/engine.js"></script>\n<script src="search/ui.js"></script>\n' % site_js)
+        out.append(self.close(scripts=scripts))
+        return "".join(out)
+
+    # ---- every file of the site ----------------------------------------
+    def files(self):
+        """{name in the site: text} for the pages and the search data. The scripts and
+        styles are copied from app/sitekit by write()."""
+        out = {"index.html": self.page_index(), "sources.html": self.page_sources(),
+               "codebook.html": self.page_codebook(), "search.html": self.page_search(),
+               "ethics.html": self.page_words("Ethics", "Ethics", "ethics"),
+               "about.html": self.page_words("About", "About this site", "about"),
+               "search/corpus.js": self.search_data()}
+        if self.groups:
+            out["groups.html"] = self.page_groups()
+        for s in self.sources:
+            out["sources/%s.html" % s["slug"]] = self.page_source(s)
+        for c in self.codes:
+            out["codes/%s.html" % c["slug"]] = self.page_code(c)
+        return out
+
+    def counts(self):
+        return {"pages": 6 + (1 if self.groups else 0) + len(self.sources) + len(self.codes),
+                "interviews": len(self.sources), "codes": len(self.codes), "coded passages": len(self.codings),
+                "groups": len(self.groups)}
+
+
+WORD_RX = re.compile(r"[A-Za-z]+(?:['\u2019][A-Za-z]+)?")
+# Function words and conversational filler, kept out of the example queries.
+STOP = set("""
+a about above across actually after again against all almost also although always am among an and
+another any anybody anyone anything anyway are aren around as at away back be became because become
+been before being below between both but by came can cannot could couldn did didn different do does
+doesn doing don done down during each either else enough even ever every everybody everyone everything
+few first for from further get gets getting go goes going gone good got gotta great had hadn has hasn
+have haven having he her here hers herself him himself his how however i if in into is isn it its
+itself just kind kinda know known knows last least less let like likely little lot lots made make makes
+making many may maybe me might mine more most much must my myself need needs never new next no nobody
+none nor not nothing now of off often oh ok okay on once one ones only onto or other others otherwise
+our ours ourselves out over own part per perhaps put quite rather really right said same say saying
+says see seem seemed seems seen several shall she should shouldn since so some somebody someone
+something sometimes somewhere sort still such sure take taken takes taking tell than that thats the
+their theirs them themselves then there these they thing things think thinking this those though
+thought through thus to together too took toward towards try trying two um uh under until up upon us
+use used using very via want wanted wants was wasn way ways we well went were weren what whatever when
+where whether which while who whole whom whose why will with within without won would wouldn yeah yes
+yet you your yours yourself yourselves
+""".split())
+
+
+# --------------------------------------------------------------------------
+# Writing: the whole site, elsewhere first, then moved into place
+# --------------------------------------------------------------------------
+def kit_files(groups):
+    """The scripts and styles every site carries, from app/sitekit."""
+    names = ["style.css", "site.js"] + (["group.js"] if groups else [])
+    out = {"assets/" + n: os.path.join(KIT, n) for n in names}
+    for n in ("engine.js", "ui.js", "search.css"):
+        out["search/" + n] = os.path.join(KIT, "search", n)
+    return out
+
+
+def record(project):
+    """What is known of the last build, from records/site.json. Counts only."""
+    try:
+        d = model.read_json(project.path("records", RECORD))
+    except (OSError, ValueError):
+        d = {}
+    d["exists"] = os.path.isfile(project.path("site", MARKER)) and os.path.isfile(project.path("site", "index.html"))
+    return d
+
+
+def status(study):
+    """For the Site page: when the site was built, what is in it, and whether the
+    project has changed since. Take it with the study's lock held."""
+    d = record(study.p)
+    mark = d.pop("fingerprint", None)
+    text = site_text(study.p)
+    d["stale"] = bool(d["exists"]) and mark != fingerprint(picture(study))
+    d["not_built"] = len([s for s in study.sources if not s.get("missing") and study.text(s) is None])
+    d["text"] = {k: text[k] for k in DEFAULT_TEXT}
+    d["text"]["title"] = text["title"] or study.p.name
+    d["edited"], d["placeholders"] = text["edited"], text["placeholders"]
+    return d
+
+
+def _lock_for(path):
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(os.path.normcase(os.path.abspath(path)), threading.Lock())
+
+
+def _gone(path):
+    """Remove a folder Qualcite made, with patience: on Windows another program may
+    hold a file in it for a moment."""
+    for attempt in range(4):
+        if not os.path.exists(path):
+            return True
+        shutil.rmtree(path, ignore_errors=True)
+        if not os.path.exists(path):
+            return True
+        time.sleep(0.3)
+    return not os.path.exists(path)
+
+
+def _move(src, dst):
+    for attempt in range(5):
+        try:
+            os.rename(src, dst)
+            return
+        except OSError:
+            if attempt == 4:
+                raise
+            time.sleep(0.4)
+
+
+def build(study, version=""):
+    """Build the site from the project as it is now and put it in place of the last
+    one. Returns the record of the build: counts, never text."""
+    with study.lock:
+        pic = picture(study)
+        project = study.p
+    return write(project, pic, version)
+
+
+def write(project, pic, version=""):
+    site_dir, work = project.path("site"), project.path("work")
+    new, old = os.path.join(work, BUILDING), os.path.join(work, PREVIOUS)
+    with _lock_for(site_dir):
+        if os.path.isdir(site_dir) and os.listdir(site_dir) and not os.path.isfile(os.path.join(site_dir, MARKER)):
+            raise ValueError("The project's 'site' folder holds files that Qualcite did not put there. Building "
+                             "replaces everything in that folder, so nothing has been changed. Move those files "
+                             "somewhere else, then build again.")
+        site = Site(pic, version)
+        pages, counts = site.files(), site.counts()
+        when = model.now()
+        if not _gone(new) or not _gone(old):
+            raise ValueError("An earlier build's working folder could not be cleared. Close any program that has a "
+                             "file of the site open, then build again.")
+        for name in sorted(pages):
+            path = os.path.join(new, *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(pages[name])
+        for name, src in sorted(kit_files(pic["groups"]).items()):
+            path = os.path.join(new, *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            shutil.copyfile(src, path)
+        model.write_json(os.path.join(new, MARKER),
+                         {"_about": "A site built by Qualcite: anonymised text only. Qualcite replaces this whole "
+                                    "folder each time the site is built, so keep nothing of your own in it.",
+                          "built": when, "version": version, "counts": counts})
+        had = os.path.isdir(site_dir)
+        try:
+            if had:
+                _move(site_dir, old)
+            try:
+                _move(new, site_dir)
+            except OSError:
+                if had:
+                    _move(old, site_dir)             # put the earlier site back, whole
+                raise
+        except OSError:
+            _gone(new)
+            raise ValueError("The site folder could not be replaced. Another program may have one of its files "
+                             "open, or OneDrive may be busy with it. Close it and build again. The earlier site is "
+                             "left as it was.")
+        _gone(old)
+        rec = {"built": when, "version": version, "counts": counts, "fingerprint": fingerprint(pic)}
+        model.write_json(project.path("records", RECORD), rec)
+        return dict(rec, exists=True, stale=False)
+
+
+def resolve(project, rel):
+    """The file of the built site that an address names, or None. Only a file inside
+    the site folder, of a kind a site holds; never anything else in the project."""
+    rel = (rel or "index.html").replace("\\", "/")
+    parts = [p for p in rel.split("/")]
+    if not parts or any(p in ("", ".", "..") or p.startswith(".") or ":" in p for p in parts):
+        return None
+    if os.path.splitext(parts[-1])[1].lower() not in SERVED or parts[-1] == MARKER:
+        return None
+    base = os.path.realpath(project.path("site"))
+    path = os.path.realpath(os.path.join(base, *parts))
+    if not path.startswith(base + os.sep) or not os.path.isfile(path):
+        return None
+    return path

@@ -156,7 +156,7 @@
     if ($('#helplink')) $('#helplink').className = active === 'help' ? 'on' : '';
     if (!S.pid || !S.sum) { nav.innerHTML = ''; return; }
     var items = [['prepare', 'Prepare'], ['', 'Sources'], ['codes', 'Codebook'], ['search', 'Search'], ['ai', 'AI coding'],
-      ['export', 'Export'], ['settings', 'Settings']];
+      ['export', 'Export'], ['site', 'Site'], ['settings', 'Settings']];
     nav.innerHTML = '<span class="pname" title="' + esc(S.sum.folder) + '">' + esc(S.sum.name) + '</span>' +
       items.map(function (i) {
         return '<a href="' + link(i[0]) + '"' + (i[0] === active ? ' class="on"' : '') + '>' + i[1] + '</a>';
@@ -1245,6 +1245,116 @@
     };
   }
 
+  /* ---------- site: read-only pages of the project, built when asked ---------- */
+  function sitePage(q) {
+    chrome('site');
+    main.innerHTML = '<h1>Site</h1><p class="lede">A set of read-only pages of this project for reading and presenting: every interview as anonymised text with its coded passages highlighted, ' +
+      'the codebook, every passage for each code, and a search. Opened through Qualcite, each interview plays against its recording.</p>' +
+      '<div class="card"><h2 style="margin-top:0">The site' + info('si-i-site', 'About the site') + '</h2>' +
+      '<div id="si-status"><p class="muted small">Looking&hellip;</p></div>' +
+      '<p style="margin-bottom:0"><button class="primary" id="si-build">Build the site</button>' + info('si-i-build', 'About building the site') +
+      ' <button id="si-open">Open the site</button>' + info('si-i-open', 'About opening the site') +
+      ' <button data-open="site">Open the folder it is kept in</button>' + info('si-i-folder', 'About the site folder') + '</p></div>' +
+      '<div class="card"><h2 style="margin-top:0">The words on the site' + info('si-i-words', 'About the words on the site') + '</h2>' +
+      '<p class="small muted">Qualcite starts each project with a neutral text for the Ethics and About pages. Make it yours: at the least, replace the two paragraphs in square brackets on the Ethics page. ' +
+      'The changes appear on the site the next time it is built.</p>' +
+      '<div id="si-ph"></div>' +
+      '<label>Title of the site' + info('si-i-title', 'About the title') + '</label><input type="text" id="si-title">' +
+      '<label>Introduction on the Overview page' + info('si-i-lede', 'About the introduction') + '</label><textarea id="si-lede" rows="2"></textarea>' +
+      '<label>Ethics page' + info('si-i-ethics', 'About the Ethics page') + '</label><textarea id="si-ethics" class="tall" spellcheck="true"></textarea>' +
+      '<label>About page' + info('si-i-about', 'About the About page') + '</label><textarea id="si-about" class="tall" spellcheck="true"></textarea>' +
+      '<p style="margin-bottom:0"><button class="primary" id="si-save">Save the words</button> <button id="si-reset">Put the template back</button>' + info('si-i-reset', 'About the template') + '</p></div>' +
+      infoDialog('si-i-site', 'The site', '<p class="lead">The site is a copy of the project as pages: something to read from and present from, with nothing on it that can change the project. You go on working in Qualcite itself.</p>' +
+        '<table><tr><td>What is in it</td><td>Overview; Sources; Codebook; a page for each interview and each code; Search; Ethics; About; and, if the project has participant groups, group filters and a Groups page that sets each code against each group.</td></tr>' +
+        '<tr><td>Where it is</td><td>in the <code>site</code> folder inside the project folder. It holds anonymised text only.</td></tr>' +
+        '<tr><td>Recordings</td><td>are not in the site. Qualcite plays them from the locked store when the site is opened through Qualcite.</td></tr>' +
+        '<tr><td>Out of date</td><td>the site is built only when you ask. If the project has changed since, this page says so, and so does the top of every page of the site.</td></tr></table>' +
+        '<p><strong>The text is anonymised; the recordings are not.</strong> A real name spoken aloud will be heard. The site is for this computer: do not publish it or show it where the recordings should not be heard. <a href="#/help/site" data-close>More in Help</a>.</p>') +
+      infoDialog('si-i-build', 'Build the site', '<p class="lead">Makes the whole site afresh from the project as it is now, and puts it in place of the last one.</p>' +
+        '<table><tr><td>Replaced whole</td><td>the new site is written elsewhere first and then moved into place, so a half-built site is never seen. Everything in the <code>site</code> folder is replaced: keep nothing of your own there.</td></tr>' +
+        '<tr><td>Only when asked</td><td>unlike the .qdpx file, the site is not rebuilt at every change. It does not shift under you while you are reading or presenting from it.</td></tr>' +
+        '<tr><td>Left out</td><td>an interview that has not been built into the project yet (Prepare, step 6) has no page.</td></tr></table>') +
+      infoDialog('si-i-open', 'Open the site', '<p class="lead">Opens the site in a new tab, through Qualcite. This is the way to open it when you want the recordings.</p>' +
+        '<table><tr><td>Through Qualcite</td><td>each interview has a player. Click a timestamp to play from there; the turn being spoken is marked, and with <em>follow</em> ticked the page keeps up.</td></tr>' +
+        '<tr><td>From its folder</td><td>double-clicking <code>index.html</code> in the <code>site</code> folder also opens the site. It can be read and searched, but it is silent, and each interview says why.</td></tr>' +
+        '<tr><td>After restarting Qualcite</td><td>a site tab left open is sent back here for a moment and then returns to its page.</td></tr></table>') +
+      infoDialog('si-i-folder', 'The folder the site is kept in', '<p class="lead">Opens the <code>site</code> folder in File Explorer on this computer.</p>' +
+        '<p>The folder holds anonymised text and no recording, and nothing in it says where a recording is kept. It is still research data: anonymised is not the same as unidentifiable. Qualcite replaces the whole folder each time the site is built.</p>') +
+      infoDialog('si-i-words', 'The words on the site', '<p class="lead">Four pieces of text that are yours to write. They are kept in the project file with everything else.</p>' +
+        '<table><tr><td>Plain text</td><td>type as you would in an email. A blank line starts a new paragraph.</td></tr>' +
+        '<tr><td>Headings</td><td>a line that begins with <code>##</code> is a heading.</td></tr>' +
+        '<tr><td>Lists</td><td>lines that begin with a hyphen and a space are a list.</td></tr>' +
+        '<tr><td>Nothing else</td><td>the text appears exactly as typed. Web code is shown as text, not obeyed.</td></tr></table>' +
+        '<p>Write nothing here that names a participant. These pages are part of the site, and the site is anonymised.</p>') +
+      infoDialog('si-i-title', 'Title of the site', '<p class="lead">Shown at the top of every page of the site. Leave it as the project\'s name, or give the site a fuller title.</p>') +
+      infoDialog('si-i-lede', 'Introduction on the Overview page', '<p class="lead">One or two sentences under the title on the first page, saying what the reader is looking at.</p>') +
+      infoDialog('si-i-ethics', 'The Ethics page', '<p class="lead">Says how the material may be used. The template states that the text is anonymised, that the recordings are not and are played only through Qualcite on this computer, and that the site is not to be shared.</p>' +
+        '<p>Two paragraphs are in square brackets for you to replace: the ethics approval for the study, and whether and how an AI was used. Until you replace them, this page reminds you.</p>') +
+      infoDialog('si-i-about', 'The About page', '<p class="lead">Says what the site is and how to find one\'s way around it. The template suits most projects; add what a reader of this study needs to know.</p>') +
+      infoDialog('si-i-reset', 'Save, or put the template back', '<table><tr><td>Save the words</td><td>keeps what is in the four boxes. A box left empty goes back to the template.</td></tr>' +
+        '<tr><td>Put the template back</td><td>discards your wording in all four boxes and returns to Qualcite\'s template. Qualcite asks first.</td></tr></table><p>Either way, build the site again to see the change on its pages.</p>');
+    function when(iso) {
+      var d = new Date(iso);
+      return isNaN(d) ? iso : d.toLocaleString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+    var filled = false;
+    function show(d) {
+      var c = d.counts || {}, html;
+      if (!d.exists) {
+        html = '<p class="muted" id="si-built">Not built yet.</p>';
+      } else {
+        html = '<p id="si-built"><b>Last built:</b> ' + esc(when(d.built)) + ' ' + (d.stale ? '<span class="pill warn" id="si-stale">out of date</span>' : '<span class="pill ok" id="si-fresh">up to date</span>') +
+          '<br><span class="small muted">' + (c.pages || 0) + ' pages &middot; ' + (c.interviews || 0) + ' interviews, ' + (c.codes || 0) + ' codes, ' + (c['coded passages'] || 0) + ' coded passages' +
+          (c.groups ? ', ' + c.groups + ' groups' : '') + '</span></p>' +
+          (d.stale ? '<div class="notice">The project has changed since the site was built. Click <b>Build the site</b> to bring it up to date.</div>' : '');
+      }
+      if (d.not_built) html += '<p class="small muted">' + d.not_built + ' interview' + (d.not_built === 1 ? ' has' : 's have') + ' not been built into the project yet (Prepare, step 6), so ' + (d.not_built === 1 ? 'it has' : 'they have') + ' no page.</p>';
+      if (!S.sum.locked_known) html += '<div class="notice">' + esc(S.sum.locked_why) + ' The site can still be built and read here; its recordings will be silent.</div>';
+      $('#si-status').innerHTML = html;
+      $('#si-open').disabled = !d.exists;
+      $('#si-ph').innerHTML = d.placeholders ? '<div class="notice" id="si-todo">' + d.placeholders + ' paragraph' + (d.placeholders === 1 ? '' : 's') + ' of the template still ' + (d.placeholders === 1 ? 'waits' : 'wait') +
+        ' to be replaced with your own words (the ones in square brackets).</div>' : '';
+      if (!filled) {
+        filled = true;
+        $('#si-title').value = d.text.title; $('#si-lede').value = d.text.lede; $('#si-ethics').value = d.text.ethics; $('#si-about').value = d.text.about;
+      }
+    }
+    function load() { return api(P('site/status')).then(function (d) { show(d); return d; }); }
+    function enter(rel) {
+      return api(P('site/enter'), {}).then(function () { return '/site/' + S.pid + '/' + (rel || 'index.html'); });
+    }
+    $('#si-build').onclick = function () {
+      var b = this, label = b.textContent;
+      b.disabled = true; b.textContent = 'Building…';
+      api(P('site/build'), {}).then(function () { toast('The site is built'); return load(); }, function () {})
+        .then(function () { b.disabled = false; b.textContent = label; });
+    };
+    $('#si-open').onclick = function () {
+      var tab = window.open('', '_blank');                 /* opened at the click, so the browser allows it */
+      enter().then(function (url) { if (tab) tab.location = url; else location.href = url; }, function () { if (tab) tab.close(); });
+    };
+    $('#si-save').onclick = function () {
+      api(P('site/text'), { title: $('#si-title').value === S.sum.name ? '' : $('#si-title').value, lede: $('#si-lede').value, ethics: $('#si-ethics').value, about: $('#si-about').value })
+        .then(function (d) { filled = false; show(d); toast('Saved. Build the site to see it there.'); });
+    };
+    $('#si-reset').onclick = function () {
+      if (!confirm('Put Qualcite\'s template back in all four boxes? Your wording for this project\'s site will be discarded.')) return;
+      api(P('site/text'), { reset: true }).then(function (d) { filled = false; show(d); toast('The template is back'); });
+    };
+    main.onclick = function (e) {
+      var o = e.target.closest('[data-open]');
+      if (o) api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders for you on Windows.', !r.opened); }, function () {});
+    };
+    load().then(function (d) {
+      /* A page of the site that was asked for without its pass is sent here; let the browser in and go back to it. */
+      var rel = q.open || '';
+      if (!rel) return;
+      history.replaceState(null, '', link('site'));
+      if (!d.exists || !/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/.test(rel) || rel.indexOf('..') >= 0) return;
+      enter(rel).then(function (url) { location.replace(url); }, function () {});
+    }, function () {});
+  }
+
   /* ---------- settings ---------- */
   function settings() {
     chrome('settings');
@@ -1356,6 +1466,7 @@
       if (page === 'ai') return aiPage();
       if (page === 'prepare') return prepPage();
       if (page === 'export') return exportPage();
+      if (page === 'site') return sitePage(q);
       if (page === 'settings') return settings();
       return sources();
     }).catch(function (e) { console.error(e); if (!S.sum) location.hash = '#/'; });
