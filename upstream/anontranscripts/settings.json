@@ -1,0 +1,6 @@
+﻿{
+    "Folder": "D:\\OneDrive - The University of Melbourne\\Research\\GenIFER\\Interview_Data\\Data_locked",
+    "Table": "D:\\OneDrive - The University of Melbourne\\Research\\GenIFER\\Interview_Data\\Data_locked\\Anonymisation_Table.xlsx",
+    "Pattern": "GMT20261126*.vtt",
+    "Out": "D:\\OneDrive - The University of Melbourne\\Research\\GenIFER\\Interview_Data\\Data_anonymised"
+}

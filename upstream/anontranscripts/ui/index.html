@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AnonTranscripts</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#121A2C">
+<style>
+:root {
+  --paper: #F1F3F7; --surface: #FFFFFF; --sunk: #E8ECF2; --ink: #121A2C; --muted: #566076; --line: #D3D9E3;
+  --locked: #8E2A3B; --locked-soft: #F7E8EB; --open: #166B5B; --open-soft: #E2F1ED;
+  --amber: #A66A00; --amber-soft: #FBF0D9; --bad: #B3261E; --bad-soft: #FCE9E7;
+  --btn: #121A2C; --btn-ink: #FFFFFF; --console: #0F1626; --console-ink: #DCE3EF; --console-dim: #8E9AB0;
+  --display: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --text: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+  --size: 15px; --gap: 20px; --pad: 22px; --radius: 6px;
+}
+html[data-theme="dark"] {
+  --paper: #0D121C; --surface: #161C29; --sunk: #1D2433; --ink: #E7ECF4; --muted: #9AA6BA; --line: #2B3447;
+  --locked: #E58C9B; --locked-soft: #35181F; --open: #5FCCB3; --open-soft: #11302A;
+  --amber: #E7B552; --amber-soft: #33290F; --bad: #F2857C; --bad-soft: #3A1614;
+  --btn: #E7ECF4; --btn-ink: #0D121C; --console: #080C14; --console-ink: #D5DDEA; --console-dim: #7F8BA1;
+}
+html[data-size="small"] { --size: 14px; } html[data-size="large"] { --size: 17px; }
+html[data-density="compact"] { --gap: 14px; --pad: 16px; }
+* { box-sizing: border-box; }
+html { font-size: var(--size); }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--text); line-height: 1.5; min-height: 100vh; display: flex; flex-direction: column; }
+.credit { margin-top: auto; padding: 0 28px 18px; color: var(--muted); font-size: .85rem; text-align: left; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; letter-spacing: .005em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--open); outline-offset: 2px; border-radius: 3px; }
+.hidden { display: none !important; }
+
+/* ---- top bar */
+.bar { display: flex; align-items: center; gap: 16px; padding: 14px 28px; }
+.mark { font-family: var(--display); font-size: 1.5rem; font-weight: 700; font-stretch: 87%; letter-spacing: .01em; }
+.logo { display: block; margin-right: -6px; }
+.mark span { color: var(--locked); } .mark i { font-style: normal; color: var(--open); }
+.where { color: var(--muted); font-size: .87rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.bar nav { display: flex; gap: 6px; }
+.quiet { background: none; border: 1px solid transparent; padding: 7px 12px; border-radius: var(--radius); color: var(--ink); }
+.quiet:hover { background: var(--sunk); }
+
+/* ---- what to do now */
+.now { margin: 0 28px; padding: 16px var(--pad); background: var(--surface); border: 1px solid var(--line);
+  border-left: 6px solid var(--muted); border-radius: var(--radius); display: flex; align-items: center; gap: 18px; }
+.now.todo { border-left-color: var(--amber); } .now.fine { border-left-color: var(--open); } .now.bad { border-left-color: var(--bad); }
+.now p { margin: 0; flex: 1; font-size: 1.07rem; }
+.now small { display: block; color: var(--muted); font-size: .87rem; }
+
+/* ---- the track: six stations, two crossings of the lock */
+.track { margin: var(--gap) 28px 0; display: grid; grid-template-columns: 3fr auto 1.25fr auto 2fr; align-items: stretch; }
+.zone { padding: 0 0 10px; }
+.zone .side { font-size: .84rem; padding: 6px 2px 0; display: flex; gap: 8px; align-items: baseline; }
+.zone .side b { font-family: var(--display); font-weight: 600; font-size: .95rem; }
+.zone.locked .side b { color: var(--locked); } .zone.open .side b { color: var(--open); }
+.zone .side span { color: var(--muted); }
+.stations { display: grid; gap: 8px; }
+.zone.locked .stations { border-bottom: 5px solid var(--locked); } .zone.open .stations { border-bottom: 5px solid var(--open); }
+.zone.a .stations { grid-template-columns: repeat(3, 1fr); } .zone.c .stations { grid-template-columns: repeat(2, 1fr); }
+.station { text-align: left; background: var(--surface); border: 1px solid var(--line); border-bottom: 0;
+  border-radius: var(--radius) var(--radius) 0 0; padding: 12px 14px 12px; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; position: relative; }
+.station .num { font-family: var(--display); font-size: 2.1rem; font-weight: 700; font-stretch: 75%; line-height: 1; grid-row: span 2; color: var(--muted); }
+.station .name { font-family: var(--display); font-weight: 600; font-size: 1.06rem; }
+.station .state { font-size: .82rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.station:hover { background: var(--sunk); }
+.station[aria-current="step"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.station[aria-current="step"] .num, .station[aria-current="step"] .state { color: inherit; opacity: .8; }
+.station.todo .state { color: var(--amber); font-weight: 600; } .station[aria-current="step"].todo .state { color: inherit; opacity: 1; }
+.station.todo::after { content: ""; position: absolute; top: 9px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--amber); }
+.station.busy::after { content: ""; position: absolute; top: 8px; right: 8px; width: 11px; height: 11px; border-radius: 50%;
+  border: 2px solid var(--open); border-top-color: transparent; background: transparent; animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.gate { width: 46px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 10px; color: var(--muted); }
+.gate svg { width: 20px; height: 24px; margin-bottom: 14px; }
+.gate::after { content: ""; display: block; width: 2px; flex: 0 0 5px; }
+
+/* ---- two columns */
+main { display: grid; grid-template-columns: minmax(340px, 5fr) minmax(380px, 6fr); gap: var(--gap); margin: var(--gap) 28px 28px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--pad); }
+.panel h2 { font-size: 1.55rem; line-height: 1.2; }
+.lede { color: var(--muted); margin: 6px 0 0; max-width: 62ch; }
+.facts { margin: 18px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.facts li { display: flex; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.facts .k { color: var(--muted); flex: 0 0 11.5em; font-size: .92rem; }
+.facts .v { min-width: 0; overflow-wrap: anywhere; }
+.facts .v.warn { color: var(--amber); font-weight: 600; } .facts .v.good { color: var(--open); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; align-items: center; }
+.go { background: var(--btn); color: var(--btn-ink); border: 0; padding: 11px 20px; border-radius: var(--radius); font-weight: 600; font-family: var(--display); font-size: 1.02rem; }
+.go:hover { filter: brightness(1.25); } .go:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+.alt { background: var(--surface); border: 1px solid var(--ink); padding: 10px 16px; border-radius: var(--radius); }
+.alt:hover { background: var(--sunk); } .alt:disabled { opacity: .45; cursor: not-allowed; }
+a.alt { color: var(--ink); display: inline-block; }
+.link { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.then { margin-top: 20px; padding: 14px 16px; background: var(--sunk); border-radius: var(--radius); font-size: .95rem; }
+.then h3 { font-size: .98rem; margin-bottom: 4px; }
+.then ol, .then ul { margin: 6px 0 0; padding-left: 1.3em; } .then li { margin: 3px 0; }
+.note { margin-top: 14px; padding: 10px 14px; border-radius: var(--radius); font-size: .95rem; }
+.note.warn { background: var(--amber-soft); color: var(--ink); border-left: 4px solid var(--amber); }
+.note.bad { background: var(--bad-soft); border-left: 4px solid var(--bad); }
+.note.good { background: var(--open-soft); border-left: 4px solid var(--open); }
+
+/* ---- the two routes of step 4 */
+.routes { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 20px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.route { padding: 16px 18px; } .route + .route { border-left: 1px solid var(--line); }
+.route h3 { font-size: 1.12rem; } .route p { margin: 6px 0 0; font-size: .94rem; color: var(--muted); }
+.sentence { margin: 12px 0 0; padding: 10px 12px; background: var(--sunk); border-radius: var(--radius); font-size: .98rem; }
+.route ul { margin: 10px 0 0; padding: 0; list-style: none; font-size: .92rem; }
+.route li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; } .route li small { color: var(--muted); display: block; }
+.route .actions { margin-top: 14px; }
+.choice { display: flex; gap: 18px; margin-top: 16px; flex-wrap: wrap; } .choice label { display: flex; gap: 7px; align-items: center; }
+
+/* ---- activity */
+.activity { position: sticky; top: 16px; padding: 0; overflow: hidden; }
+.activity header { display: flex; align-items: center; gap: 12px; padding: 14px var(--pad); border-bottom: 1px solid var(--line); }
+.activity header h2 { font-size: 1.1rem; flex: 1; min-width: 0; }
+.pill { font-size: .8rem; padding: 3px 10px; border-radius: 99px; background: var(--sunk); color: var(--muted); white-space: nowrap; }
+.pill.running { background: var(--open-soft); color: var(--open); } .pill.failed { background: var(--bad-soft); color: var(--bad); }
+.pill.waiting { background: var(--amber-soft); color: var(--amber); font-weight: 600; }
+.console { background: var(--console); color: var(--console-ink); font-family: var(--mono); font-size: .86rem; line-height: 1.55;
+  padding: 16px var(--pad); height: min(52vh, 560px); overflow: auto; white-space: pre; }
+.console.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.console .head { color: #FFFFFF; font-weight: 700; } .console .err { color: #FF9D94; } .console .warn { color: #F1C56B; }
+.console .next { color: #7FE0C8; } .console .dim { color: var(--console-dim); } .console .me { color: #9EC1FF; }
+.console .empty { color: var(--console-dim); font-family: var(--text); white-space: normal; }
+.prompt { border-top: 3px solid var(--amber); background: var(--amber-soft); padding: 16px var(--pad); }
+.prompt h3 { font-size: 1.05rem; } .prompt p { margin: 4px 0 0; font-size: .93rem; color: var(--muted); }
+.prompt .actions { margin-top: 12px; }
+.prompt .typed { display: flex; gap: 8px; margin-top: 12px; } .prompt .typed input { flex: 1; }
+.after { padding: 14px var(--pad); border-top: 1px solid var(--line); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.after .msg { flex: 1 1 100%; font-size: .95rem; }
+.cmd { font-family: var(--mono); font-size: .78rem; color: var(--muted); padding: 10px var(--pad); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+
+/* ---- drawers */
+.scrim { position: fixed; inset: 0; background: rgba(8, 12, 22, .45); z-index: 20; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 96vw); background: var(--surface); z-index: 21;
+  display: flex; flex-direction: column; box-shadow: -18px 0 40px rgba(8, 12, 22, .22); }
+.drawer > header { display: flex; align-items: center; gap: 12px; padding: 18px 24px; border-bottom: 1px solid var(--line); }
+.drawer > header h2 { font-size: 1.35rem; flex: 1; }
+.tabs { display: flex; gap: 2px; padding: 0 24px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 12px 9px; color: var(--muted); white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+.drawer .body { padding: 22px 24px 30px; overflow: auto; flex: 1; }
+.drawer footer { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
+.drawer footer .said { flex: 1; font-size: .92rem; color: var(--muted); }
+.field { margin-bottom: 18px; } .field label { display: block; font-weight: 600; margin-bottom: 3px; }
+.field .help { color: var(--muted); font-size: .9rem; margin: 0 0 6px; max-width: 68ch; }
+.field .row { display: flex; gap: 8px; }
+input[type=text], input[type=number], select, textarea { width: 100%; padding: 9px 11px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+input[type=text]:hover, input[type=number]:hover, select:hover, textarea:hover { border-color: var(--muted); }
+textarea { font-family: var(--mono); font-size: .85rem; min-height: 240px; }
+.field .said { font-size: .88rem; margin-top: 5px; color: var(--muted); } .field .said.bad { color: var(--bad); font-weight: 600; }
+.field.check { display: flex; gap: 10px; align-items: flex-start; } .field.check input { margin-top: 5px; width: 17px; height: 17px; }
+.field.check label { font-weight: 600; margin: 0; } .field.check .help { margin: 2px 0 0; }
+.group { font-family: var(--display); font-weight: 600; font-size: 1.08rem; margin: 26px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.group:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.guide { font-family: var(--mono); font-size: .84rem; white-space: pre-wrap; line-height: 1.6; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 18px; font-size: .9rem; }
+mark { background: var(--amber-soft); color: inherit; }
+
+/* ---- small things */
+.toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 11px 18px; border-radius: var(--radius); z-index: 40; max-width: 80vw; }
+.modal { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(8, 12, 22, .5); }
+.modal > div { background: var(--surface); border-radius: var(--radius); padding: 24px; width: min(520px, 92vw); }
+.modal h2 { font-size: 1.25rem; } .modal p { color: var(--muted); }
+@media (max-width: 980px) {
+  main { grid-template-columns: 1fr; } .activity { position: static; }
+  .track { grid-template-columns: 1fr; } .gate { width: auto; flex-direction: row; justify-content: center; padding: 6px 0; } .gate svg { margin: 0; }
+  .routes { grid-template-columns: 1fr; } .route + .route { border-left: 0; border-top: 1px solid var(--line); }
+  .bar, .now, .track, main { margin-left: 14px; margin-right: 14px; } .credit { padding-left: 14px; } .bar { padding-left: 14px; padding-right: 14px; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .station.busy::after { animation: none; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <img class="logo" src="/icon.svg" alt="" width="34" height="34"><div class="mark"><span>Anon</span><i>Transcripts</i></div>
+  <div class="where" id="where"></div>
+  <nav>
+    <button class="quiet" id="b-refresh" title="Look again at where everything stands">Refresh</button>
+    <button class="quiet" id="b-settings">Settings</button>
+    <button class="quiet" id="b-guide">Guide</button>
+    <button class="quiet" id="b-quit" title="Stop AnonTranscripts on this computer">Quit</button>
+  </nav>
+</div>
+
+<section class="now" id="now" aria-live="polite"><p id="now-text">Looking at where things stand.</p><button class="go hidden" id="now-go"></button></section>
+
+<div class="track" id="track" role="navigation" aria-label="The six steps"></div>
+
+<main>
+  <section class="panel" id="panel" aria-live="polite"></section>
+  <section class="panel activity" id="activity">
+    <header><h2 id="job-title">Nothing has run yet</h2><span class="pill" id="job-pill">idle</span>
+      <button class="quiet hidden" id="job-stop">Stop</button><button class="quiet hidden" id="job-copy" title="Copy everything shown below">Copy</button></header>
+    <div class="console wrap" id="console" tabindex="0" aria-label="What the step printed"><span class="empty">When you run a step, what it reports appears here: counts and file names, never the words of a transcript.</span></div>
+    <div class="prompt hidden" id="prompt" role="group" aria-live="assertive"></div>
+    <div class="after hidden" id="after"></div>
+    <div class="cmd hidden" id="cmd"></div>
+  </section>
+</main>
+
+<footer class="credit" id="credit">By ajt, developed with Claude Code</footer>
+
+<div id="layer"></div>
+
+<script>
+"use strict";
+const KEY = "__KEY__";
+let S = null, step = "scan", polling = null, jobText = "", jobSeen = null, promptShownFor = -1, nvivoEdition = "identifiable", lastCommands = [];
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs, ...kids) => { const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v === true) e.setAttribute(k, ""); else if (v !== false && v != null) e.setAttribute(k, v); }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k))); return e; };
+async function api(path, body) {
+  const r = await fetch(path, { method: body === undefined ? "GET" : "POST", headers: { "X-Key": KEY, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return r.json();
+}
+function toast(text, ms) { const t = el("div", { class: "toast", role: "status" }, text); $("layer").append(t); setTimeout(() => t.remove(), ms || 3200); }
+const plural = (n, one, many) => n + " " + (n === 1 ? one : (many || one + "s"));
+const base = (p) => (p || "").split(/[\\/]/).filter(Boolean).pop() || "";
+
+const STEPS = [
+  { id: "scan", n: 1, zone: "a", name: "Scan", title: "List the speakers and candidate identifiers",
+    lede: "Reads the raw Zoom transcripts and writes Anonymisation_Review.xlsx, the workbook where you decide what is replaced. It changes no transcript." },
+  { id: "build", n: 2, zone: "a", name: "Build", title: "Copy your decisions into the table",
+    lede: "Takes what you entered in the review workbook and adds it to Anonymisation_Table.xlsx. It never changes a row already in the table, and backs the table up first." },
+  { id: "apply", n: 3, zone: "a", name: "Apply", title: "Write the anonymised transcripts",
+    lede: "Applies the table to each raw transcript and writes a *_anon.vtt copy into the anonymised folder, the only folder an AI is ever given." },
+  { id: "handover", n: 4, zone: "b", name: "Hand over", title: "Give the work to an AI: Claude or Spark",
+    lede: "Looks in the anonymised folder, says what is new, and makes it ready for both routes. The AI tidies each transcript, adds it to the project and does a first-pass coding." },
+  { id: "updateweb", n: 5, zone: "c", name: "Update web", title: "Rebuild the identifiable project and the local site",
+    lede: "Carries the coding from the anonymised project to the identifiable one, rebuilds the site on this computer and links the recordings. No AI takes part." },
+  { id: "nvivo", n: 6, zone: "c", name: "Build NVivo", title: "Make an NVivo project file with synchronised recordings",
+    lede: "Optional. Builds a .qdpx that NVivo opens, with each transcript synchronised to its recording. Run it after Update web." },
+];
+
+/* ---------------------------------------------------------------- state */
+async function refresh(quiet) {
+  try { S = await api("/api/state"); } catch (e) { $("now-text").textContent = "This page has lost touch with AnonTranscripts. Start AnonTranscripts_UI.bat again."; $("now").className = "now bad"; return; }
+  applyPrefs(); render();
+  if (S.job && S.job.state === "running" && !polling) { jobText = ""; startPolling(); }
+  else if (S.job && jobSeen === null) { jobText = S.job.text; drawConsole(S.job); }
+  if (!quiet && S.overview.problems.length) toast(S.overview.problems[0], 6000);
+}
+function applyPrefs() {
+  const p = S.prefs, dark = p.theme === "dark" || (p.theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.dataset.size = p.text_size; document.documentElement.dataset.density = p.density;
+  $("console").classList.toggle("wrap", p.wrap_output);
+}
+function running() { return S && S.job && S.job.state === "running"; }
+function stationState(id) {
+  const o = S.overview, a = o.partA, h = o.handover, sp = o.spark || {};
+  if (!S.settings.Folder) return id === "scan" ? ["Set your folders first", true] : ["", false];
+  if (id === "scan") return a.not_anonymised.length ? [plural(a.not_anonymised.length, "transcript") + " to anonymise", true] : [plural(a.raw, "raw transcript"), false];
+  if (id === "build") return a.review_exists ? ["Review workbook ready", false] : ["No review workbook yet", false];
+  if (id === "apply") return [plural(a.anon, "anonymised file"), false];
+  if (id === "handover") { if (!h) return ["", false]; const n = h.new.length + h.moved.length + h.unknown.length;
+    return n ? [n + " waiting for an AI", true] : (sp.behind ? ["Spark's dataset is behind", true] : ["Nothing waiting", false]); }
+  if (id === "updateweb") return h && h.site_behind ? ["The site is behind", true] : (o.web && o.web.run_at ? ["Last run " + o.web.run_at.replace("T", " ").slice(0, 16), false] : ["", false]);
+  if (id === "nvivo") return o.nvivo && o.nvivo.when_utc ? ["Last built " + o.nvivo.when_utc.slice(0, 10), false] : ["Optional", false];
+  return ["", false];
+}
+function nextThing() {
+  const o = S.overview, a = o.partA, h = o.handover, sp = o.spark || {};
+  if (!S.env.openpyxl) return ["bad", "The Python package openpyxl is not installed, so steps 1 to 3 cannot run.", "In a command window: py -m pip install openpyxl", null];
+  if (!S.settings.Folder || !a.folder_ok) return ["todo", "Start by saying where your files are.", "Three folders and a file-name pattern. It takes a minute.", ["Open Settings", () => openSettings("folders")]];
+  if (a.excel_open.length) return ["todo", a.excel_open.join(" and ") + (a.excel_open.length > 1 ? " are" : " is") + " open in Excel.", "Save and close before running Scan, Build or Apply.", null];
+  if (a.not_anonymised.length) return ["todo", plural(a.not_anonymised.length, "raw transcript has", "raw transcripts have") + " no anonymised copy yet.", "Start at Scan, then fill in the review workbook, Build and Apply.", ["Go to Scan", () => go("scan")]];
+  if (h && h.unknown.length) return ["todo", plural(h.unknown.length, "anonymised transcript has", "anonymised transcripts have") + " no cohort recorded.", "Set the cohort in the table, then Build and Apply again.", ["Go to Build", () => go("build")]];
+  if (h && (h.new.length || h.moved.length)) return ["todo", plural(h.new.length + h.moved.length, "interview is", "interviews are") + " waiting for an AI.", "Hand over to Claude, or run the Spark route.", ["Go to Hand over", () => go("handover")]];
+  if (sp.behind) return ["todo", "Spark's dataset of coded examples is behind the coded project.", "Update it before coding another interview in Spark.", ["Go to Hand over", () => go("handover")]];
+  if (h && h.site_behind) return ["todo", "The coded project is newer than the site.", "Update web brings the identifiable project and the site into line.", ["Go to Update web", () => go("updateweb")]];
+  if (!a.out_ok) return ["todo", "There is no anonymised folder yet.", "Apply creates it when it writes the first anonymised transcript.", ["Go to Apply", () => go("apply")]];
+  return ["fine", "Everything is up to date.", "Every transcript is anonymised, in the project and coded, and the site matches.", null];
+}
+
+/* ---------------------------------------------------------------- drawing */
+function render() {
+  const st = S.settings;
+  $("where").textContent = st.Folder ? "Raw transcripts in " + base(st.Folder) + ", anonymised in " + (base(st.Out) || "(not set)") + ", pattern " + st.Pattern : "No folders set yet";
+  $("where").title = st.Folder ? st.Folder + "\n" + st.Out : "";
+  const [kind, text, sub, act] = nextThing();
+  $("now").className = "now " + kind; $("now-text").replaceChildren(text, el("small", {}, sub));
+  $("now-go").classList.toggle("hidden", !act);
+  if (act) { $("now-go").textContent = act[0]; $("now-go").onclick = act[1]; }
+  $("credit").textContent = "By ajt, developed with Claude Code. Version " + S.env.version;
+  drawTrack(); drawPanel();
+}
+const PADLOCK = '<svg viewBox="0 0 20 24" aria-hidden="true"><rect x="2" y="10" width="16" height="12" rx="2" fill="currentColor"/><path d="M5.5 10V7a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
+function drawTrack() {
+  const zones = [["a", "locked", "Your computer", "real names; no AI"], ["b", "open", "An AI", "anonymised text only"], ["c", "locked", "Your computer", "real names; no AI"]];
+  const out = [];
+  zones.forEach(([z, side, who, what], i) => {
+    if (i) { const g = el("div", { class: "gate", title: "The lock: only the anonymised folder crosses it" }); g.innerHTML = PADLOCK; out.push(g); }
+    const stations = STEPS.filter((s) => s.zone === z).map((s) => {
+      const [label, todo] = stationState(s.id), busy = running() && jobStepOf(S.job.step) === s.id;
+      return el("button", { class: "station" + (todo ? " todo" : "") + (busy ? " busy" : ""), "aria-current": s.id === step ? "step" : null, onclick: () => go(s.id) },
+        el("span", { class: "num" }, s.n), el("span", { class: "name" }, s.name), el("span", { class: "state" }, busy ? "Running" : label));
+    });
+    out.push(el("div", { class: "zone " + side + " " + z }, el("div", { class: "stations" }, stations), el("div", { class: "side" }, el("b", {}, who), el("span", {}, what))));
+  });
+  $("track").replaceChildren(...out);
+}
+const jobStepOf = (s) => ({ parta: "build", spark_run: "handover", spark_dataset: "handover" }[s] || s);
+function go(id) { step = id; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+const fact = (k, v, cls) => el("li", {}, el("span", { class: "k" }, k), el("span", { class: "v " + (cls || "") }, v));
+const opener = (what, label) => el("button", { class: "alt", onclick: () => openThing(what) }, label);
+async function openThing(what) { const r = await api("/api/open", { what }); if (!r.ok) toast(r.error, 6000); }
+
+function drawPanel() {
+  const s = STEPS.find((x) => x.id === step), o = S.overview, a = o.partA, st = S.settings, busy = running();
+  const kids = [el("h2", {}, s.n + ". " + s.title), el("p", { class: "lede" }, s.lede)];
+  const runBtn = (label, stepId, options, cls) => el("button", { class: cls || "go", disabled: busy, onclick: () => run(stepId, options) }, label);
+  if (a.excel_open.length && ["scan", "build", "apply"].includes(step)) kids.push(el("div", { class: "note warn" }, a.excel_open.join(" and ") + " is open in Excel. Save it and close it before running this step."));
+  if (step === "scan") {
+    kids.push(el("ul", { class: "facts" }, fact("Raw transcripts", st.Folder || "Not set"), fact("Pattern", st.Pattern + "  (" + plural(a.matching, "transcript") + " match)", a.matching ? "" : "warn"),
+      fact("Without an anonymised copy", a.not_anonymised.length ? a.not_anonymised.join(", ") : "None", a.not_anonymised.length ? "warn" : "good"), fact("Review workbook", a.review_exists ? a.review : "Not made yet")));
+    kids.push(el("div", { class: "actions" }, runBtn("Run Scan", "scan"), a.review_exists && opener("review", "Open the review workbook"), el("button", { class: "link", onclick: () => openSettings("folders") }, "Change the folder or pattern")));
+    kids.push(el("div", { class: "then" }, el("h3", {}, "Then, in Excel"), el("ol", {}, el("li", {}, "Fill in the yellow cells. Do the Speakers sheet first."), el("li", {}, "Run Build, then Scan again: the speakers' own names drop off the Candidates sheet."), el("li", {}, "Save and close the workbook before Build."))));
+  } else if (step === "build") {
+    kids.push(el("ul", { class: "facts" }, fact("Review workbook", a.review_exists ? a.review : "Not made yet. Run Scan first.", a.review_exists ? "" : "warn"), fact("Table", st.Table ? st.Table + (a.table_exists ? "" : "  (Build will create it)") : "Not set")));
+    kids.push(el("div", { class: "actions" }, runBtn("Run Build", "build"), runBtn("Build, Scan again, then Apply", "parta", null, "alt"), a.table_check_exists && opener("table_check", "Open table_check.md")));
+    kids.push(el("div", { class: "then" }, el("h3", {}, "Good to know"), el("ul", {}, el("li", {}, "For a new participant, Build asks which cohort they belong to. The question appears on the right."), el("li", {}, "If Build reports conflicts or shared first names, the details are in table_check.md."), el("li", {}, "To change an earlier decision, edit the table itself."))));
+  } else if (step === "apply") {
+    kids.push(el("ul", { class: "facts" }, fact("Table", a.table_exists ? st.Table : "No table yet. Run Scan and Build first.", a.table_exists ? "" : "warn"), fact("Anonymised folder", st.Out || "Not set", st.Out ? "" : "warn"), fact("Anonymised transcripts", String(a.anon))));
+    kids.push(el("div", { class: "actions" }, runBtn("Run Apply", "apply"), a.out_ok && opener("anonymised", "Open the anonymised folder")));
+    kids.push(el("div", { class: "then" }, el("h3", {}, "Before any AI sees them"), el("ul", {}, el("li", {}, "Read the *_anon.vtt files yourself. Whatever the table missed is still in them."), el("li", {}, "NOT WRITTEN means a speaker is missing from the table: Scan, fill in the Speakers sheet, Build, then Apply again."))));
+  } else if (step === "handover") { drawHandover(kids, runBtn);
+  } else if (step === "updateweb") {
+    const h = o.handover, w = o.web;
+    kids.push(el("ul", { class: "facts" }, fact("Site", h && h.site_behind ? "Behind the coded project" : (h ? "Matches the coded project" : "Not known yet"), h && h.site_behind ? "warn" : "good"),
+      fact("Last run", w && w.run_at ? w.run_at.replace("T", " ").slice(0, 16) + "  (" + (w.mode || "") + ", " + (w.result || "") + ")" : "No record yet", w && w.result && w.result !== "ok" ? "warn" : ""),
+      w && w.attention ? fact("Needs a look", plural(w.attention, "item") + " flagged in the last run", "warn") : null));
+    kids.push(el("div", { class: "actions" }, runBtn("Update web", "updateweb"), runBtn("Check only: what would change", "updateweb", { check: true }, "alt"), opener("site", "Open the site")));
+    kids.push(el("div", { class: "then" }, el("h3", {}, "When to run it"), "After Claude says it has finished, or after the Spark route has applied the coding. The site and the identifiable project hold real names: never connect their folders to an AI."));
+  } else if (step === "nvivo") {
+    const n = o.nvivo;
+    kids.push(el("ul", { class: "facts" }, fact("Last build", n && n.when_utc ? n.when_utc.slice(0, 16).replace("T", " ") + " UTC, " + (n.edition || "") + (n.check_only ? " (check only)" : "") : "No record yet"),
+      n ? fact("It held", [plural(n.sources || 0, "interview"), plural(n.codes || 0, "code"), plural(n.passages || 0, "coded passage"), plural(n.codings || 0, "coding")].join(", ")) : null,
+      n && n.recordings_not_found ? fact("Recordings", plural(n.recordings_not_found, "recording") + " not found", "warn") : null));
+    const radio = (v, label) => el("label", {}, el("input", { type: "radio", name: "ed", checked: nvivoEdition === v, onchange: () => { nvivoEdition = v; } }), label);
+    kids.push(el("div", { class: "choice" }, radio("identifiable", "Identifiable edition: the real text beside the recordings"), radio("anonymised", "Anonymised edition: pseudonym text beside the real recordings")));
+    kids.push(el("div", { class: "actions" }, el("button", { class: "go", disabled: busy, onclick: () => run("nvivo", { edition: nvivoEdition }) }, "Build the NVivo file"),
+      el("button", { class: "alt", disabled: busy, onclick: () => run("nvivo", { edition: nvivoEdition, check: true }) }, "Check only: counts, no file"), opener("nvivo_out", "Open the output folder")));
+    kids.push(el("div", { class: "then" }, el("h3", {}, "In NVivo"), "Open the .qdpx and save the converted project to a local folder, not OneDrive. The identifiable edition holds real names."));
+  }
+  $("panel").replaceChildren(...kids.filter(Boolean));
+}
+function drawHandover(kids, runBtn) {
+  const o = S.overview, h = o.handover, sp = o.spark || {}, busy = running();
+  if (!h) { kids.push(el("div", { class: "note warn" }, "There is no anonymised folder to look in yet. Run Apply first.")); return; }
+  kids.push(el("ul", { class: "facts" }, fact("Anonymised transcripts", h.total + ", of which " + h.done + " already in the project and coded"),
+    fact("New", h.new.length ? h.new.map((x) => x.name.replace("_Recording.transcript_anon.vtt", "") + " (" + x.cohort + "; " + x.stage + ")").join(", ") : "None", h.new.length ? "warn" : "good"),
+    h.moved.length ? fact("Changed cohort", h.moved.map((x) => x.name.replace("_Recording.transcript_anon.vtt", "") + " (" + x.cohort + ", was " + x.was + ")").join(", "), "warn") : null,
+    h.unknown.length ? fact("No cohort recorded", h.unknown.join(", ") + ". Set it in the table, then Build and Apply.", "warn") : null));
+  kids.push(el("div", { class: "actions" }, runBtn("See what is waiting and make it ready", "handover"), el("span", { class: "lede", style: "margin:0" }, "Cuts the chunk files Spark needs. Harmless if you choose Claude.")));
+  const waiting = h.new.length + h.moved.length;
+  const claude = el("div", { class: "route" }, el("h3", {}, "Claude"), el("p", {}, "The Claude desktop app, with its skills. It runs the scripts itself."));
+  if (h.sentence) {
+    claude.append(el("div", { class: "sentence" }, h.sentence), el("ul", {}, el("li", {}, "Open Claude, project “" + S.prefs.claude_project + "”."), el("li", {}, "Connect only the anonymised folder.", el("small", {}, S.settings.Out)), el("li", {}, "Paste the sentence. When Claude says it has finished, run Update web.")),
+      el("div", { class: "actions" }, el("button", { class: "go", onclick: async () => { try { await navigator.clipboard.writeText(h.sentence); toast("Copied. Paste it into Claude."); } catch (e) { toast("The browser would not copy it. Select the sentence and copy it yourself.", 6000); } } }, "Copy the sentence")));
+  } else claude.append(el("p", {}, "Nothing is waiting for Claude."));
+  const spark = el("div", { class: "route" }, el("h3", {}, "Spark"), el("p", {}, "The University's Spark AI, in your browser. You paste and copy; this page checks and saves."));
+  if (sp.error) spark.append(el("div", { class: "note warn" }, "The Spark route could not be read: " + sp.error));
+  else {
+    const list = (sp.interviews || []).filter((x) => ["prepare", "stale", "rows", "add", "code"].includes(x.stage));
+    const words = { prepare: "not yet cut into chunks", stale: "anonymised file changed; chunks to be cut again", add: "tidied; to be added to the project, then coded", code: "in the project; to be coded" };
+    if (list.length) spark.append(el("ul", {}, list.map((x) => el("li", {}, x.source || x.name, el("small", {}, x.stage === "rows" ? x.chunks + " chunks, rows saved for " + x.rows_done : words[x.stage])))));
+    else spark.append(el("p", {}, waiting ? "A changed cohort is not part of the Spark route. Use Claude for that." : "Nothing is waiting for Spark."));
+    if (sp.behind) spark.append(el("div", { class: "note warn" }, "Spark's dataset “" + sp.dataset + "” is behind the coded project. Update it before coding another interview."));
+    spark.append(el("div", { class: "actions" },
+      list.length ? el("button", { class: "go", disabled: busy, onclick: () => run("spark_run") }, "Start the Spark route") : null,
+      sp.behind ? el("button", { class: list.length ? "alt" : "go", disabled: busy, onclick: () => run("spark_dataset") }, "Update Spark's dataset") : null,
+      sp.url ? el("a", { class: "alt", href: sp.url, target: "_blank", rel: "noopener noreferrer", style: "text-decoration:none" }, "Open Spark") : null));
+    if (list.length) spark.append(el("p", {}, "Projects: “" + sp.naturalise_project + "” then “" + sp.code_project + "”. One new thread per interview in each."));
+  }
+  kids.push(el("div", { class: "routes" }, claude, spark));
+  kids.push(el("div", { class: "then" }, "Use one route or the other for an interview, not both. Either way the AI sees only anonymised text, and the coding is a first pass for you to review."));
+}
+
+/* ---------------------------------------------------------------- running a step */
+const WRITES = { apply: "Apply writes anonymised copies into the anonymised folder and updates the audit folder.", parta: "This runs Build, Scan and Apply one after another: the table, the review workbook and the anonymised folder are all written.",
+  spark_run: "The Spark route adds each interview to both anonymised projects and applies its coding. Backups are made first.", updateweb: "Update web rewrites the identifiable project and the local site.", nvivo: "This writes a new NVivo project file, replacing the last one of the same name." };
+async function run(stepId, options) {
+  options = options || {};
+  if (S.prefs.confirm_changes && WRITES[stepId] && !options.check && !(await confirmBox("Run this now?", WRITES[stepId], "Run it"))) return;
+  const r = await api("/api/run", { step: stepId, options });
+  if (!r.ok) { showProblem(r.error); return; }
+  lastCommands = r.commands || []; jobText = ""; jobSeen = null; promptShownFor = -1;
+  $("after").classList.add("hidden"); $("prompt").classList.add("hidden");
+  startPolling(); refresh(true);
+}
+function showProblem(text) {
+  $("job-title").textContent = "This step did not start"; $("job-pill").textContent = "not started"; $("job-pill").className = "pill failed";
+  $("console").replaceChildren(el("span", { class: "empty" }, text)); $("after").classList.add("hidden"); $("prompt").classList.add("hidden");
+  const fix = /Settings/.test(text) ? el("button", { class: "alt", onclick: () => openSettings("folders") }, "Open Settings") : null;
+  if (fix) { $("after").replaceChildren(fix); $("after").classList.remove("hidden"); }
+}
+function startPolling() { if (polling) clearInterval(polling); polling = setInterval(poll, 450); poll(); }
+async function poll() {
+  let r; try { r = await api("/api/job?since=" + jobText.length); } catch (e) { return; }
+  const j = r.job; if (!j) return;
+  jobText += j.text; drawConsole(j);
+  if (j.state !== "running") { clearInterval(polling); polling = null; finish(j); }
+}
+function classify(line) {
+  if (/^== .* ==$/.test(line) || /^(ALTERNATIVE \d|WHAT TO DO NOW|NATURALISE |CODE |UPDATE SPARK)/.test(line)) return "head";
+  if (/^\s*(ERROR|\[fail\]|NOT PLACED|STOP:|Traceback|\w*Error:)/.test(line) || /NOT WRITTEN|did not finish|could not be|is missing|was not found|is not installed/i.test(line)) return "err";
+  if (/^\s*(warning|\[warn\]|CHECK:|FIRST:|SPARK IS BEHIND|NO COHORT)/.test(line) || /^\s*note:/i.test(line)) return "warn";
+  if (/^\s*(NEXT:|Next:|\[ok\]|Written:|saved |placed:|Noted:)/.test(line) || /up to date/.test(line)) return "next";
+  return "";
+}
+function drawConsole(j) {
+  jobSeen = j.state;
+  const c = $("console"), stick = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
+  const lines = jobText.split("\n"); const frag = document.createDocumentFragment();
+  lines.forEach((line, i) => { const cls = classify(line); frag.append(cls ? el("span", { class: cls }, line) : line, i < lines.length - 1 ? "\n" : ""); });
+  c.replaceChildren(jobText ? frag : el("span", { class: "empty" }, "Starting."));
+  if (stick) c.scrollTop = c.scrollHeight;
+  $("job-title").textContent = j.title;
+  const waiting = j.state === "running" && detectPrompt(j);
+  $("job-pill").textContent = waiting ? "waiting for you" : ({ running: "running", done: "finished", failed: "stopped with a problem", stopped: "stopped by you" }[j.state]);
+  $("job-pill").className = "pill " + (waiting ? "waiting" : j.state);
+  $("job-stop").classList.toggle("hidden", j.state !== "running"); $("job-copy").classList.toggle("hidden", !jobText);
+  $("cmd").classList.toggle("hidden", !(S && S.prefs.show_commands && lastCommands.length)); $("cmd").textContent = lastCommands.join("\n");
+  if (!waiting) $("prompt").classList.add("hidden");
+}
+/* A step is waiting when it has printed a question and gone quiet. */
+function detectPrompt(j) {
+  if (j.idle < 0.5) return false;
+  const tail = jobText.slice(jobText.lastIndexOf("\n") + 1);
+  let q = null;
+  if (tail.trim()) q = parsePrompt(tail);
+  else { const last = jobText.trimEnd().split("\n").pop() || ""; const m = last.match(/Which cohort\?\s*(.+?)\s+\(press Enter for (\w+)\)/);
+    if (m && j.idle > 0.7) q = { title: "Which cohort is this new participant in?", hints: [(jobText.trimEnd().split("\n").slice(-2)[0] || "").trim()], free: false,
+      options: m[1].split(/,\s*/).map((c) => ({ send: c, label: c + (c === m[2] ? " (the last one given)" : ""), main: c === m[2] })) }; }
+  if (!q) return false;
+  if (promptShownFor !== jobText.length) { promptShownFor = jobText.length; showPrompt(q); }
+  return true;
+}
+function parsePrompt(text) {
+  const t = text.trim().replace(/:$/, ""); const parts = t.split(/\s{2,}/); const q = { title: "", hints: [], options: [], free: false };
+  parts.forEach((part, i) => {
+    let p = part; const cut = p.search(/(?:^|\s)(Enter|[A-Z])\s=\s/);
+    if (i === 0 && cut > 0) { q.title = p.slice(0, cut).trim(); p = p.slice(cut).trim(); }
+    let m = p.match(/^(Enter|[A-Z])\s=\s(.+)$/);
+    if (m) { q.options.push({ send: m[1] === "Enter" ? "" : m[1], label: m[2].charAt(0).toUpperCase() + m[2].slice(1), main: m[1] === "Enter" }); return; }
+    m = p.match(/^Enter\s+(when .+)$/);
+    if (m) { q.options.push({ send: "", label: "Continue", main: true }); q.hints.push("Continue " + m[1] + "."); return; }
+    if (/numbers|type|name/i.test(p)) q.free = true;
+    q.hints.push(p.charAt(0).toUpperCase() + p.slice(1));
+  });
+  if (!q.options.length) q.free = true;
+  if (!q.title) q.title = q.options.length ? "Your turn" : (q.hints.shift() || "Your turn");
+  return q;
+}
+function showPrompt(q) {
+  const p = $("prompt"), send = async (text) => { p.classList.add("hidden"); promptShownFor = -2; const r = await api("/api/job/input", { text }); if (!r.ok) toast("That step is no longer waiting."); poll(); };
+  const context = jobText.trimEnd().split("\n").slice(-4, -1).map((l) => l.trim()).filter((l) => l && !/^=+/.test(l)).slice(-2);
+  const input = el("input", { type: "text", "aria-label": "Type an answer", placeholder: "Type an answer", onkeydown: (e) => { if (e.key === "Enter") send(input.value); } });
+  p.replaceChildren(el("h3", {}, q.title), ...context.map((l) => el("p", {}, l)), ...q.hints.map((h) => el("p", {}, h)),
+    el("div", { class: "actions" }, q.options.map((o) => el("button", { class: o.main ? "go" : "alt", onclick: () => send(o.send) }, o.label))),
+    q.free ? el("div", { class: "typed" }, input, el("button", { class: "alt", onclick: () => send(input.value) }, "Send")) : null);
+  p.classList.remove("hidden");
+  const first = p.querySelector("button.go") || p.querySelector("button"); if (first && document.hasFocus()) first.focus({ preventScroll: true });
+  if (S.prefs.notify && document.hidden) { document.title = "Waiting for you: AnonTranscripts"; try { if (Notification.permission === "granted") new Notification("AnonTranscripts is waiting for you", { body: q.title }); } catch (e) {} }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "AnonTranscripts"; });
+const AFTER = {
+  scan: ["Next: fill in the yellow cells in the review workbook, Speakers sheet first. Save and close it before Build.", [["review", "Open the review workbook"]], "build"],
+  build: ["Next: Scan again so decided items drop off the review workbook, or go on to Apply.", [["table_check", "Open table_check.md"]], "apply"],
+  parta: ["Read the *_anon.vtt files yourself before any AI does.", [["anonymised", "Open the anonymised folder"]], "handover"],
+  apply: ["Read the *_anon.vtt files yourself before any AI does: whatever the table missed is still in them.", [["anonymised", "Open the anonymised folder"]], "handover"],
+  handover: ["Both routes are ready. Choose one on the left.", [], null],
+  spark_run: ["If the coding was applied, the next step is Update web. Spark's notes are in the anonymised folder, under _spark.", [["spark_work", "Open the _spark folder"]], "updateweb"],
+  spark_dataset: ["", [], null],
+  updateweb: ["If you want the NVivo file, Build NVivo is next.", [["site", "Open the site"]], "nvivo"],
+  nvivo: ["In NVivo: open the .qdpx and save the converted project to a local folder, not OneDrive.", [["nvivo_out", "Open the output folder"]], null],
+};
+async function finish(j) {
+  await refresh(true);
+  const a = $("after"), spec = AFTER[j.step] || ["", [], null], kids = [];
+  if (j.state === "failed") kids.push(el("div", { class: "msg" }, "This step stopped with a problem. The highlighted lines say why. Nothing later in the step was run."));
+  else if (j.state === "stopped") kids.push(el("div", { class: "msg" }, "You stopped this step. What it had already saved is kept."));
+  else { if (spec[0]) kids.push(el("div", { class: "msg" }, spec[0])); spec[1].forEach(([what, label]) => kids.push(opener(what, label)));
+    if (spec[2]) { const n = STEPS.find((x) => x.id === spec[2]); kids.push(el("button", { class: "go", onclick: () => go(spec[2]) }, "Go to " + n.n + ". " + n.name)); }
+    if (j.step === "handover") go("handover"); }
+  a.replaceChildren(...kids); a.classList.toggle("hidden", !kids.length); $("prompt").classList.add("hidden");
+  if (S.prefs.notify && document.hidden) document.title = "Finished: AnonTranscripts";
+}
+$("job-stop").onclick = async () => { if (await confirmBox("Stop this step?", "What it has already saved is kept. You can run it again.", "Stop it")) api("/api/job/stop", {}); };
+$("job-copy").onclick = async () => { try { await navigator.clipboard.writeText(jobText); toast("Copied."); } catch (e) { toast("The browser would not copy it."); } };
+
+/* ---------------------------------------------------------------- dialogs and drawers */
+function confirmBox(title, text, yes) {
+  return new Promise((done) => { const close = (v) => { m.remove(); done(v); };
+    const ok = el("button", { class: "go", onclick: () => close(true) }, yes || "Yes");
+    const m = el("div", { class: "modal", role: "dialog", "aria-modal": "true", onkeydown: (e) => { if (e.key === "Escape") close(false); } },
+      el("div", {}, el("h2", {}, title), el("p", {}, text), el("div", { class: "actions" }, ok, el("button", { class: "alt", onclick: () => close(false) }, "Cancel"))));
+    $("layer").append(m); ok.focus(); });
+}
+function drawer(title, tabs, current, body, footer) {
+  closeDrawer();
+  const d = el("aside", { class: "drawer", role: "dialog", "aria-label": title, onkeydown: (e) => { if (e.key === "Escape") closeDrawer(); } },
+    el("header", {}, el("h2", {}, title), el("button", { class: "quiet", onclick: closeDrawer }, "Close")),
+    tabs ? el("div", { class: "tabs", role: "tablist" }, tabs.map(([id, label]) => el("button", { role: "tab", "aria-selected": id === current ? "true" : "false", onclick: () => openSettings(id) }, label))) : null,
+    el("div", { class: "body" }, body), footer ? el("footer", {}, footer) : null);
+  $("layer").append(el("div", { class: "scrim", id: "scrim", onclick: closeDrawer }), d);
+  d.id = "drawer"; const f = d.querySelector("input, select, textarea, button.go"); if (f) f.focus();
+}
+function closeDrawer() { ["scrim", "drawer"].forEach((id) => { const e = $(id); if (e) e.remove(); }); }
+
+const FIELDS = {
+  spark: [["In Spark"], ["spark_url", "Spark address", "The page this opens when you choose Open Spark."], ["dataset_url", "Spark's Datasets page", ""], ["naturalise_project", "Project that naturalises", "Its name in Spark, as the prompts will show it."], ["code_project", "Project that codes", ""], ["examples_dataset", "Dataset of coded examples", ""],
+    ["How it works"], ["coder", "Name codings are recorded under", "You carry responsibility for the coding, so it is recorded under your name."], ["chunk_words", "Words per chunk when naturalising", "Lower this if Spark stops part-way through a reply.", "number"], ["section_words", "Words per section when coding", "", "number"],
+    ["Files in the anonymised folder"], ["coded_project", "Coded anonymised project", "Leave empty to use the only file ending _coded.qdpx."], ["uncoded_project", "Uncoded anonymised project", ""], ["codings", "Codings file", ""]],
+  update_web: [["Folders"], ["transcripts", "Raw transcripts (identifiable)", "", "folder"], ["anonymised", "Anonymised folder", "", "folder"], ["web", "The local site", "", "folder"],
+    ["Projects"], ["anon_coded_project", "Coded anonymised project", ""], ["identifiable_project", "Identifiable project name", ""], ["identifiable_project_was", "Its earlier name", "Used once, to carry an old project across a rename."], ["identifiable_project_title", "Title shown on the site", ""], ["set_name", "Set name", ""]],
+  build_nvivo: [["Folders"], ["transcripts", "Raw transcripts (identifiable)", "", "folder"], ["anonymised", "Anonymised folder", "", "folder"], ["media", "Recordings", "", "folder"], ["output_folder", "Where the NVivo file goes", "The identifiable edition must not go in the anonymised folder.", "folder"],
+    ["The file"], ["edition", "Edition built by default", "", ["identifiable", "anonymised"]], ["project_name", "Project name in NVivo", ""], ["source_names", "Sources are named by", "", ["pseudonym", "recording"]], ["output_name", "File name, identifiable edition", ""], ["output_name_anonymised", "File name, anonymised edition", ""],
+    ["Projects it builds from"], ["anon_coded_project", "Coded anonymised project", ""], ["identifiable_coded_project", "Coded identifiable project", ""],
+    ["NVivo's limits"], ["part_chars", "Characters per transcript part", "NVivo fails beyond 32,767. Between 2,000 and 32,000.", "number"], ["memo_chars", "Characters per memo", "Between 1,000 and 32,000.", "number"]],
+};
+const TABS = [["folders", "Folders"], ["spark", "Spark route"], ["update_web", "Update web"], ["build_nvivo", "NVivo"], ["look", "Look and behaviour"]];
+function openSettings(tab) {
+  tab = tab || "folders";
+  if (tab === "folders") return settingsFolders();
+  if (tab === "look") return settingsLook();
+  const cfg = JSON.parse(JSON.stringify(S.configs[tab] || {})), known = new Set(), body = [], said = el("span", { class: "said" });
+  const file = { spark: "spark.json", update_web: "update_web.json", build_nvivo: "build_nvivo.json" }[tab];
+  if (!S.configs[tab]) body.push(el("div", { class: "note warn" }, file + " was not found, or could not be read. Saving here creates it."));
+  const makeField = (key, label, help, kind) => { known.add(key); const v = cfg[key]; let input;
+    if (Array.isArray(kind)) input = el("select", { onchange: () => { cfg[key] = input.value; } }, kind.map((o) => el("option", { value: o, selected: v === o }, o)));
+    else if (kind === "number") input = el("input", { type: "number", value: v == null ? "" : v, oninput: () => { cfg[key] = input.value === "" ? "" : Number(input.value); } });
+    else input = el("input", { type: "text", value: v == null ? "" : v, spellcheck: "false", oninput: () => { cfg[key] = input.value; } });
+    const row = el("div", { class: "row" }, input, kind === "folder" ? el("button", { class: "alt", onclick: async () => { const r = await api("/api/browse", { kind: "folder", start: input.value, title: label }); if (r.path) { input.value = r.path; cfg[key] = r.path; } else if (r.error) toast(r.error, 6000); } }, "Browse") : null);
+    return el("div", { class: "field" }, el("label", {}, label), help ? el("p", { class: "help" }, help) : null, row); };
+  FIELDS[tab].forEach((f) => body.push(f.length === 1 ? el("div", { class: "group" }, f[0]) : makeField(...f)));
+  const extra = Object.keys(cfg).filter((k) => !known.has(k) && typeof cfg[k] !== "object");
+  if (extra.length) { body.push(el("div", { class: "group" }, "Other entries in " + file)); extra.forEach((k) => body.push(makeField(k, k, "", typeof cfg[k] === "number" ? "number" : ""))); }
+  const save = el("button", { class: "go", onclick: async () => { const r = await api("/api/config", { name: tab, value: cfg }); if (r.ok) { said.textContent = "Saved. The earlier version is in the archive folder."; refresh(true); } else said.textContent = r.error; } }, "Save " + file);
+  drawer("Settings", TABS, tab, body, [said, save]);
+}
+function settingsFolders() {
+  const v = Object.assign({}, S.settings), saidEls = {}, inputs = {}, foot = el("span", { class: "said" });
+  let timer = null;
+  const check = async () => { const r = await api("/api/settings/check", v);
+    ["Folder", "Table", "Pattern", "Out"].forEach((k) => { const bad = r.problems[k]; saidEls[k].textContent = bad || r.notes[k] || ""; saidEls[k].className = "said" + (bad ? " bad" : ""); });
+    if (!v.Table && r.suggest.Table) inputs.Table.placeholder = r.suggest.Table; if (!v.Out && r.suggest.Out) inputs.Out.placeholder = r.suggest.Out; return r; };
+  const field = (key, label, help, kind) => { const input = el("input", { type: "text", value: v[key], spellcheck: "false", oninput: () => { v[key] = input.value; clearTimeout(timer); timer = setTimeout(check, 350); } });
+    inputs[key] = input; saidEls[key] = el("div", { class: "said" });
+    const pick = kind ? el("button", { class: "alt", onclick: async () => { const r = await api("/api/browse", { kind, start: kind === "file" ? (v.Table ? v.Table.replace(/[\\/][^\\/]*$/, "") : v.Folder) : (v[key] || v.Folder), title: label }); if (r.path) { input.value = r.path; v[key] = r.path; check(); } else if (r.error) toast(r.error, 6000); } }, "Browse") : null;
+    return el("div", { class: "field" }, el("label", {}, label), el("p", { class: "help" }, help), el("div", { class: "row" }, input, pick), saidEls[key]); };
+  const body = [
+    el("div", { class: "group" }, "Your side of the lock: real names"),
+    field("Folder", "Raw Zoom transcripts", "The folder of .vtt files as Zoom gave them. It is never connected to an AI.", "folder"),
+    field("Pattern", "Which transcripts", "A file-name pattern. *.vtt takes them all; GMT20261117-*.vtt takes one day's downloads; a full file name takes one interview."),
+    field("Table", "Anonymisation table", "Anonymisation_Table.xlsx. The review workbook sits beside it. Leave empty to use the suggestion.", "file"),
+    el("div", { class: "group" }, "The AI's side: anonymised only"),
+    field("Out", "Anonymised folder", "Where the *_anon.vtt files go. It must be a separate folder beside the raw transcripts, so that it alone can be connected to an AI. Leave empty to use the suggestion.", "folder"),
+    el("div", { class: "then" }, "Changing the transcripts folder usually means a different table and anonymised folder too. Clear those two fields to take the suggestions for the new folder.")];
+  const save = el("button", { class: "go", onclick: async () => { const c = await check(); const send = Object.assign({}, c.settings); if (!send.Out && c.suggest.Out) send.Out = c.suggest.Out;
+    const r = await api("/api/settings", send); if (r.ok) { foot.textContent = "Saved."; await refresh(true); closeDrawer(); toast("Folders saved."); } else foot.textContent = "Not saved: fix the field marked above."; } }, "Save folders");
+  drawer("Settings", TABS, "folders", body, [foot, save]); check();
+}
+function settingsLook() {
+  const p = Object.assign({}, S.prefs), said = el("span", { class: "said" });
+  const pick = (key, label, help, options) => { const s = el("select", { onchange: () => { p[key] = typeof options[0][0] === "number" ? Number(s.value) : s.value; } }, options.map(([val, text]) => el("option", { value: val, selected: p[key] === val }, text))); return el("div", { class: "field" }, el("label", {}, label), help ? el("p", { class: "help" }, help) : null, s); };
+  const tick = (key, label, help) => { const id = "p-" + key, c = el("input", { type: "checkbox", id, checked: p[key], onchange: () => { p[key] = c.checked; if (key === "notify" && c.checked && window.Notification && Notification.permission === "default") Notification.requestPermission(); } }); return el("div", { class: "field check" }, c, el("div", {}, el("label", { for: id }, label), el("p", { class: "help" }, help))); };
+  const text = (key, label, help, type) => { const i = el("input", { type: type || "text", value: p[key], oninput: () => { p[key] = type === "number" ? Number(i.value) : i.value; } }); return el("div", { class: "field" }, el("label", {}, label), el("p", { class: "help" }, help), i); };
+  const body = [el("div", { class: "group" }, "Look"),
+    pick("theme", "Colours", "", [["auto", "Follow Windows"], ["light", "Light"], ["dark", "Dark"]]), pick("text_size", "Text size", "", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]]), pick("density", "Spacing", "", [["comfortable", "Comfortable"], ["compact", "Compact"]]),
+    tick("wrap_output", "Wrap long lines in the output", "Turn off to keep each line on one row and scroll sideways."),
+    el("div", { class: "group" }, "Behaviour"),
+    tick("confirm_changes", "Ask before a step that writes files", "Apply, the Spark route, Update web and Build NVivo ask first. Checks and Scan never do."),
+    tick("notify", "Tell me when a step is waiting for me", "If this tab is in the background, the tab title changes and Windows shows a notification. Useful during the Spark route."),
+    tick("show_commands", "Show the exact command each step runs", "Printed under the output, for checking against the .bat files."),
+    text("claude_project", "Claude project named in the hand-over", "The project the Claude instructions tell you to open."),
+    el("div", { class: "group" }, "Starting up"),
+    pick("refresh_seconds", "Look again at where things stand", "The overview is always refreshed after a step. It can also refresh by itself, which helps when Claude is working in the anonymised folder at the same time.", [[0, "Only after a step, or when I choose Refresh"], [30, "Every 30 seconds"], [60, "Every minute"], [300, "Every 5 minutes"]]),
+    tick("open_browser", "Open the browser when AnonTranscripts starts", ""),
+    el("div", { class: "field" }, el("label", {}, "Shortcut with the app's icon"), el("p", { class: "help" }, "AnonTranscripts.lnk starts the same launcher and shows the padlock icon. One is made beside the .bat files the first time it starts. In Chrome or Edge you can also choose Install from the address bar to give this page its own window and taskbar icon."),
+      el("div", { class: "row" }, el("button", { class: "alt", onclick: async () => { const r = await api("/api/shortcut", { where: "desktop" }); toast(r.ok ? "Shortcut put on the Desktop." : r.error, 5000); } }, "Put a shortcut on the Desktop"),
+        el("button", { class: "alt", onclick: async () => { const r = await api("/api/shortcut", { where: "folder" }); toast(r.ok ? "Shortcut made beside the .bat files." : r.error, 5000); } }, "Make it again in the routines folder"))), text("port", "Port", "The number after 127.0.0.1: in the address. Takes effect the next time you start it. If it is taken, the next free one is used.", "number")];
+  const save = el("button", { class: "go", onclick: async () => { const r = await api("/api/prefs", p); if (r.ok) { S.prefs = r.prefs; applyPrefs(); render(); said.textContent = "Saved."; } else said.textContent = r.error || "Not saved."; } }, "Save");
+  drawer("Settings", TABS, "look", body, [said, save]);
+}
+async function openGuide() {
+  const r = await api("/api/readme"); const text = r.text || "README.txt was not found."; const lines = text.split(/\r?\n/);
+  const pre = el("div", { class: "guide" }), toc = el("div", { class: "toc" }), find = el("input", { type: "text", placeholder: "Find in the guide", "aria-label": "Find in the guide" });
+  const draw = (q) => { pre.replaceChildren(); toc.replaceChildren(); lines.forEach((line, i) => { const heading = /^[-=]{5,}$/.test(lines[i + 1] || "") && line.trim();
+      const row = el("div", heading ? { id: "g" + i, style: "font-weight:700;font-family:var(--display);font-size:1.05rem;margin-top:10px" } : {});
+      if (q && line.toLowerCase().includes(q)) { const at = line.toLowerCase().indexOf(q); row.append(line.slice(0, at), el("mark", {}, line.slice(at, at + q.length)), line.slice(at + q.length)); } else row.textContent = line || " ";
+      pre.append(row); if (heading) toc.append(el("button", { class: "link", onclick: () => $("g" + i).scrollIntoView({ behavior: "smooth" }) }, line.trim().replace(/:.*$/, "").slice(0, 44))); });
+    if (q) { const m = pre.querySelector("mark"); if (m) m.scrollIntoView({ block: "center" }); } };
+  find.oninput = () => draw(find.value.trim().toLowerCase());
+  drawer("Guide: the whole process, start to end", null, null, [el("div", { class: "field" }, find), toc, pre], [el("span", { class: "said" }, "This is README.txt from the routines folder."), opener("readme", "Open README.txt"), opener("routines", "Open the routines folder")]);
+  draw("");
+}
+$("b-settings").onclick = () => openSettings("folders"); $("b-guide").onclick = openGuide; $("b-refresh").onclick = async () => { await refresh(); toast("Looked again."); };
+$("b-quit").onclick = async () => { if (!(await confirmBox("Quit AnonTranscripts?", "The page stops working until you start AnonTranscripts_UI.bat again. Nothing is lost.", "Quit"))) return;
+  const r = await api("/api/quit", {}); if (r.ok) { document.body.replaceChildren(el("div", { class: "panel", style: "margin:60px auto;max-width:520px" }, el("h2", {}, "AnonTranscripts has stopped"), el("p", { class: "lede" }, "You can close this tab. To use it again, double-click AnonTranscripts_UI.bat."))); } else toast(r.error, 6000); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (S) applyPrefs(); });
+refresh().then(() => { if (!S) return; const t = nextThing(); const m = { "Go to Scan": "scan", "Go to Build": "build", "Go to Apply": "apply", "Go to Hand over": "handover", "Go to Update web": "updateweb" }; if (t[3] && m[t[3][0]]) { step = m[t[3][0]]; render(); }
+  const h = location.hash.slice(1); if (h === "guide") openGuide(); else if (TABS.some((t) => t[0] === h)) openSettings(h);
+  if (S.prefs.refresh_seconds > 0) setInterval(() => { if (!running() && !$("drawer")) refresh(true); }, Math.max(15, S.prefs.refresh_seconds) * 1000); });
+</script>
+</body>
+</html>

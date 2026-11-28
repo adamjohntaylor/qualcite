@@ -1,0 +1,38 @@
+# ---- Deny credentials, state, config, logs and the source project -------
+# Access checks run before the per-directory rewrite below, so these win.
+<FilesMatch "(^users\.php|^site\.json|\.qdpx|\.log)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# ---- Security headers ------------------------------------------------------
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # Pages use the site's own stylesheet, inline style="" attributes, and (search.html)
+  # an inline <style> and <script> that fetch search/*.txt|json from the same origin.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+  <If "__HTTPS_EXPR__">
+    Header always set Strict-Transport-Security "max-age=31536000"
+  </If>
+</IfModule>
+
+RewriteEngine On
+RewriteBase __REWRITE_BASE__
+
+# ---- Force HTTPS: direct TLS, a proxy that sets X-Forwarded-Proto, or a request
+# from a listed TLS-terminating gateway (auth.https_proxies) counts as HTTPS.
+RewriteCond expr "!(__HTTPS_EXPR__)"
+RewriteRule ^ __PUBLIC_ORIGIN__%{REQUEST_URI} [R=301,L]
+
+# ---- auth/ is never reachable, even via the gate rewrite ------------------
+RewriteRule ^auth(/|$) - [F,L]
+
+RewriteRule ^gate\.php$ - [L]
+RewriteRule ^(.*)$ gate.php?_file=$1 [QSA,L]

@@ -1,0 +1,15 @@
+{
+    "transcripts": "O:\\Research\\GenIFER\\Interview_Data\\Data_locked",
+    "anonymised": "O:\\Research\\GenIFER\\Interview_Data\\Data_anonymised",
+    "media": "O:\\Research\\GenIFER\\Interview_Data\\Data_locked",
+    "edition": "identifiable",
+    "anon_coded_project": "GenIFER_Interviews_coded.qdpx",
+    "identifiable_coded_project": "GenIFER_Interviews_identifiable_coded.qdpx",
+    "output_folder": "O:\\Research\\GenIFER\\Interview_Data\\Data_locked\\nvivo_build",
+    "output_name": "GenIFER_Interviews_NVivo_identifiable.qdpx",
+    "output_name_anonymised": "GenIFER_Interviews_NVivo_media.qdpx",
+    "project_name": "GenIFER interviews",
+    "source_names": "pseudonym",
+    "part_chars": 30000,
+    "memo_chars": 12000
+}

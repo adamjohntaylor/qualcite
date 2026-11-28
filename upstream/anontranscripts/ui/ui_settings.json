@@ -1,0 +1,13 @@
+{
+    "port": 8765,
+    "open_browser": true,
+    "theme": "auto",
+    "text_size": "medium",
+    "density": "comfortable",
+    "confirm_changes": true,
+    "notify": true,
+    "wrap_output": true,
+    "show_commands": false,
+    "claude_project": "Strong Beginnings",
+    "refresh_seconds": 0
+}

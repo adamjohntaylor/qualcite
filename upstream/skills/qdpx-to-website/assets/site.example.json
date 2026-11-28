@@ -1,0 +1,86 @@
+{
+  "site_title": "Faith-based Leadership in Education &mdash; NVivo, Acrobat Catalog Indexing &amp; #LancsBox X Insights",
+  "site_short_title": "Faith-based Leadership in Education",
+  "lede": "A static, browseable view of the analytic state of this scoping review — all of the sources, the full codebook, and all the coded extracts cross-linked.",
+  "set_order": [
+    "Christianity",
+    "Islam",
+    "Other"
+  ],
+  "palette": [
+    "#FFE9B3",
+    "#D6F0CE",
+    "#C9F0EB",
+    "#F0E2A6",
+    "#E8D7F5",
+    "#FFD6BA",
+    "#D9E8FF",
+    "#FFCFCC"
+  ],
+  "intro_blocks": [
+    {
+      "type": "workaround-note",
+      "html": "<strong>Why this site exists:</strong> the team doesn't all have access to the same NVivo project on the same machine, and exporting the live <code>.nvp</code> isn't a workable share-and-review path. This site is the workaround — a static, browser-readable mirror of the analytic state so Rania and Fadie can read the corpus, the codebook, and every coded extract without needing NVivo, Adobe Acrobat, or #LancsBox X installed."
+    },
+    {
+      "type": "callout",
+      "title": "What's TPQ (a made-up term -- but it describes what I did), and what did with it in Acrobat",
+      "html_paragraphs": [
+        "<p><strong>TPQ = Targeted Proximity Querying.</strong> It was my way of getting to definitions of religion that were contained within the corpus. Instead of \"find every paper that mentions <em>leadership</em>\" — which returns far too much — TPQ asks \"find every passage where <em>leader*</em> appears within N words (I set N arbitarily to 6) of <em>defin*</em>\" (or some other partner stem). That co-occurrence is a much better proxy for the concept of <em>leadership being defined</em> than either word on its own.</p>",
+        "<p>The mechanics live in <strong>Adobe Acrobat's Catalog Index facility</strong>. I dropped the 86 full-text PDFs into folders (one per faith tradition), built Catalog Indexes over each sub-corpus, then ran proximity queries against the indexes — e.g. <code>leader AND define</code> with the proximity constraint set to 6 words and word stemming turned on. The stem (<code>*</code>) catches all morphological variants — <em>leader, leaders, leadership, define, defining, defined, definitions</em> — without needing separate searches. Acrobat returns each hit in context, with a one-click jump to the surrounding paragraph in the source PDF. I could rapidly read the catches through the entire corpus, in context.</p>",
+        "<p>I used the TPQ output as a primary filter: papers whose hits cleared the proximity threshold were looked through more closely. From this exercise I derived the list of terms that you see below as the \"Definitional contexts\", \"Theorist proximity\", \"Empirical-research register\" and \"Faith-tradition adjective contexts\" code groups you'll see in the codebook — so the colour stripes on each source page are navigable evidence for those queries.</p>"
+      ]
+    },
+    {
+      "type": "callout",
+      "title": "What's a REFI-QDA project file?",
+      "html_paragraphs": [
+        "<p>The site you're reading is generated from a <strong>.qdpx</strong> file — the open, portable container format for qualitative analysis projects. Think of it as a zipped folder that holds three things together: the source documents (the PDFs / extracted text), the codebook (the categories I defined), and the codings (which passage got tagged with which code, with exact character offsets).</p>",
+        "<p>The point of the format is portability. NVivo, ATLAS.ti, MAXQDA and Quirkos all use their own proprietary databases, but they can each read and write <code>.qdpx</code>. So the same project can travel from one program to another without the analytic work being trapped inside a single vendor's file. <strong>REFI-QDA</strong> is the open standard that defines the file's internal XML structure; the <strong>.qdpx</strong> extension is just that XML plus the source documents, zipped together.</p>"
+      ]
+    }
+  ],
+  "where_to_start_html": "<h2>Where to start</h2>\n<ul>\n<p class=\"lede\">Read the two notes below, then explore the <strong>'Top-level codes at a glance'</strong> below that.</p>\n</ul>\n",
+  "about_lede": "A static HTML mirror of the analytic state of the FBLIE REFI-QDA project (TextSource v4) — produced so Rania and Fadie can read the corpus and the codings without NVivo, Acrobat, or #LancsBox X installed.",
+  "search": {
+    "enabled": true,
+    "_comment": "All keys but enabled are optional; see SKILL.md, Search page. kind is detected (transcript: speaker turns; paper: paragraphs). example_terms/examples override the example queries picked from the corpus.",
+    "doc_noun": [
+      "study",
+      "studies"
+    ],
+    "example_terms": {
+      "a": "leader",
+      "b": "define",
+      "phrase": "faith tradition",
+      "prefix": "leader",
+      "forms": "leader, leaders, leadership"
+    }
+  },
+  "auth": {
+    "enabled": true,
+    "_comment": "Each user is [username, bcrypt hash]. Generate a hash with `python3 scripts/hash_password.py` (hidden prompt) and paste it in; never store plaintext here. Passwords are case-sensitive. The hashes below are placeholders for a throwaway string, not working logins. The reserve administrator is added automatically from ~/.config/qdpx-to-website/admin.json and must not be listed here. https_proxies/public_url are for the university research-cloud HTTPS gateway (see references/deployment.md). Add \"password_change_user\" to give the site a Settings page for changing that one account's password.",
+    "users": [
+      [
+        "rania",
+        "$2y$12$UuhWrvIv9C8B4uurDHKfHuIO7TtnySmYryQUNLRrozisEd5ixVYPW"
+      ],
+      [
+        "fadie",
+        "$2y$12$UuhWrvIv9C8B4uurDHKfHuIO7TtnySmYryQUNLRrozisEd5ixVYPW"
+      ],
+      [
+        "adam",
+        "$2y$12$UuhWrvIv9C8B4uurDHKfHuIO7TtnySmYryQUNLRrozisEd5ixVYPW"
+      ]
+    ],
+    "rewrite_base": "/projects/fbl/",
+    "session_hours": 8,
+    "trust_proxy": false,
+    "web_group": "www-data",
+    "https_proxies": [
+      "172.16.232.0/24"
+    ],
+    "public_url": "https://ataylor.apps.cloud.unimelb.edu.au"
+  }
+}

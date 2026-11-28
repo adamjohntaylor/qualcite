@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""anonymise_vtt.py - STEP 2 of the transcript pipeline: apply
+Anonymisation_Table.xlsx to raw Zoom .vtt transcripts.
+
+    anonymise_vtt.py <vtt_folder> [--table T] [--out DIR] [--audit DIR] [--pattern GLOB]
+
+For every .vtt in <vtt_folder> (not recursive; *_anon.vtt skipped) it writes
+<out>/<name>_anon.vtt: the same cues with the same times, speaker labels and
+text anonymised. The file name is anonymised too.
+
+Matching (the rules of process_corpus.py version 2):
+- one pass, longest term first; a replacement is never replaced again;
+- whole words; possessives match ("Matt's" -> "Nathan's");
+- a term starting with a capital must match that capital ("Cross" does not
+  catch "cross"); the rest is case-insensitive; lower-case terms and first
+  names derived from a canonical name match in any case;
+- a leading "The" in a term is optional in the text;
+- the interviewee is found from the file-name code (AR in AR20260331_...)
+  or from the speaker labels; their own name forms take precedence;
+- a first name shared by a researcher and the interviewee is decided by who
+  says it: said by a researcher -> the interviewee's pseudonym; said by
+  anyone else -> the researcher's code. Each such decision is AMBIGUOUS in
+  the audit.
+- a speaker label not covered by the table stops that file being written
+  (it is probably a real name); labels like "Speaker 1" pass through.
+
+Limitation: matching works within a cue. A name split across two cues
+("Lorraine" | "Brown") is matched word by word only if the table holds the
+single words. The review step exists to catch what slips through.
+
+Written alongside:
+- <audit>/<name>_audit.md  (IDENTIFIABLE: every substitution with its time,
+  speaker map, ambiguous decisions, possible leftovers)
+- <audit>/manifest.json    (IDENTIFIABLE: which raw file made which output)
+- <out>/_review/candidates.md (from the ANONYMISED text only: capitalised
+  words that are not replacements, for the review in step 2b)
+
+Console output: counts and anonymised file names only, never transcript
+text or names, so Claude can run this without reading identifiable data.
+Needs openpyxl.
+"""
+import argparse
+import datetime as _dt
+import json
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from anon_table import (Table, read_vtt, write_vtt, list_vtt, compile_terms, norm_key,  # noqa: E402
+                        participant_code_from_filename, GENERIC_SPEAKER, capital_sequences, STOP,
+                        audit_dir, context, TABLE_NAME, VERSION, EMAIL_RE, URL_RE, PHONE_RE, DATE_RE)
+
+
+def resolve_file(table, kept, shared, cues, code):
+    """Work out the interviewee and the per-file lookup."""
+    labels = {c["speaker"] for c in cues if c["speaker"]}
+    label_keys = {norm_key(l) for l in labels}
+    interviewee = None
+    if code and code in table.participants:
+        interviewee = code
+    else:
+        for key, rec in table.participants.items():
+            if {norm_key(f) for f in rec["forms"]} & label_keys:
+                interviewee = key
+                break
+    lookup = {k: e for k, e in kept.items()}
+    if interviewee:
+        for e in table.entries:
+            if e["kind"] == "participant" and e["person"] == interviewee:
+                k = norm_key(e["term"])
+                if k not in shared and lookup[k]["kind"] != "retained":
+                    lookup[k] = e
+    return interviewee, lookup
+
+
+def anonymise_file(path, table, kept, shared, regex, terms_any):
+    cues = read_vtt(path)
+    code = participant_code_from_filename(path)
+    interviewee, lookup = resolve_file(table, kept, shared, cues, code)
+    log, ambiguous = [], []
+    counts = Counter()
+
+    def speaker_entry(label):
+        return lookup.get(norm_key(label)) if label else None
+
+    def make_sub(cue_speaker_is_researcher, ts, speaker):
+        def sub(m):
+            found = m.group(0)
+            k = norm_key(found)
+            e = lookup.get(k)
+            if e is None:
+                return found
+            repl = e["repl"]
+            if k in shared:
+                by = shared[k]
+                res = [p for p, x in by.items() if x["kind"] == "researcher"]
+                if interviewee in by:
+                    if cue_speaker_is_researcher:
+                        repl = by[interviewee]["repl"]
+                    else:
+                        repl = by[res[0]]["repl"] if res else repl
+                    ambiguous.append((ts, speaker, found, repl))
+                elif res:
+                    repl = by[res[0]]["repl"]
+            if e["kind"] == "retained":
+                return found
+            counts[(k, repl)] += 1
+            log.append((ts, speaker, found, repl))
+            return repl
+        return sub
+
+    # speakers
+    speaker_map, unresolved, generic = {}, [], []
+    for label in sorted({c["speaker"] for c in cues if c["speaker"]}):
+        e = speaker_entry(label)
+        if e is not None:
+            speaker_map[label] = (e["repl"] if e["kind"] != "retained" else label, e["kind"])
+            continue
+        new = regex.sub(make_sub(False, "", label), label) if regex else label
+        if new != label:
+            speaker_map[label] = (new, "other")
+        elif GENERIC_SPEAKER.match(label):
+            speaker_map[label] = (label, "generic")
+            generic.append(label)
+        else:
+            unresolved.append(label)
+    if unresolved:
+        return {"skipped": True, "unresolved": unresolved, "cues": len(cues), "interviewee": interviewee}
+
+    out = []
+    for c in cues:
+        sp_new, kind = speaker_map.get(c["speaker"], (c["speaker"], ""))
+        is_res = kind == "researcher"
+        text = regex.sub(make_sub(is_res, c["start"], c["speaker"]), c["text"]) if regex else c["text"]
+        out.append(dict(c, speaker=sp_new, text=text))
+
+    # possible leftovers: any table term, in any case, still in the output
+    leftovers = []
+    check = compile_terms((t, True) for t, a in terms_any)
+    if check:
+        for c in out:
+            for m in check.finditer(c["text"]):
+                e = lookup.get(norm_key(m.group(0)))
+                if e is None or e["kind"] == "retained":
+                    continue
+                if m.group(0) == e["repl"]:
+                    continue
+                leftovers.append((c["start"], m.group(0), e["term"], e["sheet"]))
+    return {"skipped": False, "cues": out, "n": len(cues), "log": log, "ambiguous": ambiguous,
+            "counts": counts, "speaker_map": speaker_map, "generic": generic,
+            "leftovers": leftovers, "interviewee": interviewee, "code": code}
+
+
+def write_audit(path, raw, outname, r, conflicts):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# Anonymisation audit: %s\n\n" % os.path.basename(raw))
+        f.write("IDENTIFIABLE: real names. Keep in _anonymisation/; never share; never open with an AI.\n\n")
+        f.write("## Summary\n\n")
+        f.write("- Input: `%s`\n- Output: `%s`\n- Run: %s (anonymise_vtt.py %s)\n" %
+                (raw, outname, _dt.datetime.now().strftime("%Y-%m-%d %H:%M"), VERSION))
+        if r["skipped"]:
+            f.write("- **Not written.** Speaker labels not in the table:\n")
+            for l in r["unresolved"]:
+                f.write("  - %s\n" % l)
+            f.write("\nAdd them (anon_table.py scan + build, or by hand) and run again.\n")
+            return
+        f.write("- Cues: %d\n- Interviewee (participant key): %s\n- Substitutions: %d\n- Ambiguous decisions: %d\n"
+                "- Possible leftovers: %d\n\n" % (r["n"], r["interviewee"] or "not identified", len(r["log"]),
+                                                  len(r["ambiguous"]), len(r["leftovers"])))
+        f.write("## Speaker labels\n\n| Label | Becomes | From |\n|---|---|---|\n")
+        for l, (new, kind) in sorted(r["speaker_map"].items()):
+            f.write("| %s | %s | %s |\n" % (l, new, kind))
+        f.write("\n## AMBIGUOUS (shared first names, decided by speaker)\n\n")
+        for ts, sp, found, repl in r["ambiguous"]:
+            f.write("- %s %s: '%s' -> %s\n" % (ts, sp, found, repl))
+        f.write("\n## Possible leftovers (a table term still present, e.g. in another case)\n\n")
+        for ts, found, term, sheet in r["leftovers"]:
+            f.write("- %s '%s' (table: %s, %s)\n" % (ts, found, term, sheet))
+        f.write("\n## Table conflicts in force\n\n")
+        for k, es in conflicts:
+            f.write("- %s: %s wins\n" % (k, es[0]["repl"]))
+        f.write("\n## Substitution counts\n\n| Term | Replacement | Count |\n|---|---|---|\n")
+        for (k, repl), n in sorted(r["counts"].items(), key=lambda x: -x[1]):
+            f.write("| %s | %s | %d |\n" % (k, repl, n))
+        f.write("\n## Substitution log\n\n| Time | Speaker | Found | Replaced by |\n|---|---|---|---|\n")
+        for ts, sp, found, repl in r["log"]:
+            f.write("| %s | %s | %s | %s |\n" % (ts or "(label)", sp, found, repl))
+
+
+def review_candidates(outputs, path, replacements):
+    """Capitalised phrases left in the ANONYMISED text, for the step-2b review."""
+    repl_words = set()
+    for r in replacements:
+        repl_words.update(w.lower() for w in re.findall(r"[A-Za-z']+", r))
+    found = defaultdict(lambda: {"n": 0, "files": set(), "ex": ""})
+    lower = Counter()
+    for name, cues in outputs:
+        for c in cues:
+            for w in re.findall(r"\b[a-z][\w']*", c["text"]):
+                lower[w] += 1
+    for name, cues in outputs:
+        for c in cues:
+            t = c["text"]
+            for rx, kind in ((EMAIL_RE, "email"), (URL_RE, "web address"), (PHONE_RE, "phone number"), (DATE_RE, "date")):
+                for m in rx.finditer(t):
+                    d = found["%s (%s)" % (m.group(0), kind)]
+                    d["n"] += 1
+                    d["files"].add(name)
+                    if not d["ex"]:
+                        d["ex"] = "%s %s: %s" % (c["start"], c["speaker"], context(t, m.start(), m.end(), 60))
+            pos = 0
+            for phrase, initial in capital_sequences(t):
+                s = t.find(phrase, pos)
+                pos = max(pos, s + len(phrase))
+                ws = [w.lower() for w in phrase.split()]
+                if all(w in STOP or w in repl_words for w in ws):
+                    continue
+                if s > 0 and t[s - 1] == "[":
+                    continue
+                if initial and len(ws) == 1:
+                    continue
+                if len(ws) == 1 and lower[ws[0]] >= 2:
+                    continue
+                d = found[phrase]
+                d["n"] += 1
+                d["files"].add(name)
+                if not d["ex"]:
+                    d["ex"] = "%s %s: %s" % (c["start"], c["speaker"], context(t, s, s + len(phrase), 60))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("# Review candidates in the anonymised transcripts\n\n")
+        f.write("Built from the ANONYMISED output only. Contact details, dates, and capitalised words and phrases "
+                "that are not replacements from the table. Most are harmless; look for missed names, organisations, places and titles.\n\n")
+        f.write("| Phrase | Count | Files | First example |\n|---|---|---|---|\n")
+        for phrase, d in sorted(found.items(), key=lambda x: (-x[1]["n"], x[0].lower())):
+            f.write("| %s | %d | %s | %s |\n" % (phrase, d["n"], "; ".join(sorted(d["files"])),
+                                                d["ex"].replace("|", "/")))
+    return len(found)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("folder", help="folder of raw Zoom .vtt transcripts")
+    p.add_argument("--table", default=None, help="default: _anonymisation/%s beside the folder" % TABLE_NAME)
+    p.add_argument("--out", default=None, help="default: 'anonymised' beside the folder")
+    p.add_argument("--audit", default=None, help="default: 'audit' beside the table")
+    p.add_argument("--pattern", default="*.vtt")
+    a = p.parse_args(argv)
+    folder = os.path.abspath(a.folder)
+    parent = os.path.dirname(folder)
+    if a.table is None:
+        for cand in (os.path.join(parent, "_anonymisation", TABLE_NAME), os.path.join(folder, "_anonymisation", TABLE_NAME)):
+            if os.path.exists(cand):
+                a.table = cand
+                break
+        else:
+            sys.exit("No table found; pass --table (step 1 builds it: anon_table.py scan, then build).")
+    if not os.path.exists(a.table):
+        sys.exit("No table at %s" % a.table)
+    out = os.path.abspath(a.out or os.path.join(parent, "anonymised"))
+    if out == folder:
+        sys.exit("--out must not be the folder of raw transcripts.")
+    aud = os.path.abspath(a.audit) if a.audit else audit_dir(a.table)
+    os.makedirs(out, exist_ok=True)
+    os.makedirs(aud, exist_ok=True)
+
+    table = Table(a.table)
+    kept, conflicts, shared = table.conflicts()
+    terms_any = [(e["term"], e["any_case"]) for e in table.entries]
+    regex = compile_terms(terms_any)
+    files = list_vtt(folder, a.pattern)
+    if not files:
+        sys.exit("No .vtt files in %s" % folder)
+    print("Table: %d terms, %d conflict(s), %d shared first name(s) (details: anon_table.py check)." %
+          (len(kept), len(conflicts), len(shared)))
+
+    man_path = os.path.join(aud, "manifest.json")
+    manifest = {}
+    if os.path.exists(man_path):
+        with open(man_path, encoding="utf-8") as f:
+            manifest = json.load(f)
+    outputs, totals = [], Counter()
+    for i, path in enumerate(files, 1):
+        stem = os.path.splitext(os.path.basename(path))[0]
+        r = anonymise_file(path, table, kept, shared, regex, terms_any)
+        new_stem = regex.sub(lambda m: (kept.get(norm_key(m.group(0))) or {"repl": m.group(0)})["repl"]
+                             .replace("[", "").replace("]", "").replace(" ", "-"), stem) if regex else stem
+        new_stem = re.sub(r'[\\/:*?"<>|]', "-", new_stem)
+        outname = new_stem + "_anon.vtt"
+        audit_path = os.path.join(aud, stem + "_audit.md")
+        write_audit(audit_path, path, outname, r, conflicts)
+        if r["skipped"]:
+            totals["skipped"] += 1
+            print("[%d/%d] NOT WRITTEN: %d speaker label(s) not in the table (listed in audit %s)"
+                  % (i, len(files), len(r["unresolved"]), os.path.basename(audit_path)))
+            continue
+        write_vtt(os.path.join(out, outname), r["cues"])
+        outputs.append((outname, r["cues"]))
+        manifest[outname] = {"raw": path, "cues": r["n"], "written": _dt.datetime.now().isoformat(timespec="seconds")}
+        totals["files"] += 1
+        totals["subs"] += len(r["log"])
+        totals["amb"] += len(r["ambiguous"])
+        totals["left"] += len(r["leftovers"])
+        totals["generic"] += len(r["generic"])
+        flag = "" if r["interviewee"] else "  (interviewee not identified)"
+        print("[%d/%d] %s: %d cues, %d substitutions, %d ambiguous, %d possible leftovers%s"
+              % (i, len(files), outname, r["n"], len(r["log"]), len(r["ambiguous"]), len(r["leftovers"]), flag))
+    with open(man_path, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=1)
+    replacements = {e["repl"] for e in table.entries}
+    n_cand = review_candidates(outputs, os.path.join(out, "_review", "candidates.md"), replacements)
+    print("")
+    print("Written: %d file(s) to %s" % (totals["files"], out))
+    if totals["skipped"]:
+        print("NOT written: %d file(s) with speaker labels missing from the table." % totals["skipped"])
+    print("Substitutions %d, ambiguous %d, possible leftovers %d, generic speaker labels %d."
+          % (totals["subs"], totals["amb"], totals["left"], totals["generic"]))
+    print("Review candidates (anonymised text): %d phrase(s) in %s" % (n_cand, os.path.join(out, "_review", "candidates.md")))
+    print("Audit logs and manifest (IDENTIFIABLE, not for AI): %s" % aud)
+
+
+if __name__ == "__main__":
+    main()

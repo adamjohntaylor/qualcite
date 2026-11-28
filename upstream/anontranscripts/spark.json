@@ -1,0 +1,13 @@
+{
+    "spark_url": "https://spark.unimelb.edu.au/studio/project",
+    "dataset_url": "https://spark.unimelb.edu.au/studio/dataset",
+    "naturalise_project": "Qualcite 1 Naturalise",
+    "code_project": "Qualcite 2 Code",
+    "examples_dataset": "GenIFER coded examples",
+    "coder": "Adam Taylor",
+    "chunk_words": 2000,
+    "section_words": 2500,
+    "coded_project": "GenIFER_Interviews_coded.qdpx",
+    "uncoded_project": "GenIFER_Interviews.qdpx",
+    "codings": "GenIFER_Interviews_codings.json"
+}
