@@ -34,7 +34,7 @@ Each phase ends with a version bump, a CHANGELOG line, a log row, and a test on 
 
 ## Open questions for Adam
 
-1. **Existing 0.6.2 projects.** *Settled 2026-11-28:* 0.6.2 is retired; no migration and no runnable copy. A new project is started from an old project's raw data, Governance first (`DESIGN.md` section 6). Still to confirm: may an existing Anonymisation Table be reused in the new locked store, and is hand coding done in 0.6.2 to be carried across or redone?
+1. **Existing 0.6.2 projects.** *Settled 2026-11-28:* 0.6.2 is retired; no migration and no runnable copy. A new project is started from an old project's raw data, Governance first (`DESIGN.md` section 6). An existing Anonymisation Table can be reused in the new locked store; coding done in 0.6.2 is not carried across.
 2. **Where coding lives.** 0.6.2 keeps codings in `project.json` and treats `.qdpx` as an export; AnonTranscripts treats the coded `.qdpx` as the record. Proposal: `project.json` stays the working store and the `.qdpx` is written on every change of substance, so the two never drift. Alternative: the `.qdpx` becomes the only store.
 3. **Live app and static site.** Proposal: the app is the working interface (prepare, code, search); "Build site" produces the static, read-only site for reading and presenting. Or should the app's own pages be the site?
 4. **Recordings and spoken names.** The text is anonymised but the recording is not: a real name spoken aloud will be heard. Accepted under "local edition only", or should a site be able to leave named turns unlinked?

@@ -81,7 +81,11 @@ Decided 2026-11-28: **0.6.2 is retired.** Qualcite starts again; there is no com
 - Nothing is read from the old project's `project.json`, texts or codings. Old project folders are left as they are; what becomes of them is the researcher's decision.
 - **Governance is the first project** to be made this way, and the first real use of the new Qualcite.
 
-Still open (roadmap question 1): whether an existing Anonymisation Table may be placed in the new locked store and reused, so that earlier anonymisation decisions are not made twice, and whether hand coding done in 0.6.2 is to be carried across by any route or redone.
+Decided 2026-11-28:
+
+- **An existing Anonymisation Table can be reused.** The researcher places it in the new locked store, and Scan and Build add to it; decisions already made are not asked again. Qualcite checks that it has the sheets and columns it expects before using it, backs it up first, and never changes an existing row. A table carrying a GenIFER cohort column is read under section 8: the column is used only if the project defines matching groups.
+- **Coding done in 0.6.2 is not carried across.** There is no import from an old `project.json`; coding in a new project starts afresh.
+- **The 0.6.2 code is material, not a commitment.** Its coding interface, search and Prepare page may be reused in the merged app; nothing obliges the new app to behave as 0.6.2 did.
 
 ## 7. What an AI session is given
 
