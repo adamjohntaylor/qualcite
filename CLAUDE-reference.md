@@ -10,7 +10,7 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 | `README.md` | User-facing description of 0.6.2 | live |
 | `app/qualcite.py` | Server and all logic (about 2,600 lines, standard library only) | 0.6.2 |
 | `app/ui/` | `index.html`, `app.js`, `app.css`, `help.html`, `icon.svg` (plain JavaScript) | 0.6.2 |
-| `app/pipeline/` | `anon_table.py` 2.0.0, `anonymise_vtt.py`, `nvivo_build.py` 2.0.0, `references/` | copied from skills |
+| `app/pipeline/` | `anon_table.py` 2.2.0, `anonymise_vtt.py`, `nvivo_build.py` 2.0.0, `references/`, `README.md` (origin of each script) | Qualcite's own since 0.8.0; the only copy it uses |
 | `config/projects.json` | Projects opened on this computer (machine-specific) | live |
 | `images/`, `tools/` | Icon; one-off installers and shortcut maker | live |
 | `docs/CHANGELOG.md` | Version history to 0.6.2 | live |
@@ -75,14 +75,14 @@ A static `qdpx-to-website` build with `media-sync`: pages Overview, Corpus, Code
 
 | Script | Skill | Qualcite `app/pipeline` | AnonTranscripts | Newest |
 |---|---|---|---|---|
-| `anon_table.py` | 2.0.0 | 2.0.0 (identical to skill) | **2.1.1** (adds cohorts) | AnonTranscripts |
-| `anonymise_vtt.py` | (2.0 line) | identical to skill | **differs** (later, writes `_cohorts.json`) | AnonTranscripts |
+| `anon_table.py` | 2.0.0 | **2.2.0** (Qualcite's own: 2.0.0 plus interview dates; no cohorts) | 2.1.1 (adds cohorts) | Qualcite |
+| `anonymise_vtt.py` | (2.0 line) | **Qualcite's own**: 2.0 line plus the not-anonymised warning and exit code 2 | differs (writes `_cohorts.json`) | Qualcite |
 | `nvivo_build.py` | 2.0.0 | identical | identical (`scripts/web/kit/`) | same everywhere |
 | `build_site.py` | 1.8.0 | not present | **fork** with cohort filters and Cohorts page | AnonTranscripts fork; skill has not received the cohort work |
 | `media_sync.py` | 1.0.1, inside SKILL.md | not present | 1.0.1 as a file | compare text before trusting |
 | `auto_code.py` | 1.0.0, inside SKILL.md | not present | 1.0.0 as a file | compare text before trusting |
 
-The merged app must hold **one** copy of each. Until then, treat the AnonTranscripts copies as the working line for anything cohort-aware.
+The merged app must hold **one** copy of each. Since 0.8.0 that is true of the three scripts in `app/pipeline/`; the remaining rows arrive in Phases 5 to 7 (`app/pipeline/README.md`). The AnonTranscripts copies remain the reference for GenIFER's cohort logic only.
 
 ## 4. The lock, as Qualcite will keep it
 

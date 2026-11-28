@@ -38,6 +38,14 @@ tables carry over:
   Summary            ignored
 The header row is found automatically; title rows above it are ignored.
 
+Interview date is filled in by build from the date in the transcript's file
+name (Zoom: GMT20261117-..., a date in GMT), when every file listed for the
+speaker carries the same date. A date already in the table is never changed.
+
+This is Qualcite's copy (app/pipeline), the only one Qualcite uses. It began
+as version 2.0.0 of the anonymise-transcripts skill. It has no built-in
+participant groups: groups belong to each project (docs/DESIGN.md section 8).
+
 Needs openpyxl (pip install openpyxl). spaCy is optional (--ner).
 """
 import argparse
@@ -51,7 +59,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.0.0"
+VERSION = "2.2.0"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -842,6 +850,20 @@ def backup(path):
         shutil.copy2(path, os.path.join(b, os.path.basename(path)[:-5] + ".%s.xlsx" % stamp))
 
 
+def interview_date(files_cell):
+    """'2026-11-17 (GMT, from filename)' when every file listed for a speaker carries the
+    same date in its name (Zoom: GMT20261117-...; otherwise any 8-digit date), else ''."""
+    dates = set()
+    for name in str(files_cell or "").split(";"):
+        m = re.search(r"(GMT)?(20\d\d)(\d\d)(\d\d)(?!\d)", name)
+        if m and 1 <= int(m.group(3)) <= 12 and 1 <= int(m.group(4)) <= 31:
+            dates.add(("%s-%s-%s" % m.group(2, 3, 4), bool(m.group(1))))
+    if len(dates) != 1:
+        return ""
+    day, gmt = dates.pop()
+    return "%s (%s)" % (day, "GMT, from filename" if gmt else "from filename")
+
+
 def cmd_build(a):
     openpyxl = need_openpyxl()
     if not os.path.exists(a.review):
@@ -876,6 +898,7 @@ def cmd_build(a):
     ci_code = col_index(header, "participant code")
     ci_can = col_index(header, "canonical")
     ci_var = col_index(header, "real-name variants", "variants")
+    ci_date = col_index(header, "interview date")
     for r in range(hr + 1, ws_p.max_row + 1):
         code = _cell(ws_p.cell(r, ci_code + 1).value) if ci_code is not None else ""
         can = _cell(ws_p.cell(r, ci_can + 1).value) if ci_can is not None else ""
@@ -917,8 +940,13 @@ def cmd_build(a):
                     counts["participants without a pseudonym (skipped)"] += 1
                     continue
                 key = (pcode or same).lower()
+                when = interview_date(d.get("Files", ""))
                 if key in p_rows:
                     r = p_rows[key]
+                    # a blank interview date is filled in; a date already there is never changed
+                    if ci_date is not None and when and not _cell(ws_p.cell(r, ci_date + 1).value):
+                        ws_p.cell(r, ci_date + 1).value = when
+                        counts["interview dates added"] += 1
                     cur = _cell(ws_p.cell(r, ci_var + 1).value)
                     forms = [x.strip() for x in cur.split(";") if x.strip()]
                     if label.lower() not in [x.lower() for x in forms]:
@@ -929,7 +957,8 @@ def cmd_build(a):
                         counts["already in table"] += 1
                 else:
                     append_row(ws_p, {"participant code": pcode, "canonical real name": same,
-                                      "real-name variants": label, "pseudonym": val})
+                                      "real-name variants": label, "pseudonym": val,
+                                      "interview date": when})
                     p_rows[key] = ws_p.max_row
                     counts["participants"] += 1
             elif role == "other":
@@ -975,7 +1004,8 @@ def cmd_build(a):
                 counts["replacements"] += 1
     wb.save(a.table)
     print("Table: %s" % a.table)
-    for k in ("researchers", "participants", "participant name forms added", "third parties", "replacements",
+    for k in ("researchers", "participants", "participant name forms added", "interview dates added",
+              "third parties", "replacements",
               "retained verbatim", "already in table", "speakers undecided", "candidates undecided",
               "participants without a pseudonym (skipped)", "other speakers without a pseudonym (skipped)",
               "replacements without a substitution (skipped)"):

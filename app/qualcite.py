@@ -50,7 +50,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 sys.dont_write_bytecode = True                    # keep __pycache__ out of the program folder
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 APP_DIR = os.path.dirname(os.path.abspath(__file__))   # <Qualcite>/app: this file, ui/, pipeline/

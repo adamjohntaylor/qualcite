@@ -35,6 +35,12 @@ Written alongside:
 - <out>/_review/candidates.md (from the ANONYMISED text only: capitalised
   words that are not replacements, for the review in step 2b)
 
+This is Qualcite's copy (app/pipeline), the only one Qualcite uses. It began
+as the 2.0 line of the anonymise-transcripts skill.
+
+If no transcript at all could be written the exit code is 2, so that a
+caller cannot report success.
+
 Console output: counts and anonymised file names only, never transcript
 text or names, so Claude can run this without reading identifiable data.
 Needs openpyxl.
@@ -316,10 +322,19 @@ def main(argv=None):
     print("Written: %d file(s) to %s" % (totals["files"], out))
     if totals["skipped"]:
         print("NOT written: %d file(s) with speaker labels missing from the table." % totals["skipped"])
+        print("")
+        print("*" * 78)
+        print("  %d TRANSCRIPT(S) WERE NOT ANONYMISED. No *_anon.vtt was written for them." % totals["skipped"])
+        print("  A speaker in them is not in the table. Scan again, fill in the Speakers sheet")
+        print("  (Role, Participant code, Pseudonym) for the new speaker, build the table,")
+        print("  then anonymise again.")
+        print("*" * 78)
     print("Substitutions %d, ambiguous %d, possible leftovers %d, generic speaker labels %d."
           % (totals["subs"], totals["amb"], totals["left"], totals["generic"]))
     print("Review candidates (anonymised text): %d phrase(s) in %s" % (n_cand, os.path.join(out, "_review", "candidates.md")))
     print("Audit logs and manifest (IDENTIFIABLE, not for AI): %s" % aud)
+    if totals["skipped"] and not totals["files"]:
+        sys.exit(2)                       # nothing was written: the caller must not report success
 
 
 if __name__ == "__main__":

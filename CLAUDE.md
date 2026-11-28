@@ -6,16 +6,17 @@
 
 **Home:** `D:\Projects\Qualcite` on Hannah. Claude.ai Project: "Qualcite".
 
-**Phase:** Phase 1 of `docs/ROADMAP.md` done (2026-11-28, version 0.7.0): synthetic study, tests, port. Next: Phase 2 (one pipeline). `app/` still holds the 0.6.2 code apart from the port change.
+**Phase:** Phases 1 and 2 of `docs/ROADMAP.md` done (2026-11-28, version 0.8.0): synthetic study, tests, port, one pipeline. Next: Phase 3 (project model and configuration), which waits on roadmap questions 2 and 7. `app/qualcite.py` and `app/ui/` are still the 0.6.2 code apart from the port change.
 
 ## Read order for any session
 
 1. This file.
 2. `CLAUDE-reference.md` — folder map, the three inputs and their versions, script provenance, the lock, conventions.
 3. `CLAUDE-log.md` — status log and decisions; append, never overwrite.
-4. `docs/DESIGN.md` — the settled design: the project root and the locked store, the rules Qualcite enforces, media, migration.
-5. `docs/ROADMAP.md` — the merge plan, phase by phase, and the open questions.
-6. Before changing the app: `README.md`, `docs/CHANGELOG.md`, and the whole of `app/qualcite.py` and `app/ui/`.
+4. `app/pipeline/README.md` — the one pipeline: each script, its origin and what has changed.
+5. `docs/DESIGN.md` — the settled design: the project root and the locked store, the rules Qualcite enforces, media, migration.
+6. `docs/ROADMAP.md` — the merge plan, phase by phase, and the open questions.
+7. Before changing the app: `README.md`, `docs/CHANGELOG.md`, and the whole of `app/qualcite.py` and `app/ui/`.
 
 ## Fixed assumptions and decisions (Adam, 2026-11-28)
 
@@ -36,7 +37,7 @@
 - **Develop against synthetic data** (`python -B tools/make_synthetic_study.py` builds it in `scratch/synthetic`; `python -B -m unittest discover -s tests` checks it). Never run or test Qualcite against a real study folder from an AI session. Sessions for this project connect `D:\Projects\Qualcite` only, and never the OneDrive root, `O:\` or `Qualcite-locked`; everything needed from AnonTranscripts and the skills is snapshotted in `upstream/`.
 - **No network.** Qualcite listens on 127.0.0.1 only and makes no outbound connections: no API calls, no external scripts or fonts.
 - **Do not edit `upstream/`;** it is a frozen baseline. The skills are left as they are until Qualcite is the source of truth.
-- **Commit routinely.** Commit each coherent change as it is finished, with a plain message. The remote `origin` is the private GitHub repository `adamjohntaylor/qualcite` (Adam, 2026-11-28); push after committing where the session can, otherwise leave the push to Adam. Nothing from a real study is ever committed.
+- **Commit routinely.** Commit each coherent change as it is finished, with a plain message. The remote `origin` is the private GitHub repository `adamjohntaylor/qualcite` (Adam, 2026-11-28). The shell on Hannah cannot push: a Claude session pushes by bundling the repository into `scratch/`, staging the bundle to its cloud workspace and pushing from there (branches only; tags are refused, so Adam pushes those with `git push origin --tags`). Nothing from a real study is ever committed.
 - **Dependency-light.** Python standard library for the app; `openpyxl` (table) and `lxml` (site builder) only where already required. Plain JavaScript, no build step. Pure ASCII in `.py` and `.cmd`; CRLF in `.cmd`.
 - **Folder hygiene.** New files go in the folder for their kind, never loose at the top. Superseded files go to an `archive\` folder with a `YYYY-MM-DD_` prefix; never delete.
 

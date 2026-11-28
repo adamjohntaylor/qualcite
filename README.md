@@ -34,7 +34,7 @@ Import / export handles Word-table transcripts, .vtt, .txt, recordings, and REFI
 
 The **Prepare** page runs the anonymise-first pipeline inside Qualcite: raw Zoom `.vtt` files, an anonymisation table built from your decisions in Excel, anonymised copies, optional review and tidying by Claude (anonymised text only), and finally both versions of each interview in the project.
 
-- The anonymising and turn-building are done by the three scripts in `app/pipeline/` (`anon_table.py`, `anonymise_vtt.py`, `nvivo_build.py`), copied unchanged from the anonymise-transcripts and nvivo-transcript skills. `app/pipeline/references/` holds the guidance for deciding what to replace.
+- The anonymising and turn-building are done by the three scripts in `app/pipeline/` (`anon_table.py`, `anonymise_vtt.py`, `nvivo_build.py`). They began in the anonymise-transcripts and nvivo-transcript skills and are now Qualcite's own, the only copy it uses; `app/pipeline/README.md` records where each came from and what has changed. `app/pipeline/references/` holds the guidance for deciding what to replace.
 - They need the Python packages `openpyxl` and (only for Word output) `python-docx`: run `tools\Install-pipeline-requirements.cmd` once. Qualcite itself still needs nothing but Python.
 - Working files are in the project's `prep/` folder: `prep/_anonymisation/` (table, review workbook, audit; identifiable), `prep/anonymised/`, `prep/_nvivo_work/`.
 - Qualcite builds its own text for both versions straight from the turns. Word transcripts are an optional extra written to `NVivo-formatted-transcripts/`; nothing reads them back.
