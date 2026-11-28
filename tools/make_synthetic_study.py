@@ -13,7 +13,7 @@ folder, which git ignores), laid out as docs/DESIGN.md sections 1 to 5:
 
     <out>/SYNTHETIC.txt                      marker: this folder may be rebuilt
     <out>/SYNTHETIC_KEY.json                 the answer key (invented names)
-    <out>/machine.json                       stands in for config/machine.json
+    <out>/projects.json                      stands in for config/projects.json
     <out>/research/Shared-Ground/            PROJECT ROOT - anonymised only
         qualcite-project.json                two groups: COORD and VOL
         anonymised/<Group>_<Pseudonym>_anon.vtt   (stage: anonymised)
@@ -286,7 +286,7 @@ def paths(out):
     root = os.path.join(out, "research", PROJECT)
     locked = os.path.join(out, "OneDrive", "Qualcite-locked", PROJECT)
     return {"out": out, "root": root, "locked": locked, "onedrive": os.path.join(out, "OneDrive"),
-            "machine": os.path.join(out, "machine.json"), "sources": os.path.join(root, "records", "sources.json"),
+            "machine": os.path.join(out, "projects.json"), "sources": os.path.join(root, "records", "sources.json"),
             "candidates": os.path.join(root, "work", "review", "candidates.md"),
             "raw": os.path.join(locked, "raw"), "recordings": os.path.join(locked, "recordings"),
             "table": os.path.join(locked, "Anonymisation_Table.xlsx"),

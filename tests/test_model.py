@@ -36,7 +36,7 @@ class Temp(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="qualcite-model-")
         self.od = os.path.join(self.tmp, "OneDrive")
         os.makedirs(self.od)
-        self.machine = model.Machine(os.path.join(self.tmp, "machine.json"))
+        self.machine = model.Machine(os.path.join(self.tmp, "projects.json"))
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -134,7 +134,7 @@ class Places(Temp):
 
     def test_second_computer_confirms_the_store_once(self):
         project, locked = self.new()
-        other = model.Machine(os.path.join(self.tmp, "other-machine.json"))
+        other = model.Machine(os.path.join(self.tmp, "other-computer.json"))
         self.assertEqual(other.locked_for(project), "")
         with self.assertRaises(model.ModelError):          # reading and coding work; Prepare does not
             model.Prepare(project, other)
@@ -250,7 +250,7 @@ class PreparedStudy(unittest.TestCase):
             os.remove(stray)
 
     def test_command_line_prints_counts_only(self):
-        r = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "app", "model.py"), "--machine",
+        r = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "app", "qualcite.py"), "--machine",
                             self.p["machine"], "status", self.p["root"]], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('"sources": 4', r.stdout)

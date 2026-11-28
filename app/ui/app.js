@@ -4,8 +4,8 @@
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   var main = $('#main');
-  var S = { pid: null, sum: null, track: 'anon' };
-  try { S.track = localStorage.getItem('qc-track') || 'anon'; } catch (e) {}
+  var S = { pid: null, sum: null };
+  var KEY = (document.querySelector('meta[name="qualcite-key"]') || {}).content || '';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -17,16 +17,22 @@
     t.textContent = msg; t.className = bad ? 'err' : ''; t.hidden = false;
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, bad ? 6000 : 2200);
   }
-  function api(path, body) {
-    var opt = body === undefined ? {} : {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Qualcite': '1' }, body: JSON.stringify(body)
+  /* Every request carries the key this run of Qualcite gave the page. */
+  function api(path, body, quiet) {
+    var opt = body === undefined || body === null ? { headers: { 'X-Qualcite-Key': KEY } } : {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Qualcite': '1', 'X-Qualcite-Key': KEY }, body: JSON.stringify(body)
     };
     return fetch(path, opt).then(function (r) {
       return r.json().then(function (j) {
         if (!r.ok) throw new Error(j.error || r.statusText);
         return j;
       });
-    }).catch(function (e) { toast(e.message, true); throw e; });
+    }).catch(function (e) { if (!quiet) toast(e.message, true); throw e; });
+  }
+  /* A recording or a download cannot be given a header, so its address carries the key. */
+  function keyed(url) { return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'k=' + encodeURIComponent(KEY); }
+  function counts(c) {
+    return Object.keys(c || {}).map(function (k) { return k + ': ' + c[k]; }).join('  ·  ');
   }
   function P(path) { return '/api/p/' + S.pid + '/' + path; }
   function link(path) { return '#/p/' + S.pid + (path ? '/' + path : ''); }
@@ -66,7 +72,6 @@
   }
 
   /* ---------- folder and file picker ---------- */
-  var TEXT_EXT = '.docx,.txt,.vtt';
   function browse(id, kind, ext) {
     return '<button type="button" class="browse" data-browse="' + id + '" data-kind="' + kind + '" data-ext="' + (ext || '') + '">Browse</button>';
   }
@@ -137,62 +142,106 @@
 
   /* ---------- chrome ---------- */
   function chrome(active) {
-    var nav = $('#nav'), tr = $('#track');
+    var nav = $('#nav');
     if ($('#helplink')) $('#helplink').className = active === 'help' ? 'on' : '';
-    if (!S.pid || !S.sum) { nav.innerHTML = ''; tr.hidden = true; $('#banner').hidden = true; document.body.classList.remove('ident'); return; }
-    var hl = $('#helplink'); if (hl) hl.className = active === 'help' ? 'on' : '';
+    if (!S.pid || !S.sum) { nav.innerHTML = ''; return; }
     var items = [['prepare', 'Prepare'], ['', 'Sources'], ['codes', 'Codebook'], ['search', 'Search'], ['ai', 'AI coding'],
-      ['import', 'Import / export'], ['settings', 'Settings']];
+      ['export', 'Export'], ['settings', 'Settings']];
     nav.innerHTML = '<span class="pname" title="' + esc(S.sum.folder) + '">' + esc(S.sum.name) + '</span>' +
       items.map(function (i) {
         return '<a href="' + link(i[0]) + '"' + (i[0] === active ? ' class="on"' : '') + '>' + i[1] + '</a>';
       }).join('');
-    var hasIdent = S.sum.sources.some(function (s) { return s.ident; });
-    var hasAnon = S.sum.sources.some(function (s) { return s.anon; });
-    if (!hasIdent) S.track = 'anon';
-    if (!hasAnon && hasIdent) S.track = 'ident';
-    tr.hidden = false;
-    $$('button', tr).forEach(function (b) {
-      b.className = b.dataset.track === S.track ? 'on' : '';
-      b.disabled = b.dataset.track === 'ident' ? !hasIdent : !hasAnon;
-    });
-    $('#banner').hidden = S.track !== 'ident';
-    document.body.classList.toggle('ident', S.track === 'ident');
   }
-  $('#track').addEventListener('click', function (e) {
-    var b = e.target.closest('button');
-    if (!b || b.disabled) return;
-    S.track = b.dataset.track;
-    try { localStorage.setItem('qc-track', S.track); } catch (x) {}
-    route();
-  });
 
-  /* ---------- home ---------- */
+  /* ---------- home: the projects on this computer ---------- */
+  function sep(path) { return path.indexOf('\\') >= 0 ? '\\' : '/'; }
   function home() {
     S.pid = null; S.sum = null; chrome();
     api('/api/projects').then(function (r) {
       main.innerHTML = '<h1>Projects</h1><p class="lede">Qualcite ' + esc(r.version) +
-        '. Everything stays on this computer.</p>' +
-        (r.projects.length ? '<table><tr><th>Project</th><th>Folder</th><th></th></tr>' + r.projects.map(function (p) {
+        '. Everything stays on this computer, and Qualcite shows anonymised text only.</p>' +
+        (r.projects.length ? '<table><tr><th>Project</th><th>Project folder</th><th>Locked store</th><th></th></tr>' + r.projects.map(function (p) {
           return '<tr><td>' + (p.found ? '<a href="#/p/' + p.id + '"><b>' + esc(p.name) + '</b></a>' : esc(p.name) +
-            ' <span class="pill">folder not found</span>') + '</td><td class="small muted">' + esc(p.folder) +
+            ' <span class="pill">folder not found</span>') + '</td><td class="small muted">' + esc(p.root) + '</td><td>' +
+            (p.locked_known ? '<span class="pill ok">known on this computer</span>' : '<span class="pill warn">not known here</span>') +
             '</td><td><button class="link" data-rm="' + p.id + '">remove from list</button></td></tr>';
         }).join('') + '</table>' : '<p class="muted">No projects yet.</p>') +
-        '<div class="card"><h2 style="margin-top:0">Open or create a project</h2>' +
-        '<p class="small muted">A project is a folder. Paste the path of an existing Qualcite project folder to open it, ' +
-        'or of a new folder to create one (browse to where it should go, then add its name to the end of the path). ' +
-        'Keep it with your research data, not inside the Qualcite program folder.</p>' +
-        '<div class="row"><div><label>Folder path</label><input type="text" id="np-folder" placeholder="O:\\Research\\MyStudy\\Qualcite"></div>' + browse('np-folder', 'dir') +
-        '<div><label>Name (for a new project)</label><input type="text" id="np-name"></div>' +
-        '<button class="primary" id="np-go">Open</button></div></div>';
+        '<div class="card"><h2 style="margin-top:0">Start a new project' + info('h-new', 'About a new project') + '</h2>' +
+        '<p class="small muted">A project is one study. It has two places: a project folder for anonymised material, and a locked store in OneDrive for everything identifiable.</p>' +
+        '<button class="primary" id="np-open">New project</button></div>' +
+        '<div class="card"><h2 style="margin-top:0">Open an existing project' + info('h-open', 'About opening a project') + '</h2>' +
+        '<p class="small muted">Choose the folder of a Qualcite project that is not in the list above, for example one made on another computer.</p>' +
+        '<div class="row"><div><label>Project folder</label><input type="text" id="op-folder"></div>' + browse('op-folder', 'dir') +
+        '<button id="op-go">Open</button></div></div>' +
+        '<dialog id="np" class="syntax wide"><div class="syntax-head"><strong>New project</strong><button type="button" class="close" data-close aria-label="Close">&times;</button></div>' +
+        '<label>Name of the project' + info('np-i-name', 'About the name') + '</label><input type="text" id="np-name" placeholder="Governance">' +
+        '<label>Project folder (anonymised material only)' + info('np-i-folder', 'About the project folder') + '</label>' +
+        '<div class="row"><input type="text" id="np-folder" placeholder="O:\\Research\\MyStudy\\Qualcite">' + browse('np-folder', 'dir') + '</div>' +
+        '<label>Participant groups (optional)' + info('np-i-groups', 'About participant groups') + '</label>' +
+        '<table class="groups" id="np-groups"></table><p style="margin:6px 0 0"><button type="button" id="np-addg">Add a group</button></p>' +
+        '<label>Where identifiable material will be kept' + info('np-i-od', 'About the locked store') + '</label>' +
+        '<div class="locked-line" id="np-locked"></div>' +
+        '<div class="row" style="margin-top:6px"><div><label>OneDrive folder on this computer</label><input type="text" id="np-od" value="' + esc(r.onedrive) + '"></div>' + browse('np-od', 'dir') + '</div>' +
+        '<div class="error" id="np-err" hidden style="margin-top:12px"></div>' +
+        '<p style="margin-bottom:0"><button class="primary" id="np-go">Create the project</button> <button type="button" data-close>Cancel</button></p></dialog>' +
+        infoDialog('h-new', 'A new project', '<p class="lead">Every project has two places, and neither is inside the other.</p>' +
+          '<table><tr><td>Project folder</td><td>holds anonymised material only: the anonymised transcripts, your codebook and coding, and the exports. This is the only folder you ever connect to an AI.</td></tr>' +
+          '<tr><td>Locked store</td><td>holds everything identifiable: the raw Zoom transcripts, the recordings and the Anonymisation Table. Qualcite makes it for you in OneDrive, in a folder called <code>Qualcite-locked</code>.</td></tr></table>' +
+          '<p>Qualcite refuses any arrangement in which identifiable files could end up inside the project folder. <a href="#/help/places" data-close>More in Help</a>.</p>') +
+        infoDialog('h-open', 'Open an existing project', '<p class="lead">Use this for a project folder that Qualcite on this computer has not seen before.</p>' +
+          '<p>The project opens for reading, coding, searching and AI coding straight away. Preparing transcripts and playing recordings also need the project\'s locked store; if this computer does not know where it is, Qualcite says so and offers <strong>Confirm the locked store</strong> on the Settings page.</p>' +
+          '<p>A project made by Qualcite 0.6.2 or earlier is not opened, and nothing in it is changed. Start a new project from its raw Zoom transcripts instead.</p>') +
+        infoDialog('np-i-name', 'Name of the project', '<p class="lead">A short name for the study, such as <code>Governance</code>.</p><p>It is shown at the top of every page, and the locked store takes the same name. Use letters, numbers, spaces and hyphens.</p>') +
+        infoDialog('np-i-folder', 'Project folder', '<p class="lead">Where the anonymised material will live. Keep it with the study, for example <code>O:\\Research\\MyStudy\\Qualcite</code>. A folder that does not exist yet is created.</p>' +
+          '<table><tr><td>Not allowed</td><td>the OneDrive folder itself; <code>Qualcite-locked</code> or anything inside it; a folder that contains <code>Qualcite-locked</code>; the Qualcite program folder; a folder that already holds raw transcripts, recordings or an anonymisation workbook</td></tr></table>' +
+          '<p>If the folder is refused, the message says why.</p>') +
+        infoDialog('np-i-groups', 'Participant groups', '<p class="lead">Groups are yours to define, and a project may have none. Examples: principals and board chairs; coordinators and volunteers.</p>' +
+          '<table><tr><td>Code</td><td>a short word of letters and numbers, such as <code>PRIN</code>. It starts the name of each of that group\'s transcripts.</td></tr>' +
+          '<tr><td>Label</td><td>the group in words, such as <em>Principals</em></td></tr>' +
+          '<tr><td>Set name</td><td>the name of the group\'s Set in NVivo and other programs. Leave it empty to use the label.</td></tr></table>' +
+          '<p>Each interview belongs to at most one group. You enter it in Excel while preparing transcripts. Qualcite never assumes a group and never guesses one. Groups can be added or changed later on the Settings page.</p>') +
+        infoDialog('np-i-od', 'The locked store', '<p class="lead">Raw Zoom transcripts, recordings and the Anonymisation Table are identifiable. Qualcite keeps them in OneDrive, in <code>Qualcite-locked</code>, in a folder named after the project. A local disk is not accepted.</p>' +
+          '<p>Check that the OneDrive folder shown is the right one (your University OneDrive). Change it only if Qualcite has found the wrong one or none.</p>' +
+          '<p><strong>Never connect the OneDrive folder, a drive that stands for it, or <code>Qualcite-locked</code> to an AI.</strong></p>');
+      var groups = [];
+      function drawGroups() {
+        $('#np-groups').innerHTML = groups.length ? '<tr><th>Code</th><th>Label</th><th>Set name</th><th></th></tr>' + groups.map(function (g, i) {
+          return '<tr><td><input type="text" data-g="' + i + '" data-k="code" value="' + esc(g.code) + '" size="8"></td>' +
+            '<td><input type="text" data-g="' + i + '" data-k="label" value="' + esc(g.label) + '"></td>' +
+            '<td><input type="text" data-g="' + i + '" data-k="set" value="' + esc(g.set) + '"></td>' +
+            '<td><button type="button" class="link" data-gx="' + i + '">remove</button></td></tr>';
+        }).join('') : '<tr><td class="muted small">No groups. That is fine: add them only if the study has them.</td></tr>';
+      }
+      function drawLocked() {
+        var od = $('#np-od').value.trim(), name = $('#np-name').value.trim();
+        $('#np-locked').innerHTML = od ? '<code>' + esc(od + sep(od) + r.locked_parent + sep(od) + (name || '(name of the project)')) + '</code>' :
+          '<span class="warn-text">No OneDrive folder was found on this computer. Sign in to OneDrive, or choose the OneDrive folder below.</span>';
+      }
+      drawGroups(); drawLocked();
+      $('#np-open').onclick = function () { $('#np-err').hidden = true; $('#np').showModal(); };
+      $('#np-name').oninput = drawLocked; $('#np-od').oninput = drawLocked; $('#np-od').onchange = drawLocked;
+      $('#np-addg').onclick = function () { groups.push({ code: '', label: '', set: '' }); drawGroups(); };
+      $('#np-groups').addEventListener('input', function (e) {
+        var d = e.target.dataset; if (d.g !== undefined) groups[+d.g][d.k] = e.target.value;
+      });
+      $('#np-groups').addEventListener('click', function (e) {
+        var x = e.target.closest('[data-gx]'); if (x) { groups.splice(+x.dataset.gx, 1); drawGroups(); }
+      });
       $('#np-go').onclick = function () {
-        var folder = $('#np-folder').value.trim();
-        if (!folder) return toast('Paste a folder path first.', true);
-        api('/api/projects', { folder: folder, name: $('#np-name').value.trim() || undefined })
-          .then(function (j) { location.hash = '#/p/' + j.id; });
+        var body = { name: $('#np-name').value.trim(), folder: $('#np-folder').value.trim(), onedrive: $('#np-od').value.trim(),
+          groups: groups.filter(function (g) { return g.code.trim() || g.label.trim(); }) };
+        if (!body.name || !body.folder) { $('#np-err').hidden = false; $('#np-err').textContent = 'Give the project a name and choose its folder.'; return; }
+        api('/api/projects/new', body, true).then(function (j) { $('#np').close(); location.hash = '#/p/' + j.id + '/prepare'; },
+          function (e) { $('#np-err').hidden = false; $('#np-err').textContent = e.message; });
+      };
+      $('#op-go').onclick = function () {
+        var folder = $('#op-folder').value.trim();
+        if (!folder) return toast('Choose the project folder first.', true);
+        api('/api/projects/open', { folder: folder }).then(function (j) { location.hash = '#/p/' + j.id; });
       };
       $$('[data-rm]').forEach(function (b) {
         b.onclick = function () {
+          if (!confirm('Take this project off the list? Nothing is deleted; you can open its folder again later.')) return;
           api('/api/projects/remove', { id: b.dataset.rm }).then(home);
         };
       });
@@ -200,22 +249,37 @@
   }
 
   /* ---------- sources list ---------- */
+  var MEDIA_WORD = { ok: null, none: 'none found', gone: 'file missing', online: 'not downloaded', nostore: 'locked store not known' };
   function sources() {
     chrome('');
-    var s = S.sum, nCod = s.codes.reduce(function (a, c) { return a + c.count; }, 0);
+    var s = S.sum, nCod = s.codes.reduce(function (a, c) { return a + c.count; }, 0), hasGroups = s.groups.length > 0;
+    var label = {};
+    s.groups.forEach(function (g) { label[g.code] = g.label; });
     main.innerHTML = '<h1>' + esc(s.name) + '</h1><p class="lede">' + esc(s.folder) + '</p>' +
+      (s.locked_known ? '' : '<div class="notice">' + esc(s.locked_why) + ' <a href="' + link('settings') + '">Go to Settings</a></div>') +
+      (s.no_group ? '<div class="notice">' + s.no_group + ' interview' + (s.no_group === 1 ? ' has' : 's have') + ' no group. Qualcite never assigns one. ' +
+        'See step 3 on the <a href="' + link('prepare') + '">Prepare</a> page for how to enter it in Excel.</div>' : '') +
       '<div class="grid"><div class="stat"><b>' + s.sources.length + '</b>sources</div>' +
       '<div class="stat"><b>' + s.codes.length + '</b>codes</div><div class="stat"><b>' + nCod + '</b>codings</div>' +
       '<div class="stat"><b>' + (s.users.length || 0) + '</b>coders</div></div>' +
-      (s.sources.length ? '<table><tr><th>Source</th><th>Text</th><th>Recording</th><th class="num">Codings</th></tr>' +
+      (s.sources.length ? '<table><tr><th>Source</th>' + (hasGroups ? '<th>Group</th>' : '') + '<th>Wording</th><th>Recording</th><th class="num">Codings</th></tr>' +
         s.sources.map(function (x) {
-          var nm = S.track === 'ident' && x.ident_name ? x.ident_name : x.name;
-          return '<tr><td><a href="' + link('s/' + x.id) + '"><b>' + esc(nm) + '</b></a></td><td>' +
-            (x.anon ? '<span class="pill">anonymised</span>' : '') + (x.ident ? '<span class="pill">identifiable</span>' : '') +
-            '</td><td>' + (x.media ? '<span class="pill">' + x.media + '</span>' : '<span class="muted small">none</span>') +
+          var m = x.media || {}, word = MEDIA_WORD[m.state];
+          return '<tr><td>' + (x.text ? '<a href="' + link('s/' + x.id) + '"><b>' + esc(x.name) + '</b></a>' : '<b>' + esc(x.name) + '</b>') +
+            (x.missing ? ' <span class="pill warn">no longer among the anonymised transcripts</span> <button class="link" data-rmsrc="' + x.id + '">remove</button>' : '') +
+            '</td>' + (hasGroups ? '<td>' + (x.group ? '<span class="pill" title="' + esc(label[x.group] || '') + '">' + esc(x.group) + '</span>' : '<span class="pill warn">no group</span>') + '</td>' : '') +
+            '<td>' + (x.text ? '<span class="pill">' + (x.wording === 'tidied' ? 'tidied' : "Zoom's turns") + '</span>' :
+              '<span class="pill warn">not built into the project yet</span>') + '</td><td>' +
+            (m.state === 'ok' ? '<span class="pill">' + m.kind + '</span>' : '<span class="muted small">' + word + '</span>') +
             '</td><td class="num">' + x.codings + '</td></tr>';
         }).join('') + '</table>'
-        : '<p class="muted">No sources yet. Start from Zoom transcripts on the <a href="' + link('prepare') + '">Prepare</a> page, or bring in finished transcripts on the <a href="' + link('import') + '">Import / export</a> page.</p>');
+        : '<p class="muted">No sources yet. Start from your Zoom transcripts on the <a href="' + link('prepare') + '">Prepare</a> page.</p>');
+    $$('[data-rmsrc]').forEach(function (b) {
+      b.onclick = function () {
+        if (!confirm('Remove this source and its codings from the project? This cannot be undone.')) return;
+        api(P('source/remove'), { id: b.dataset.rmsrc }).then(loadSummary).then(sources);
+      };
+    });
   }
 
   /* ---------- source page ---------- */
@@ -252,12 +316,10 @@
   }
   function refreshSource() {
     var keep = window.scrollY;
-    return api(P('source/' + V.sid + '?track=' + S.track)).then(function (d) {
+    return api(P('source/' + V.sid)).then(function (d) {
       V.data = d;
       $('#s-name').textContent = d.name;
-      $('#s-lede').textContent = (d.track === 'ident' ? 'Identifiable text' : 'Anonymised text') + ' · ' +
-        d.blocks.length + (d.transcript ? ' turns' : ' paragraphs') + ' · ' + d.codings.length + ' codings' +
-        (S.track !== d.track ? ' · this source has no ' + (S.track === 'ident' ? 'identifiable' : 'anonymised') + ' text' : '');
+      $('#s-lede').textContent = 'Anonymised text · ' + d.blocks.length + (d.transcript ? ' turns' : ' paragraphs') + ' · ' + d.codings.length + ' codings';
       drawTranscript();
       drawTree();
       drawSel();
@@ -412,7 +474,7 @@
   }
   function applyCodes(ids) {
     var note = $('#sel-note') ? $('#sel-note').value : '';
-    return api(P('coding'), { source: V.sid, track: V.data.track, start: V.sel.start, end: V.sel.end, codes: ids, note: note })
+    return api(P('coding'), { source: V.sid, start: V.sel.start, end: V.sel.end, codes: ids, note: note })
       .then(function (j) {
         toast(j.added ? 'Coded: ' + ids.map(codePath).join(', ') : 'Already coded there');
         V.sel = null;
@@ -430,14 +492,19 @@
     if (V.media && blocks[i].t != null) seek(blocks[i].t, !!play);
   }
   function setupPlayer() {
-    var d = V.data, box = $('#player');
-    if (!d.media || !d.transcript) { box.hidden = true; return; }
+    var d = V.data, box = $('#player'), md = d.media || {};
+    if (!d.transcript) { box.hidden = true; return; }
     box.hidden = false;
-    var audio = d.media === 'audio';
+    if (md.state !== 'ok') {              /* say plainly why there is nothing to play */
+      box.innerHTML = '<div class="nomedia"><b>' + ({ nostore: 'No locked store on this computer', online: 'Recording not downloaded to this computer',
+        none: 'No recording for this interview', gone: 'Recording not found' }[md.state] || 'No recording') + '</b><br>' + esc(md.why || '') + '</div>';
+      return;
+    }
+    var audio = md.kind === 'audio';
     box.innerHTML = '<div class="bar"><span class="clock">00:00:00</span><label><input type="checkbox" id="pl-follow"> follow</label>' +
       '<select id="pl-rate"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></div>';
     var m = document.createElement(audio ? 'audio' : 'video');
-    m.controls = true; m.preload = 'metadata'; m.src = '/media/' + S.pid + '/' + V.sid;
+    m.controls = true; m.preload = 'metadata'; m.src = keyed('/media/' + S.pid + '/' + V.sid);
     box.appendChild(m);
     V.media = m;
     var follow = $('#pl-follow'), rate = $('#pl-rate');
@@ -450,7 +517,7 @@
       if ($('.err', box)) return;
       var e = document.createElement('div');
       e.className = 'err';
-      e.textContent = 'The recording could not be opened. Check its location on the Import page (a OneDrive file must be downloaded first).';
+      e.textContent = 'The recording could not be opened. It may not be downloaded from OneDrive to this computer: in File Explorer, right-click Qualcite-locked and choose Always keep on this device. If the page has been open a long time, reload it (F5).';
       box.appendChild(e);
     });
     m.addEventListener('timeupdate', function () {
@@ -555,7 +622,7 @@
           });
         })(null, 0);
         $('#mx').innerHTML = '<table class="matrix"><tr><th>Code</th>' + srcs.map(function (s) {
-          return '<th class="num">' + esc(S.track === 'ident' && s.ident_name ? s.ident_name : s.name) + '</th>';
+          return '<th class="num">' + esc(s.name) + '</th>';
         }).join('') + '<th class="num">All</th></tr>' + rows + '</table>';
       });
     }
@@ -578,7 +645,7 @@
       (kids ? '<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="cp-kids" checked> include sub-codes</label>' : '') +
       '<div id="cp"></div>';
     function load() {
-      api(P('code/' + cid + '/extracts?track=' + S.track + '&children=' + (incl ? 1 : 0))).then(function (r) {
+      api(P('code/' + cid + '/extracts?children=' + (incl ? 1 : 0))).then(function (r) {
         var nSrc = {};
         r.extracts.forEach(function (e) { nSrc[e.source] = 1; });
         $('#cp').innerHTML = '<p class="muted">' + r.extracts.length + ' passages in ' + Object.keys(nSrc).length + ' of ' +
@@ -684,8 +751,8 @@
         '<tr><td><code>"classroom management"</code></td><td>also <em>classrooms managed</em>: stemming applies inside phrases and proximity operands too</td></tr></table>' +
         '<p class="lead"><strong>Exact</strong> matches only the form you type. Use it when the inflection matters, when stemming casts too wide a net, or when searching for a name.</p>' +
         '<p>Both modes ignore case and accents. Wildcards (<code>prepar*</code>) work in either.</p>') +
-      infoDialog('d-name', 'Source name contains', '<p class="lead">Restricts the search to sources whose name contains the text, case-insensitively. It tests the name shown on screen, so in the identifiable view it tests the identifiable file name.</p>' +
-        '<table><tr><td><code>PST</code></td><td>every source with PST in its name</td></tr><tr><td><code>20261111</code></td><td>interviews recorded on that date, when names carry dates</td></tr><tr><td><em>(empty)</em></td><td>every source</td></tr></table>') +
+      infoDialog('d-name', 'Source name contains', '<p class="lead">Restricts the search to sources whose name contains the text, case-insensitively. Names are made of the group and the pseudonym.</p>' +
+        '<table><tr><td><code>COORD</code></td><td>every source with COORD in its name, so every interview in that group</td></tr><tr><td><code>Helena</code></td><td>that participant\'s interviews</td></tr><tr><td><em>(empty)</em></td><td>every source</td></tr></table>') +
       infoDialog('d-code', 'Coded as', '<p class="lead">Restricts the search to turns that overlap a passage coded with the chosen code, or with any of its sub-codes. It answers questions such as: where, within what I coded as <em>Parent communication</em>, does anyone mention email?</p>' +
         '<p>The whole turn is searched, not just the coded words in it.</p>') +
       infoDialog('d-within', 'Search within these results', '<p class="lead">Runs a new query over <em>only the sources in the current results</em>. A source qualifies if it matched the earlier query anywhere, so the two queries need not land in the same turn. ' +
@@ -720,9 +787,9 @@
       $('#sq').focus();
       return;
     }
-    var qs = 'track=' + S.track + '&q=' + encodeURIComponent(f.q) + '&stem=' + f.stem + '&scope=' + f.scope + '&name=' + encodeURIComponent(f.name) +
+    var qs = 'q=' + encodeURIComponent(f.q) + '&stem=' + f.stem + '&scope=' + f.scope + '&name=' + encodeURIComponent(f.name) +
       '&code=' + encodeURIComponent(f.code) + '&sort=' + f.sort + f.within.map(function (w) { return '&within=' + encodeURIComponent(w); }).join('');
-    fetch(P('search?' + qs)).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+    fetch(P('search?' + qs), { headers: { 'X-Qualcite-Key': KEY } }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
       if (!res.ok) { $('#sr').innerHTML = '<div class="error">' + esc(res.j.error || 'Search failed') + '</div>'; return; }
       var r = res.j;
       fillSorts(r.sorts, r.dated);
@@ -734,7 +801,7 @@
       var names = r.docs.map(function (d) { return d.name; });
       var html = trail + '<div class="summary"><strong>' + r.unit_hits + ' ' + unit + ' hit' + (r.unit_hits === 1 ? '' : 's') + ' in ' + r.docs.length +
         ' source' + (r.docs.length === 1 ? '' : 's') + '</strong>' + (r.truncated ? '<span>(showing the first 2000 by relevance)</span>' : '') +
-        (r.unit_hits ? '<a href="' + P('search.csv?' + qs) + '">Export CSV</a><a href="#" id="copy-names" title="Copy the names of these sources to the clipboard, comma-separated">copy source names</a>' +
+        (r.unit_hits ? '<a href="' + keyed(P('search.csv?' + qs)) + '">Export CSV</a><a href="#" id="copy-names" title="Copy the names of these sources to the clipboard, comma-separated">copy source names</a>' +
           '<span class="toggle-all"><a href="#" data-all="1">expand all</a> &middot; <a href="#" data-all="0">collapse all</a></span>' : '') +
         '<details class="fts"><summary title="How the query was read, with every grouping shown">query as read</summary><code>' + esc(r.read) + '</code></details>' +
         (r.docs.length > 1 ? '<form class="within" id="swf" title="Run a new query over only these ' + r.docs.length + ' sources"><label>search within these results <input type="text" id="swq" spellcheck="false" autocomplete="off"></label>' +
@@ -789,7 +856,7 @@
       return out + esc(t.slice(at, b));
     }
     function openHit(d, h) {
-      api(P('context?track=' + S.track + '&source=' + d.source + '&i=' + h.i)).then(function (c) {
+      api(P('context?source=' + d.source + '&i=' + h.i)).then(function (c) {
         closePane();
         var pane = document.createElement('div');
         pane.id = 'spane';
@@ -845,21 +912,30 @@
   /* ---------- AI coding ---------- */
   function aiPage() {
     chrome('ai');
-    main.innerHTML = '<h1>AI coding</h1><p class="lede">The AI reads the anonymised text only. Qualcite writes that text to a folder, ' +
-      'the AI returns a file of codings, and you import it here. Nothing identifiable is ever written to the export.</p>' +
-      '<div class="card"><h2 style="margin-top:0">1. Write the export</h2><p class="small muted">Creates the folder <code>ai_export</code> ' +
-      'in the project: every anonymised transcript as numbered turns, and the current codebook.</p>' +
+    main.innerHTML = '<h1>AI coding</h1><p class="lede">The AI reads anonymised text and nothing else. Qualcite writes that text to a folder in the project, ' +
+      'the AI returns a file of codings, and you import it here.</p>' +
+      '<div class="card"><h2 style="margin-top:0">1. Write the export' + info('ai-i-1', 'About the export') + '</h2><p class="small muted">Creates the folder <code>ai_export</code> ' +
+      'in the project folder: every interview as numbered turns, and the current codebook.</p>' +
       '<button class="primary" id="ai-ex">Write AI export</button><pre class="out" id="ai-exo" hidden></pre></div>' +
-      '<div class="card"><h2 style="margin-top:0">2. Have Claude code it</h2><p class="small muted">In Claude, with this project folder connected, ask: ' +
-      '<i>use the Qualcite skill to code the AI export</i>. Claude reads <code>ai_export</code> and writes <code>ai_export/codings.json</code>.</p></div>' +
-      '<div class="card"><h2 style="margin-top:0">3. Import the codings</h2><label>Codings file (leave blank for ai_export/codings.json)</label>' +
+      '<div class="card"><h2 style="margin-top:0">2. Have Claude code it' + info('ai-i-2', 'About connecting Claude') + '</h2><p class="small muted">In Claude, with <b>this project folder and nothing else</b> connected, ask: ' +
+      '<i>code the AI export</i>. Claude reads <code>ai_export</code> and writes <code>ai_export/codings.json</code>.</p></div>' +
+      '<div class="card"><h2 style="margin-top:0">3. Import the codings' + info('ai-i-3', 'About importing codings') + '</h2><label>Codings file (leave blank for ai_export/codings.json)</label>' +
       '<div class="row"><input type="text" id="ai-path">' + browse('ai-path', 'file', '.json') + '</div><label>Record these codings under the name</label><input type="text" id="ai-user" value="Claude (auto)">' +
-      '<p><button class="primary" id="ai-im">Import codings</button></p><div id="ai-imo"></div></div>';
+      '<p><button class="primary" id="ai-im">Import codings</button></p><div id="ai-imo"></div></div>' +
+      infoDialog('ai-i-1', 'Write the export', '<p class="lead">Writes what the AI is asked to code: the anonymised text of every interview that has been built into the project, and your codebook.</p>' +
+        '<p>Run it again whenever the transcripts or the codebook have changed. Interviews not yet built into the project (Prepare, step 6) are left out and counted.</p>') +
+      infoDialog('ai-i-2', 'Connecting Claude', '<p class="lead">Connect the project folder, and only that. It holds anonymised material and nothing else, so connecting it whole is safe.</p>' +
+        '<p><strong>Never connect</strong> the OneDrive folder, a drive that stands for it (such as O:), or <code>Qualcite-locked</code>. Those hold the raw transcripts, the recordings and the Anonymisation Table.</p>' +
+        '<p>Anonymised is not the same as unidentifiable. Check that your ethics approval allows anonymised text to go to an AI before using this page.</p>') +
+      infoDialog('ai-i-3', 'Import the codings', '<p class="lead">Reads the file the AI wrote and adds its codings to the project.</p>' +
+        '<table><tr><td>Name</td><td>the codings are recorded under this name, so you can always tell them from your own</td></tr>' +
+        '<tr><td>Not placed</td><td>a coding whose words Qualcite could not find in the turn it names. Nothing is guessed: it is listed and left out.</td></tr>' +
+        '<tr><td>Researchers\' turns</td><td>are never coded</td></tr></table><p>Treat the result as a draft: check it, remove what is wrong, and merge or rename codes on the Codebook page.</p>');
     $('#ai-ex').onclick = function () {
       api(P('ai/export'), {}).then(function (r) {
         var o = $('#ai-exo'); o.hidden = false;
-        o.textContent = 'Written to ' + r.folder + '\n' + r.sources + ' anonymised sources, ' + r.codes + ' codes in the codebook' +
-          (r.skipped_no_anonymised_text ? '\n' + r.skipped_no_anonymised_text + ' sources left out: they have no anonymised text' : '');
+        o.textContent = 'Written to the folder ' + r.folder + ' in the project folder\n' + r.sources + ' sources, ' + r.codes + ' codes in the codebook' +
+          (r.not_built_yet ? '\n' + r.not_built_yet + ' sources left out: they have not been built into the project yet (Prepare, step 6)' : '');
       });
     };
     $('#ai-im').onclick = function () {
@@ -875,140 +951,140 @@
     };
   }
 
-  /* ---------- prepare: Zoom transcripts to a Qualcite project ---------- */
+  /* ---------- prepare: Zoom transcripts to anonymised sources ---------- */
   function prepPage() {
     chrome('prepare');
     var st = null;
-    main.innerHTML = '<h1>Prepare transcripts</h1><p class="lede">From Zoom\'s transcript files to a project you can read, play and code, in six steps. ' +
-      'Real names are replaced before any AI sees the text. Work down the page; each step says when it is done. ' +
-      'Click a step\'s heading to fold it away. Tick <b>Skip</b> on a step you do not need.</p>' +
+    main.innerHTML = '<h1>Prepare transcripts</h1><p class="lede">From Zoom\'s transcript files to anonymised sources you can read, play and code, in six steps. ' +
+      'Real names are replaced before any AI sees the text, and nothing identifiable is written to the project folder. Work down the page; each step says when it is done. ' +
+      'Click a step\'s heading to fold it away.</p>' +
       '<p class="small"><button class="link" data-foldall="1">Fold all</button> &middot; <button class="link" data-foldall="0">Unfold all</button></p><div id="pp"></div>';
-    var skippable = { 2: 1, 3: 1, 4: 1, 5: 1 }, fkey = 'qc-prepfold-' + S.pid, folds = {};
+    var skippable = { 4: 1, 5: 1 }, fkey = 'qc-prepfold-' + S.pid, folds = {};
     try { folds = JSON.parse(localStorage.getItem(fkey) || '{}') || {}; } catch (e) { folds = {}; }
     function saveFolds() { try { localStorage.setItem(fkey, JSON.stringify(folds)); } catch (e) {} }
     function skipped(n) { return st.skip.indexOf(n) >= 0; }
     function skipNote(n) {
-      if (n === 2) return 'Skipped. No anonymisation table is built here.' + (skipped(3) ? '' : ' Step 3 uses the table already in this project, if there is one.');
-      if (n === 3) return 'Skipped. The ' + st.supplied + ' <code>.vtt</code> transcript' + (st.supplied === 1 ? '' : 's') + ' in the step 1 folder ' + (st.supplied === 1 ? 'is' : 'are') +
-        ' taken as already anonymised and ' + (st.supplied === 1 ? 'goes' : 'go') + ' straight on to the steps below. There will be no identifiable version of them. ' +
-        'Already-anonymised Word or text transcripts come in through Import / export instead.';
       if (n === 4) return 'Skipped. Claude does not review the anonymised text.';
       return 'Skipped. Step 6 uses Zoom\'s own turns, with repeated words removed.';
     }
     function card(n, title, id, body) {
-      var sk = skippable[n] && skipped(n), folded = !!folds[n], locked = n === 2 && skipped(3);
+      var sk = skippable[n] && skipped(n), folded = !!folds[n];
       return '<div class="card step' + (folded ? ' folded' : '') + (sk ? ' skipped' : '') + '" id="st-' + n + '">' +
         '<h2 style="margin-top:0" data-fold="' + n + '" title="Click to fold or unfold this step">' +
         '<button type="button" class="fold" aria-expanded="' + (folded ? 'false' : 'true') + '" aria-label="Fold or unfold step ' + n + '"></button>' +
         '<span class="num">' + n + '</span>' + title + info(id, 'About this step') +
         '<span class="state" id="ss-' + n + '"></span>' +
-        (skippable[n] ? '<label class="skip" title="' + (locked ? 'Skipped because step 3 is skipped' : 'Leave this step out') + '"><input type="checkbox" data-skip="' + n + '"' +
-          (sk ? ' checked' : '') + (locked ? ' disabled' : '') + '> Skip</label>' : '') +
+        (skippable[n] ? '<label class="skip" title="Leave this step out"><input type="checkbox" data-skip="' + n + '"' + (sk ? ' checked' : '') + '> Skip</label>' : '') +
         '</h2><div class="body">' + (sk ? '<p class="small muted" style="margin:0">' + skipNote(n) + '</p>' : body) +
-        '<pre class="out" id="so-' + n + '" hidden></pre></div></div>';
+        '<p class="counts" id="sc-' + n + '" hidden></p><pre class="out" id="so-' + n + '" hidden></pre></div></div>';
     }
+    function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
     function draw() {
-      var need = !st.openpyxl && !(skipped(2) && skipped(3) && skipped(4)) ? '<div class="error" style="margin-bottom:12px">Steps 2 to 4 need a small add-on for Python. Close Qualcite, double-click ' +
+      var off = st.locked_known ? '' : ' disabled title="Needs the locked store on this computer"';
+      var need = st.locked_known && !st.openpyxl ? '<div class="error" style="margin-bottom:12px">Steps 2 and 3 need a small add-on for Python. Close Qualcite, double-click ' +
         '<b>Install-pipeline-requirements.cmd</b> in the <b>tools</b> folder inside the Qualcite folder, and start Qualcite again.</div>' : '';
-      $('#pp').innerHTML = need +
-        card(1, 'Where the Zoom transcripts are', 'p-1',
-          '<p class="small muted">The folder of <code>.vtt</code> files as downloaded from Zoom. Name each file starting with a participant code, not a name.</p>' +
-          '<div class="row"><div><label>Zoom transcripts folder</label><input type="text" id="pr-raw" value="' + esc(st.raw) + '"></div>' + browse('pr-raw', 'dir') + '</div>' +
-          '<div class="row"><div><label>Recordings folder (leave empty if they are in the same folder)</label><input type="text" id="pr-media" value="' + esc(st.media) + '"></div>' + browse('pr-media', 'dir') +
-          '<button class="primary" data-act="set">Save</button></div>') +
+      var noStore = st.locked_known ? '' : '<div class="notice" style="margin-bottom:12px"><b>Preparing transcripts is not available on this computer yet.</b> ' + esc(st.why) +
+        ' <a href="' + link('settings') + '">Go to Settings</a><br>Steps 5 and 6 work on the anonymised transcripts already in the project folder, so they are still available.</div>';
+      var groupNote = st.no_group ? '<div class="notice" id="nogroup"><b>' + plural(st.no_group, 'interview has', 'interviews have') + ' no group.</b> Qualcite never assigns one. To fix it: click <em>Open the table</em>, go to the <b>Participants</b> sheet, ' +
+        'choose the group for each participant in the <b>Group</b> column (one of: ' + st.groups.map(esc).join(', ') + '), save and close Excel, then click <em>Anonymise the transcripts</em> again. ' +
+        'The transcript is renamed to start with its group and keeps its coding.</div>' : '';
+      $('#pp').innerHTML = need + noStore +
+        card(1, 'Where the identifiable files are', 'p-1',
+          (st.locked_known ? '<p class="small muted">The locked store for this project, on this computer. Put the Zoom <code>.vtt</code> transcripts in its <code>raw</code> folder and the recordings in its <code>recordings</code> folder. Nothing is copied from there.</p>' +
+            '<div class="locked-line"><code>' + esc(st.locked) + '</code></div>' +
+            '<div class="grid"><div class="stat"><b>' + st.raw + '</b>Zoom transcripts in <code>raw</code></div><div class="stat"><b>' + st.recordings + '</b>recordings in <code>recordings</code></div>' +
+            '<div class="stat"><b>' + st.with_recording + '</b>interviews matched to a recording</div></div>' +
+            '<p><button data-open="locked">Open the locked store</button> <button data-open="raw">Open the raw folder</button> <button data-open="recordings">Open the recordings folder</button> <button class="link" data-reload>Count again</button></p>'
+            : '<p class="small muted">' + esc(st.why) + '</p>')) +
         card(2, 'Decide what to replace', 'p-2',
-          '<p class="small muted">Qualcite lists every speaker and every likely name. You decide in Excel what each becomes. No AI is involved.</p>' +
-          '<p><button data-act="scan">Find the names</button> <button data-open="review">Open the review workbook</button> ' +
-          '<button class="primary" data-act="build">Build the table from my decisions</button> <button data-open="check">Open the table check</button></p>') +
+          '<p class="small muted">Qualcite lists every speaker and every likely name in an Excel workbook. You decide what each becomes' + (st.groups.length ? ', and which group each participant belongs to' : '') + '. No AI is involved, and Qualcite never shows what is in the workbook.</p>' +
+          '<p><button data-act="scan"' + off + '>Find the names</button> <button data-open="review"' + off + '>Open the review workbook</button> ' +
+          '<button class="primary" data-act="build"' + off + '>Build the table from my decisions</button> <button data-open="table"' + off + '>Open the table</button> <button data-open="check"' + off + '>Open the table check</button></p>') +
         card(3, 'Anonymise', 'p-3',
-          '<p class="small muted">Applies your table to every transcript. The result is the same every time, so fixing a gap means adding a row and running this again.</p>' +
-          '<p><button class="primary" data-act="apply">Anonymise the transcripts</button> <button data-open="audit">Open the audit folder</button></p>') +
+          '<p class="small muted">Applies your table to every transcript and writes the anonymised copies into the project folder. The result is the same every time, so fixing a gap means adding a row and running this again.</p>' +
+          '<p><button class="primary" data-act="apply"' + off + '>Anonymise the transcripts</button> <button data-open="audit"' + off + '>Open the audit folder</button> <button data-open="anonymised">Open the anonymised transcripts</button></p>' + groupNote) +
         card(4, 'A second look by Claude (optional)', 'p-4',
-          '<p class="small muted">Claude reads only the anonymised text and suggests anything still identifying. In Claude, with this project folder connected, say: ' +
-          '<i>use the Qualcite skill to review the anonymised transcripts</i>. Add each suggestion you approve here, then run step 3 again.</p>' +
-          (skipped(3) ? '<p class="small"><b>Step 3 is skipped,</b> so there is no table to add to. Anything Claude finds has to be corrected in your own files; then run step 6 again.</p>' : '') +
+          '<p class="small muted">Claude reads only the anonymised text and suggests anything that could still point to a person. In Claude, with <b>this project folder and nothing else</b> connected, say: ' +
+          '<i>review the anonymised transcripts</i>. Add each suggestion you approve here, then run step 3 again.</p>' +
           '<div class="row"><div><label>Sheet</label><input type="text" id="pa-sheet" list="pa-sheets" value="Organisations"><datalist id="pa-sheets">' +
-          ['Organisations', 'Places', 'Other people', 'Roles and descriptions', 'Dates', 'Contacts', 'Retained verbatim'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></div>' +
+          ['Organisations', 'Places', 'Third parties', 'Roles and descriptions', 'Dates', 'Contacts', 'Retained verbatim'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></div>' +
           '<div><label>Term, exactly as it appears</label><input type="text" id="pa-term"></div>' +
           '<div><label>Replace with</label><input type="text" id="pa-sub" placeholder="[community network A]"></div>' +
-          '<div><label>Note (optional)</label><input type="text" id="pa-form"></div><button data-act="add">Add to the table</button></div>') +
+          '<div><label>Note (optional)</label><input type="text" id="pa-form"></div><button data-act="add"' + off + '>Add to the table</button></div>' +
+          '<p style="margin-bottom:0"><button data-open="candidates">Open the list of phrases worth a look</button></p>') +
         card(5, 'Tidy the wording (optional)', 'p-5',
           '<p class="small muted">Zoom breaks speech into fragments. Claude can join them into readable turns, working on the anonymised text only. ' +
           'Skip this step to use Zoom\'s own turns with repeated words removed.</p>' +
-          '<p><button data-act="prepare">Get the transcripts ready for Claude</button> <button data-act="rowcheck">Check Claude\'s work</button></p>' +
-          '<p class="small muted">Then, in Claude: <i>use the Qualcite skill to tidy the transcripts</i>.</p><div id="pf"></div>') +
-        card(6, 'Bring them into this project', 'p-6',
-          '<p class="small muted">Builds the turns and adds both versions of each interview, with its recording. Run it again after any change above: your coding is carried across.</p>' +
-          '<label><input type="radio" name="pmode" value="ai"> Use the wording Claude tidied (step 5)</label>' +
-          '<label><input type="radio" name="pmode" value="mechanical"> No AI: use Zoom\'s turns, with repeated words removed</label>' +
-          '<label style="margin-top:12px"><input type="checkbox" id="pf-docx"' + (st.docx ? ' checked' : ' disabled') + '> Also write Word transcripts for NVivo to the folder <code>NVivo-formatted-transcripts</code>' +
-          (st.docx ? '' : ' (needs the add-on: run tools\\Install-pipeline-requirements.cmd)') + info('p-docx', 'About the NVivo transcripts') + '</label>' +
-          '<label><input type="checkbox" id="pf-idocx"> and identifiable copies of them (real names)</label>' +
-          '<p><button class="primary" data-act="finish">Build and bring in</button> <button data-open="nvivo">Open the NVivo folder</button> <a href="' + link('') + '">Go to Sources</a></p>') +
-        infoDialog('p-1', 'Where the Zoom transcripts are', '<p class="lead">Point Qualcite at the folder of transcript files you downloaded from Zoom. They end in <code>.vtt</code>.</p>' +
-          '<table><tr><td>File names</td><td>start each with a participant code, e.g. <code>AR20260331_Recording.transcript.vtt</code>. The code is how Qualcite knows whose interview it is.</td></tr>' +
-          '<tr><td>Recordings</td><td>the <code>.mp4</code> or <code>.m4a</code> files. Zoom usually saves them beside the transcript, in which case leave the second box empty.</td></tr></table>' +
-          '<p>Nothing in these folders is changed. Qualcite keeps its working files in a <code>prep</code> folder inside the project.</p>') +
-        infoDialog('p-2', 'Decide what to replace', '<p class="lead">This step builds your anonymisation table: the list of every name and what replaces it. You make every decision.</p>' +
-          '<table><tr><td>Find the names</td><td>reads the transcripts and writes a review workbook listing each speaker and each likely identifier: names, places, organisations, emails, phone numbers, dates.</td></tr>' +
-          '<tr><td>Open the review workbook</td><td>opens it in Excel. On <b>Speakers</b>, give each speaker a role and a pseudonym. On <b>Candidates</b>, mark each row replace, keep or ignore. Save and close.</td></tr>' +
+          '<p><button data-act="tidy-prepare">Get the transcripts ready for Claude</button> <button data-act="tidy-check">Check Claude\'s work</button></p>' +
+          '<p class="small muted">Then, in Claude, with this project folder connected: <i>tidy the transcripts</i>.</p><div id="pf"></div>') +
+        card(6, 'Build into the project', 'p-6',
+          '<p class="small muted">Builds the turns of each interview and makes them the text you read, code and search. Run it again after any change above: your coding is carried across to the new wording.</p>' +
+          '<label><input type="radio" name="pmode" value="auto"> Use the wording Claude tidied, where a transcript is fully tidied; Zoom\'s turns for the rest</label>' +
+          '<label><input type="radio" name="pmode" value="zoom"> No AI: use Zoom\'s turns for every transcript, with repeated words removed</label>' +
+          '<p><button class="primary" data-act="finish">Build into the project</button> <a href="' + link('') + '">Go to Sources</a></p>') +
+        infoDialog('p-1', 'Where the identifiable files are', '<p class="lead">Raw Zoom transcripts and recordings are identifiable, so they never go in the project folder. They live in this project\'s <strong>locked store</strong> in OneDrive.</p>' +
+          '<table><tr><td><code>raw</code></td><td>the transcript files as downloaded from Zoom. They end in <code>.vtt</code>.</td></tr>' +
+          '<tr><td><code>recordings</code></td><td>the <code>.mp4</code> or <code>.m4a</code> files. Leave each with the name Zoom gave it: a recording is matched to its interview because its name begins as the transcript\'s does.</td></tr>' +
+          '<tr><td>Open&hellip;</td><td>opens the folder in File Explorer on this computer so you can put the files there</td></tr>' +
+          '<tr><td>Count again</td><td>after adding files</td></tr></table>' +
+          '<p>Qualcite does not copy these files anywhere and never shows what is in them. If a raw transcript or a recording is found inside the project folder, every step stops and tells you to move it out.</p>' +
+          '<p>To play a recording it must be downloaded: in File Explorer, right-click <code>Qualcite-locked</code> and choose <em>Always keep on this device</em>.</p>') +
+        infoDialog('p-2', 'Decide what to replace', '<p class="lead">This step builds your Anonymisation Table: the list of every name and what replaces it. You make every decision. The table is the audit key for the study and stays in the locked store.</p>' +
+          '<table><tr><td>Find the names</td><td>reads the raw transcripts and writes a review workbook listing each speaker and each likely identifier: names, places, organisations, emails, phone numbers, dates.</td></tr>' +
+          '<tr><td>Open the review workbook</td><td>opens it in Excel. On <b>Speakers</b>, give each speaker a role and a pseudonym' + (st.groups.length ? ', and choose each participant\'s <b>Group</b>' : '') + '. On <b>Candidates</b>, mark each row replace, keep or ignore. Save and close.</td></tr>' +
           '<tr><td>Build the table</td><td>copies your decisions into the table and checks it for clashes, such as one name with two replacements.</td></tr>' +
-          '<tr><td>Open the table check</td><td>the list of anything the check found.</td></tr></table>' +
+          '<tr><td>Open the table / the table check</td><td>the table itself in Excel, and the list of anything the check found.</td></tr></table>' +
           '<p>Best order: do the Speakers sheet, build, then Find the names again. The speakers\' own names drop out and the list is shorter. Running Find the names again never loses a decision.</p>' +
-          '<p>The workbook and the table hold real names. They stay in the project\'s <code>prep/_anonymisation</code> folder and are never shown to an AI.</p>') +
-        infoDialog('p-3', 'Anonymise', '<p class="lead">Replaces every term in your table, in every transcript, and saves anonymised copies. The originals are untouched.</p>' +
-          '<table><tr><td>NOT WRITTEN</td><td>a transcript has a speaker who is not in your table. Go back to step 2, find the names again, fill in the new speaker, and build.</td></tr>' +
+          '<p>An Anonymisation Table from an earlier study can be reused: put it in the locked store before this step, and decisions already made are not asked again.</p>') +
+        infoDialog('p-3', 'Anonymise', '<p class="lead">Replaces every term in your table, in every transcript, and writes the anonymised copies into the project folder. The raw files are untouched.</p>' +
+          '<table><tr><td>transcripts not written</td><td>a transcript has a speaker who is not in your table. Go back to step 2, find the names again, fill in the new speaker, and build.</td></tr>' +
           '<tr><td>ambiguous</td><td>a first name shared by a researcher and the interviewee. Qualcite decided by who said it; check the audit file.</td></tr>' +
-          '<tr><td>possible leftovers</td><td>a term from your table still appears in another form, often an ordinary word such as "mark". Check the audit file.</td></tr></table>' +
-          '<p>The audit folder holds real names. Open it yourself; it is never shown to an AI.</p>' +
-          '<p><b>Skip</b> this step only if the transcripts in step 1 were anonymised before they reached Qualcite. They are then used as they are, there is no identifiable version, and nothing checks them for names. Step 2 is skipped with it.</p>') +
-        infoDialog('p-4', 'A second look by Claude', '<p class="lead">A scan for capital letters cannot catch everything: a role like "the only female principal in the diocese" has no name in it. Claude reads the anonymised text and points out what could still identify someone.</p>' +
-          '<p>Claude suggests rows; you decide. For each one you accept, fill in the four boxes and click <b>Add to the table</b>, then run step 3 again. Repeat until nothing new turns up.</p>' +
-          '<p>Claude sees whatever step 2 missed. That is the cost of this check, and the reason step 2 comes first. Skip this step if your ethics approval does not allow anonymised text to go to an AI.</p>') +
+          '<tr><td>possible leftovers</td><td>a term from your table still appears in another form, often an ordinary word such as "mark". Check the audit file.</td></tr>' +
+          '<tr><td>Names of the files</td><td>each anonymised transcript is named from the table, <code>Group_Pseudonym</code>, never after the Zoom file.</td></tr></table>' +
+          '<p>The audit folder is in the locked store and holds real names. Open it yourself; it is never shown to an AI.</p>') +
+        infoDialog('p-4', 'A second look by Claude', '<p class="lead">A scan for capital letters cannot catch everything: a role like "the only female principal in the diocese" has no name in it. Claude reads the anonymised text and points out what could still point to someone.</p>' +
+          '<p>Claude suggests rows; you decide. For each one you accept, fill in the four boxes and click <b>Add to the table</b>, then run step 3 again, and step 6 if the interviews are already in the project. Repeat until nothing new turns up.</p>' +
+          '<p><b>The list of phrases worth a look</b> is made by step 3 from the anonymised text: capitalised phrases that were not replaced.</p>' +
+          '<p>Claude sees whatever step 2 missed. That is the cost of this check, and the reason step 2 comes first. Skip this step if your ethics approval does not allow anonymised text to go to an AI. Connect the project folder only: never the OneDrive folder or the locked store.</p>') +
         infoDialog('p-5', 'Tidy the wording', '<p class="lead">Zoom\'s transcript is a stream of short fragments with stutters and odd punctuation. Tidying joins them into readable turns without changing what was said.</p>' +
-          '<table><tr><td>Get the transcripts ready</td><td>splits each anonymised transcript into numbered pieces for Claude.</td></tr>' +
-          '<tr><td>In Claude</td><td>ask it to use the Qualcite skill to tidy the transcripts. It works through every piece.</td></tr>' +
+          '<table><tr><td>Get the transcripts ready</td><td>cuts each anonymised transcript into numbered pieces for Claude.</td></tr>' +
+          '<tr><td>In Claude</td><td>ask it to tidy the transcripts. It works through every piece.</td></tr>' +
           '<tr><td>Check Claude\'s work</td><td>confirms nothing was dropped, added or reordered, and that every replacement marker is still there.</td></tr></table>' +
-          '<p>The table below the buttons shows how far each interview has got. This step is optional: step 6 can use Zoom\'s own turns.</p>') +
-        infoDialog('p-6', 'Bring them into this project', '<p class="lead">Builds the final turns and adds each interview to the project in two versions: anonymised, and identifiable with the same turns and times. Recordings are linked by file name.</p>' +
-          '<table><tr><td>Claude\'s wording</td><td>uses the tidied turns from step 5. Interviews Claude has not finished are left out and listed.</td></tr>' +
+          '<p>The table below the buttons shows how far each interview has got. If a transcript is anonymised again after it was tidied, its tidied wording is set aside, because it could still hold what you have since replaced: get it ready and tidy it again.</p>') +
+        infoDialog('p-6', 'Build into the project', '<p class="lead">Makes the text of each interview that you read, code and search, from its anonymised transcript.</p>' +
+          '<table><tr><td>Claude\'s wording</td><td>uses the tidied turns from step 5 for each transcript Claude has finished, and Zoom\'s turns for the others.</td></tr>' +
           '<tr><td>No AI</td><td>uses Zoom\'s turns, split at about 150 words, with repeated words removed.</td></tr></table>' +
-          '<p><b>Running it again is safe.</b> If a transcript has changed, its text is replaced and your coding is moved onto the new wording. The old text is kept in the project\'s <code>backups</code> folder.</p>') +
-        infoDialog('p-docx', 'Word transcripts for NVivo', '<p class="lead">Qualcite does not need these. It reads the turns directly.</p>' +
-          '<p>Tick the box if you also want each anonymised transcript as a Word table (Timestamp, Speaker, Content) to import into NVivo, plus plain text for AntConc or LancsBox in a <code>txt</code> folder. ' +
-          'They are written to <code>NVivo-formatted-transcripts</code> in the project folder and nothing in Qualcite uses them.</p>' +
-          '<p>The second box adds copies with real names, in an <code>identifiable</code> folder inside it. Leave it off unless you need them.</p>');
+          '<p><b>Running it again is safe.</b> If a transcript has changed, its text is replaced and your coding is moved onto the new wording. The old text is kept in the project\'s <code>backups</code> folder, and any coding that could not be placed is listed there.</p>');
       // state of each step
       function state(n, done, text) { var e = $('#ss-' + n); e.textContent = text; e.className = 'state' + (done ? ' done' : ''); }
-      var nAnon = st.files.length, nRows = st.files.filter(function (f) { return f.chunks && f.rows >= f.chunks; }).length;
-      var nIn = st.files.filter(function (f) { return f.in_project; }).length;
-      state(1, st.raw_found && st.n_raw, st.raw_found ? st.n_raw + ' Zoom transcript' + (st.n_raw === 1 ? '' : 's') + ' found' : 'not set');
-      state(2, st.table, st.table ? 'table built' : st.review ? 'workbook ready to fill in' : 'not started');
-      state(3, nAnon, nAnon ? nAnon + ' anonymised' : 'not done');
+      var fs = st.files, nAnon = fs.length, nTidied = fs.filter(function (f) { return f.tidied; }).length;
+      var nIn = fs.filter(function (f) { return f.in_project && !f.stale; }).length, nStale = fs.filter(function (f) { return f.stale; }).length;
+      state(1, st.locked_known && st.raw, st.locked_known ? plural(st.raw, 'Zoom transcript') + ' in the locked store' : 'locked store not known here');
+      state(2, st.table, st.table ? 'table built' : st.review ? 'workbook ready to fill in' : st.locked_known ? 'not started' : 'not available here');
+      state(3, nAnon && !st.no_group, nAnon ? nAnon + ' anonymised' + (st.no_group ? '; ' + st.no_group + ' with no group' : '') : 'not done');
       state(4, false, 'optional');
-      state(5, nAnon && nRows === nAnon, nAnon ? nRows + ' of ' + nAnon + ' tidied' : 'optional');
-      [2, 3, 4, 5].forEach(function (n) { if (skipped(n)) { var e = $('#ss-' + n); e.textContent = 'skipped'; e.className = 'state skip'; } });
-      state(6, nAnon && nIn === nAnon, nIn + ' of ' + nAnon + ' in this project' + (st.nvivo_docs ? '; ' + st.nvivo_docs + ' Word transcripts' : ''));
-      if ($('#pf')) $('#pf').innerHTML = nAnon ? '<table><tr><th>Anonymised transcript</th><th class="num">Pieces</th><th class="num">Tidied</th><th>Built</th><th>In project</th></tr>' +
-        st.files.map(function (f) {
-          return '<tr><td>' + esc(f.name) + '</td><td class="num">' + f.chunks + '</td><td class="num">' + f.rows + '</td><td>' +
-            (f.built ? (f.mechanical ? 'yes, no AI' : 'yes, tidied') : 'no') + '</td><td>' + (f.in_project ? 'yes' : 'no') + '</td></tr>';
+      state(5, nAnon && nTidied === nAnon, nAnon ? nTidied + ' of ' + nAnon + ' tidied' : 'optional');
+      [4, 5].forEach(function (n) { if (skipped(n)) { var e = $('#ss-' + n); e.textContent = 'skipped'; e.className = 'state skip'; } });
+      state(6, nAnon && nIn === nAnon, nIn + ' of ' + nAnon + ' in the project' + (nStale ? '; ' + nStale + ' changed since' : ''));
+      if ($('#pf')) $('#pf').innerHTML = nAnon ? '<table><tr><th>Anonymised transcript</th><th class="num">Pieces</th><th class="num">Tidied</th><th>In the project</th></tr>' +
+        fs.map(function (f) {
+          return '<tr><td>' + esc(f.name) + '</td><td class="num">' + f.chunks + '</td><td class="num">' + f.rows + (f.outdated ? ' <span class="pill warn">anonymised again: tidy again</span>' : '') + '</td><td>' +
+            (f.in_project ? (f.wording === 'tidied' ? 'yes, tidied wording' : 'yes, Zoom\'s turns') + (f.stale ? ' <span class="pill warn">changed since: run step 6</span>' : '') : 'no') + '</td></tr>';
         }).join('') + '</table>' : '';
-      var allTidied = nAnon && nRows === nAnon && !skipped(5);
       $$('input[name=pmode]').forEach(function (r) {
-        r.checked = r.value === (allTidied ? 'ai' : 'mechanical');
-        if (r.value === 'ai' && skipped(5)) { r.disabled = true; r.parentNode.classList.add('muted'); r.parentNode.title = 'Step 5 is skipped'; }
+        r.checked = r.value === (skipped(5) ? 'zoom' : 'auto');
+        if (r.value === 'auto' && skipped(5)) { r.disabled = true; r.parentNode.classList.add('muted'); r.parentNode.title = 'Step 5 is skipped'; }
       });
     }
     function load(keep) {
       return api(P('prep/status')).then(function (s) {
         var outs = {};
-        if (keep) $$('pre.out', main).forEach(function (p) { if (!p.hidden) outs[p.id] = p.textContent; });
+        if (keep) $$('pre.out, p.counts', main).forEach(function (p) { if (!p.hidden) outs[p.id] = p.textContent; });
         st = s; draw();
         Object.keys(outs).forEach(function (id) { var p = document.getElementById(id); if (p) { p.hidden = false; p.textContent = outs[id]; } });
       });
     }
-    var stepOf = { set: 1, scan: 2, build: 2, apply: 3, add: 4, prepare: 5, rowcheck: 5, finish: 6 };
+    var stepOf = { scan: 2, build: 2, check: 2, apply: 3, add: 4, 'tidy-prepare': 5, 'tidy-check': 5, finish: 6 };
     function fold(n, on) {
       folds[n] = on; var c = $('#st-' + n);
       if (c) { c.classList.toggle('folded', on); $('button.fold', c).setAttribute('aria-expanded', on ? 'false' : 'true'); }
@@ -1017,47 +1093,37 @@
       var c = e.target.closest('[data-skip]');
       if (!c || !st) return;
       var n = +c.dataset.skip, on = c.checked, skip = st.skip.filter(function (x) { return x !== n; });
-      if (on && n === 3 && !confirm('Skip anonymising?\n\nQualcite will take every .vtt transcript in the step 1 folder as ALREADY ANONYMISED. ' +
-          'They will be shown as the anonymised text, they can be sent to Claude, and there will be no identifiable version.\n\n' +
-          'Only continue if every real name in those files has already been replaced.')) { c.checked = false; return; }
-      if (on) { skip.push(n); if (n === 3 && skip.indexOf(2) < 0) skip.push(2); }
-      api(P('prep/set'), { skip: skip }).then(function () {
-        (on && n === 3 ? [2, 3] : [n]).forEach(function (x) { folds[x] = on; });
-        saveFolds();
-        return load(true);
-      }).catch(function () { c.checked = !on; });
+      if (on) skip.push(n);
+      api(P('prep/set'), { skip: skip }).then(function () { folds[n] = on; saveFolds(); return load(true); }).catch(function () { c.checked = !on; });
     };
     main.onclick = function (e) {
       var fa = e.target.closest('[data-foldall]');
       if (fa) { [1, 2, 3, 4, 5, 6].forEach(function (n) { fold(n, fa.dataset.foldall === '1'); }); saveFolds(); return; }
       var fh = e.target.closest('[data-fold]');
       if (fh && !e.target.closest('label.skip, button.info')) { var fn = +fh.dataset.fold; fold(fn, !folds[fn]); saveFolds(); return; }
+      if (e.target.closest('[data-reload]')) { load(true).then(function () { toast('Counted'); }); return; }
       var o = e.target.closest('[data-open]');
       if (o) {
-        api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : r.path); });
+        api(P('prep/open'), { what: o.dataset.open }).then(function (r) {
+          toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders and workbooks for you on Windows.', !r.opened);
+        });
         return;
       }
       var b = e.target.closest('[data-act]');
       if (!b) return;
       var act = b.dataset.act, body = {};
-      if (act === 'set') body = { raw: $('#pr-raw').value, media: $('#pr-media').value };
       if (act === 'add') body = { sheet: $('#pa-sheet').value, term: $('#pa-term').value, substitution: $('#pa-sub').value, form: $('#pa-form').value };
-      if (act === 'finish') body = { mode: ($('input[name=pmode]:checked') || {}).value, docx: $('#pf-docx').checked, ident_docx: $('#pf-idocx').checked };
+      if (act === 'finish') body = { mode: ($('input[name=pmode]:checked') || {}).value };
       var label = b.textContent;
       b.disabled = true; b.textContent = 'Working…';
       api(P('prep/' + act), body).then(function (r) {
-        var n = stepOf[act], text = r.out || '';
-        if (act === 'set') text = '';
-        if (act === 'finish' && r.done) {
-          text += '\n\n' + Object.keys(r.done).map(function (k) {
-            var v = r.done[k];
-            return k + ': ' + (typeof v === 'object' ? Object.keys(v).map(function (x) { return v[x] + ' ' + ({ 'new': 'new', pair: 'attached', update: 'replaced', skip: 'unchanged' }[x] || x); }).join(', ') : v);
-          }).join('\n') + (r.nvivo_docs ? '\nWord transcripts for NVivo: ' + r.nvivo_docs + ', in ' + r.nvivo_folder : '');
-        }
-        return (act === 'finish' ? loadSummary() : Promise.resolve()).then(function () { return load(true); }).then(function () {
-          var pre = $('#so-' + n);
-          if (pre && text.trim()) { pre.hidden = false; pre.textContent = text.trim(); }
-          if (act === 'set') toast('Saved');
+        var n = stepOf[act], line = counts(r.counts);
+        if (r.sources) line += (line ? '\n' : '') + 'In the project: ' + counts(r.sources) + '  ·  with no group: ' + (r.no_group || 0);
+        if (r.recordings) line += (line ? '\n' : '') + 'Recordings: ' + counts(r.recordings);
+        return ((act === 'finish' || act === 'apply') ? loadSummary() : Promise.resolve()).then(function () { return load(true); }).then(function () {
+          var pc = $('#sc-' + n), pre = $('#so-' + n);
+          if (pc) { pc.hidden = !line; pc.textContent = (r.ok === false ? 'Not finished. ' : '') + line; pc.className = 'counts' + (r.ok === false ? ' bad' : ''); }
+          if (pre) { pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim(); }
           if (act === 'add' && r.ok) { $('#pa-term').value = ''; $('#pa-sub').value = ''; $('#pa-form').value = ''; }
         });
       }).catch(function () { b.disabled = false; b.textContent = label; });
@@ -1065,140 +1131,91 @@
     load(false);
   }
 
-  /* ---------- import / export ---------- */
-  function importPage() {
-    chrome('import');
-    main.innerHTML = '<h1>Import and export</h1><p class="lede">Browse to a file or folder, or paste its path. Files are read where they are; recordings are never copied.</p>' +
-      '<div class="card"><h2 style="margin-top:0">Add a study folder' + info('i-study', 'About adding a study folder') + '</h2><p class="small muted">The folder that holds the ' +
-      '<code>nvivo</code> and <code>identifiable</code> folders written by the anonymise-transcripts and nvivo-transcript skills. ' +
-      'Anonymised transcripts, their identifiable twins and any recordings found are brought in together. Run it again after ' +
-      're-anonymising: changed transcripts are replaced and their coding is carried across.</p>' +
-      '<div class="row"><input type="text" id="is-path">' + browse('is-path', 'dir') + '<button id="is-scan">Check</button>' +
-      '<button class="primary" id="is-go" hidden>Import</button></div><div id="is-out"></div></div>' +
-      '<div class="card"><h2 style="margin-top:0">Add transcripts' + info('i-tr', 'About adding transcripts') + '</h2><p class="small muted">A folder or a single file: Word tables ' +
-      '(Timestamp | Speaker | Content), .vtt, or .txt with one turn per paragraph. A transcript whose turn times match a source already here is ' +
-      'attached to that source as its other version.</p><div class="row"><div><label>File or folder' + info('i-path', 'About the file or folder box') + '</label><input type="text" id="it-path"></div>' + browse('it-path', 'any', TEXT_EXT) +
-      '<div style="flex:0 0 330px"><label>Only files whose name contains (optional)' + info('i-has', 'About the name filter') + '</label><input type="text" id="it-has" placeholder="_NVivo.docx"></div></div>' +
-      '<label>These are' + info('i-track', 'About the two kinds of transcript') + '</label><select id="it-track"><option value="anon">Anonymised transcripts (AI coding will read these)</option>' +
-      '<option value="ident">Identifiable transcripts (real names; never exported)</option></select>' +
-      '<p><button id="it-scan">Check</button> <button class="primary" id="it-go" hidden>Import</button></p><div id="it-out"></div></div>' +
-      '<div class="card"><h2 style="margin-top:0">Attach recordings' + info('i-media', 'About attaching recordings') + '</h2><p class="small muted">A folder of audio or video files. Each is matched to a source by file name.</p>' +
-      '<div class="row"><input type="text" id="im-path">' + browse('im-path', 'dir') + '<button id="im-go">Attach</button></div></div>' +
-      '<div class="card"><h2 style="margin-top:0">Import a REFI-QDA project (.qdpx)' + info('i-qin', 'About importing a .qdpx file') + '</h2><p class="small muted">Sources, codebook and codings are added as anonymised text. ' +
-      'Only import a project whose text is anonymised.</p><div class="row"><input type="text" id="iq-path">' + browse('iq-path', 'file', '.qdpx') + '<button id="iq-go">Import</button></div></div>' +
+  /* ---------- export ---------- */
+  function exportPage() {
+    chrome('export');
+    main.innerHTML = '<h1>Export</h1><p class="lede">What leaves Qualcite is anonymised text, your codebook and your coding. Transcripts come in one way only: as raw Zoom files, through the Prepare page.</p>' +
       '<div class="card"><h2 style="margin-top:0">Export a REFI-QDA project (.qdpx)' + info('i-qout', 'About exporting a .qdpx file') + '</h2><p class="small muted">Anonymised text, codebook and codings, ' +
-      'for NVivo, ATLAS.ti or MAXQDA. Identifiable text and recordings are not included.</p><a href="' + P('export.qdpx') + '"><button>Download .qdpx</button></a></div>';
-
-    main.insertAdjacentHTML('beforeend',
-      infoDialog('i-study', 'Add a study folder', '<p class="lead">The quickest way to bring in a whole study. Use it when your transcripts were prepared by the anonymise-transcripts and nvivo-transcript skills.</p>' +
-        '<table><tr><td>What to choose</td><td>the folder that contains the two folders <code>nvivo</code> and <code>identifiable</code></td></tr>' +
-        '<tr><td>Check</td><td>lists each transcript and what will happen to it; nothing is changed yet</td></tr>' +
-        '<tr><td>Import</td><td>adds the anonymised transcripts, attaches each identifiable twin to its partner, and links any recordings it finds</td></tr></table>' +
-        '<p><strong>What the list means.</strong> "New source": not in the project yet. "New version of": the transcript has changed since you last imported it, so the text will be replaced and your coding moved onto the new wording. "Already imported, unchanged": nothing to do.</p>' +
-        '<p><strong>After anonymising again,</strong> add the same folder again. The old text is kept in the project\'s <code>backups</code> folder, and any coding that could not be placed is listed there too.</p>' +
-        '<p>Recordings are looked for in the study folder itself and in folders inside it called recordings, media, video or raw. Nothing in the study folder is changed or copied. <a href="#/help/import" data-close>More in Help</a>.</p>') +
-      infoDialog('i-tr', 'Add transcripts', '<p class="lead">For transcripts that are not laid out as a study folder: a single file, or a folder of files of one kind.</p>' +
-        '<table><tr><td>Word (.docx)</td><td>a table with three columns: Timestamp, Speaker, Content</td></tr>' +
-        '<tr><td>Zoom (.vtt)</td><td>a transcript file as Zoom saves it</td></tr>' +
-        '<tr><td>Text (.txt)</td><td>one paragraph per turn, each starting with the time and the speaker, e.g. <code>00:01:15 Arjun: ...</code></td></tr></table>' +
-        '<p>Click <strong>Check</strong> to see what will happen, then <strong>Import</strong>. A transcript whose times match an interview already in the project is attached to it as its other version. One you have imported before is replaced if it has changed, and your coding is moved across.</p>') +
-      infoDialog('i-path', 'File or folder', '<p class="lead">Where the transcripts are. Click <strong>Browse</strong> to find them, or paste a path copied from File Explorer.</p>' +
-        '<table><tr><td>A folder</td><td>every transcript directly inside it is read; folders inside it are not</td></tr><tr><td>A single file</td><td>just that transcript</td></tr></table>' +
-        '<p>The files are only read. They are not moved or changed.</p>') +
-      infoDialog('i-has', 'Only files whose name contains', '<p class="lead">Leave this empty to take every transcript in the folder. Fill it in when the folder holds a mixture and you want only some of the files.</p>' +
-        '<table><tr><td><code>_NVivo.docx</code></td><td>only the Word transcripts made for NVivo</td></tr><tr><td><code>_anon</code></td><td>only files with "_anon" in their name</td></tr></table>' +
-        '<p>Capital letters make no difference.</p>') +
-      infoDialog('i-track', 'Anonymised or identifiable', '<p class="lead">Tell Qualcite which kind of transcript these files are. It matters, because the two kinds are treated very differently.</p>' +
-        '<table><tr><td><strong>Anonymised</strong></td><td>names already replaced. AI coding reads these, and they can be exported. If a file name does not contain "anon", Qualcite asks you to check it.</td></tr>' +
-        '<tr><td><strong>Identifiable</strong></td><td>real names. Shown only on this computer, never given to the AI and never exported. Files with "anon" in their name are left out.</td></tr></table>' +
-        '<p><strong>Never import a transcript with real names as anonymised.</strong> Qualcite cannot tell the difference by reading it, and the AI export would then contain those names.</p>') +
-      infoDialog('i-media', 'Attach recordings', '<p class="lead">Links audio or video files to their interviews so you can play them beside the transcript.</p>' +
-        '<table><tr><td>What to choose</td><td>the folder holding the recordings</td></tr>' +
-        '<tr><td>How they are matched</td><td>by file name: the recording\'s name must begin the same way as the transcript\'s. Zoom\'s size label (such as _640x360) is ignored.</td></tr>' +
-        '<tr><td>Video and audio</td><td>if an interview has both, the video is used</td></tr></table>' +
-        '<p>Recordings are not copied; Qualcite only remembers where they are. If you move them, attach them again. A OneDrive file must be downloaded to this computer before it will play.</p>') +
-      infoDialog('i-qin', 'Import a .qdpx file', '<p class="lead">Brings in a project saved from NVivo, ATLAS.ti or MAXQDA in the REFI-QDA exchange format: its text sources, codebook and codings.</p>' +
-        '<table><tr><td>Sources</td><td>added as <strong>anonymised</strong> text. Only import a project whose text is anonymised.</td></tr>' +
-        '<tr><td>Codes</td><td>a code with the same name in the same place is reused, not duplicated</td></tr>' +
-        '<tr><td>Codings</td><td>added with the coder\'s name; ones already present are skipped</td></tr>' +
-        '<tr><td>Not imported</td><td>PDFs, pictures, audio, video, memos and case attributes</td></tr></table>') +
+      'for NVivo, ATLAS.ti or MAXQDA. Recordings are not included.</p><p><a href="' + keyed(P('export.qdpx')) + '"><button>Download .qdpx</button></a> ' +
+      '<button data-open="qdpx">Open the folder of earlier exports</button></p></div>' +
+      '<div class="card"><h2 style="margin-top:0">For an AI' + info('i-ai', 'About the AI export') + '</h2><p class="small muted">The export for AI coding is written from the <a href="' + link('ai') + '">AI coding</a> page.</p></div>' +
       infoDialog('i-qout', 'Export a .qdpx file', '<p class="lead">Saves the project in the REFI-QDA exchange format, to open in NVivo, ATLAS.ti or MAXQDA or to hand to a colleague.</p>' +
-        '<table><tr><td>Included</td><td>anonymised text, the codebook with descriptions and colours, every coding with its coder and note</td></tr>' +
-        '<tr><td>Never included</td><td>identifiable text and recordings</td></tr>' +
-        '<tr><td>Where it goes</td><td>your browser downloads it; a copy is also kept in the project\'s <code>exports</code> folder</td></tr></table>' +
-        '<p>Other programs count characters slightly differently, so check a few passages after opening the file elsewhere.</p>'));
-    function planTable(plan) {
-      var words = { 'new': 'new source', pair: 'attach to', update: 'new version of', skip: 'already imported, unchanged', error: 'cannot read' };
-      return '<table><tr><th>File</th><th class="num">Turns</th><th>Will be</th></tr>' + plan.map(function (i) {
-        return '<tr><td>' + esc(i.name) + '</td><td class="num">' + (i.turns == null ? '' : i.turns) + '</td><td>' + words[i.action] +
-          (i.target && i.action !== 'skip' ? ' <b>' + esc(i.target) + '</b>' : '') + (i.why ? ' <span class="muted">' + esc(i.why) + '</span>' : '') + '</td></tr>';
-      }).join('') + '</table>';
-    }
-    function actionable(plan) {
-      return plan.some(function (i) { return i.action === 'new' || i.action === 'pair' || i.action === 'update'; });
-    }
-    function doneText(done) {
-      var names = { 'new': 'new sources', pair: 'attached as the other version', update: 'replaced by a new version', skip: 'unchanged', error: 'unreadable' };
-      return 'Done: ' + (Object.keys(done).map(function (k) { return done[k] + ' ' + (names[k] || k); }).join(', ') || 'nothing to do') + '.';
-    }
-    function study(apply) {
-      var path = $('#is-path').value.trim();
-      if (!path) return toast('Choose the study folder first.', true);
-      api(P('import/study'), { path: path, apply: apply }).then(function (r) {
-        if (apply) {
-          var d = r.done;
-          $('#is-go').hidden = true;
-          $('#is-out').innerHTML = '<p>Anonymised transcripts. ' + esc(doneText(d.anonymised)) + '<br>' +
-            (d.identifiable ? 'Identifiable twins. ' + esc(doneText(d.identifiable)) + '<br>' : 'No identifiable folder found.<br>') +
-            'Recordings attached to ' + d['recordings attached'] + ' sources.</p>';
-          return loadSummary().then(function () { chrome('import'); });
-        }
-        $('#is-out').innerHTML = '<p class="small muted">Anonymised transcripts in <code>nvivo</code>' +
-          (r.identifiable ? '; identifiable twins will then be matched to them by their turn times.' : '. No <code>identifiable</code> folder found.') +
-          '</p>' + planTable(r.plan);
-        $('#is-go').hidden = !(actionable(r.plan) || r.identifiable);
-      });
-    }
-    $('#is-scan').onclick = function () { study(false); };
-    $('#is-go').onclick = function () { study(true); };
-    function scan(apply) {
-      var body = { path: $('#it-path').value.trim(), track: $('#it-track').value, contains: $('#it-has').value.trim() };
-      if (!body.path) return toast('Paste a path first.', true);
-      api(P(apply ? 'import/apply' : 'import/scan'), body).then(function (r) {
-        if (apply) {
-          $('#it-go').hidden = true; $('#it-out').innerHTML = '<p>' + esc(doneText(r.done)) + '</p>';
-          return loadSummary().then(function () { chrome('import'); });
-        }
-        $('#it-out').innerHTML = planTable(r.plan);
-        $('#it-go').hidden = !actionable(r.plan);
-      });
-    }
-    $('#it-scan').onclick = function () { scan(false); };
-    $('#it-go').onclick = function () { scan(true); };
-    $('#im-go').onclick = function () {
-      api(P('import/media'), { path: $('#im-path').value.trim() }).then(function (r) {
-        toast('Recordings attached to ' + r.attached + ' sources'); loadSummary();
-      });
-    };
-    $('#iq-go').onclick = function () {
-      api(P('import/qdpx'), { path: $('#iq-path').value.trim() }).then(function (r) {
-        toast(r.sources + ' sources, ' + r.codes + ' codes, ' + r.codings + ' codings imported'); loadSummary();
-      });
+        '<table><tr><td>Included</td><td>the anonymised text of every interview that has been built into the project, the codebook with descriptions and colours, every coding with its coder and note</td></tr>' +
+        '<tr><td>Never included</td><td>recordings, raw transcripts, the Anonymisation Table</td></tr>' +
+        '<tr><td>Where it goes</td><td>your browser downloads it; a copy is also kept in the project\'s <code>qdpx</code> folder</td></tr></table>' +
+        '<p>Other programs count characters slightly differently, so check a few passages after opening the file elsewhere. Anonymised is not the same as unidentifiable: weigh what the text still tells before sharing it.</p>') +
+      infoDialog('i-ai', 'The AI export', '<p class="lead">A folder called <code>ai_export</code> in the project folder: every interview as numbered turns of anonymised text, and the codebook.</p>' +
+        '<p>An AI is given the project folder and nothing else. Never connect the OneDrive folder, a drive that stands for it, or <code>Qualcite-locked</code>.</p>');
+    main.onclick = function (e) {
+      var o = e.target.closest('[data-open]');
+      if (o) api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders for you on Windows.', !r.opened); });
     };
   }
 
   /* ---------- settings ---------- */
   function settings() {
     chrome('settings');
-    var s = S.sum;
-    main.innerHTML = '<h1>Settings</h1><div class="card" style="max-width:640px"><label>Project name</label><input type="text" id="st-name" value="' + esc(s.name) + '">' +
+    var s = S.sum, groups = s.groups.map(function (g) { return { code: g.code, label: g.label, set: g.set }; });
+    main.innerHTML = '<h1>Settings</h1><div class="card" style="max-width:760px"><h2 style="margin-top:0">This project' + info('se-i-proj', 'About these settings') + '</h2>' +
+      '<label>Project name</label><input type="text" id="st-name" value="' + esc(s.name) + '">' +
       '<label>Your name as coder (recorded on each passage you code)</label><input type="text" id="st-coder" value="' + esc(s.coder) + '">' +
       '<label>Researcher speaker labels, separated by commas (besides [Researcher 1], Interviewer, Moderator)</label>' +
       '<input type="text" id="st-res" value="' + esc(s.researchers.join(', ')) + '"><p><button class="primary" id="st-go">Save</button></p>' +
-      '<p class="small muted">Project folder: ' + esc(s.folder) + '<br>A copy of the project file is kept in its <code>backups</code> folder each time Qualcite opens it.</p></div>';
+      '<p class="small muted" style="margin-bottom:0">Project folder: ' + esc(s.folder) + '<br>A copy of the project file is kept in its <code>backups</code> folder each time Qualcite opens it.</p></div>' +
+      '<div class="card" style="max-width:760px"><h2 style="margin-top:0">Participant groups' + info('se-i-groups', 'About participant groups') + '</h2>' +
+      '<table class="groups" id="sg"></table><p><button type="button" id="sg-add">Add a group</button> <button class="primary" id="sg-save">Save the groups</button></p>' +
+      '<div class="error" id="sg-err" hidden></div></div>' +
+      '<div class="card" style="max-width:760px"><h2 style="margin-top:0">The locked store on this computer' + info('se-i-locked', 'About the locked store') + '</h2><div id="sl"></div></div>' +
+      infoDialog('se-i-proj', 'This project', '<table><tr><td>Project name</td><td>what appears in the bar at the top and in the list of projects. Changing it does not rename any folder.</td></tr>' +
+        '<tr><td>Your name as coder</td><td>recorded on every passage you code from then on.</td></tr>' +
+        '<tr><td>Researcher speaker labels</td><td>tells Qualcite which speakers are researchers, beyond the usual labels such as [Researcher 1] or Interviewer. Researchers\' turns are shown in grey and are not coded by an AI.</td></tr></table>') +
+      infoDialog('se-i-groups', 'Participant groups', '<p class="lead">The groups of this study, if it has any. They are yours to define; nothing is assumed.</p>' +
+        '<table><tr><td>Code</td><td>a short word of letters and numbers. It is the choice offered in the Group column in Excel, and it starts the name of each of that group\'s transcripts.</td></tr>' +
+        '<tr><td>Label and Set name</td><td>the group in words, and the name of its Set in NVivo and other programs.</td></tr>' +
+        '<tr><td>Adding a group</td><td>run <em>Build the table</em> on the Prepare page afterwards so the Group column offers it. Existing interviews stay without a group until you enter one in Excel.</td></tr>' +
+        '<tr><td>Removing a group</td><td>refused while any interview is still in it. Move those interviews to another group in Excel and anonymise again first.</td></tr></table>') +
+      infoDialog('se-i-locked', 'The locked store on this computer', '<p class="lead">Where this project\'s raw transcripts, recordings and Anonymisation Table are. The place is remembered on each computer separately and is never written into the project folder.</p>' +
+        '<p>On a computer that has not used this project before, Qualcite does not know where the locked store is. Wait for OneDrive to bring <code>Qualcite-locked</code> down, then click <strong>Confirm the locked store</strong>. Qualcite checks that the folder is this project\'s own before accepting it.</p>' +
+        '<p>Until then the project still opens for reading, coding, searching and AI coding. Preparing transcripts and playing recordings wait for the locked store.</p>');
     $('#st-go').onclick = function () {
       api(P('settings'), { name: $('#st-name').value, coder: $('#st-coder').value, researchers: $('#st-res').value.split(',') })
         .then(loadSummary).then(function () { toast('Saved'); chrome('settings'); });
+    };
+    function drawGroups() {
+      $('#sg').innerHTML = groups.length ? '<tr><th>Code</th><th>Label</th><th>Set name</th><th class="num">Interviews</th><th></th></tr>' + groups.map(function (g, i) {
+        var n = S.sum.sources.filter(function (x) { return x.group === g.code && !x.missing; }).length;
+        return '<tr><td><input type="text" data-g="' + i + '" data-k="code" value="' + esc(g.code) + '" size="8"></td>' +
+          '<td><input type="text" data-g="' + i + '" data-k="label" value="' + esc(g.label) + '"></td>' +
+          '<td><input type="text" data-g="' + i + '" data-k="set" value="' + esc(g.set) + '"></td><td class="num">' + n + '</td>' +
+          '<td><button type="button" class="link" data-gx="' + i + '">remove</button></td></tr>';
+      }).join('') : '<tr><td class="muted small">This project has no groups.</td></tr>';
+    }
+    drawGroups();
+    $('#sg').addEventListener('input', function (e) { var d = e.target.dataset; if (d.g !== undefined) groups[+d.g][d.k] = e.target.value; });
+    $('#sg').addEventListener('click', function (e) { var x = e.target.closest('[data-gx]'); if (x) { groups.splice(+x.dataset.gx, 1); drawGroups(); } });
+    $('#sg-add').onclick = function () { groups.push({ code: '', label: '', set: '' }); drawGroups(); };
+    $('#sg-save').onclick = function () {
+      $('#sg-err').hidden = true;
+      api(P('groups'), { groups: groups.filter(function (g) { return g.code.trim() || g.label.trim(); }) }, true).then(function () {
+        return loadSummary().then(function () { toast('Groups saved'); settings(); });
+      }, function (e) { $('#sg-err').hidden = false; $('#sg-err').textContent = e.message; });
+    };
+    api(P('prep/status')).then(function (st) {
+      $('#sl').innerHTML = st.locked_known ? '<p class="small muted">Known on this computer.</p><div class="locked-line"><code>' + esc(st.locked) + '</code></div>' +
+        '<p style="margin-bottom:0"><button data-open="locked">Open the locked store</button></p>'
+        : '<div class="notice">' + esc(st.why) + '</div><label>Locked store for this project (in <code>Qualcite-locked</code> in your OneDrive folder)</label>' +
+          '<div class="row"><input type="text" id="sl-path" value="' + esc(st.suggested) + '">' + browse('sl-path', 'dir') + '<button class="primary" id="sl-go">Confirm the locked store</button></div>' +
+          '<div class="error" id="sl-err" hidden style="margin-top:10px"></div>';
+      if ($('#sl-go')) $('#sl-go').onclick = function () {
+        $('#sl-err').hidden = true;
+        api(P('locked/confirm'), { folder: $('#sl-path').value.trim() }, true).then(function () {
+          return loadSummary().then(function () { toast('Locked store confirmed'); settings(); });
+        }, function (e) { $('#sl-err').hidden = false; $('#sl-err').textContent = e.message; });
+      };
+    });
+    main.onclick = function (e) {
+      var o = e.target.closest('[data-open]');
+      if (o) api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders for you on Windows.', !r.opened); });
     };
   }
 
@@ -1245,7 +1262,7 @@
       if (page === 'search') return search(q);
       if (page === 'ai') return aiPage();
       if (page === 'prepare') return prepPage();
-      if (page === 'import') return importPage();
+      if (page === 'export') return exportPage();
       if (page === 'settings') return settings();
       return sources();
     }).catch(function (e) { console.error(e); if (!S.sum) location.hash = '#/'; });

@@ -10,20 +10,14 @@ A project has two places, and neither is inside the other:
                  Anonymisation Table, the review workbook, audit logs.
 
 Where a project's locked store is on this computer is recorded in the
-machine file (config/machine.json), never in the project.
+machine file (config/projects.json), never in the project.
 
-    model.py new <root> --name NAME [--group CODE=Label ...] [--onedrive DIR]
-    model.py status <root>
-    model.py scan|build|check|apply <root>
-    model.py add <root> --sheet S --term X --substitution Y
-
-Every command also takes --machine FILE (default config/machine.json).
-What the commands print about a project is counts only.
+This module has no command line of its own: qualcite.py is the one entry
+point (qualcite.py new, status, scan, build, check, add, apply).
 
 Standard library only; the Prepare steps run the scripts in app/pipeline,
 which need openpyxl.
 """
-import argparse
 import datetime
 import json
 import ntpath
@@ -38,7 +32,7 @@ sys.dont_write_bytecode = True
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
-MACHINE_FILE = os.path.join(PROGRAM, "config", "machine.json")
+MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
@@ -219,18 +213,43 @@ def clean_groups(groups):
 # The machine file: where each project's locked store is on this computer
 # --------------------------------------------------------------------------
 class Machine:
+    """config/projects.json: the OneDrive folder and, for each project opened on this
+    computer, its root and its locked store. Never shared and never in version control.
+
+    Qualcite 0.6.2 kept a plain list of project folders under the same file name. Such
+    a list is not read: it is moved, unopened, to config/archive/ the first time this
+    file is written."""
+
     def __init__(self, path=None):
         self.path = path or MACHINE_FILE
         self.d = {"format": 1, "onedrive_root": "", "projects": {}}
-        if os.path.isfile(self.path):
-            try:
-                d = read_json(self.path)
-                if isinstance(d, dict) and isinstance(d.get("projects"), dict):
-                    self.d.update(d)
-            except (OSError, ValueError):
-                pass
+        d = self._read(self.path)
+        self.old_list = d is None and os.path.isfile(self.path)      # a 0.6.2 list, or something unreadable
+        if d is not None:
+            self.d.update(d)
+
+    @staticmethod
+    def _read(path):
+        try:
+            d = read_json(path)
+        except (OSError, ValueError):
+            return None
+        return d if isinstance(d, dict) and isinstance(d.get("projects"), dict) else None
+
+    def _archive(self, path, label):
+        folder = os.path.join(os.path.dirname(self.path), "archive")
+        os.makedirs(folder, exist_ok=True)
+        base = "%s_%s" % (datetime.date.today().isoformat(), label)
+        dest, n = os.path.join(folder, base + ".json"), 1
+        while os.path.exists(dest):
+            n += 1
+            dest = os.path.join(folder, "%s-%d.json" % (base, n))
+        os.replace(path, dest)
 
     def save(self):
+        if self.old_list and os.path.isfile(self.path):
+            self._archive(self.path, "projects-0.6.2")
+        self.old_list = False
         write_json(self.path, self.d)
 
     def onedrive_root(self, env=None):
@@ -251,6 +270,22 @@ class Machine:
         self.d["projects"][project.id] = {"name": project.name, "root": os.path.abspath(project.root),
                                           "locked": os.path.abspath(locked) if locked else ""}
         self.save()
+
+    def open(self, project):
+        """Note a project opened on this computer. What is already known about its
+        locked store is kept; a project that is new here has none until it is confirmed."""
+        e = self.d["projects"].get(project.id) or {}
+        self.d["projects"][project.id] = {"name": project.name, "root": os.path.abspath(project.root),
+                                          "locked": e.get("locked") or ""}
+        self.save()
+
+    def root_of(self, project_id):
+        return (self.d["projects"].get(project_id) or {}).get("root") or ""
+
+    def suggested_locked(self, project):
+        """Where this project's locked store would normally be on this computer."""
+        od = self.onedrive_root()
+        return locked_path(od, project.name) if od else ""
 
     def forget(self, project_id):
         if self.d["projects"].pop(project_id, None) is not None:
@@ -559,53 +594,3 @@ class Prepare:
                     if f.lower().endswith(RECORDING_EXT)]) if os.path.isdir(os.path.join(self.locked, "recordings")) else 0
         return {"raw transcripts": self.n_raw(), "recordings": recs,
                 "review workbook": os.path.isfile(self.review), "table": os.path.isfile(self.table)}
-
-
-# --------------------------------------------------------------------------
-def main(argv=None):
-    ap = argparse.ArgumentParser(description="The Qualcite project model. Prints counts only.")
-    ap.add_argument("--machine", default=None, help="the machine file (default config/machine.json)")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("new", help="set up a project and its locked store")
-    s.add_argument("root")
-    s.add_argument("--name", required=True)
-    s.add_argument("--group", action="append", default=[], metavar="CODE=Label",
-                   help="a participant group; repeat for each. Leave out for a project without groups")
-    s.add_argument("--onedrive", default=None, help="the OneDrive folder, if Windows does not report it")
-    for name in ("status", "scan", "build", "check", "apply"):
-        sub.add_parser(name).add_argument("root")
-    s = sub.add_parser("add", help="add one row to the table")
-    s.add_argument("root")
-    s.add_argument("--sheet", required=True)
-    s.add_argument("--term", required=True)
-    s.add_argument("--substitution", required=True)
-    a = ap.parse_args(argv)
-    machine = Machine(a.machine)
-    try:
-        if a.cmd == "new":
-            groups = [{"code": g.split("=", 1)[0], "label": g.split("=", 1)[-1]} for g in a.group]
-            project, _locked = create_project(a.root, a.name, groups, machine, a.onedrive)
-            print("[ok] project set up, with %d group(s). Its locked store is in '%s' in your OneDrive folder."
-                  % (len(project.groups), LOCKED_PARENT))
-            return 0
-        project = Project(a.root)
-        if a.cmd == "status":
-            print("Project: %s" % json.dumps(project.summary(), sort_keys=True))
-            if machine.locked_for(project):
-                print("Locked store: %s" % json.dumps(Prepare(project, machine).status(), sort_keys=True))
-            else:
-                print("Locked store: not known on this computer")
-            return 0
-        prep = Prepare(project, machine)
-        r = prep.add(a.sheet, a.term, a.substitution) if a.cmd == "add" else getattr(prep, a.cmd)()
-        print("[%s] %s: %s" % ("ok" if r["ok"] else "FAILED", r["step"], json.dumps(r["counts"], sort_keys=True)))
-        if "sources" in r:
-            print("Sources: %s; with no group: %d" % (json.dumps(r["sources"], sort_keys=True), r["no_group"]))
-        return 0 if r["ok"] else 1
-    except ModelError as err:
-        print("Not done. %s" % err)
-        return 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())

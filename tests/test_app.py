@@ -1,0 +1,666 @@
+#!/usr/bin/env python3
+"""Tests on the app itself (roadmap Phase 4): the server's API, driven over
+HTTP on a spare port, on the synthetic study and on temporary folders.
+
+    python -B -m unittest discover -s tests -v
+
+Nothing here reads a real study.
+"""
+import http.client
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import zipfile
+
+sys.dont_write_bytecode = True
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP = os.path.join(ROOT, "app", "qualcite.py")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "app"))
+import make_synthetic_study as syn      # noqa: E402
+import media                            # noqa: E402
+import model                            # noqa: E402
+
+PSEUDONYMS = ["Helena", "Sylvia", "Agnes", "Julian"]
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+class Server:
+    """Qualcite running on a spare port against one machine file."""
+
+    def __init__(self, machine):
+        self.port = free_port()
+        self.proc = subprocess.Popen([sys.executable, "-B", APP, "--machine", machine, "serve", "--port",
+                                      str(self.port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for _ in range(80):
+            try:
+                if self.raw("GET", "/api/ping")[0] == 200:
+                    break
+            except OSError:
+                time.sleep(0.1)
+        status, _h, body = self.raw("GET", "/")
+        m = re.search(r'name="qualcite-key" content="([^"]+)"', body.decode("utf-8"))
+        assert status == 200 and m, "the page did not carry a key"
+        self.key = m.group(1)
+
+    def stop(self):
+        self.proc.kill()
+        self.proc.communicate()
+        self.proc.stdout.close()
+
+    def raw(self, method, path, body=None, headers=None, host=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=120)
+        h = dict(headers or {})
+        if host:
+            h["Host"] = host
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            h["Content-Type"] = "application/json"
+        c.request(method, path, body=data, headers=h)
+        r = c.getresponse()
+        out = (r.status, dict(r.getheaders()), r.read())
+        c.close()
+        return out
+
+    def get(self, path, ok=200):
+        status, _h, body = self.raw("GET", path, headers={"X-Qualcite-Key": self.key})
+        d = json.loads(body.decode("utf-8"))
+        assert status == ok, "%s -> %d %s" % (path, status, d)
+        return d
+
+    def post(self, path, body=None, ok=200):
+        status, _h, out = self.raw("POST", path, body or {}, {"X-Qualcite": "1", "X-Qualcite-Key": self.key})
+        d = json.loads(out.decode("utf-8"))
+        assert status == ok, "%s -> %d %s" % (path, status, d)
+        return d
+
+
+def everything_in(root):
+    for d, _dirs, files in os.walk(root):
+        for name in files:
+            path = os.path.join(d, name)
+            if name.lower().endswith(".qdpx"):
+                with zipfile.ZipFile(path) as z:
+                    yield path, "\n".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())
+            else:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    yield path, f.read()
+
+
+def leaks_in(root, leaks):
+    found = []
+    for path, text in everything_in(root):
+        for leak in leaks:
+            if re.search(r"(?<![A-Za-z])%s(?![a-z])" % re.escape(leak), text, re.I):
+                found.append("%s in %s" % (leak, os.path.relpath(path, root)))
+            if leak.lower() in os.path.basename(path).lower():
+                found.append("%s in a file name" % leak)
+    return found
+
+
+class Requests(unittest.TestCase):
+    """Who may ask: this computer, this port, this run's key."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-app-req-")
+        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.s = Server(cls.p["machine"])
+        cls.pid = model.Project(cls.p["root"]).id
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_reads_need_the_key(self):
+        self.assertEqual(self.s.raw("GET", "/api/projects")[0], 403)
+        self.assertEqual(self.s.raw("GET", "/api/projects", headers={"X-Qualcite-Key": "wrong"})[0], 403)
+        self.assertEqual(len(self.s.get("/api/projects")["projects"]), 1)
+
+    def test_writes_are_refused_without_the_key(self):
+        body = {"name": "A code"}
+        path = "/api/p/%s/code" % self.pid
+        self.assertEqual(self.s.raw("POST", path, body, {"X-Qualcite": "1"})[0], 403)
+        self.assertEqual(self.s.raw("POST", path, body, {"X-Qualcite": "1", "X-Qualcite-Key": "x" * 32})[0], 403)
+        self.assertEqual(self.s.raw("POST", path, body, {"X-Qualcite-Key": self.s.key})[0], 403)     # no header
+        self.assertEqual(self.s.raw("POST", path + "?k=" + self.s.key, body, {"X-Qualcite": "1"})[0], 403)
+        self.assertEqual(self.s.get("/api/p/%s/summary" % self.pid)["codes"], [])
+
+    def test_another_host_name_is_refused(self):
+        for host in ("example.com", "localhost:1", "127.0.0.1"):
+            self.assertEqual(self.s.raw("GET", "/api/ping", host=host)[0], 403, host)
+            self.assertEqual(self.s.raw("POST", "/api/projects/remove", {"id": "x"},
+                                        {"X-Qualcite": "1", "X-Qualcite-Key": self.s.key}, host=host)[0], 403)
+        self.assertEqual(self.s.raw("GET", "/api/ping", host="localhost:%d" % self.s.port)[0], 200)
+
+    def test_each_start_has_its_own_key(self):
+        other = Server(self.p["machine"])
+        try:
+            self.assertNotEqual(other.key, self.s.key)
+            self.assertEqual(other.raw("GET", "/api/projects", headers={"X-Qualcite-Key": self.s.key})[0], 403)
+        finally:
+            other.stop()
+
+    def test_the_interface_files_are_served(self):
+        for name in ("app.js", "app.css", "help.html", "icon.svg"):
+            self.assertEqual(self.s.raw("GET", "/ui/" + name)[0], 200, name)
+        self.assertNotIn(b"__KEY__", self.s.raw("GET", "/")[2])
+
+
+class Projects(unittest.TestCase):
+    """Creating and opening projects through the app."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-app-proj-")
+        self.od = os.path.join(self.tmp, "OneDrive")
+        os.makedirs(self.od)
+        self.machine = os.path.join(self.tmp, "config", "projects.json")
+        self.s = Server(self.machine)
+
+    def tearDown(self):
+        self.s.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def new(self, folder="research/Study", name="Study", groups=None, ok=200):
+        return self.s.post("/api/projects/new", {"folder": os.path.join(self.tmp, folder), "name": name,
+                                                 "groups": groups or [], "onedrive": self.od}, ok)
+
+    def test_create_makes_both_places_and_lists_the_project(self):
+        pid = self.new(groups=[{"code": "PRIN", "label": "Principals", "set": "Principals"}])["id"]
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "research", "Study", model.PROJECT_FILE)))
+        self.assertTrue(os.path.isdir(os.path.join(self.od, "Qualcite-locked", "Study", "raw")))
+        listed = self.s.get("/api/projects")
+        self.assertEqual([(p["id"], p["name"], p["locked_known"]) for p in listed["projects"]], [(pid, "Study", True)])
+        s = self.s.get("/api/p/%s/summary" % pid)
+        self.assertEqual([g["code"] for g in s["groups"]], ["PRIN"])
+        self.assertTrue(s["locked_known"])
+
+    def test_the_models_refusals_reach_the_page_as_worded(self):
+        r = self.s.post("/api/projects/new", {"folder": self.od, "name": "Study", "onedrive": self.od}, ok=400)
+        self.assertIn("cannot be the OneDrive folder itself", r["error"])
+        r = self.new("Qualcite-x", name="  ", ok=400)
+        self.assertIn("needs a name", r["error"])
+        r = self.s.post("/api/projects/new", {"folder": os.path.join(self.tmp, "r"), "name": "Study",
+                                              "onedrive": os.path.join(self.tmp, "nowhere")}, ok=400)
+        self.assertIn("OneDrive", r["error"])
+
+    def test_a_0_6_2_project_is_refused_and_left_untouched(self):
+        old = os.path.join(self.tmp, "old")
+        os.makedirs(os.path.join(old, "identifiable"))
+        with open(os.path.join(old, "project.json"), "w") as f:
+            f.write('{"format": "qualcite-project", "name": "old", "sources": []}')
+        before = {n: os.path.getmtime(os.path.join(old, n)) for n in os.listdir(old)}
+        r = self.s.post("/api/projects/open", {"folder": old}, ok=400)
+        self.assertIn("0.6.2", r["error"])
+        self.assertIn("Nothing in it has been changed", r["error"])
+        self.assertEqual({n: os.path.getmtime(os.path.join(old, n)) for n in os.listdir(old)}, before)
+        self.assertEqual(self.s.get("/api/projects")["projects"], [])
+        r = self.s.post("/api/projects/new", {"folder": old, "name": "Study", "onedrive": self.od}, ok=400)
+        self.assertIn("0.6.2", r["error"])
+
+    def test_a_folder_with_no_project_is_refused(self):
+        r = self.s.post("/api/projects/open", {"folder": self.tmp}, ok=400)
+        self.assertIn("no Qualcite project", r["error"])
+
+    def test_a_project_opened_where_its_store_is_not_known(self):
+        pid = self.new()["id"]
+        root = os.path.join(self.tmp, "research", "Study")
+        locked = os.path.join(self.od, "Qualcite-locked", "Study")
+        self.s.stop()
+        elsewhere = os.path.join(self.tmp, "second-computer", "projects.json")
+        self.s = Server(elsewhere)
+        self.assertEqual(self.s.post("/api/projects/open", {"folder": root})["id"], pid)
+        s = self.s.get("/api/p/%s/summary" % pid)
+        self.assertFalse(s["locked_known"])
+        self.assertIn("Confirm the locked store", s["locked_why"])
+        st = self.s.get("/api/p/%s/prep/status" % pid)
+        self.assertFalse(st["locked_known"])
+        self.assertIn("Reading, coding", st["why"])
+        r = self.s.post("/api/p/%s/prep/scan" % pid, ok=400)            # Prepare says plainly why not
+        self.assertIn("locked store", r["error"])
+        self.assertTrue(self.s.post("/api/p/%s/code" % pid, {"name": "Works without the store"})["id"])
+        r = self.s.post("/api/p/%s/locked/confirm" % pid, {"folder": os.path.join(self.od, "Qualcite-locked", "Other")}, ok=400)
+        self.assertIn("not found", r["error"])
+        self.s.post("/api/p/%s/locked/confirm" % pid, {"folder": locked})
+        self.assertTrue(self.s.get("/api/p/%s/summary" % pid)["locked_known"])
+
+    def test_groups_can_be_edited_but_not_removed_while_in_use(self):
+        pid = self.new(groups=[{"code": "A", "label": "As"}])["id"]
+        r = self.s.post("/api/p/%s/groups" % pid, {"groups": [{"code": "A", "label": "As"}, {"code": "B", "label": "Bs"}]})
+        self.assertEqual([g["code"] for g in r["groups"]], ["A", "B"])
+        project = model.Project(os.path.join(self.tmp, "research", "Study"))
+        project.sync_sources({"A_Helena_anon.vtt": {"group": "A", "pseudonym": "Helena", "cues": 3}})
+        r = self.s.post("/api/p/%s/groups" % pid, {"groups": [{"code": "B", "label": "Bs"}]}, ok=400)
+        self.assertIn("cannot be removed", r["error"])
+        r = self.s.post("/api/p/%s/groups" % pid, {"groups": [{"code": "two words"}]}, ok=400)
+        self.assertIn("group code", r["error"])
+
+    def test_remove_from_the_list_deletes_nothing(self):
+        pid = self.new()["id"]
+        self.s.post("/api/projects/remove", {"id": pid})
+        self.assertEqual(self.s.get("/api/projects")["projects"], [])
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp, "research", "Study", model.PROJECT_FILE)))
+
+
+class MachineFile(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-app-machine-")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_a_0_6_2_list_is_archived_unread_not_overwritten(self):
+        path = os.path.join(self.tmp, "config", "projects.json")
+        os.makedirs(os.path.dirname(path))
+        old = '["X:\\\\Research\\\\Somewhere\\\\Qualcite"]'
+        with open(path, "w") as f:
+            f.write(old)
+        m = model.Machine(path)
+        self.assertEqual(m.listing(), [])
+        self.assertEqual(open(path).read(), old)             # reading changes nothing
+        od = os.path.join(self.tmp, "OneDrive")
+        os.makedirs(od)
+        model.create_project(os.path.join(self.tmp, "r", "S"), "S", None, m, od)
+        kept = os.listdir(os.path.join(self.tmp, "config", "archive"))
+        self.assertEqual(len(kept), 1)
+        self.assertRegex(kept[0], r"^\d{4}-\d\d-\d\d_projects-0\.6\.2\.json$")
+        self.assertEqual(open(os.path.join(self.tmp, "config", "archive", kept[0])).read(), old)
+        self.assertEqual(len(model.Machine(path).listing()), 1)
+
+    def test_no_code_or_document_still_uses_the_old_name(self):
+        hits = []
+        for folder in ("app", "tests", "tools"):
+            for d, _dirs, files in os.walk(os.path.join(ROOT, folder)):
+                for name in files:
+                    if name.endswith((".py", ".js", ".html", ".cmd")):
+                        with open(os.path.join(d, name), encoding="utf-8") as f:
+                            text = f.read()
+                        if "machine" + ".json" in text:
+                            hits.append(name)
+        self.assertEqual(hits, [])
+
+
+class PrepareAndCode(unittest.TestCase):
+    """From raw Zoom files to coded anonymised sources with playback, through the app."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-app-study-")
+        cls.p = syn.build(os.path.join(cls.tmp, "study"), "raw", quiet=True)
+        cls.s = Server(cls.p["machine"])
+        cls.pid = model.Project(cls.p["root"]).id
+        cls.P = "/api/p/%s/" % cls.pid
+        s = cls.s
+        cls.steps = {}
+        cls.steps["scan"] = s.post(cls.P + "prep/scan")
+        syn.fill_review(cls.p["review"])                    # the researcher's decisions, as made in Excel
+        cls.steps["build"] = s.post(cls.P + "prep/build")
+        for sheet, term, sub in syn.REPLACE:
+            s.post(cls.P + "prep/add", {"sheet": sheet, "term": term, "substitution": sub})
+        for term in syn.KEEP:
+            s.post(cls.P + "prep/add", {"sheet": "Retained verbatim", "term": term, "substitution": term})
+        cls.steps["apply"] = s.post(cls.P + "prep/apply")
+        cls.before_finish = s.get(cls.P + "summary")
+        cls.steps["finish"] = s.post(cls.P + "prep/finish", {"mode": "auto"})
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def sid(self, name):
+        return next(x["id"] for x in self.s.get(self.P + "summary")["sources"] if x["name"] == name)
+
+    def passage(self, sid, words):
+        v = self.s.get(self.P + "source/" + sid)
+        for b in v["blocks"]:
+            i = b["text"].find(words)
+            if i >= 0:
+                return b["o"] + i, b["o"] + i + len(words)
+        self.fail("%r is not in the text" % words)
+
+    def coded_text(self, sid, code):
+        v = self.s.get(self.P + "source/" + sid)
+        text = "".join(" " * (b["o"] - 0) for b in [])        # (blocks carry their own offsets)
+        out = []
+        for c in v["codings"]:
+            if c["code"] != code:
+                continue
+            for b in v["blocks"]:
+                if b["o"] <= c["start"] < b["o"] + len(b["text"]):
+                    out.append(b["text"][c["start"] - b["o"]:c["end"] - b["o"]])
+        return out + ([text] if text else [])
+
+    def test_1_every_step_reports_counts(self):
+        self.assertTrue(all(r["ok"] for r in self.steps.values()), self.steps)
+        self.assertEqual(self.steps["scan"]["counts"]["transcripts"], 4)
+        self.assertEqual(self.steps["apply"]["counts"]["transcripts written"], 4)
+        self.assertEqual(self.steps["apply"]["sources"]["added"], 4)
+        self.assertEqual(self.steps["apply"]["no_group"], 0)
+        self.assertEqual(self.steps["apply"]["recordings"], {"sources": 4, "with a recording": 4, "recordings": 4})
+        self.assertEqual(self.steps["finish"]["counts"]["new"], 4)
+        self.assertTrue(all(not x["text"] for x in self.before_finish["sources"]))      # not readable until built in
+
+    def test_1_status_shows_the_store_and_counts(self):
+        st = self.s.get(self.P + "prep/status")
+        self.assertTrue(st["locked_known"])
+        self.assertEqual((st["raw"], st["recordings"], st["with_recording"]), (4, 4, 4))
+        self.assertTrue(st["table"] and st["review"])
+        self.assertEqual(sorted(f["name"] for f in st["files"]),
+                         ["COORD_Helena", "COORD_Sylvia", "VOL_Agnes", "VOL_Julian"])
+        self.assertTrue(all(f["in_project"] and f["wording"] == "zoom" and not f["stale"] for f in st["files"]))
+
+    def test_1_sources_are_anonymised_and_nothing_else_is_offered(self):
+        s = self.s.get(self.P + "summary")
+        self.assertEqual(sorted(x["name"] for x in s["sources"]),
+                         ["COORD_Helena", "COORD_Sylvia", "VOL_Agnes", "VOL_Julian"])
+        v = self.s.get(self.P + "source/" + self.sid("COORD_Sylvia"))
+        said = " ".join(b["speaker"] + " " + b["text"] for b in v["blocks"])
+        self.assertIn("Thanks for having me, [Researcher 1].", said)
+        self.assertNotIn("track", v)
+        self.assertNotIn("tracks", v)
+        for answer in (s, v, self.s.get(self.P + "prep/status"), self.s.get("/api/projects")):
+            text = json.dumps(answer)
+            for leak in [x for x in syn.LEAKS if x != "Qualcite-locked"]:
+                self.assertNotIn(leak, text)
+        self.assertEqual(self.s.raw("GET", self.P + "source/%s?track=ident&k=%s" % (v["id"], self.s.key))[2],
+                         self.s.raw("GET", self.P + "source/%s?k=%s" % (v["id"], self.s.key))[2])
+
+    def test_2_code_a_passage_and_remove_it(self):
+        sid = self.sid("VOL_Julian")
+        code = self.s.post(self.P + "code", {"name": "Not consulted", "description": "decisions made without them"})["id"]
+        a, b = self.passage(sid, "The roster comes out and nobody asked us.")
+        self.assertEqual(self.s.post(self.P + "coding", {"source": sid, "start": a, "end": b, "codes": [code],
+                                                         "note": "first"})["added"], 1)
+        self.assertEqual(self.s.post(self.P + "coding", {"source": sid, "start": a, "end": b, "codes": [code]})["added"], 0)
+        self.assertEqual(self.coded_text(sid, code), ["The roster comes out and nobody asked us."])
+        ex = self.s.get(self.P + "code/%s/extracts" % code)["extracts"]
+        self.assertEqual([(e["source_name"], e["speaker"], e["note"]) for e in ex], [("VOL_Julian", "Julian", "first")])
+        self.assertEqual(self.s.get(self.P + "matrix"), {code: {sid: 1}})
+        self.s.post(self.P + "coding/delete", {"ids": [ex[0]["id"]]})
+        self.assertEqual(self.s.get(self.P + "code/%s/extracts" % code)["extracts"], [])
+        r = self.s.post(self.P + "coding", {"source": sid, "start": 5, "end": 10 ** 9, "codes": [code]}, ok=400)
+        self.assertIn("not inside the text", r["error"])
+
+    def test_3_search_keeps_its_query_language(self):
+        r = self.s.get(self.P + "search?q=" + "roster%20w%2F5%20appeared")
+        self.assertEqual([d["name"] for d in r["docs"]], ["VOL_Agnes"])
+        r = self.s.get(self.P + "search?q=" + "%22tool%20budget%22%20NOT%20letter")
+        self.assertEqual(sorted(d["name"] for d in r["docs"]), ["COORD_Sylvia"])
+        r = self.s.get(self.P + "search?q=volunteer*&scope=researchers")
+        self.assertTrue(r["docs"] and all(h["researcher"] for d in r["docs"] for h in d["hits"]))
+        r = self.s.get(self.P + "search?q=coordinat&stem=1&name=VOL")
+        self.assertTrue(all(d["name"].startswith("VOL") for d in r["docs"]))
+        self.assertEqual(self.s.get(self.P + "search?q=" + "roster%20AND", ok=400)["error"][:6], "Query:")
+        status, head, body = self.s.raw("GET", self.P + "search.csv?q=roster&k=" + self.s.key)
+        self.assertEqual(status, 200)
+        self.assertIn("qualcite-search.csv", head.get("Content-Disposition", ""))
+        self.assertIn("VOL_Agnes", body.decode("utf-8-sig"))
+
+    def test_4_ai_export_and_import(self):
+        r = self.s.post(self.P + "ai/export")
+        self.assertEqual((r["sources"], r["not_built_yet"]), (4, 0))
+        out = os.path.join(self.p["root"], "ai_export")
+        self.assertEqual(leaks_in(out, syn.LEAKS), [])
+        self.assertEqual(len(os.listdir(os.path.join(out, "turns"))), 4)
+        spec = {"codebook": [{"code": "Council > Uncertainty", "description": "not knowing the criteria"}],
+                "codings": [{"source": "COORD_Helena", "t": "00:01:07", "whole": True, "codes": ["Council > Uncertainty"]},
+                            {"source": "COORD_Helena", "n": 5, "from": "Well, nobody", "to": "what they want",
+                             "codes": ["Council > Uncertainty"]},
+                            {"source": "COORD_Helena", "n": 1, "whole": True, "codes": ["Council > Uncertainty"]},
+                            {"source": "Nobody", "n": 1, "whole": True, "codes": ["Council > Uncertainty"]}]}
+        v = self.s.get(self.P + "source/" + self.sid("COORD_Helena"))
+        spec["codings"][0]["t"] = next(b["ts"] for b in v["blocks"] if "Mostly rosters" in b["text"])
+        spec["codings"][1]["n"] = next(b["n"] for b in v["blocks"] if "Well, nobody" in b["text"])
+        with open(os.path.join(out, "codings.json"), "w", encoding="utf-8") as f:
+            json.dump(spec, f)
+        r = self.s.post(self.P + "ai/import", {})
+        self.assertEqual((r["added"], len(r["failures"]), r["user"]), (2, 2, "Claude (auto)"))
+        self.assertIn("researcher's", " ".join(r["failures"]))
+        s = self.s.get(self.P + "summary")
+        self.assertIn("Claude (auto)", s["users"])
+        self.assertIn("Uncertainty", [c["name"] for c in s["codes"]])
+
+    def test_5_recordings_are_played_by_id_from_the_locked_store(self):
+        sid = self.sid("COORD_Helena")
+        v = self.s.get(self.P + "source/" + sid)
+        self.assertEqual(v["media"]["state"], "ok")
+        self.assertIn(v["media"]["kind"], ("audio", "video"))
+        self.assertEqual(sorted(v["media"]), ["kind", "state", "why"])        # no path and no file name
+        url = "/media/%s/%s" % (self.pid, sid)
+        self.assertEqual(self.s.raw("GET", url)[0], 403)                      # not without the key
+        status, head, body = self.s.raw("GET", url + "?k=" + self.s.key, headers={"Range": "bytes=100-299"})
+        self.assertEqual((status, len(body)), (206, 200))
+        rec = next(i["recording"] for i in json.load(open(self.p["key"]))["interviews"] if i["pseudonym"] == "Helena")
+        full = os.path.join(self.p["recordings"], rec)
+        self.assertEqual(head["Content-Range"], "bytes 100-299/%d" % os.path.getsize(full))
+        with open(full, "rb") as f:
+            f.seek(100)
+            self.assertEqual(body, f.read(200))
+        status, head, body = self.s.raw("GET", url + "?k=" + self.s.key, headers={"Range": "bytes=-50"})
+        self.assertEqual((status, len(body)), (206, 50))
+        self.assertEqual(self.s.raw("GET", url + "?k=" + self.s.key, headers={"Range": "bytes=999999999-"})[0], 416)
+        self.assertEqual(self.s.raw("GET", "/media/%s/%s?k=%s" % (self.pid, "nosuchsource", self.s.key))[0], 404)
+
+    def test_5_the_media_record_is_kept_in_the_locked_store_only(self):
+        self.assertTrue(os.path.isfile(os.path.join(self.p["audit"], "media.json")))
+        for path, text in everything_in(self.p["root"]):
+            self.assertNotIn("_Recording", text, path)
+            self.assertNotIn(".m4a", text, path)
+            self.assertNotIn(".wav", text, path)
+
+    def test_6_tidied_wording_is_used_and_codings_follow_it(self):
+        sid = self.sid("VOL_Agnes")
+        code = self.s.post(self.P + "code", {"name": "Ownership"})["id"]
+        a, b = self.passage(sid, "You feel like it's yours.")
+        self.s.post(self.P + "coding", {"source": sid, "start": a, "end": b, "codes": [code]})
+        r = self.s.post(self.P + "prep/tidy-prepare")
+        self.assertEqual(r["counts"]["transcripts made ready"], 4)
+        wd = os.path.join(self.p["root"], "work", "tidy", "VOL_Agnes_anon")
+        cues = json.load(open(os.path.join(wd, "cues.json")))["cues"]
+        rows, prev = [], None                      # stands in for Claude: one row per turn, lightly tidied
+        for c in cues:
+            if c["speaker"] != prev:
+                rows.append({"cue": c["n"], "content": c["text"]})
+            else:
+                rows[-1]["content"] += " " + c["text"]
+            prev = c["speaker"]
+        for row in rows:
+            row["content"] = row["content"].replace("the the doctor", "the doctor").replace("You feel like it's yours.",
+                                                                                           "You feel as though it's yours.")
+        with open(os.path.join(wd, "rows-01.json"), "w", encoding="utf-8") as f:
+            json.dump(rows, f)
+        self.assertEqual(self.s.post(self.P + "prep/tidy-check")["counts"]["errors"], 0)
+        r = self.s.post(self.P + "prep/finish", {"mode": "auto"})
+        self.assertEqual((r["counts"]["replaced"], r["counts"]["codings lost"]), (1, 0))
+        self.assertGreaterEqual(r["counts"]["codings carried"], 1)
+        self.assertEqual(self.coded_text(sid, code), ["You feel as though it's yours."])
+        st = {f["name"]: f for f in self.s.get(self.P + "prep/status")["files"]}
+        self.assertEqual((st["VOL_Agnes"]["wording"], st["VOL_Julian"]["wording"]), ("tidied", "zoom"))
+        self.assertEqual(len(os.listdir(os.path.join(self.p["root"], "backups", "texts"))), 1)
+
+    def test_7_anonymising_again_carries_the_coding_to_the_new_wording(self):
+        sid = self.sid("VOL_Julian")
+        code = self.s.post(self.P + "code", {"name": "Before volunteering"})["id"]
+        a, b = self.passage(sid, "I came after I retired from the, um, the post office in [suburb A].")
+        self.s.post(self.P + "coding", {"source": sid, "start": a, "end": b, "codes": [code]})
+        other = self.s.post(self.P + "code", {"name": "Hired help"})["id"]
+        a, b = self.passage(sid, "Except nobody's hiring us.")
+        self.s.post(self.P + "coding", {"source": sid, "start": a, "end": b, "codes": [other]})
+        # a detail the researcher decides, on a second look, could identify him
+        self.assertTrue(self.s.post(self.P + "prep/add", {"sheet": "Roles and descriptions", "term": "post office",
+                                                          "substitution": "[former workplace]"})["ok"])
+        self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
+        stale = {f["name"]: f["stale"] for f in self.s.get(self.P + "prep/status")["files"]}
+        self.assertTrue(stale["VOL_Julian"])
+        self.assertFalse(stale["COORD_Helena"])
+        r = self.s.post(self.P + "prep/finish", {"mode": "auto"})
+        self.assertEqual((r["counts"]["replaced"], r["counts"]["codings lost"]), (1, 0))
+        self.assertEqual(self.coded_text(sid, code),
+                         ["I came after I retired from the, um, the [former workplace] in [suburb A]."])
+        self.assertEqual(self.coded_text(sid, other), ["Except nobody's hiring us."])
+        self.assertEqual(self.sid("VOL_Julian"), sid)                         # the same source, not a new one
+        kept = os.listdir(os.path.join(self.p["root"], "backups", "texts"))
+        self.assertTrue(any(k.startswith(sid) for k in kept))                 # the old text is kept
+
+    def test_8_rows_tidied_from_an_earlier_wording_are_never_used(self):
+        # VOL_Agnes was tidied in test 6. Anonymise again with a new replacement in her transcript.
+        self.s.post(self.P + "prep/add", {"sheet": "Roles and descriptions", "term": "seventy-three",
+                                          "substitution": "[age]"})
+        self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
+        r = self.s.post(self.P + "prep/finish", {"mode": "auto"})
+        self.assertIn("anonymised again since it was made ready for tidying", r["out"])
+        v = self.s.get(self.P + "source/" + self.sid("VOL_Agnes"))
+        said = " ".join(b["text"] for b in v["blocks"])
+        self.assertIn("[age]", said)
+        self.assertNotIn("seventy-three", said)
+        self.assertFalse(self.s.post(self.P + "prep/tidy-check")["ok"])
+        self.s.post(self.P + "prep/tidy-prepare")
+        self.assertFalse(os.path.exists(os.path.join(self.p["root"], "work", "tidy", "VOL_Agnes_anon", "rows-01.json")))
+
+    def test_9_export_and_the_project_root_hold_nothing_identifiable(self):
+        status, head, body = self.s.raw("GET", self.P + "export.qdpx?k=" + self.s.key)
+        self.assertEqual(status, 200)
+        self.assertIn(".qdpx", head.get("Content-Disposition", ""))
+        path = os.path.join(self.tmp, "out.qdpx")
+        with open(path, "wb") as f:
+            f.write(body)
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+            qde = z.read("project.qde").decode("utf-8")
+        self.assertEqual(len([n for n in names if n.startswith("Sources/")]), 4)
+        self.assertIn("PlainTextSelection", qde)
+        self.assertEqual(leaks_in(self.p["root"], [x for x in syn.LEAKS if x != "Qualcite-locked"]), [])
+        self.assertEqual(model.find_identifiable(self.p["root"]), {})
+        for path, text in everything_in(self.p["root"]):
+            self.assertNotIn("Qualcite-locked", text, path)
+            self.assertNotIn(os.path.basename(self.tmp), text, path)
+
+    def test_9_a_raw_file_in_the_project_folder_stops_the_step(self):
+        stray = os.path.join(self.p["root"], "GMT20260101-000000_Recording.transcript.vtt")
+        with open(stray, "w") as f:
+            f.write("WEBVTT\n")
+        try:
+            r = self.s.post(self.P + "prep/apply", ok=400)
+            self.assertIn("belong in the locked store", r["error"])
+            self.assertIn("1 raw transcripts", r["error"])
+        finally:
+            os.remove(stray)
+
+
+class NoStore(unittest.TestCase):
+    """A prepared project on a computer that does not know its locked store."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-app-nostore-")
+        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        subprocess.run([sys.executable, "-B", APP, "--machine", cls.p["machine"], "sources", cls.p["root"]],
+                       check=True, capture_output=True)
+        cls.s = Server(os.path.join(cls.tmp, "elsewhere", "projects.json"))
+        cls.pid = cls.s.post("/api/projects/open", {"folder": cls.p["root"]})["id"]
+        cls.P = "/api/p/%s/" % cls.pid
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_reading_coding_search_and_ai_export_work(self):
+        s = self.s.get(self.P + "summary")
+        sid = s["sources"][0]["id"]
+        self.assertTrue(self.s.get(self.P + "source/" + sid)["blocks"])
+        code = self.s.post(self.P + "code", {"name": "A"})["id"]
+        self.assertEqual(self.s.post(self.P + "coding", {"source": sid, "start": 30, "end": 60, "codes": [code]})["added"], 1)
+        self.assertTrue(self.s.get(self.P + "search?q=garden")["docs"])
+        self.assertEqual(self.s.post(self.P + "ai/export")["sources"], 4)
+
+    def test_media_is_refused_and_the_player_is_told_why(self):
+        sid = self.s.get(self.P + "summary")["sources"][0]["id"]
+        v = self.s.get(self.P + "source/" + sid)
+        self.assertEqual(v["media"]["state"], "nostore")
+        self.assertIn("locked store", v["media"]["why"])
+        status, _h, body = self.s.raw("GET", "/media/%s/%s?k=%s" % (self.pid, sid, self.s.key))
+        self.assertEqual(status, 404)
+        self.assertIn("locked store", json.loads(body.decode("utf-8"))["error"])
+
+    def test_opening_what_is_in_the_locked_store_is_refused(self):
+        r = self.s.post(self.P + "prep/open", {"what": "table"}, ok=400)
+        self.assertIn("locked store", r["error"])
+
+
+class Recordings(unittest.TestCase):
+    def test_zoom_names_pair_a_recording_with_its_transcript(self):
+        key = media.name_key("GMT20260302-010512_Recording.transcript.vtt")
+        self.assertEqual(key, media.name_key("GMT20260302-010512_Recording_1920x1080.mp4"))
+        self.assertEqual(key, media.name_key("GMT20260302-010512_Recording.m4a"))
+        self.assertNotEqual(key, media.name_key("GMT20260305-230140_Recording.m4a"))
+
+    def test_a_file_onedrive_holds_online_only_is_recognised(self):
+        self.assertTrue(media.online_only("x", attributes=0x400000 | 0x20))      # recall on data access
+        self.assertTrue(media.online_only("x", attributes=0x1000))               # offline
+        self.assertFalse(media.online_only("x", attributes=0x20))                # an ordinary file
+        self.assertFalse(media.online_only(os.path.join(ROOT, "no-such-file")))
+        self.assertIn("not downloaded to this computer", media.WHY["online"])
+
+    def test_an_online_only_recording_is_reported_not_served(self):
+        tmp = tempfile.mkdtemp(prefix="qualcite-app-online-")
+        real = media.online_only
+        try:
+            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            project = model.Project(p["root"])
+            media.online_only = lambda path, attributes=None: True
+            sid = project.sources[0]["id"]
+            state, kind, path = media.find(project, p["locked"], sid)
+            self.assertEqual((state, path), ("online", None))
+            self.assertIn(kind, ("audio", "video"))
+        finally:
+            media.online_only = real
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class NothingLeftOfTheIdentifiableSide(unittest.TestCase):
+    GONE = ("ident_name", "TurnMap", "identifiable/", "add-study", "study_import", "--track", "data-track",
+            "qc-track", "write_docx", "cmd_twin", "ident_docx", "import_qdpx", "take_supplied")
+
+    def test_the_app_has_no_code_for_it(self):
+        found = []
+        for d, _dirs, files in os.walk(os.path.join(ROOT, "app")):
+            for name in files:
+                if not name.endswith((".py", ".js", ".html", ".css")):
+                    continue
+                with open(os.path.join(d, name), encoding="utf-8") as f:
+                    text = f.read()
+                found += ["%s in %s" % (w, name) for w in self.GONE if w in text]
+        self.assertEqual(found, [])
+
+    def test_python_and_cmd_files_are_ascii(self):
+        for folder in ("app", "tests", "tools"):
+            for d, _dirs, files in os.walk(os.path.join(ROOT, folder)):
+                for name in files:
+                    if name.endswith((".py", ".cmd")):
+                        with open(os.path.join(d, name), "rb") as f:
+                            data = f.read()
+                        data.decode("ascii")
+                        if name.endswith(".cmd"):
+                            self.assertNotIn(b"\n", data.replace(b"\r\n", b""), name)
+
+
+if __name__ == "__main__":
+    unittest.main()

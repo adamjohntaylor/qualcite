@@ -3,9 +3,9 @@ __pycache__/
 desktop.ini
 Thumbs.db
 *.lnk
-# machine-specific list of opened projects (paths to research data)
+# machine-specific: the projects opened on this computer and where each locked store is
 config/projects.json
-config/machine.json
+config/archive/
 # never commit research data or test output
 /scratch/
 *.vtt
