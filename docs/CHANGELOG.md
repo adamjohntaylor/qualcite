@@ -1,5 +1,6 @@
 # Qualcite: changes
 
+- 0.11.1: after the first opening of a Qualcite `.qdpx` in NVivo 15. Times in the file are now written in UTC and marked as such: NVivo read a time with no zone as UTC, so an interview built at 7:46 pm in Melbourne showed as modified at 6:46 am the next day. Help now says what NVivo does with colours (its nearest standard colour), coders (initials) and Sets (under Static Sets).
 - 0.11.0: the `.qdpx` as the interchange (roadmap Phase 5).
   - **One file, kept current.** The project has one `.qdpx` file, `qdpx/<project name>.qdpx`. Qualcite rewrites it a moment after any change to the codebook, a coding, an interview's text, the groups or the project's name, and leaves it alone otherwise. It is written under another name and moved into place, so a half-written file is never seen, and no request waits for it. No dated copies. Download gives the same file.
   - **Valid REFI-QDA.** Every file written is checked against the REFI-QDA schema (`Project.xsd`), which needs the add-on `lxml` (`tools\Install-pipeline-requirements.cmd` now installs it). Without it the file is still written and the Export page says plainly that it was not validated. Characters XML forbids are stripped, and positions are counted in Unicode code points.

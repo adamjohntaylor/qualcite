@@ -117,8 +117,20 @@ def from_file(pos, removed):
 
 
 def stamp(value, fallback):
+    """A time as the file gives it: in UTC, marked Z. Qualcite records some times as
+    this computer's local time with no zone; NVivo reads a time with no zone as UTC,
+    which would show it hours out, so those are converted here."""
     value = str(value or "")
-    return value if STAMP_RX.match(value) else fallback
+    m = STAMP_RX.match(value)
+    if not m:
+        return fallback
+    if m.group(2):
+        return value
+    try:
+        local = datetime.datetime.strptime(value[:19], "%Y-%m-%dT%H:%M:%S")
+        return local.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (ValueError, OverflowError, OSError):
+        return fallback
 
 
 # --------------------------------------------------------------------------
@@ -175,7 +187,7 @@ def build(pic, version=""):
     project. The time of writing is left as MODIFIED, so that the same project gives
     the same bytes; write() puts the time in."""
     pid = pic["id"]
-    made = stamp(pic.get("created"), "2000-01-01T00:00:00")
+    made = stamp(pic.get("created"), "2000-01-01T00:00:00Z")
     by_source = {s["id"]: s for s in pic["sources"]}
     code_guid = {c["id"]: item_guid(c["id"]) for c in pic["codes"]}
     codings = [c for c in pic["codings"] if c["source"] in by_source and c["code"] in code_guid]
@@ -332,7 +344,7 @@ def write_picture(project, pic, version="", force=False):
                 and not last.get("error"):
             return dict(last, changed=False, problems=[])
         when = model.now()
-        qde = qde.replace(MODIFIED.encode("ascii"), when.encode("ascii"))
+        qde = qde.replace(MODIFIED.encode("ascii"), stamp(when, "2000-01-01T00:00:00Z").encode("ascii"))
         result = validate(qde)
         os.makedirs(folder, exist_ok=True)
         tmp = target + ".writing"                    # written whole under another name, then moved into place

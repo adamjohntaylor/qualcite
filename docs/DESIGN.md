@@ -144,6 +144,8 @@ Adam's decisions (2026-11-28): the project file is the working store and the `.q
 
 **Identities.** Each GUID is either the item's own id or made from it, so it is the same in every writing: a code and a coding carry their own id (a GUID); a source's is made from the source's id; a user's from the project's id and the coder's name; a Set's from the project's id and the group's code; a passage (selection) from its source and its start and end. A passage therefore keeps its GUID for as long as it is the same passage, however many times the file is written; if the text is re-anonymised and the passage moves, it is a new passage, while its codings keep theirs.
 
+**Times** are written in UTC and marked `Z` (0.11.1). The project file records some times as the computer's local time with no zone; NVivo 15 reads a time with no zone as UTC, so they are converted on the way into the file.
+
 **The record.** `records/qdpx.json` holds the file's name, when it was written, the result of validation, counts, and the fingerprint. Numbers and a file name only.
 
 **Reading back.** `qdpx.read_back` runs the same pass for Check and for Import; Import backs up the project file first and then adds.

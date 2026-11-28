@@ -70,7 +70,7 @@ from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
 from study import AI_USER, Study                  # noqa: E402
 
-VERSION = "0.11.0"
+VERSION = "0.11.1"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads

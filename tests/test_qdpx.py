@@ -7,6 +7,7 @@ that follows every change of substance, and the narrow reading back.
 Everything here is invented text in temporary folders, or the synthetic study.
 The checks against the schema need the package lxml and are skipped without it.
 """
+import datetime
 import hashlib
 import io
 import json
@@ -235,6 +236,20 @@ class Writer(unittest.TestCase):
         tmp_copy = Study(self.st.root)
         self.assertEqual(guids(ET.fromstring(qdpx.build(qdpx.picture(tmp_copy), "test")[0])), again)
         self.assertEqual(len(set(sum(again.values(), []))), len(sum(again.values(), [])))      # none used twice
+
+    def test_every_time_in_the_file_is_in_utc_and_says_so(self):
+        self.assertEqual(qdpx.stamp("2026-11-28T08:49:31Z", "x"), "2026-11-28T08:49:31Z")
+        self.assertEqual(qdpx.stamp("2026-11-28T19:46:48+11:00", "x"), "2026-11-28T19:46:48+11:00")
+        self.assertEqual(qdpx.stamp("not a time", "x"), "x")
+        local = qdpx.stamp("2026-11-28T19:46:48", "x")              # no zone: this computer's local time
+        want = datetime.datetime(2026, 11, 28, 19, 46, 48).astimezone(datetime.timezone.utc)
+        self.assertEqual(local, want.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        self.write()
+        with zipfile.ZipFile(the_file(self.st)) as z:
+            qde = z.read("project.qde").decode("utf-8")
+        times = re.findall(r'(?:creationDateTime|modifiedDateTime)="([^"]+)"', qde)
+        self.assertGreater(len(times), 10)
+        self.assertEqual([t for t in times if not t.endswith("Z")], [])
 
     def test_codes_keep_their_tree_descriptions_and_colours(self):
         self.write()
