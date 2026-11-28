@@ -40,12 +40,36 @@ Compared in Phase 5: `auto_code.py` 1.0.0 (AnonTranscripts kit; the same text is
 - `transfer` carries codings from the anonymised project to an identifiable one. Qualcite has no identifiable project, and the tests fail if its `TurnMap` appears in `app/`.
 - Two safeguards of `apply` were missing from the app and were taken into `exchange.ai_import` in 0.11.0: a coding whose code is neither in the codebook nor declared in the AI's file is reported as not placed, where before it quietly made a new code; and codes the file declares but no coding uses are listed.
 
+## The site builder is not in this folder either
+
+`app/sitebuild.py` builds the site (0.12.0; `docs/DESIGN.md` section 11), with what every site carries in `app/sitekit/`. It is beside the app, not here, because it needs no package: it builds from the same picture of the project that `app/qdpx.py` writes the `.qdpx` from, so it reads no `.qdpx` and parses no XML. It was written for Qualcite, drawing on two things in `upstream/`: the group-aware fork of `build_site.py` in the AnonTranscripts kit (`scripts/web/kit/qdpx-to-website/`, the fork of the `qdpx-to-website` skill 1.8.0 that adds cohorts), and `media_sync.py` 1.0.1 (the same text as in the `qdpx-media-sync` skill).
+
+| Taken | From | Where now |
+|---|---|---|
+| The pages and their layout: Overview with the top-level codes, the list of sources by Set, the codebook tree with counts, a source page with a legend, marked passages (the first code's colour, every code in the tooltip) and a list of the codes used, a code page of extracts with context and links back | `build_site.py` (fork): `render_index`, `render_corpus`, `render_codebook`, `render_source_page`, `_render_source_segments`, `segment_codings`, `render_code_page`, `_render_extract_context` | `sitebuild.Site.page_*`, `body_html`, `extract` |
+| Page file names from names, kept apart where two would be one file on Windows | `slugify`, `assign_unique_slugs` | `slugify`, `unique_slugs` |
+| The filter that shows one cohort at a time, extracts grouped by cohort, and the code-by-cohort matrix with its two measures and "across the cohorts" | `cohort_filter_bar`, `render_cohorts_page`, `assets/cohort.js` | `filter_bar`, `page_groups`, `sitekit/group.js`; every cohort is a group, and the groups are the project's own |
+| The search: PDFSearch's query language run in the browser, the page, its help, example queries picked from the texts, and the text shipped as one script so it works from disk | `emit_search_payload` (local form), `search_profile`, `_example_terms`, `render_search_page`, `assets/search/` | `search_data`, `example_terms`, `page_search`, `sitekit/search/` |
+| The styles | `assets/style.css`, `assets/search/search.css` | `sitekit/style.css`, `sitekit/search/search.css` |
+| The player: timestamps that play from there, the turn being spoken marked and followed, speed, the clock, arriving at `#t=` or at a coded passage | `media_sync.py`: `SYNC_JS`, `SYNC_CSS` | `sitekit/site.js`, `sitekit/style.css` |
+| Serving a recording in ranges, so it can be played from any point | `media_sync.py`: `Handler.send_media` | already in `app/qualcite.py` since 0.10.0 (`send_file`) |
+
+**Left behind**, and why:
+
+- The password gate, `.htaccess`, the Settings page for passwords, bcrypt, the reserve administrator, proxies and deployment (`emit_auth_bundle` and all it needs; `gate.php`; the server target): every Qualcite site is a local edition.
+- Reading a `.qdpx` (`load_qdpx`, `parse_project_qde`, and `lxml` with them): the site is built from the project.
+- `site.json` and `cohorts.json`: the project file holds the groups and the site's words. With them went intro blocks and call-outs, source labels, a palette of its own (the codes' colours are the app's), custom CSS, the "paper" kind of search (sources are always interviews), and `schedule_specific` (codes only some cohorts were asked about), for which Qualcite has no setting.
+- From `media_sync.py`: finding recordings by file name beside the site, `media.json` and `sync-data.js` (which record the recordings' folder and file names in the site), patching pages after the build, the copy of the script inside the site, `Start-local-site.cmd` and the `serve` command. Qualcite finds recordings in the locked store (`app/media.py`), serves them by source id, and is the only server.
+- From `update_web.py`, steps 4 and 5: the separate Ethics step that rewrote every page's menu after the build (Ethics is now a page like any other), and the media step.
+- `build_nvivo.py` (the NVivo file with recordings): dropped by Adam's decision of 2026-11-28 (roadmap question 5).
+- Every GenIFER word and code. `tests/test_site.py` fails if "cohort" or a GenIFER cohort code appears in `sitebuild.py` or `sitekit/`.
+
+**Changed on the way in:** positions in the search data are counted as a browser counts them (in the fork a character outside the Basic Multilingual Plane shifted every later interview); the search's rule for a researcher's turn is the app's; a search hit links to its turn by the turn's id.
+
 ## Still to come into this folder
 
 | Script | From | Phase |
 |---|---|---|
-| `build_site.py`, site assets | AnonTranscripts fork of `qdpx-to-website` | 6 |
-| `media_sync.py` | AnonTranscripts kit, `qdpx-media-sync` skill | 6 |
 | `handover.py`, `spark.py`, `rows_tool.py` | AnonTranscripts | 7 |
 
 ## Rules

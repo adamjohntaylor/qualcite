@@ -7,6 +7,7 @@
 <p>Qualcite is a program for working with interview transcripts on your own computer. It takes the transcript files Zoom gives you, replaces the names in them, and gives you anonymised transcripts to read, play against their recordings, mark with codes, search, and hand to an AI for a first pass at coding.</p>
 <ul>
 <li>Qualcite shows <strong>anonymised text only</strong>. There is no view with real names.</li>
+<li>It can also build a <strong>site</strong>: read-only pages of the project for reading and presenting, on which each interview plays against its recording. See <a href="#/help/site">The site</a>.</li>
 <li>Everything stays on this computer. Qualcite never connects to the internet.</li>
 <li>Anonymised is not the same as unidentifiable. Occupations, circumstances and stories remain, and in a small group a participant may still be recognisable. Treat the anonymised material as research data.</li>
 </ul>
@@ -23,7 +24,7 @@
 <h2 id="places">Where things are kept</h2>
 <p>Every project has two places, and neither is inside the other.</p>
 <table class="plain">
-<tr><td><strong>The project folder</strong></td><td>Anonymised material only: the anonymised transcripts, the text you read and code, your codebook and coding, the exports, and backups of these. It is a folder you choose, kept with the study. One file in it, <code>qualcite-project.json</code>, holds the codebook and every coding.</td></tr>
+<tr><td><strong>The project folder</strong></td><td>Anonymised material only: the anonymised transcripts, the text you read and code, your codebook and coding, the exports, the site's pages, and backups of these. It is a folder you choose, kept with the study. One file in it, <code>qualcite-project.json</code>, holds the codebook and every coding.</td></tr>
 <tr><td><strong>The locked store</strong></td><td>Everything identifiable: the raw Zoom transcripts (<code>raw</code>), the recordings (<code>recordings</code>), the Anonymisation Table and the review workbook, and the audit records. Qualcite makes it for you in your OneDrive folder, at <code>Qualcite-locked</code>, in a folder named after the project. A local disk is not accepted.</td></tr>
 </table>
 <ul>
@@ -210,6 +211,46 @@
 </table>
 <p>From the command line the same two steps are <code>qualcite.py import-qdpx &lt;project folder&gt; &lt;file&gt; --check</code> and the same without <code>--check</code>.</p>
 
+<h2 id="site">The site</h2>
+<p>The <strong>Site</strong> page makes a set of read-only pages of the project: something to read from and to present from. Nothing on the site can change the project; you go on working in Qualcite itself.</p>
+<h3>What is on the site</h3>
+<table class="plain">
+<tr><td>Overview</td><td>The title, a short introduction, and the top-level codes.</td></tr>
+<tr><td>Sources</td><td>Every interview that has been built into the project. Each has a page of its own: the anonymised text as turns, with every coded passage highlighted. Hold the pointer over a highlight to see its codes.</td></tr>
+<tr><td>Codebook</td><td>The codes as a tree with their descriptions. Each code has a page listing every passage coded with it, with its note and coder, and a link back to its place in the interview.</td></tr>
+<tr><td>Groups</td><td>Only where the project has participant groups: each code against each group, counted by interviews or by codings. The Sources page and each code's page also have a row of buttons that shows one group at a time. A project without groups has none of this.</td></tr>
+<tr><td>Search</td><td>The same query language as the Search page here, run over all the interviews.</td></tr>
+<tr><td>Ethics and About</td><td>Your own words. See below.</td></tr>
+</table>
+<h3>Building it</h3>
+<ul>
+<li>Click <strong>Build the site</strong>. Qualcite makes the whole site afresh from the project as it is now and puts it in the <code>site</code> folder inside the project folder, in place of the last one.</li>
+<li>The new site is written elsewhere first and then moved into place, so a half-built site is never seen. <strong>Everything in the <code>site</code> folder is replaced each time: keep nothing of your own there.</strong> If Qualcite finds files there that it did not make, it stops and changes nothing.</li>
+<li><strong>The site is built only when you ask.</strong> Unlike the <code>.qdpx</code> file, it does not follow every change, so it does not shift under you while you read or present from it. When the project has changed since the last build, the Site page says <em>out of date</em>, and so does a line at the top of every page of the site when it is opened through Qualcite.</li>
+<li>An interview that has not been built into the project yet (Prepare, step 6) has no page; the Site page counts these.</li>
+</ul>
+<h3>Opening it, and the recordings</h3>
+<table class="plain">
+<tr><td>Open the site</td><td>Opens the site in a new tab, through Qualcite. Each interview then has a player: click a timestamp to play from there, the turn being spoken is marked, and with <em>follow</em> ticked the page keeps up. <kbd>Ctrl</kbd>+<kbd>Space</kbd> plays or pauses.</td></tr>
+<tr><td>From its folder</td><td>Double-clicking <code>index.html</code> in the <code>site</code> folder opens the same pages without Qualcite. They can be read and searched, but they are silent, and each interview says why.</td></tr>
+</table>
+<ul>
+<li><strong>The recordings are not in the site.</strong> The pages hold anonymised text and nothing else: no recording, no file name, and nothing that says where a recording is kept. Qualcite finds each recording in the locked store and plays it, which is why playing needs Qualcite running on a computer that has the locked store.</li>
+<li><strong>The text is anonymised; the recordings are not.</strong> A real name spoken aloud will be heard. The site is for this computer. Do not publish it, and do not show it where the recordings should not be heard.</li>
+<li>If Qualcite has been stopped and started again, a site tab left open goes back to Qualcite for a moment and then returns to its page.</li>
+<li>When a recording cannot be played, the player says why, in the same words as on the Sources pages here. See <a href="#/help/reading">Reading a transcript and playing the recording</a>.</li>
+</ul>
+<h3>The words on the site</h3>
+<p>The title, the introduction on the Overview page, and the Ethics and About pages are yours to write, on the Site page. Qualcite starts each project with a neutral text. It says that the text is anonymised, that the recordings are not and are played only through Qualcite on this computer, and that the site is not to be shared.</p>
+<ul>
+<li><strong>Replace the two paragraphs in square brackets on the Ethics page</strong>: the ethics approval for the study, and whether and how an AI was used. Until you do, the Site page reminds you.</li>
+<li>Type plain text. A blank line starts a new paragraph, a line beginning with <code>##</code> is a heading, and lines beginning with a hyphen and a space are a list. Anything else appears exactly as typed.</li>
+<li>A box left empty goes back to the template. <strong>Put the template back</strong> does so for all four.</li>
+<li>Write nothing there that names a participant: these pages are part of the site.</li>
+<li>Build the site again to see new wording on its pages.</li>
+</ul>
+<p>From the command line: <code>qualcite.py build-site &lt;project folder&gt;</code>.</p>
+
 <h2 id="settings">Settings</h2>
 <ul>
 <li><strong>Project name</strong> is what appears in the bar at the top.</li>
@@ -241,6 +282,10 @@
 <tr><td>"The file could not be replaced. Another program may have it open."</td><td>Close the <code>.qdpx</code> file in the other program. Qualcite writes it again at the next change, or when you click Download.</td></tr>
 <tr><td>An import leaves an interview out because its "text differs"</td><td>The text in the file is not exactly the text in the project. Export a fresh <code>.qdpx</code> from Qualcite, open that in the other program, and code there.</td></tr>
 <tr><td>The recording will not play</td><td>See <a href="#/help/reading">Reading a transcript and playing the recording</a>.</td></tr>
+<tr><td>A page of the site says the recording "is silent here"</td><td>The page was opened from its folder, not through Qualcite. Start Qualcite, go to the Site page and click <strong>Open the site</strong>.</td></tr>
+<tr><td>"The project's 'site' folder holds files that Qualcite did not put there"</td><td>Something of yours is in the <code>site</code> folder, and building would replace it. Move it somewhere else and build again.</td></tr>
+<tr><td>"The site folder could not be replaced"</td><td>Another program has one of the site's files open, or OneDrive is busy with the folder. Close it, wait a moment, and build again. The earlier site is left as it was.</td></tr>
+<tr><td>A page of the site says the project has changed since it was built</td><td>Go to the Site page and click <strong>Build the site</strong>.</td></tr>
 <tr><td>A red message appears at the bottom of the window</td><td>It says what went wrong. Nothing has been changed.</td></tr>
 </table>
 
