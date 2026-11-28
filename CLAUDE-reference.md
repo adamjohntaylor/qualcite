@@ -9,9 +9,11 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 | `Qualcite.cmd` | Launcher: `py -3 -B app\qualcite.py serve --open`, http://localhost:8791 (next free port if taken) | 0.7.0, live |
 | `README.md` | User-facing description of 0.6.2 | live |
 | `app/qualcite.py` | Server and all logic (about 2,600 lines, standard library only) | 0.6.2 |
+| `app/model.py` | The project model: project root and locked store, the separation checks, `qualcite-project.json`, groups, the machine file, and Prepare (scan, build, apply) run between the two places. Command line: `new`, `status`, `scan`, `build`, `check`, `add`, `apply` | new 0.9.0; not yet used by the pages |
 | `app/ui/` | `index.html`, `app.js`, `app.css`, `help.html`, `icon.svg` (plain JavaScript) | 0.6.2 |
-| `app/pipeline/` | `anon_table.py` 2.2.0, `anonymise_vtt.py`, `nvivo_build.py` 2.0.0, `references/`, `README.md` (origin of each script) | Qualcite's own since 0.8.0; the only copy it uses |
-| `config/projects.json` | Projects opened on this computer (machine-specific) | live |
+| `app/pipeline/` | `anon_table.py` 2.3.0, `anonymise_vtt.py`, `nvivo_build.py` 2.0.0, `references/`, `README.md` (origin of each script) | Qualcite's own since 0.8.0; the only copy it uses |
+| `config/projects.json` | Projects opened on this computer (machine-specific) | 0.6.2 pages only; retired in Phase 4 |
+| `config/machine.json` | For the new model: the OneDrive folder and each project's locked store on this computer (machine-specific, untracked) | new 0.9.0 |
 | `images/`, `tools/` | Icon; one-off installers and shortcut maker | live |
 | `docs/CHANGELOG.md` | Version history to 0.6.2 | live |
 | `docs/DESIGN.md` | The settled design: project root and locked store, enforced rules, media, migration | new 2026-11-28 |
@@ -75,7 +77,7 @@ A static `qdpx-to-website` build with `media-sync`: pages Overview, Corpus, Code
 
 | Script | Skill | Qualcite `app/pipeline` | AnonTranscripts | Newest |
 |---|---|---|---|---|
-| `anon_table.py` | 2.0.0 | **2.2.0** (Qualcite's own: 2.0.0 plus interview dates; no cohorts) | 2.1.1 (adds cohorts) | Qualcite |
+| `anon_table.py` | 2.0.0 | **2.3.0** (Qualcite's own: 2.0.0 plus interview dates and project-defined groups; no cohorts) | 2.1.1 (adds cohorts) | Qualcite |
 | `anonymise_vtt.py` | (2.0 line) | **Qualcite's own**: 2.0 line plus the not-anonymised warning and exit code 2 | differs (writes `_cohorts.json`) | Qualcite |
 | `nvivo_build.py` | 2.0.0 | identical | identical (`scripts/web/kit/`) | same everywhere |
 | `build_site.py` | 1.8.0 | not present | **fork** with cohort filters and Cohorts page | AnonTranscripts fork; skill has not received the cohort work |

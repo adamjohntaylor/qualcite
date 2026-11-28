@@ -1,0 +1,611 @@
+#!/usr/bin/env python3
+"""model.py - the Qualcite project model (docs/DESIGN.md sections 1 to 5 and 8).
+
+A project has two places, and neither is inside the other:
+
+  PROJECT ROOT   the research folder. Anonymised material only. Holds the one
+                 project file, qualcite-project.json.
+  LOCKED STORE   <OneDrive root>/Qualcite-locked/<project>. Everything
+                 identifiable: raw Zoom .vtt files, recordings, the
+                 Anonymisation Table, the review workbook, audit logs.
+
+Where a project's locked store is on this computer is recorded in the
+machine file (config/machine.json), never in the project.
+
+    model.py new <root> --name NAME [--group CODE=Label ...] [--onedrive DIR]
+    model.py status <root>
+    model.py scan|build|check|apply <root>
+    model.py add <root> --sheet S --term X --substitution Y
+
+Every command also takes --machine FILE (default config/machine.json).
+What the commands print about a project is counts only.
+
+Standard library only; the Prepare steps run the scripts in app/pipeline,
+which need openpyxl.
+"""
+import argparse
+import datetime
+import json
+import ntpath
+import os
+import re
+import subprocess
+import sys
+import uuid
+
+sys.dont_write_bytecode = True
+
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+PROGRAM = os.path.dirname(APP_DIR)
+PIPE = os.path.join(APP_DIR, "pipeline")
+MACHINE_FILE = os.path.join(PROGRAM, "config", "machine.json")
+
+FORMAT = 1
+PROJECT_FILE = "qualcite-project.json"
+OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
+LOCKED_PARENT = "Qualcite-locked"
+STORE_FILE = "qualcite-store.json"           # in the locked store: which project it belongs to
+ROOT_DIRS = ("anonymised", "work", "qdpx", "ai_export", "site", "records", "backups")
+LOCKED_DIRS = ("raw", "recordings", "audit", "backups")
+TABLE_NAME = "Anonymisation_Table.xlsx"
+REVIEW_NAME = "Anonymisation_Review.xlsx"
+RECORDING_EXT = (".mp4", ".m4v", ".mov", ".webm", ".m4a", ".mp3", ".wav", ".ogg", ".aac", ".flac")
+GROUP_CODE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,11}$")
+
+
+class ModelError(Exception):
+    """Something the researcher has to put right. The message is plain language
+    and never contains a name from a transcript."""
+
+
+def now():
+    return datetime.datetime.now().isoformat(timespec="seconds")
+
+
+# --------------------------------------------------------------------------
+# Paths: the same place must compare equal however it is written
+# --------------------------------------------------------------------------
+def apply_drive_map(path, mapping):
+    """'O:\\Research' with {'O:': 'D:\\OneDrive - X'} -> 'D:\\OneDrive - X\\Research'.
+    Windows 'subst' drives are another name for a folder; this puts the folder back."""
+    for _ in range(5):
+        drive, rest = ntpath.splitdrive(path)
+        target = mapping.get(drive.upper())
+        if not target:
+            break
+        path = target.rstrip("\\/") + rest
+    return path
+
+
+def subst_drives():
+    """The subst drives on this computer, e.g. {'O:': 'D:\\OneDrive - ...'}. Windows only."""
+    found = {}
+    if os.name != "nt":
+        return found
+    try:
+        import ctypes
+        import string
+        buf = ctypes.create_unicode_buffer(1024)
+        for letter in string.ascii_uppercase:
+            if ctypes.windll.kernel32.QueryDosDeviceW(letter + ":", buf, 1024) and buf.value.startswith("\\??\\"):
+                found[letter + ":"] = buf.value[4:]
+    except Exception:
+        pass
+    return found
+
+
+def canon(path):
+    """One spelling for a place: absolute, subst drives and junctions resolved,
+    letter case folded where the system ignores it."""
+    p = os.path.abspath(os.path.expanduser(str(path).strip().strip('"')))
+    if os.name == "nt":
+        p = apply_drive_map(p, subst_drives())
+    try:
+        p = os.path.realpath(p)
+    except OSError:
+        pass
+    p = os.path.normcase(p)
+    return p.rstrip("\\/") if len(p) > 3 else p
+
+
+def inside(child, parent):
+    """True if child is parent or lies anywhere under it."""
+    c, p = canon(child), canon(parent)
+    return c == p or c.startswith(p.rstrip("\\/") + os.sep)
+
+
+def onedrive_roots(env=None):
+    """OneDrive folders Windows knows about, the work or school one first."""
+    env = os.environ if env is None else env
+    out = []
+    for key in ("OneDriveCommercial", "OneDrive", "OneDriveConsumer"):
+        v = env.get(key)
+        if v and os.path.isdir(v) and canon(v) not in [canon(x) for x in out]:
+            out.append(v)
+    return out
+
+
+def safe_name(name):
+    s = re.sub(r"[^A-Za-z0-9 _.-]+", "-", str(name or "")).strip(" .-")
+    if not s:
+        raise ModelError("The project needs a name made of letters or numbers.")
+    return s
+
+
+def locked_path(onedrive_root, name):
+    return os.path.join(onedrive_root, LOCKED_PARENT, safe_name(name))
+
+
+def check_places(root, locked, onedrive_root):
+    """Refuse any arrangement in which identifiable material could end up inside
+    the research folder (docs/DESIGN.md sections 2.1 and 3)."""
+    if not onedrive_root or not os.path.isdir(onedrive_root):
+        raise ModelError("Qualcite keeps identifiable material on OneDrive, and no OneDrive folder was found "
+                         "on this computer. Sign in to OneDrive, or tell Qualcite where the OneDrive folder is.")
+    all_locked = os.path.join(onedrive_root, LOCKED_PARENT)
+    if canon(os.path.dirname(os.path.abspath(locked))) != canon(all_locked):
+        raise ModelError("The locked store must be a folder directly inside '%s' in your OneDrive folder. "
+                         "A local disk or any other place is not accepted." % LOCKED_PARENT)
+    if canon(root) == canon(onedrive_root):
+        raise ModelError("The project folder cannot be the OneDrive folder itself, because '%s' is inside it. "
+                         "Choose a folder for this study, for example a folder under Research." % LOCKED_PARENT)
+    if inside(root, all_locked):
+        raise ModelError("The project folder cannot be '%s' or anything inside it. That place is for "
+                         "identifiable material only." % LOCKED_PARENT)
+    if inside(all_locked, root):
+        raise ModelError("The project folder cannot contain '%s'. Choose a folder for this study that does "
+                         "not have the locked stores inside it." % LOCKED_PARENT)
+    if inside(locked, root) or inside(root, locked):
+        raise ModelError("The project folder and the locked store cannot be inside one another.")
+
+
+def find_identifiable(root):
+    """Counts of files in the project root that belong in the locked store. Counts only."""
+    found = {}
+    for _d, _dirs, files in os.walk(root):
+        for name in files:
+            low = name.lower()
+            if low.endswith(".vtt") and not low.endswith("_anon.vtt"):
+                kind = "raw transcripts"
+            elif low.endswith(RECORDING_EXT):
+                kind = "recordings"
+            elif low.endswith(".xlsx") and low.startswith("anonymisation_"):
+                kind = "anonymisation workbooks"
+            else:
+                continue
+            found[kind] = found.get(kind, 0) + 1
+    return found
+
+
+def is_old_project(folder):
+    """A Qualcite 0.6.2 project: recognised, refused, and left exactly as it is."""
+    return os.path.isfile(os.path.join(folder, OLD_PROJECT_FILE)) and \
+        not os.path.isfile(os.path.join(folder, PROJECT_FILE))
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+# --------------------------------------------------------------------------
+# Participant groups: the project's own, optional, no default
+# --------------------------------------------------------------------------
+def clean_groups(groups):
+    """[{code, label, set}] checked and tidied. An empty list is a project without groups."""
+    out = []
+    for g in groups or []:
+        code = str(g.get("code", "")).strip()
+        if not GROUP_CODE.match(code):
+            raise ModelError("A group code is a short word of letters and numbers starting with a letter "
+                             "(up to 12 characters). '%s' is not." % code[:30])
+        if code.lower() in [x["code"].lower() for x in out]:
+            raise ModelError("The group code '%s' is used twice." % code)
+        label = " ".join(str(g.get("label") or code).split())
+        out.append({"code": code, "label": label, "set": " ".join(str(g.get("set") or label).split())})
+    return out
+
+
+# --------------------------------------------------------------------------
+# The machine file: where each project's locked store is on this computer
+# --------------------------------------------------------------------------
+class Machine:
+    def __init__(self, path=None):
+        self.path = path or MACHINE_FILE
+        self.d = {"format": 1, "onedrive_root": "", "projects": {}}
+        if os.path.isfile(self.path):
+            try:
+                d = read_json(self.path)
+                if isinstance(d, dict) and isinstance(d.get("projects"), dict):
+                    self.d.update(d)
+            except (OSError, ValueError):
+                pass
+
+    def save(self):
+        write_json(self.path, self.d)
+
+    def onedrive_root(self, env=None):
+        """The OneDrive folder confirmed on this computer, else the one Windows reports."""
+        r = self.d.get("onedrive_root")
+        if r and os.path.isdir(r):
+            return r
+        found = onedrive_roots(env)
+        return found[0] if found else ""
+
+    def set_onedrive_root(self, path):
+        if not os.path.isdir(path):
+            raise ModelError("That OneDrive folder was not found on this computer.")
+        self.d["onedrive_root"] = os.path.abspath(path)
+        self.save()
+
+    def register(self, project, locked):
+        self.d["projects"][project.id] = {"name": project.name, "root": os.path.abspath(project.root),
+                                          "locked": os.path.abspath(locked) if locked else ""}
+        self.save()
+
+    def forget(self, project_id):
+        if self.d["projects"].pop(project_id, None) is not None:
+            self.save()
+
+    def listing(self):
+        out = []
+        for pid, e in sorted(self.d["projects"].items(), key=lambda kv: kv[1].get("name", "").lower()):
+            out.append({"id": pid, "name": e.get("name", ""), "root": e.get("root", ""),
+                        "found": os.path.isfile(os.path.join(e.get("root", ""), PROJECT_FILE)),
+                        "locked_known": bool(e.get("locked")) and os.path.isdir(e.get("locked", ""))})
+        return out
+
+    def locked_for(self, project):
+        """The project's locked store on this computer, or '' if it is not known or
+        not there. Without it the project can be read, coded and searched; only
+        Prepare and playback need it."""
+        e = self.d["projects"].get(project.id) or {}
+        locked = e.get("locked") or ""
+        return locked if locked and os.path.isdir(locked) else ""
+
+    def confirm_locked(self, project, locked):
+        """On a second computer: the researcher points at the project's locked store once."""
+        check_places(project.root, locked, self.onedrive_root() or os.path.dirname(os.path.dirname(locked)))
+        if not os.path.isdir(locked):
+            raise ModelError("That folder was not found. If it is on OneDrive, wait for it to appear here.")
+        check_store(locked, project, claim=False)
+        self.register(project, locked)
+
+
+def check_store(locked, project, claim):
+    """A locked store belongs to one project. With claim, an unmarked store is marked as
+    this project's; without, the mark must already be this project's."""
+    mark = os.path.join(locked, STORE_FILE)
+    if os.path.isfile(mark):
+        try:
+            owner = read_json(mark).get("project_id")
+        except (OSError, ValueError):
+            owner = None
+        if owner != project.id:
+            raise ModelError("That locked store belongs to a different Qualcite project. "
+                             "Each project has a locked store of its own.")
+        return
+    if not claim:
+        raise ModelError("That folder is not the locked store of this project.")
+    write_json(mark, {"app": "Qualcite", "project_id": project.id, "project": project.name, "marked": now(),
+                      "_about": "IDENTIFIABLE material is kept in this folder. Never share it and never "
+                                "connect it, or any folder above it, to an AI."})
+
+
+# --------------------------------------------------------------------------
+# The project: one file in the root, anonymised material only
+# --------------------------------------------------------------------------
+class Project:
+    def __init__(self, root):
+        self.root = os.path.abspath(os.path.expanduser(str(root).strip().strip('"')))
+        self.file = os.path.join(self.root, PROJECT_FILE)
+        if not os.path.isfile(self.file):
+            if is_old_project(self.root):
+                raise ModelError("This folder is a project made by Qualcite 0.6.2 or earlier, which this version "
+                                 "does not open. Nothing in it has been changed. To bring the study forward, "
+                                 "start a new project and put its raw Zoom transcripts and recordings in the "
+                                 "new project's locked store.")
+            raise ModelError("There is no Qualcite project in that folder.")
+        self.d = read_json(self.file)
+        if self.d.get("app") != "Qualcite" or int(self.d.get("format", 0)) > FORMAT:
+            raise ModelError("That project was made by a newer version of Qualcite. Update Qualcite to open it.")
+        for key, empty in (("groups", []), ("sources", []), ("codebook", []), ("codings", []), ("settings", {})):
+            self.d.setdefault(key, empty)
+
+    id = property(lambda self: self.d["id"])
+    name = property(lambda self: self.d["name"])
+    groups = property(lambda self: self.d["groups"])
+    sources = property(lambda self: self.d["sources"])
+
+    def path(self, *parts):
+        return os.path.join(self.root, *parts)
+
+    def save(self):
+        self.d["saved"] = now()
+        write_json(self.file, self.d)
+
+    def group_codes(self):
+        return [g["code"] for g in self.groups]
+
+    def set_groups(self, groups):
+        groups = clean_groups(groups)
+        codes = {g["code"] for g in groups}
+        used = sorted({s["group"] for s in self.sources if s.get("group")} - codes)
+        if used:
+            raise ModelError("%d group(s) still have interviews in them and cannot be removed: %s."
+                             % (len(used), ", ".join(used)))
+        self.d["groups"] = groups
+        self.save()
+
+    def ungrouped(self):
+        """Sources with no group, when the project has groups. Qualcite reports them; it never assigns one."""
+        return [s for s in self.sources if not s.get("group")] if self.groups else []
+
+    def sync_sources(self, record):
+        """Bring the list of sources into line with the anonymised transcripts just
+        written. `record` is what anonymise_vtt.py wrote with --sources-out: for each
+        file its group, pseudonym and number of cues. A source whose file was renamed
+        because its group changed keeps its id, so its codings stay with it."""
+        codes = set(self.group_codes())
+        counts = {"added": 0, "updated": 0, "renamed": 0, "missing": 0}
+        by_file = {s["file"]: s for s in self.sources}
+        gone = [s for s in self.sources if s["file"] not in record]
+        for fname in sorted(record):
+            rec = record[fname]
+            group = rec.get("group") if rec.get("group") in codes else None
+            s = by_file.get(fname)
+            if s is None:
+                s = next((x for x in gone if x.get("pseudonym") and x.get("pseudonym") == rec.get("pseudonym")), None)
+                if s is not None:
+                    gone.remove(s)
+                    counts["renamed"] += 1
+                else:
+                    s = {"id": uuid.uuid4().hex[:12], "added": now()}
+                    self.d["sources"].append(s)
+                    counts["added"] += 1
+            elif (s.get("group"), s.get("cues")) != (group, rec.get("cues")):
+                counts["updated"] += 1
+            s.update({"file": fname, "name": fname[:-len("_anon.vtt")] if fname.endswith("_anon.vtt") else fname,
+                      "group": group, "pseudonym": rec.get("pseudonym"), "cues": rec.get("cues")})
+            s.pop("missing", None)
+        for s in gone:
+            s["missing"] = True               # kept, with its codings, until the researcher removes it
+            counts["missing"] += 1
+        self.d["sources"].sort(key=lambda s: s["name"].lower())
+        self.save()
+        return counts
+
+    def summary(self):
+        """Counts only: safe to print anywhere."""
+        by_group = {}
+        for s in self.sources:
+            if not s.get("missing"):
+                by_group[s.get("group") or ""] = by_group.get(s.get("group") or "", 0) + 1
+        return {"sources": sum(by_group.values()), "by_group": by_group, "groups": len(self.groups),
+                "no_group": len([s for s in self.ungrouped() if not s.get("missing")]),
+                "codes": len(self.d["codebook"]), "codings": len(self.d["codings"])}
+
+
+def create_project(root, name, groups=None, machine=None, onedrive_root=None):
+    """Set up a new project: the root with its folders and project file, and the locked
+    store on OneDrive. Returns (project, locked store)."""
+    machine = machine or Machine()
+    root = os.path.abspath(os.path.expanduser(str(root).strip().strip('"')))
+    name = " ".join(str(name or "").split())
+    onedrive_root = onedrive_root or machine.onedrive_root()
+    locked = locked_path(onedrive_root or "", name)
+    check_places(root, locked, onedrive_root)
+    if os.path.isfile(os.path.join(root, PROJECT_FILE)):
+        raise ModelError("There is already a Qualcite project in that folder.")
+    if is_old_project(root):
+        raise ModelError("That folder holds a project made by Qualcite 0.6.2 or earlier. Choose a new, "
+                         "empty folder for the new project; the old one is left as it is.")
+    if inside(root, PROGRAM) and not inside(root, os.path.join(PROGRAM, "scratch")):
+        raise ModelError("Keep the project with the research data, not inside the Qualcite program folder.")
+    if os.path.isdir(root):
+        found = find_identifiable(root)
+        if found:
+            raise ModelError("That folder holds files that must not be in a project folder (%s). Move them "
+                             "to the locked store first; a project folder holds anonymised material only."
+                             % ", ".join("%d %s" % (n, k) for k, n in sorted(found.items())))
+    groups = clean_groups(groups)
+    for d in ROOT_DIRS:
+        os.makedirs(os.path.join(root, d), exist_ok=True)
+    data = {"app": "Qualcite", "format": FORMAT, "id": uuid.uuid4().hex[:12], "name": name, "created": now(),
+            "groups": groups, "sources": [], "codebook": [], "codings": [], "settings": {}}
+    write_json(os.path.join(root, PROJECT_FILE), data)
+    project = Project(root)
+    for d in LOCKED_DIRS:
+        os.makedirs(os.path.join(locked, d), exist_ok=True)
+    try:
+        check_store(locked, project, claim=True)
+    except ModelError:
+        os.remove(project.file)               # do not leave a project that has no store
+        raise
+    if canon(machine.onedrive_root()) != canon(onedrive_root):
+        machine.d["onedrive_root"] = os.path.abspath(onedrive_root)
+    machine.register(project, locked)
+    return project, locked
+
+
+# --------------------------------------------------------------------------
+# Prepare: the pipeline, run between the two places
+# --------------------------------------------------------------------------
+class Prepare:
+    """Scan, build and apply for one project. Identifiable files are read from, and
+    written to, the locked store only; anonymised transcripts are written to the root.
+    The record of each run kept in the root holds numbers and nothing else."""
+
+    def __init__(self, project, machine=None):
+        self.p = project
+        self.machine = machine or Machine()
+        self.locked = self.machine.locked_for(project)
+        if not self.locked:
+            raise ModelError("Qualcite does not know where this project's locked store is on this computer, "
+                             "or the folder is not there. Preparing transcripts needs it. Reading, coding and "
+                             "searching do not.")
+        check_places(project.root, self.locked, os.path.dirname(os.path.dirname(self.locked)))
+        check_store(self.locked, project, claim=False)
+        j = os.path.join
+        self.raw, self.audit = j(self.locked, "raw"), j(self.locked, "audit")
+        self.table, self.review = j(self.locked, TABLE_NAME), j(self.locked, REVIEW_NAME)
+        self.anon = project.path("anonymised")
+        self.candidates = project.path("work", "review", "candidates.md")
+        self.sources_file = project.path("records", "sources.json")
+
+    def guard(self):
+        found = find_identifiable(self.p.root)
+        if found:
+            raise ModelError("Stopped: the project folder holds files that belong in the locked store (%s). "
+                             "Move them there and try again. The project folder holds anonymised material only."
+                             % ", ".join("%d %s" % (n, k) for k, n in sorted(found.items())))
+
+    def n_raw(self):
+        return len([f for f in os.listdir(self.raw) if f.lower().endswith(".vtt")
+                    and not f.lower().endswith("_anon.vtt")]) if os.path.isdir(self.raw) else 0
+
+    def groups_arg(self):
+        return ["--groups", ",".join(self.p.group_codes())] if self.p.groups else []
+
+    def run(self, step, script, args, counts_from):
+        self.guard()
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+        try:
+            r = subprocess.run([sys.executable, "-B", os.path.join(PIPE, script)] + args, cwd=self.locked,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=1800, env=env)
+            out, code = ((r.stdout or "") + ("\n" + r.stderr if (r.stderr or "").strip() else "")).strip(), r.returncode
+        except subprocess.TimeoutExpired:
+            out, code = "This step took more than 30 minutes and was stopped.", -1
+        counts = counts_from(out) if code in (0, 2) else {}
+        result = {"step": step, "ok": code == 0, "counts": counts}
+        # what crosses back into the root: numbers only (docs/DESIGN.md section 2.3)
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        write_json(self.p.path("records", "%s_%s.json" % (stamp, step)), dict(result, when=now()))
+        return dict(result, out=out)          # `out` is for the researcher's screen; it names the locked store
+
+    @staticmethod
+    def _numbers(patterns):
+        def parse(out):
+            counts = {}
+            for label, rx in patterns:
+                m = re.search(rx, out, re.M)
+                if m:
+                    counts[label] = int(m.group(1))
+            return counts
+        return parse
+
+    @staticmethod
+    def _build_counts(out):
+        counts = {}
+        for m in re.finditer(r"^  ([a-z][a-z ()'-]{2,60}?)\s+(\d+)\s*$", out, re.M):
+            counts[m.group(1).strip()] = int(m.group(2))
+        return counts
+
+    def scan(self):
+        if not self.n_raw():
+            raise ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")
+        return self.run("scan", "anon_table.py", ["scan", self.raw, "--table", self.table, "--review", self.review]
+                        + self.groups_arg(), self._numbers([
+                            ("transcripts", r"^Scanned (\d+) transcript"),
+                            ("speaker labels", r"transcript\(s\): (\d+) speaker labels"),
+                            ("candidate identifiers", r"(\d+) candidate identifiers"),
+                            ("candidates still to decide", r"\((\d+) still to decide\)"),
+                            ("speaker labels still to decide", r"^Speaker labels still to decide: (\d+)")]))
+
+    def build(self):
+        return self.run("build", "anon_table.py", ["build", "--table", self.table, "--review", self.review]
+                        + self.groups_arg(), self._build_counts)
+
+    def check(self):
+        return self.run("check", "anon_table.py", ["check", "--table", self.table], lambda out: {})
+
+    def add(self, sheet, term, substitution, form=""):
+        return self.run("add", "anon_table.py", ["add", "--table", self.table, "--sheet", sheet, "--term", term,
+                                                 "--substitution", substitution, "--form", form],
+                        lambda out: {"rows added": 1 if out.startswith("Added") else 0})
+
+    def apply(self):
+        if not self.n_raw():
+            raise ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")
+        r = self.run("apply", "anonymise_vtt.py",
+                     [self.raw, "--table", self.table, "--out", self.anon, "--audit", self.audit,
+                      "--name-by-pseudonym", "--sources-out", self.sources_file, "--candidates", self.candidates]
+                     + self.groups_arg(), self._numbers([
+                         ("transcripts written", r"^Written: (\d+) file"),
+                         ("transcripts not written", r"^NOT written: (\d+) file"),
+                         ("substitutions", r"^Substitutions (\d+)"),
+                         ("ambiguous", r"ambiguous (\d+)"),
+                         ("possible leftovers", r"possible leftovers (\d+)"),
+                         ("renamed", r"^Renamed: (\d+)"),
+                         ("review candidates", r"^Review candidates \(anonymised text\): (\d+)")]))
+        if os.path.isfile(self.sources_file):
+            r["sources"] = self.p.sync_sources(read_json(self.sources_file).get("transcripts", {}))
+            r["no_group"] = len(self.p.ungrouped())
+        return r
+
+    def status(self):
+        """Counts only."""
+        recs = len([f for f in os.listdir(os.path.join(self.locked, "recordings"))
+                    if f.lower().endswith(RECORDING_EXT)]) if os.path.isdir(os.path.join(self.locked, "recordings")) else 0
+        return {"raw transcripts": self.n_raw(), "recordings": recs,
+                "review workbook": os.path.isfile(self.review), "table": os.path.isfile(self.table)}
+
+
+# --------------------------------------------------------------------------
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="The Qualcite project model. Prints counts only.")
+    ap.add_argument("--machine", default=None, help="the machine file (default config/machine.json)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("new", help="set up a project and its locked store")
+    s.add_argument("root")
+    s.add_argument("--name", required=True)
+    s.add_argument("--group", action="append", default=[], metavar="CODE=Label",
+                   help="a participant group; repeat for each. Leave out for a project without groups")
+    s.add_argument("--onedrive", default=None, help="the OneDrive folder, if Windows does not report it")
+    for name in ("status", "scan", "build", "check", "apply"):
+        sub.add_parser(name).add_argument("root")
+    s = sub.add_parser("add", help="add one row to the table")
+    s.add_argument("root")
+    s.add_argument("--sheet", required=True)
+    s.add_argument("--term", required=True)
+    s.add_argument("--substitution", required=True)
+    a = ap.parse_args(argv)
+    machine = Machine(a.machine)
+    try:
+        if a.cmd == "new":
+            groups = [{"code": g.split("=", 1)[0], "label": g.split("=", 1)[-1]} for g in a.group]
+            project, _locked = create_project(a.root, a.name, groups, machine, a.onedrive)
+            print("[ok] project set up, with %d group(s). Its locked store is in '%s' in your OneDrive folder."
+                  % (len(project.groups), LOCKED_PARENT))
+            return 0
+        project = Project(a.root)
+        if a.cmd == "status":
+            print("Project: %s" % json.dumps(project.summary(), sort_keys=True))
+            if machine.locked_for(project):
+                print("Locked store: %s" % json.dumps(Prepare(project, machine).status(), sort_keys=True))
+            else:
+                print("Locked store: not known on this computer")
+            return 0
+        prep = Prepare(project, machine)
+        r = prep.add(a.sheet, a.term, a.substitution) if a.cmd == "add" else getattr(prep, a.cmd)()
+        print("[%s] %s: %s" % ("ok" if r["ok"] else "FAILED", r["step"], json.dumps(r["counts"], sort_keys=True)))
+        if "sources" in r:
+            print("Sources: %s; with no group: %d" % (json.dumps(r["sources"], sort_keys=True), r["no_group"]))
+        return 0 if r["ok"] else 1
+    except ModelError as err:
+        print("Not done. %s" % err)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

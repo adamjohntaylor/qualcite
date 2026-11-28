@@ -2,8 +2,8 @@
 """anon_table.py - STEP 1 of the transcript pipeline: build and maintain
 Anonymisation_Table.xlsx from the raw Zoom .vtt transcripts. No AI.
 
-    anon_table.py scan  <vtt_folder> [--table T] [--review R] [--ner]
-    anon_table.py build [--table T] [--review R]
+    anon_table.py scan  <vtt_folder> [--table T] [--review R] [--ner] [--groups A,B]
+    anon_table.py build [--table T] [--review R] [--groups A,B]
     anon_table.py check [--table T]
     anon_table.py add   --sheet S --term X --substitution Y [--form F] [--table T]
 
@@ -31,7 +31,7 @@ tables carry over:
   Researchers        Name in transcripts | Form | Canonical name | Anonymised code
   Participants       Participant code | Canonical real name |
                      Real-name variants in transcripts (';'-separated) |
-                     Pseudonym (first name) | Interview date
+                     Pseudonym (first name) | Interview date [| Group]
   any other sheet    Name in transcripts | Form | Substitution (or Descriptor)
   Retained verbatim  Name | Rationale   (a sheet with no substitution column
                      protects its terms: they are never changed)
@@ -42,9 +42,20 @@ Interview date is filled in by build from the date in the transcript's file
 name (Zoom: GMT20261117-..., a date in GMT), when every file listed for the
 speaker carries the same date. A date already in the table is never changed.
 
+Group is optional. Participant groups belong to the project: none is built
+in, and a project may have none (docs/DESIGN.md section 8). When --groups
+gives the project's group codes, scan adds a Group column to the Speakers
+sheet with a drop-down of those codes, and build keeps a Group column in the
+Participants sheet. Each participant has at most one group. A blank cell
+stays blank: nothing is assumed, and build reports how many participants
+have no group. A group already in the table is never changed. Without
+--groups there is no Group column and no question. A table from elsewhere
+that has a Cohort column is read as if that column were Group, and a code
+in it counts only if it is one of the project's groups. A group is not an
+identifier.
+
 This is Qualcite's copy (app/pipeline), the only one Qualcite uses. It began
-as version 2.0.0 of the anonymise-transcripts skill. It has no built-in
-participant groups: groups belong to each project (docs/DESIGN.md section 8).
+as version 2.0.0 of the anonymise-transcripts skill.
 
 Needs openpyxl (pip install openpyxl). spaCy is optional (--ner).
 """
@@ -59,7 +70,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -178,6 +189,25 @@ def participant_code_from_filename(path):
 PRECEDENCE = {"retained": 0, "researcher": 1, "participant": 2, "other": 3}
 
 
+def parse_groups(value):
+    """'COORD, VOL' -> ['COORD', 'VOL']. The codes come from the project; none is built in."""
+    out = []
+    for g in re.split(r"[,;]", str(value or "")):
+        g = " ".join(g.split())
+        if g and g.lower() not in [x.lower() for x in out]:
+            out.append(g)
+    return out
+
+
+def norm_group(value, groups):
+    """The project's own spelling of a group code, or '' if the value is not one of them."""
+    v = " ".join(str(value or "").split()).lower()
+    for g in groups:
+        if g.lower() == v:
+            return g
+    return ""
+
+
 def need_openpyxl():
     try:
         import openpyxl  # noqa: F401
@@ -265,8 +295,9 @@ class Table:
     shared first names by speaker.
     """
 
-    def __init__(self, path):
+    def __init__(self, path, groups=()):
         self.path = path
+        self.groups = list(groups)
         self.entries = []
         self.participants = {}   # code -> {canonical, pseudonym, forms}
         self.researchers = {}    # code -> set(forms)
@@ -319,13 +350,15 @@ class Table:
                 ci_can = col_index(header, "canonical")
                 ci_var = col_index(header, "real-name variants", "variants", "name in transcripts")
                 ci_ps = col_index(header, "pseudonym", "substitution")
+                ci_gr = col_index(header, "group", "cohort")
                 for r in rows:
                     get = lambda i: r[i] if i is not None and i < len(r) else ""
                     code, ps = get(ci_code), get(ci_ps)
                     if not ps:
                         continue
                     key = code or get(ci_can)
-                    rec = self.participants.setdefault(key, {"canonical": get(ci_can), "pseudonym": ps, "forms": set()})
+                    rec = self.participants.setdefault(key, {"canonical": get(ci_can), "pseudonym": ps, "forms": set(),
+                                                             "group": norm_group(get(ci_gr), self.groups)})
                     for col in (ci_can, ci_var):
                         for t in expand_term(get(col)):
                             self._add(t, ps, "participant", title, person=key)
@@ -509,7 +542,8 @@ def cmd_scan(a):
         sys.exit("No .vtt files in %s" % a.folder)
     adir = os.path.dirname(os.path.abspath(a.table))
     os.makedirs(adir, exist_ok=True)
-    table = Table(a.table)
+    groups = parse_groups(getattr(a, "groups", ""))
+    table = Table(a.table, groups)
     known = table.all_terms()
     known_terms = [(e["term"], e) for e in table.entries if e["kind"] != "retained"]
 
@@ -702,12 +736,16 @@ def cmd_scan(a):
     ]
     for line in readme:
         ws.append([line])
+    if groups:
+        ws.append([""])
+        ws.append(["Group (Speakers sheet): for each participant choose one of: %s. Leave it blank if you do "
+                   "not know yet; nothing is assumed, and build tells you how many are blank." % ", ".join(groups)])
     ws.column_dimensions["A"].width = 120
 
     # speakers
     ws = wb.create_sheet("Speakers")
     hdr = ["Speaker label", "In table as", "Files", "Cues", "Share of words", "Suggested role",
-           "Role", "Same person as", "Participant code", "Pseudonym or code", "Notes"]
+           "Role", "Same person as", "Participant code", "Pseudonym or code"] + (["Group"] if groups else []) + ["Notes"]
     ws.append(hdr)
     kept, _, _ = table.conflicts()
     n_new_speakers = 0
@@ -730,16 +768,21 @@ def cmd_scan(a):
                    "; ".join(sorted(sp["files"])), sp["cues"], "%d%%" % round(100 * share), sugg,
                    p.get("Role", ""), p.get("Same person as", ""),
                    p.get("Participant code", "") or ("; ".join(sorted(sp["codes"])) if sugg == "participant" else ""),
-                   p.get("Pseudonym or code", ""), p.get("Notes", "")])
+                   p.get("Pseudonym or code", "")]
+                  + ([norm_group(p.get("Group", ""), groups)] if groups else []) + [p.get("Notes", "")])
     for c in ws[1]:
         c.font = bold
-    for col, w in zip("ABCDEFGHIJK", (28, 26, 40, 7, 9, 12, 12, 26, 11, 22, 30)):
+    for col, w in zip("ABCDEFGHIJKL", (28, 26, 40, 7, 9, 12, 12, 26, 11, 22) + ((10,) if groups else ()) + (30,)):
         ws.column_dimensions[col].width = w
     dv = DataValidation(type="list", formula1='"researcher,participant,other,generic"', allow_blank=True)
     ws.add_data_validation(dv)
     dv.add("G2:G%d" % max(2, ws.max_row))
+    if groups:
+        dvg = DataValidation(type="list", formula1='"%s"' % ",".join(groups), allow_blank=True)
+        ws.add_data_validation(dvg)
+        dvg.add("K2:K%d" % max(2, ws.max_row))
     for r in range(2, ws.max_row + 1):
-        for col in "GHIJ":
+        for col in "GHIJK" if groups else "GHIJ":
             ws["%s%d" % (col, r)].fill = fill
     ws.freeze_panes = "B2"
 
@@ -864,6 +907,53 @@ def interview_date(files_cell):
     return "%s (%s)" % (day, "GMT, from filename" if gmt else "from filename")
 
 
+def ensure_group_column(ws_p):
+    """The 0-based index of the Participants sheet's Group column, adding one if there is
+    none. A column headed Cohort (a table from elsewhere) is used as it stands."""
+    hr, header = find_header(ws_p)
+    ci = col_index(header, "group", "cohort")
+    if ci is not None:
+        return ci, False
+    col = len(header) + 1
+    while col > 1 and not header[col - 2]:      # straight after the last named column
+        col -= 1
+    cell = ws_p.cell(hr, col)
+    cell.value = "Group"
+    try:
+        from copy import copy
+        cell.font = copy(ws_p.cell(hr, 1).font)
+    except Exception:
+        pass
+    return col - 1, True
+
+
+def ensure_group_dropdown(ws_p, hr, ci, groups):
+    """Give the Group column a drop-down of the project's group codes, replacing a list
+    that offers anything else. Returns True if the sheet was changed."""
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.datavalidation import DataValidation
+    letter = get_column_letter(ci + 1)
+    formula = '"%s"' % ",".join(groups)
+    here = re.compile(r"(^|[ :$])%s\$?\d" % letter)
+    keep, same = [], False
+    for dv in ws_p.data_validations.dataValidation:
+        if dv.type == "list" and here.search(str(dv.sqref)):
+            if dv.formula1 == formula:
+                same = True
+                keep.append(dv)
+        else:
+            keep.append(dv)
+    if same and len(keep) == len(ws_p.data_validations.dataValidation):
+        return False
+    ws_p.data_validations.dataValidation = keep
+    if not same:
+        dv = DataValidation(type="list", formula1=formula, allow_blank=True, showDropDown=False)
+        dv.errorTitle, dv.error, dv.showErrorMessage = "Group", "Choose one of: %s." % ", ".join(groups), True
+        ws_p.add_data_validation(dv)
+        dv.add("%s%d:%s%d" % (letter, hr + 1, letter, max(ws_p.max_row, hr) + 500))
+    return True
+
+
 def cmd_build(a):
     openpyxl = need_openpyxl()
     if not os.path.exists(a.review):
@@ -879,7 +969,8 @@ def cmd_build(a):
         ws.append(["Anonymisation table"])
         ws.append(["IDENTIFIABLE: real names. Keep in _anonymisation/, never share, never open with an AI."])
         ws.append(["Created %s by anon_table.py %s" % (_dt.date.today().isoformat(), VERSION)])
-    table = Table(a.table) if os.path.exists(a.table) else Table(None)
+    groups = parse_groups(getattr(a, "groups", ""))
+    table = Table(a.table, groups) if os.path.exists(a.table) else Table(None, groups)
     counts = Counter()
 
     # --- speakers
@@ -899,6 +990,14 @@ def cmd_build(a):
     ci_can = col_index(header, "canonical")
     ci_var = col_index(header, "real-name variants", "variants")
     ci_date = col_index(header, "interview date")
+    ci_gr = None
+    if groups:
+        ci_gr, added_col = ensure_group_column(ws_p)
+        if added_col:
+            counts["group column added"] += 1
+            hr, header = find_header(ws_p)
+        if ensure_group_dropdown(ws_p, hr, ci_gr, groups):
+            counts["group drop-down list set"] += 1
     for r in range(hr + 1, ws_p.max_row + 1):
         code = _cell(ws_p.cell(r, ci_code + 1).value) if ci_code is not None else ""
         can = _cell(ws_p.cell(r, ci_can + 1).value) if ci_can is not None else ""
@@ -941,8 +1040,15 @@ def cmd_build(a):
                     continue
                 key = (pcode or same).lower()
                 when = interview_date(d.get("Files", ""))
+                group = norm_group(d.get("Group", ""), groups)
+                if groups and d.get("Group", "") and not group:
+                    counts["groups not recognised (left blank)"] += 1
                 if key in p_rows:
                     r = p_rows[key]
+                    # a blank group is filled in; a group already there is never changed
+                    if ci_gr is not None and group and not _cell(ws_p.cell(r, ci_gr + 1).value):
+                        ws_p.cell(r, ci_gr + 1).value = group
+                        counts["groups added"] += 1
                     # a blank interview date is filled in; a date already there is never changed
                     if ci_date is not None and when and not _cell(ws_p.cell(r, ci_date + 1).value):
                         ws_p.cell(r, ci_date + 1).value = when
@@ -959,6 +1065,8 @@ def cmd_build(a):
                     append_row(ws_p, {"participant code": pcode, "canonical real name": same,
                                       "real-name variants": label, "pseudonym": val,
                                       "interview date": when})
+                    if ci_gr is not None and group:
+                        ws_p.cell(ws_p.max_row, ci_gr + 1).value = group
                     p_rows[key] = ws_p.max_row
                     counts["participants"] += 1
             elif role == "other":
@@ -1002,9 +1110,16 @@ def cmd_build(a):
                 append_row(ws_s, {"name in transcripts": term, "form": d.get("Form / notes", ""),
                                   "substitution": sub, "descriptor": sub})
                 counts["replacements"] += 1
+    if ci_gr is not None:
+        for r in range(hr + 1, ws_p.max_row + 1):
+            named = any(_cell(ws_p.cell(r, ci + 1).value) for ci in (ci_code, ci_can) if ci is not None)
+            if named and not norm_group(ws_p.cell(r, ci_gr + 1).value, groups):
+                counts["participants with no group"] += 1
     wb.save(a.table)
     print("Table: %s" % a.table)
-    for k in ("researchers", "participants", "participant name forms added", "interview dates added",
+    for k in ("group column added", "group drop-down list set", "groups added", "groups not recognised (left blank)",
+              "participants with no group",
+              "researchers", "participants", "participant name forms added", "interview dates added",
               "third parties", "replacements",
               "retained verbatim", "already in table", "speakers undecided", "candidates undecided",
               "participants without a pseudonym (skipped)", "other speakers without a pseudonym (skipped)",
@@ -1106,8 +1221,12 @@ def main(argv=None):
     common(s)
     s.add_argument("--ner", action="store_true", help="also use spaCy named-entity recognition, if installed")
     s.add_argument("--pattern", default="*.vtt")
+    s.add_argument("--groups", default="", help="the project's participant group codes, comma-separated; "
+                   "adds a Group column to the Speakers sheet. Default: no groups")
     b = sub.add_parser("build", help="copy review decisions into the table")
     common(b)
+    b.add_argument("--groups", default="", help="the project's participant group codes, comma-separated; "
+                   "keeps a Group column in the Participants sheet. Default: no groups")
     c = sub.add_parser("check", help="report conflicts and collisions in the table")
     common(c, review=False)
     d = sub.add_parser("add", help="add one row to the table")

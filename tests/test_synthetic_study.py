@@ -82,11 +82,15 @@ class SyntheticStudy(unittest.TestCase):
                 self.assertTrue(name.endswith("_anon.vtt"), name)
 
     def test_times_and_cue_counts_are_unchanged(self):
-        raw = sorted(os.listdir(self.p["raw"]))
-        anon = sorted(f for f in os.listdir(self.p["anonymised"]) if f.endswith("_anon.vtt"))
-        for r, a in zip(raw, anon):
-            self.assertEqual(TIME.findall(read(os.path.join(self.p["raw"], r))),
+        for iv in self.key["interviews"]:
+            a = "%s_%s_anon.vtt" % (iv["group"], iv["pseudonym"])
+            self.assertEqual(TIME.findall(read(os.path.join(self.p["raw"], iv["raw"]))),
                              TIME.findall(read(os.path.join(self.p["anonymised"], a))), a)
+
+    def test_sources_are_named_from_the_project_not_the_raw_file(self):
+        anon = sorted(f for f in os.listdir(self.p["anonymised"]) if f.endswith("_anon.vtt"))
+        self.assertEqual(anon, ["COORD_Helena_anon.vtt", "COORD_Sylvia_anon.vtt",
+                                "VOL_Agnes_anon.vtt", "VOL_Julian_anon.vtt"])
 
     def test_pseudonyms_codes_and_kept_names_are_present(self):
         text = "\n".join(read(p) for p in self.root_files() if p.endswith("_anon.vtt"))

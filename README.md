@@ -45,8 +45,8 @@ The **Prepare** page runs the anonymise-first pipeline inside Qualcite: raw Zoom
 ## Files
 
 - `Qualcite.cmd`: the launcher. The only thing here you need to double-click.
-- `app/`: the program. `qualcite.py` is the server and all logic; `ui/` is the interface (`index.html`, `app.js`, `app.css`, `icon.svg`) and the Help page text (`help.html`); `pipeline/` holds the anonymising and turn-building scripts and their reference notes.
-- `config/`: `projects.json`, the list of projects opened on this computer.
+- `app/`: the program. `model.py` is the new project model (a project folder with anonymised material only, a locked store on OneDrive for everything identifiable, participant groups defined per project); the pages do not use it yet. `qualcite.py` is the server and all logic; `ui/` is the interface (`index.html`, `app.js`, `app.css`, `icon.svg`) and the Help page text (`help.html`); `pipeline/` holds the anonymising and turn-building scripts and their reference notes.
+- `config/`: `projects.json`, the list of projects opened on this computer, and `machine.json`, where the new project model records each project's locked store on this computer. Neither is shared or version-controlled.
 - `images/`: the icon (`Qualcite.ico`, `Qualcite-icon.png`).
 - `tools/`: `Install-pipeline-requirements.cmd` (one-off install of `openpyxl` and `python-docx`), `Create-desktop-shortcut.cmd` (puts a Desktop shortcut with the icon on this computer) and `make_synthetic_study.py` (builds the invented study that Qualcite is tested on, in `scratch/synthetic`).
 - `tests/`: checks run on the synthetic study and on start-up: `python -B -m unittest discover -s tests`.

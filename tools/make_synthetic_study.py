@@ -13,8 +13,11 @@ folder, which git ignores), laid out as docs/DESIGN.md sections 1 to 5:
 
     <out>/SYNTHETIC.txt                      marker: this folder may be rebuilt
     <out>/SYNTHETIC_KEY.json                 the answer key (invented names)
+    <out>/machine.json                       stands in for config/machine.json
     <out>/research/Shared-Ground/            PROJECT ROOT - anonymised only
-        anonymised/*_anon.vtt                (stage: anonymised)
+        qualcite-project.json                two groups: COORD and VOL
+        anonymised/<Group>_<Pseudonym>_anon.vtt   (stage: anonymised)
+        work/, records/, ...                 as docs/DESIGN.md section 5
     <out>/OneDrive/Qualcite-locked/Shared-Ground/     LOCKED STORE
         raw/*.vtt                            Zoom transcripts as downloaded
         recordings/*.m4a or *.wav            one per interview (a tone, with a
@@ -24,9 +27,10 @@ folder, which git ignores), laid out as docs/DESIGN.md sections 1 to 5:
         audit/                               (stage: anonymised)
 
 Stages build on each other: raw, then table (scan, the review workbook
-filled in from the answer key, build), then anonymised (apply). The table
-and the anonymised transcripts are made by the scripts in app/pipeline, so
-the fixture also exercises them. Stage 'table' needs openpyxl.
+filled in from the answer key, build), then anonymised (apply). The project
+is set up, and every step run, through app/model.py, which runs the scripts
+in app/pipeline, so the fixture exercises both. <out>/OneDrive stands in for
+the OneDrive folder. Stage 'table' needs openpyxl.
 
 The transcripts carry the traps the pipeline has to survive: a first name
 shared by a researcher and a participant, a name split across two cues, a
@@ -52,6 +56,8 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PIPE = os.path.join(ROOT, "app", "pipeline")
+sys.path.insert(0, os.path.join(ROOT, "app"))
+import model      # noqa: E402
 PROJECT = "Shared-Ground"
 MARKER = "SYNTHETIC.txt"
 STAGES = ("raw", "table", "anonymised")
@@ -219,7 +225,8 @@ KEEP = ["David Attenborough", "United Nations"]
 LEAKS = ["Halloran", "Tobias", "Dorothea", "Pemberton", "Rafael", "Okonkwo", "Lindqvist", "Miriam",
          "Castellanos", "Bronwyn", "Achterberg", "Alasdair", "Fenwick", "Alistair", "Fennick", "Ingrid",
          "Vasquez", "Moreau", "Marguerite", "Wattlebrook", "Kestrel", "Quillfeather", "Marrowby",
-         "Pennywhistle", "0491", "14th of March", "2nd of February", "rafael.okl", "iPad"]
+         "Pennywhistle", "0491", "14th of March", "2nd of February", "rafael.okl", "iPad",
+         "GMT2026", "MC2026", "_Recording", "Qualcite-locked"]
 
 
 # --------------------------------------------------------------------------
@@ -279,19 +286,13 @@ def paths(out):
     root = os.path.join(out, "research", PROJECT)
     locked = os.path.join(out, "OneDrive", "Qualcite-locked", PROJECT)
     return {"out": out, "root": root, "locked": locked, "onedrive": os.path.join(out, "OneDrive"),
+            "machine": os.path.join(out, "machine.json"), "sources": os.path.join(root, "records", "sources.json"),
+            "candidates": os.path.join(root, "work", "review", "candidates.md"),
             "raw": os.path.join(locked, "raw"), "recordings": os.path.join(locked, "recordings"),
             "table": os.path.join(locked, "Anonymisation_Table.xlsx"),
             "review": os.path.join(locked, "Anonymisation_Review.xlsx"),
             "audit": os.path.join(locked, "audit"), "anonymised": os.path.join(root, "anonymised"),
             "key": os.path.join(out, "SYNTHETIC_KEY.json")}
-
-
-def pipe(script, *args):
-    r = subprocess.run([sys.executable, "-B", os.path.join(PIPE, script)] + list(args),
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        sys.exit("%s failed:\n%s\n%s" % (script, r.stdout, r.stderr))
-    return r.stdout
 
 
 def fill_review(review):
@@ -309,6 +310,8 @@ def fill_review(review):
             ws.cell(r, col["Same person as"]).value = same
             ws.cell(r, col["Participant code"]).value = code
             ws.cell(r, col["Pseudonym or code"]).value = pseud
+            if "Group" in col:
+                ws.cell(r, col["Group"]).value = group_of(label)
     ws = wb["Candidates"]
     col = {c.value: c.column for c in ws[1]}
     rep = {t.lower(): (s, sub) for s, t, sub in REPLACE}
@@ -326,7 +329,13 @@ def fill_review(review):
     wb.save(review)
 
 
-def build(out, stage="anonymised", quiet=False):
+def group_of(label):
+    """The group of the participant behind a speaker label, or '' for a researcher."""
+    role, same = SPEAKERS[label][0], SPEAKERS[label][1] or label
+    return next((iv["group"] for iv in INTERVIEWS if iv["participant"] == same), "") if role == "participant" else ""
+
+
+def build(out, stage="anonymised", quiet=False, groups=True):
     """Build the study under `out` up to `stage`. Returns the paths used."""
     def say(msg):
         if not quiet:
@@ -337,19 +346,21 @@ def build(out, stage="anonymised", quiet=False):
         if not os.path.exists(os.path.join(out, MARKER)):
             sys.exit("%s is not empty and was not made by this script; choose another --out." % out)
         shutil.rmtree(out)
-    for k in ("root", "raw", "recordings"):
-        os.makedirs(p[k])
+    os.makedirs(p["onedrive"])
     with open(os.path.join(out, MARKER), "w", encoding="utf-8") as f:
         f.write("Synthetic study for testing Qualcite. Every name here is invented.\n"
                 "Made by tools/make_synthetic_study.py; safe to delete; rebuilt on each run.\n")
-    key = {"project": PROJECT, "groups": GROUPS, "interviews": [], "speakers": SPEAKERS,
+    machine = model.Machine(p["machine"])
+    project, locked = model.create_project(p["root"], PROJECT, GROUPS if groups else [], machine, p["onedrive"])
+    assert os.path.normcase(locked) == os.path.normcase(p["locked"])
+    key = {"project": PROJECT, "groups": GROUPS if groups else [], "interviews": [], "speakers": SPEAKERS,
            "replace": REPLACE, "keep": KEEP, "leaks": LEAKS}
     for iv in INTERVIEWS:
         cues = timed(iv["cues"])
         write_vtt(os.path.join(p["raw"], iv["stem"] + ".transcript.vtt"), cues)
         rec = write_recording(os.path.join(p["recordings"], iv["stem"]), cues)
         key["interviews"].append({"raw": iv["stem"] + ".transcript.vtt", "recording": os.path.basename(rec),
-                                  "group": iv["group"], "participant": iv["participant"],
+                                  "group": iv["group"] if groups else None, "participant": iv["participant"],
                                   "pseudonym": [v[3] for k, v in SPEAKERS.items()
                                                 if (v[1] or k) == iv["participant"]][0],
                                   "cues": len(cues), "seconds": round(cues[-1][1], 3)})
@@ -358,27 +369,29 @@ def build(out, stage="anonymised", quiet=False):
     say("raw: %d transcripts and %d recordings in the locked store" % (len(INTERVIEWS), len(INTERVIEWS)))
     if stage == "raw":
         return p
-    pipe("anon_table.py", "scan", p["raw"], "--table", p["table"], "--review", p["review"])
+    prep = model.Prepare(project, machine)
+
+    def step(r):
+        if not r["ok"]:
+            sys.exit("%s failed:\n%s" % (r["step"], r["out"]))
+        return r
+    step(prep.scan())
     fill_review(p["review"])
-    pipe("anon_table.py", "build", "--table", p["table"], "--review", p["review"])
+    step(prep.build())
     # what the scan did not list is added as the researcher would after review
     added = 0
     for sheet, term, sub in REPLACE:
-        o = pipe("anon_table.py", "add", "--table", p["table"], "--sheet", sheet, "--term", term,
-                 "--substitution", sub)
-        added += o.startswith("Added")
+        added += step(prep.add(sheet, term, sub))["counts"]["rows added"]
     for term in KEEP:
-        o = pipe("anon_table.py", "add", "--table", p["table"], "--sheet", "Retained verbatim", "--term", term,
-                 "--substitution", term)
-        added += o.startswith("Added")
+        added += step(prep.add("Retained verbatim", term, term))["counts"]["rows added"]
     say("table: built from the answer key (%d rows added after the scan)" % added)
     if stage == "table":
         return p
-    o = pipe("anonymise_vtt.py", p["raw"], "--table", p["table"], "--out", p["anonymised"], "--audit", p["audit"])
+    r = step(prep.apply())
     n = len([f for f in os.listdir(p["anonymised"]) if f.endswith("_anon.vtt")])
     say("anonymised: %d transcripts in the project root" % n)
     if n != len(INTERVIEWS):
-        sys.exit("Expected %d anonymised transcripts.\n%s" % (len(INTERVIEWS), o))
+        sys.exit("Expected %d anonymised transcripts.\n%s" % (len(INTERVIEWS), r["out"]))
     return p
 
 

@@ -97,8 +97,10 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(dates, ["2026-03-02 (GMT, from filename)", "2026-03-05 (GMT, from filename)",
                                  "2026-03-09 (from filename)", "2026-03-12 (GMT, from filename)"])
 
-    def test_table_has_no_group_column(self):
-        self.assertNotIn("Cohort", participants(self.p["table"])[0])
+    def test_table_has_the_projects_groups_and_no_cohort(self):
+        rows = participants(self.p["table"])
+        self.assertNotIn("Cohort", rows[0])
+        self.assertEqual(sorted(r["Group"] for r in rows), ["COORD", "COORD", "VOL", "VOL"])
 
     def test_building_again_changes_nothing(self):
         before = participants(self.p["table"])
@@ -152,7 +154,9 @@ class Pipeline(unittest.TestCase):
         raw, out, audit = self.stranger_study("quiet")
         r = run("anonymise_vtt.py", raw, "--table", self.p["table"], "--out", out, "--audit", audit)
         said = r.stdout + r.stderr
-        for name in ("Quartermaine", "Cordelia") + tuple(syn.LEAKS):
+        # file names and folders may be shown on the researcher's screen; names of people may not
+        shown = ("GMT2026", "MC2026", "_Recording", "Qualcite-locked")
+        for name in ("Quartermaine", "Cordelia") + tuple(x for x in syn.LEAKS if x not in shown):
             self.assertNotIn(name, said)
 
 

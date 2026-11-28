@@ -3,6 +3,7 @@
 Anonymisation_Table.xlsx to raw Zoom .vtt transcripts.
 
     anonymise_vtt.py <vtt_folder> [--table T] [--out DIR] [--audit DIR] [--pattern GLOB]
+                     [--groups A,B] [--name-by-pseudonym] [--sources-out FILE] [--candidates FILE]
 
 For every .vtt in <vtt_folder> (not recursive; *_anon.vtt skipped) it writes
 <out>/<name>_anon.vtt: the same cues with the same times, speaker labels and
@@ -35,6 +36,24 @@ Written alongside:
 - <out>/_review/candidates.md (from the ANONYMISED text only: capitalised
   words that are not replacements, for the review in step 2b)
 
+Qualcite runs it with four more options:
+--name-by-pseudonym  names each output from the table, not from the raw file:
+                     <Group>_<Pseudonym>_anon.vtt, or <Pseudonym>_anon.vtt when
+                     the participant has no group, or Interview_anon.vtt when
+                     the interviewee is not identified; _2, _3 are added when
+                     one participant has several interviews. A raw file name
+                     carries the date and time of the interview and sometimes
+                     initials, so it does not belong on the anonymised side.
+                     A transcript keeps its name from run to run (the manifest
+                     remembers it); if its participant's group or pseudonym
+                     changes, the output is renamed and the old file removed.
+--groups A,B         the project's participant group codes (see anon_table.py)
+--sources-out FILE   a record for the anonymised side: for each output, its
+                     participant's group and pseudonym and the number of cues.
+                     No real name and no raw file name.
+--candidates FILE    where to write the review candidates (default
+                     <out>/_review/candidates.md)
+
 This is Qualcite's copy (app/pipeline), the only one Qualcite uses. It began
 as the 2.0 line of the anonymise-transcripts skill.
 
@@ -55,7 +74,7 @@ from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from anon_table import (Table, read_vtt, write_vtt, list_vtt, compile_terms, norm_key,  # noqa: E402
+from anon_table import (Table, read_vtt, write_vtt, list_vtt, compile_terms, norm_key, parse_groups,  # noqa: E402
                         participant_code_from_filename, GENERIC_SPEAKER, capital_sequences, STOP,
                         audit_dir, context, TABLE_NAME, VERSION, EMAIL_RE, URL_RE, PHONE_RE, DATE_RE)
 
@@ -247,6 +266,15 @@ def review_candidates(outputs, path, replacements):
     return len(found)
 
 
+def source_base(who):
+    """The name of an anonymised source, without '_anon.vtt', from its participant's
+    row in the table: Group_Pseudonym, Pseudonym, or Interview."""
+    if not who:
+        return "Interview"
+    base = "_".join(p for p in (who.get("group") or "", who.get("pseudonym") or "") if p)
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", base).strip("-") or "Interview"
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("folder", help="folder of raw Zoom .vtt transcripts")
@@ -254,6 +282,11 @@ def main(argv=None):
     p.add_argument("--out", default=None, help="default: 'anonymised' beside the folder")
     p.add_argument("--audit", default=None, help="default: 'audit' beside the table")
     p.add_argument("--pattern", default="*.vtt")
+    p.add_argument("--groups", default="", help="the project's participant group codes, comma-separated")
+    p.add_argument("--name-by-pseudonym", action="store_true",
+                   help="name outputs Group_Pseudonym_anon.vtt, not after the raw file")
+    p.add_argument("--sources-out", default=None, help="write the group and pseudonym of each output here")
+    p.add_argument("--candidates", default=None, help="default: _review/candidates.md in --out")
     a = p.parse_args(argv)
     folder = os.path.abspath(a.folder)
     parent = os.path.dirname(folder)
@@ -273,7 +306,7 @@ def main(argv=None):
     os.makedirs(out, exist_ok=True)
     os.makedirs(aud, exist_ok=True)
 
-    table = Table(a.table)
+    table = Table(a.table, parse_groups(a.groups))
     kept, conflicts, shared = table.conflicts()
     terms_any = [(e["term"], e["any_case"]) for e in table.entries]
     regex = compile_terms(terms_any)
@@ -289,13 +322,33 @@ def main(argv=None):
         with open(man_path, encoding="utf-8") as f:
             manifest = json.load(f)
     outputs, totals = [], Counter()
+    sources = {}
+    if a.sources_out and os.path.exists(a.sources_out):
+        try:
+            with open(a.sources_out, encoding="utf-8") as f:
+                sources = json.load(f).get("transcripts", {})
+        except (ValueError, AttributeError):
+            sources = {}
     for i, path in enumerate(files, 1):
-        stem = os.path.splitext(os.path.basename(path))[0]
+        raw_name = os.path.basename(path)
+        stem = os.path.splitext(raw_name)[0]
         r = anonymise_file(path, table, kept, shared, regex, terms_any)
-        new_stem = regex.sub(lambda m: (kept.get(norm_key(m.group(0))) or {"repl": m.group(0)})["repl"]
-                             .replace("[", "").replace("]", "").replace(" ", "-"), stem) if regex else stem
-        new_stem = re.sub(r'[\\/:*?"<>|]', "-", new_stem)
-        outname = new_stem + "_anon.vtt"
+        who = table.participants.get(r["interviewee"]) if r.get("interviewee") else None
+        old = next((k for k, v in manifest.items() if os.path.basename(v.get("raw", "")) == raw_name), None)
+        if a.name_by_pseudonym:
+            base = source_base(who)
+            if old and re.sub(r"_\d+$", "", old[:-len("_anon.vtt")]) == base:
+                outname = old                    # the name it had last time
+            else:
+                n, outname = 1, base + "_anon.vtt"
+                while outname in manifest and outname != old:
+                    n += 1
+                    outname = "%s_%d_anon.vtt" % (base, n)
+        else:
+            new_stem = regex.sub(lambda m: (kept.get(norm_key(m.group(0))) or {"repl": m.group(0)})["repl"]
+                                 .replace("[", "").replace("]", "").replace(" ", "-"), stem) if regex else stem
+            new_stem = re.sub(r'[\\/:*?"<>|]', "-", new_stem)
+            outname = new_stem + "_anon.vtt"
         audit_path = os.path.join(aud, stem + "_audit.md")
         write_audit(audit_path, path, outname, r, conflicts)
         if r["skipped"]:
@@ -303,8 +356,16 @@ def main(argv=None):
             print("[%d/%d] NOT WRITTEN: %d speaker label(s) not in the table (listed in audit %s)"
                   % (i, len(files), len(r["unresolved"]), os.path.basename(audit_path)))
             continue
+        if old and old != outname:               # its group or pseudonym changed: one file, one name
+            if os.path.exists(os.path.join(out, old)):
+                os.remove(os.path.join(out, old))
+            manifest.pop(old, None)
+            sources.pop(old, None)
+            totals["renamed"] += 1
         write_vtt(os.path.join(out, outname), r["cues"])
         outputs.append((outname, r["cues"]))
+        sources[outname] = {"group": (who or {}).get("group") or None, "pseudonym": (who or {}).get("pseudonym") or None,
+                            "cues": r["n"]}
         manifest[outname] = {"raw": path, "cues": r["n"], "written": _dt.datetime.now().isoformat(timespec="seconds")}
         totals["files"] += 1
         totals["subs"] += len(r["log"])
@@ -316,8 +377,16 @@ def main(argv=None):
               % (i, len(files), outname, r["n"], len(r["log"]), len(r["ambiguous"]), len(r["leftovers"]), flag))
     with open(man_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=1)
+    if a.sources_out:
+        os.makedirs(os.path.dirname(os.path.abspath(a.sources_out)), exist_ok=True)
+        with open(a.sources_out, "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"_about": "Group and pseudonym of each anonymised transcript, from the anonymisation table "
+                                 "(written by anonymise_vtt.py). No real names and no raw file names.",
+                       "transcripts": {k: sources[k] for k in sorted(sources) if k in manifest}}, f, indent=1)
+            f.write("\n")
     replacements = {e["repl"] for e in table.entries}
-    n_cand = review_candidates(outputs, os.path.join(out, "_review", "candidates.md"), replacements)
+    cand_path = os.path.abspath(a.candidates) if a.candidates else os.path.join(out, "_review", "candidates.md")
+    n_cand = review_candidates(outputs, cand_path, replacements)
     print("")
     print("Written: %d file(s) to %s" % (totals["files"], out))
     if totals["skipped"]:
@@ -331,7 +400,9 @@ def main(argv=None):
         print("*" * 78)
     print("Substitutions %d, ambiguous %d, possible leftovers %d, generic speaker labels %d."
           % (totals["subs"], totals["amb"], totals["left"], totals["generic"]))
-    print("Review candidates (anonymised text): %d phrase(s) in %s" % (n_cand, os.path.join(out, "_review", "candidates.md")))
+    print("Review candidates (anonymised text): %d phrase(s) in %s" % (n_cand, cand_path))
+    if totals["renamed"]:
+        print("Renamed: %d transcript(s) whose group or pseudonym changed." % totals["renamed"])
     print("Audit logs and manifest (IDENTIFIABLE, not for AI): %s" % aud)
     if totals["skipped"] and not totals["files"]:
         sys.exit(2)                       # nothing was written: the caller must not report success

@@ -37,7 +37,7 @@ Decided 2026-11-28.
 - The protection depends on what is connected to an AI session: a research folder, never the OneDrive root or `O:\` as a whole, which would take `Qualcite-locked` with it. Qualcite cannot enforce that; it is stated in the Help page and in `CLAUDE.md`.
 - OneDrive may hold recordings online only. Playback needs the file on the computer, so Qualcite reports a recording that is not downloaded instead of failing silently, and the researcher sets `Qualcite-locked` to "Always keep on this device" where playback is wanted.
 
-**Where the path is recorded.** In Qualcite's machine-specific `config/projects.json` (outside version control), keyed by the project's id. Not in the project file. The research folder then says nothing about where the identifiable material is, and a shared copy carries no path. On a second computer the researcher confirms the store once. A project opened with no known store works fully for reading, coding, search and AI coding; only Prepare and playback are unavailable, and the app says why.
+**Where the path is recorded.** In Qualcite's machine-specific config (outside version control), keyed by the project's id. As built in 0.9.0 the file is `config/machine.json`; `config/projects.json` is still the 0.6.2 list of projects and is retired with the 0.6.2 pages in Phase 4. Each locked store also holds a small marker, `qualcite-store.json`, naming the project it belongs to, so two projects cannot share a store and a second computer can confirm it has the right one. Not in the project file. The research folder then says nothing about where the identifiable material is, and a shared copy carries no path. On a second computer the researcher confirms the store once. A project opened with no known store works fully for reading, coding, search and AI coding; only Prepare and playback are unavailable, and the app says why.
 
 ## 4. Media without a path in the site
 
@@ -48,17 +48,17 @@ Agreed 2026-11-28. Synced playback is a core feature and every site is a local e
 - Consequence: playback works only while Qualcite is running on a computer that has the locked store. Pages opened straight from disk are readable and searchable but silent. This replaces GenIFER's `media.json`, which records the recordings' folder relative to the site.
 - The text is anonymised; the recording is not. A real name spoken aloud will be heard. That is accepted under "local edition only" unless Adam decides otherwise (roadmap question 4).
 
-## 5. Layout on disk (*proposal*)
+## 5. Layout on disk (built in 0.9.0; folder names still open to change)
 
 ```
 <research folder>\<project>\            PROJECT ROOT - anonymised only
     qualcite-project.json               id, name, groups, sources, codebook, codings
-    anonymised\                         *_anon.vtt, one per interview
-    work\                               tidying chunks and rows; review candidates
+    anonymised\                         <Group>_<Pseudonym>_anon.vtt, one per interview
+    work\                               tidying chunks and rows; review\candidates.md
     qdpx\                               the anonymised project, uncoded and coded
     ai_export\                          what an AI is asked to code
     site\                               the built pages (anonymised text)
-    records\                            numbers-only records of each run
+    records\                            numbers-only records of each run; sources.json
     backups\                            earlier anonymised texts; lost-codings lists
 
 <OneDrive root>\Qualcite-locked\<project>\             LOCKED STORE - identifiable
@@ -71,6 +71,8 @@ Agreed 2026-11-28. Synced playback is a core feature and every site is a local e
 ```
 
 The location of the locked store is fixed by section 3. The folder names inside the two locations remain a proposal.
+
+**Names of sources (built 0.9.0, proposed by Claude, open to Adam's word).** A Zoom file name carries the date and time of the interview, and a researcher's own file name may start with a participant's initials. Neither belongs in the project root. An anonymised transcript is therefore named from the table: `<Group>_<Pseudonym>_anon.vtt`, or `<Pseudonym>_anon.vtt` without a group, with `_2`, `_3` for further interviews with one participant. Which raw file made which output is recorded only in the locked store's manifest. If a participant's group changes, the file is renamed and the source keeps its id, so its codings stay with it.
 
 ## 6. Version 0.6.2 and its projects
 
@@ -99,7 +101,7 @@ What Qualcite does instead:
 
 1. **Groups belong to the project.** The researcher defines them when setting the project up: for each, a short code, a label, and the name of its REFI-QDA Set. They are stored in the project file. Nothing about any group is written into the code.
 2. **A project may have no groups.** Then the table has no group column, the build step asks no group question, source names carry no prefix, and the site has no group filter or matrix page.
-3. **No default group.** A blank cell is blank. Qualcite reports sources with no group and asks; it never assigns one, and never infers one from what a participant says.
+3. **No default group.** A blank cell is blank. Qualcite reports sources with no group and asks; it never assigns one, and never infers one from what a participant says. One primary group per interview (decided 2026-11-28). The researcher enters the group in Excel: in the Speakers sheet of the review workbook for a new participant, or in the Participants sheet of the table for one already there. A group already in the table is never changed by Qualcite.
 4. **The table's drop-down is built from the project's own groups**, and is absent when there are none.
 5. **A group is not an identifier**, so it may cross to the project root, as the cohort does in GenIFER. The researcher should still weigh whether a very small group makes a participant recognisable.
 
