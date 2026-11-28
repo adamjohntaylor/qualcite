@@ -170,3 +170,4 @@ body.qc-plays .turn .ts:hover{color:var(--link);text-decoration:underline}
 .sub-codes a{margin-right:12px}
 a.metric{display:block;color:inherit}
 a.metric:hover{text-decoration:none;border-color:var(--link)}
+body.qc-plays .turn.now .ts:hover{color:#fff}

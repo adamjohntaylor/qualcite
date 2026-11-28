@@ -11,6 +11,7 @@ real study.
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -304,6 +305,142 @@ def main():
             check("a second import of the same file has nothing to add", True)
             page.wait_for_function("document.querySelector('#qx-written').textContent.includes('4 codes')", timeout=30000)
             check("the project's own file follows the import", True)
+
+            # ---- the site: built from the project, opened through Qualcite, and opened from disk ----------
+            page.goto(base + "#/p/%s/site" % pid)
+            page.wait_for_selector("#si-built")
+            check("the Site page is in the menu and says the site is not built yet",
+                  page.locator("#nav a", has_text="Site").count() == 1 and "Not built yet" in page.inner_text("#si-built")
+                  and page.is_disabled("#si-open"))
+            check("it says two paragraphs of the template wait to be replaced", "2 paragraphs" in page.inner_text("#si-todo"))
+            for dialog in ("si-i-site", "si-i-build", "si-i-open", "si-i-folder", "si-i-words", "si-i-title", "si-i-lede",
+                           "si-i-ethics", "si-i-about", "si-i-reset"):
+                page.click('button.info[data-dialog="%s"]' % dialog)
+                opened = page.locator("dialog#%s[open]" % dialog).count() == 1
+                page.click("dialog#%s [data-close]" % dialog)
+                check("the i button %s opens its explanation" % dialog, opened)
+            page.click("#si-build")
+            page.wait_for_selector("#si-fresh", timeout=60000)
+            check("Build the site builds it and says what is in it", "4 interviews" in page.inner_text("#si-built")
+                  and "2 groups" in page.inner_text("#si-built"), page.inner_text("#si-built"))
+            ethics = page.input_value("#si-ethics")
+            ethics = ethics.replace(ethics[ethics.index("[Name the committee"):ethics.index("## Use of AI")],
+                                    "Approved by the committee of an invented university, number 2026-001.\n\n")
+            ethics = ethics[:ethics.index("[Say whether")] + "An AI made a first pass at coding, on anonymised text only.\n"
+            page.fill("#si-ethics", ethics)
+            page.click("#si-save")
+            page.wait_for_selector("#si-stale")
+            check("saving my own words clears the reminder and marks the site out of date",
+                  page.locator("#si-todo").count() == 0 and "out of date" in page.inner_text("#si-built"))
+            page.click("#si-build")
+            page.wait_for_selector("#si-fresh", timeout=60000)
+            shot(page, "09-site-page")
+            site_out = []
+            with page.expect_popup() as pop:
+                page.click("#si-open")
+            site = pop.value
+            site.on("pageerror", lambda e: errors.append(str(e)))
+            site.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            site.on("request", lambda r: site_out.append(r.url) if not r.url.startswith(base) else None)
+            site.wait_for_url("**/site/%s/index.html" % pid)
+            site.wait_for_selector("h1")
+            check("Open the site opens it through Qualcite, in a new tab",
+                  site.url == base + "site/%s/index.html" % pid and "Shared-Ground" in site.inner_text("h1"), site.url)
+            check("the site's menu has Groups, Search, Ethics and About",
+                  [a for a in site.locator(".site-nav a").all_inner_texts()]
+                  == ["Overview", "Sources (4)", "Codebook", "Groups", "Search", "Ethics", "About"],
+                  str(site.locator(".site-nav a").all_inner_texts()))
+            site.click(".site-nav a >> text=Ethics")
+            site.wait_for_selector(".prose")
+            check("the Ethics page carries my words and the statement about recordings",
+                  "number 2026-001" in site.inner_text(".prose") and "The recordings are not anonymised" in site.inner_text(".prose"))
+            site.click(".site-nav a >> text=Sources")
+            site.wait_for_selector(".group-filter")
+            site.click('.group-filter button[data-group="COORD"]')
+            shown = site.evaluate("[...document.querySelectorAll('[data-group-of]')].filter(s => !s.hidden).map(s => s.dataset.groupOf)")
+            check("a group filter shows that group's interviews and hides the rest", shown == ["COORD"], str(shown))
+            site.click('.group-filter button[data-group=""]')
+            site.click("text=VOL_Julian")
+            site.wait_for_selector("#player audio, #player video", timeout=20000)
+            marks = site.locator("#tx mark").all_inner_texts()
+            check("the interview's coded passage is highlighted on the site",
+                  marks == ["The roster comes out and nobody asked us."], str(marks))
+            src = site.get_attribute("#player audio, #player video", "src")
+            julian = site.get_attribute("#player", "data-source")
+            check("the site's player asks Qualcite for the recording by source id, with no file name",
+                  src == "/media/%s/%s" % (pid, julian) and "Recording" not in src and "." not in src, src)
+            check("the page says the recording is not anonymised", "A real name spoken aloud will be heard" in site.inner_text("#player"))
+            site.locator("#tx .turn a.ts").nth(3).click()
+            site.wait_for_function("(() => { const m = document.querySelector('#player audio, #player video'); return m && m.currentTime > 1; })()",
+                                   timeout=20000)
+            t = site.evaluate("document.querySelector('#player audio, #player video').currentTime")
+            want = float(site.locator("#tx .turn a.ts").nth(3).get_attribute("data-t"))
+            check("on the site, clicking a timestamp plays the recording from there, through Qualcite", abs(t - want) < 3,
+                  "%s vs %s" % (t, want))
+            check("and the turn being played is marked", site.locator("#tx .turn.now").count() == 1)
+            site.evaluate("document.querySelector('#player audio, #player video').pause()")
+            shot(site, "10-site-source")
+            site.goto(base + "site/%s/codes/Not-consulted.html" % pid)
+            site.wait_for_selector(".extract")
+            check("a code's page shows its passage", "nobody asked us" in site.inner_text(".extract .hit"))
+            site.click(".extract .src a")
+            site.wait_for_selector("#tx .turn.flash")
+            check("and its link goes to the passage in the interview", "#sel-" in site.url
+                  and "nobody asked us" in site.inner_text("#tx .turn.flash"))
+            site.goto(base + "site/%s/groups.html" % pid)
+            site.wait_for_selector("#matrix")
+            check("the Groups page sets each code against each group",
+                  "Not consulted" in site.inner_text("#matrix") and site.locator("#matrix thead th.group-col").count() == 2)
+            site.click('.matrix-controls button[data-measure="c"]')
+            check("and switches between interviews and codings", site.locator("#matrix.show-c").count() == 1)
+            shot(site, "11-site-groups")
+            site.goto(base + "site/%s/search.html" % pid)
+            site.wait_for_function("!document.querySelector('#go').disabled", timeout=20000)
+            site.fill("#q", "roster w/5 appeared")
+            site.press("#q", "Enter")
+            site.wait_for_selector("article.doc")
+            check("the site's search finds the same turn as the app's", site.locator("article.doc").count() == 1
+                  and "VOL_Agnes" in site.inner_text("article.doc"), site.inner_text("#results")[:120])
+            href = site.get_attribute("article.doc li.hit .snip a", "href")
+            check("a hit links to its turn in the interview", re.match(r"^sources/VOL-Agnes\.html#ts-[\d-]+$", href or "") is not None, href)
+            site.goto(base + "site/%s/%s" % (pid, href))
+            site.wait_for_selector("#tx .turn.flash")
+            check("and the link lands on that turn", "roster" in site.inner_text("#tx .turn.flash").lower())
+            shot(site, "12-site-search")
+            # the project changes: every page of the site says it is out of date
+            extra = server.post("/api/p/%s/code" % pid, {"name": "Made after the build"})["id"]
+            site.goto(base + "site/%s/index.html" % pid)
+            site.wait_for_selector("#qc-note:not([hidden])")
+            check("a page of the site says when the project has changed since it was built",
+                  "changed since this site was built" in site.inner_text("#qc-note"))
+            server.post("/api/p/%s/code/delete" % pid, {"id": extra})
+            check("the site asked for nothing outside this computer", site_out == [], str(site_out[:3]))
+            site.close()
+            # a browser Qualcite has not let in is sent to the app, let in, and returned to its page
+            fresh = browser.new_context(viewport={"width": 1380, "height": 900})
+            page3 = fresh.new_page()
+            page3.on("pageerror", lambda e: errors.append(str(e)))
+            page3.goto(base + "site/%s/sources/VOL-Julian.html" % pid)
+            page3.wait_for_selector("#player audio, #player video", timeout=30000)
+            check("a site page asked for afresh comes back by way of the app, and plays",
+                  page3.url == base + "site/%s/sources/VOL-Julian.html" % pid, page3.url)
+            # opened straight from its folder: readable, searchable, silent, and nothing asked of anyone
+            disk_out = []
+            page3.on("request", lambda r: disk_out.append(r.url) if not r.url.startswith("file://") else None)
+            page3.goto("file://" + os.path.join(p["root"], "site", "sources", "VOL-Julian.html").replace(os.sep, "/"))
+            page3.wait_for_selector("#player .silent")
+            page3.wait_for_timeout(600)
+            check("opened from its folder the interview is readable, with its highlights",
+                  page3.locator("#tx mark").all_inner_texts() == ["The roster comes out and nobody asked us."])
+            check("and silent, and says why",
+                  page3.locator("#player audio, #player video").count() == 0
+                  and "opened straight from its folder" in page3.inner_text("#player"), page3.inner_text("#player"))
+            page3.goto("file://" + os.path.join(p["root"], "site", "search.html").replace(os.sep, "/") + "?q=roster")
+            page3.wait_for_selector("article.doc", timeout=20000)
+            check("and the search works from the folder too", page3.locator("article.doc").count() >= 1)
+            check("a page opened from its folder asks nothing of Qualcite or anyone else", disk_out == [], str(disk_out[:3]))
+            shot(page3, "13-site-from-disk")
+            fresh.close()
 
             # ---- a character JavaScript counts as two: the passage coded is the passage selected --------
             sylvia = next(x for x in model.Project(p["root"]).sources if x["name"] == "COORD_Sylvia")
