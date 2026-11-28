@@ -632,6 +632,22 @@ class ReadingBack(unittest.TestCase):
         self.assertEqual((r["codes"]["new"], r["codes"]["already in the project"]), (0, 2))
         self.assertEqual((r["codings"]["new"], r["codings"]["already in the project"]), (0, 3))
 
+    def test_white_space_at_the_ends_of_a_passage_is_not_kept(self):
+        def change(root, texts):
+            src = next(s for s in root.iter(NS + "TextSource") if s.get("name") == "VOL_Omar")
+            text = texts["Sources/%s.txt" % src.get("guid")]
+            a = text.index(" I stayed for the tomatoes.")
+            sel = ET.SubElement(src, NS + "PlainTextSelection", {"guid": qdpx.new_id(), "startPosition": str(a),
+                                                                 "endPosition": str(a + 29)})       # to the blank line
+            cod = ET.SubElement(sel, NS + "Coding", {"guid": qdpx.new_id()})
+            ET.SubElement(cod, NS + "CodeRef", {"targetGUID": self.top})
+        altered(self.file, self.out, change)
+        self.assertEqual(qdpx.read_back(self.st, self.out, apply=True)["added"]["codings"], 1)
+        st = Study(self.st.root)
+        c = st.codings[-1]
+        self.assertEqual(st.text(st.source(c["source"]))[c["start"]:c["end"]], "I stayed for the tomatoes.")
+        self.assertEqual(qdpx.read_back(st, self.out)["codings"]["new"], 0)
+
     def test_a_passage_outside_the_text_or_with_an_unknown_code_is_not_placed(self):
         def change(root, texts):
             src = next(s for s in root.iter(NS + "TextSource") if s.get("name") == "Petra")

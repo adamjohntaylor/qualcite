@@ -578,6 +578,12 @@ def read_back(study, path, apply=False):
             ok = 0 <= a < b <= length
             dropped, stripped = removed
             start, end = [from_file(to_file(x, dropped), stripped) for x in (a, b)] if ok else (0, 0)
+            if ok:                                   # NVivo takes in the paragraph mark after a passage; Qualcite
+                body = study.text(s)                 # never keeps white space at either end of one
+                while end > start and body[end - 1].isspace():
+                    end -= 1
+                while start < end and body[start].isspace():
+                    start += 1
             ok = ok and start < end
             d = sel.find(_q("Description")) if sel is not None else None
             note = (d.text or "").strip() if d is not None else ""
