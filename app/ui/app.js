@@ -155,7 +155,7 @@
     var nav = $('#nav');
     if ($('#helplink')) $('#helplink').className = active === 'help' ? 'on' : '';
     if (!S.pid || !S.sum) { nav.innerHTML = ''; return; }
-    var items = [['prepare', 'Prepare'], ['', 'Sources'], ['codes', 'Codebook'], ['search', 'Search'], ['ai', 'AI coding'],
+    var items = [['prepare', 'Prepare'], ['handover', 'Hand-over'], ['', 'Sources'], ['codes', 'Codebook'], ['search', 'Search'], ['ai', 'AI coding'],
       ['export', 'Export'], ['site', 'Site'], ['settings', 'Settings']];
     nav.innerHTML = '<span class="pname" title="' + esc(S.sum.folder) + '">' + esc(S.sum.name) + '</span>' +
       items.map(function (i) {
@@ -927,17 +927,20 @@
     chrome('ai');
     main.innerHTML = '<h1>AI coding</h1><p class="lede">The AI reads anonymised text and nothing else. Qualcite writes that text to a folder in the project, ' +
       'the AI returns a file of codings, and you import it here.</p>' +
+      '<p class="small" id="ai-ho">Which interviews are waiting to be coded, and the other way of handing them over (copy and paste to ' + esc(S.sum.paste_ai) + '), are on the <a href="' + link('handover') + '">Hand-over</a> page.</p>' +
       '<div class="card"><h2 style="margin-top:0">1. Write the export' + info('ai-i-1', 'About the export') + '</h2><p class="small muted">Creates the folder <code>ai_export</code> ' +
       'in the project folder: every interview as numbered turns, and the current codebook.</p>' +
       '<button class="primary" id="ai-ex">Write AI export</button><pre class="out" id="ai-exo" hidden></pre></div>' +
-      '<div class="card"><h2 style="margin-top:0">2. Have Claude code it' + info('ai-i-2', 'About connecting Claude') + '</h2><p class="small muted">In Claude, with <b>this project folder and nothing else</b> connected, ask: ' +
-      '<i>code the AI export</i>. Claude reads <code>ai_export</code> and writes <code>ai_export/codings.json</code>.</p></div>' +
+      '<div class="card"><h2 style="margin-top:0">2. Have Claude code it' + info('ai-i-2', 'About connecting Claude') + '</h2><p class="small muted">In Claude, with <b>this project folder and nothing else</b> connected, say:</p>' +
+      '<blockquote class="say" id="ai-say">' + esc(S.sum.say.code) + '</blockquote><p>' + copyBtn('ai-say', 'Copy the sentence') + '</p>' +
+      '<p class="small muted" style="margin-bottom:0">Claude reads <code>ai_export</code>, follows the instructions Qualcite wrote there (<code>HOW-TO-CODE.md</code>) and writes <code>ai_export/codings.json</code>.</p></div>' +
       '<div class="card"><h2 style="margin-top:0">3. Import the codings' + info('ai-i-3', 'About importing codings') + '</h2><label>Codings file (leave blank for ai_export/codings.json)</label>' +
       '<div class="row"><input type="text" id="ai-path">' + browse('ai-path', 'file', '.json') + '</div><label>Record these codings under the name</label><input type="text" id="ai-user" value="Claude (auto)">' +
       '<p><button class="primary" id="ai-im">Import codings</button></p><div id="ai-imo"></div></div>' +
       infoDialog('ai-i-1', 'Write the export', '<p class="lead">Writes what the AI is asked to code: the anonymised text of every interview that has been built into the project, and your codebook.</p>' +
         '<p>Run it again whenever the transcripts or the codebook have changed. Interviews not yet built into the project (Prepare, step 6) are left out and counted.</p>') +
       infoDialog('ai-i-2', 'Connecting Claude', '<p class="lead">Connect the project folder, and only that. It holds anonymised material and nothing else, so connecting it whole is safe.</p>' +
+        '<p>The sentence names the project folder and the instructions Qualcite wrote in it, so Claude does not have to guess where anything is. Copy it and paste it to Claude.</p>' +
         '<p><strong>Never connect</strong> the OneDrive folder, a drive that stands for it (such as O:), or <code>Qualcite-locked</code>. Those hold the raw transcripts, the recordings and the Anonymisation Table.</p>' +
         '<p>Anonymised is not the same as unidentifiable. Check that your ethics approval allows anonymised text to go to an AI before using this page.</p>') +
       infoDialog('ai-i-3', 'Import the codings', '<p class="lead">Reads the file the AI wrote and adds its codings to the project.</p>' +
@@ -966,6 +969,267 @@
     };
   }
 
+  /* ---------- hand over: what is waiting for an AI, and the two ways of handing it over ---------- */
+  function copyText(text, done) {
+    function ok() { toast(done || 'Copied'); }
+    function byHand() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { if (document.execCommand('copy')) ok(); else throw new Error(); } catch (e) { toast('The browser would not copy it. Select the text and copy it yourself.', true); }
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, byHand); else byHand();
+  }
+  function copyBtn(id, label) { return '<button type="button" class="copy" data-copy="' + id + '">' + (label || 'Copy') + '</button>'; }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copy]');
+    if (!b) return;
+    var el = document.getElementById(b.dataset.copy);
+    if (el) copyText(/^(TEXTAREA|INPUT)$/.test(el.tagName) ? el.value : el.textContent);
+  });
+  function handPage() {
+    chrome('handover');
+    var R = null, ai = S.sum.paste_ai;
+    var T = { kind: 'tidy', box: 'pt', src: '', piece: null, last: null }, C = { kind: 'code', box: 'pc', src: '', piece: null, last: null };
+    function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+    function route(id, title, dialog, body) { return '<div class="route" id="' + id + '"><h3>' + title + info(dialog, 'About this way of handing over') + '</h3>' + body + '</div>'; }
+    function job(id, n, title, dialog) {
+      return '<div class="card job" id="ho-' + id + '"><h2 style="margin-top:0"><span class="num">' + n + '</span>' + title + info(dialog, 'About this job') +
+        '<span class="state" id="hs-' + id + '"></span></h2><div id="hw-' + id + '"></div><div class="routes">' +
+        route('hc-' + id, 'With Claude', 'ho-i-claude', '<div id="hcb-' + id + '"></div>') +
+        (id === 'review' ? route('hp-review', 'By copy and paste', 'ho-i-paste', '<p class="small muted">The second look is not offered by copy and paste: it needs every transcript read in full, side by side. Use Claude, or read the anonymised transcripts yourself.</p>')
+          : route('hp-' + id, 'By copy and paste: ' + esc(ai), 'ho-i-paste', '<div id="' + (id === 'tidy' ? 'pt' : 'pc') + '"></div>')) +
+        '</div></div>';
+    }
+    main.innerHTML = '<h1>Hand over to an AI</h1><p class="lede">What in this project is waiting for an AI, and what to do about it. An AI reads anonymised text and nothing else. ' +
+      'There are two ways to hand work over: to Claude, which is given the project folder, or by copy and paste to ' + esc(ai) + '. Qualcite itself never contacts an AI.</p>' +
+      '<div id="ho-sum"></div><div id="ho-you"></div>' +
+      '<div class="card" id="ho-folder"><h2 style="margin-top:0">The folder an AI is given' + info('ho-i-folder', 'About the folder an AI is given') + '</h2>' +
+      '<p class="small muted">For Claude, connect this folder and nothing else. It is the project folder, and it holds anonymised material only.</p>' +
+      '<div class="row"><div class="locked-line" style="flex:1"><code id="ho-path">' + esc(S.sum.folder) + '</code></div>' + copyBtn('ho-path', 'Copy the path') + '</div>' +
+      '<p class="small" style="margin-bottom:0"><strong>Never connect</strong> the OneDrive folder, a drive that stands for it (such as O:), or <code>Qualcite-locked</code>.</p></div>' +
+      job('review', 1, 'A second look at the anonymised text', 'ho-i-review') +
+      job('tidy', 2, 'Tidying the wording', 'ho-i-tidy') +
+      job('code', 3, 'A first pass at coding', 'ho-i-code') +
+      infoDialog('ho-i-folder', 'The folder an AI is given', '<p class="lead">The project folder holds anonymised material and nothing else, and says nothing about where the raw transcripts, the recordings or the Anonymisation Table are. So it is safe to connect whole.</p>' +
+        '<table><tr><td>Copy the path</td><td>puts the folder\'s address on the clipboard, to paste where Claude asks which folder to add.</td></tr>' +
+        '<tr><td>Never connect</td><td>your OneDrive folder, a drive letter that stands for it, or <code>Qualcite-locked</code>. Any of those would hand over everything identifiable.</td></tr></table>' +
+        '<p>Qualcite cannot check what you connect. Anonymised is not the same as unidentifiable: check that your ethics approval allows anonymised text to go to an AI at all.</p>') +
+      infoDialog('ho-i-review', 'A second look at the anonymised text', '<p class="lead">Your table can only replace what you put in it. Claude reads the anonymised transcripts and points out what could still identify someone: a misheard name, a role only one person holds.</p>' +
+        '<table><tr><td>Waiting</td><td>a transcript whose present wording has not had a second look. Anonymising a transcript again puts it back on the list, because its wording has changed.</td></tr>' +
+        '<tr><td>What comes back</td><td>a file of suggestions. Step 4 of the Prepare page lists them and you accept or reject each one.</td></tr>' +
+        '<tr><td>Skipped</td><td>if step 4 is ticked Skip on the Prepare page, nothing is listed here.</td></tr></table>' +
+        '<p>This is optional. Claude sees whatever your table missed: that is the cost of the check.</p>') +
+      infoDialog('ho-i-tidy', 'Tidying the wording', '<p class="lead">Zoom breaks speech into fragments. An AI joins them into readable turns without changing what was said.</p>' +
+        '<table><tr><td>Not made ready</td><td>the transcript has not been cut into pieces yet. <em>Get the transcripts ready</em> does that.</td></tr>' +
+        '<tr><td>To tidy / tidied in part</td><td>pieces are waiting. A transcript counts as tidied only when every piece has its tidied turns.</td></tr>' +
+        '<tr><td>Anonymised again</td><td>the transcript was anonymised after it was made ready. Its earlier tidied turns are never used, because they could still hold what you have since replaced. Make it ready and tidy it again.</td></tr></table>' +
+        '<p>This is optional: without it, Qualcite uses Zoom\'s own turns with repeated words removed. Whichever way the tidied turns arrive, the same check is run on them before they are used.</p>') +
+      infoDialog('ho-i-code', 'A first pass at coding', '<p class="lead">An AI reads the interviews and your codebook and suggests coded passages. Treat the result as a draft.</p>' +
+        '<table><tr><td>Waiting</td><td>an interview that is built into the project and has no coding at all.</td></tr>' +
+        '<tr><td>Checked</td><td>every coding is placed on its passage before it is kept: its words must be found in the turn it names, in a participant\'s turn, with a code that is in your codebook or declared with the coding.</td></tr>' +
+        '<tr><td>Labelled</td><td>AI codings are recorded under a name of their own (<em>Claude (auto)</em>, or <em>' + esc(ai) + ' (auto)</em>), so you can always tell them from yours.</td></tr></table>') +
+      infoDialog('ho-i-claude', 'Handing over to Claude', '<p class="lead">Claude, in the Claude desktop app, reads the folder you connect and writes its work back into it.</p>' +
+        '<table><tr><td>1. Make it ready</td><td>Qualcite writes, in the project folder, a plain set of instructions for the job and whatever goes with it. Click it again whenever the project has changed.</td></tr>' +
+        '<tr><td>2. Connect the folder</td><td>the project folder, and only that.</td></tr>' +
+        '<tr><td>3. Say the sentence</td><td>Copy it and paste it to Claude. It names the folder and the instructions to follow, so Claude does not have to guess where anything is.</td></tr>' +
+        '<tr><td>4. Come back here</td><td>each job says what to do with what Claude wrote.</td></tr></table>') +
+      infoDialog('ho-i-paste', 'Handing over by copy and paste', '<p class="lead">For an AI that cannot be given a folder, such as the University\'s Spark. You carry the text across yourself, a piece at a time.</p>' +
+        '<table><tr><td>Copy</td><td>puts the instructions and one piece of anonymised text on the clipboard. Paste it into the AI and send it.</td></tr>' +
+        '<tr><td>Paste the reply</td><td>copy the AI\'s whole reply, paste it into the box, and click Check and save. Qualcite finds the answer inside the reply and checks it exactly as it checks Claude\'s work.</td></tr>' +
+        '<tr><td>One thread</td><td>keep one conversation for one interview, so a correction can be asked for in the same place.</td></tr></table>' +
+        '<p>Qualcite sends nothing anywhere: the text leaves this computer only when you paste it. The name shown for this AI is set on the Settings page. Use one way or the other for an interview, not both.</p>') +
+      infoDialog('ho-i-ready', 'Make it ready', '<p class="lead">Writes what the AI needs into the project folder. It changes no transcript and no coding.</p>' +
+        '<table><tr><td>Second look</td><td>the instructions (<code>work/review/HOW-TO-REVIEW.md</code>), with the list of transcripts still to read and a copy of Qualcite\'s guidance on identifiers.</td></tr>' +
+        '<tr><td>Tidying</td><td>cuts each anonymised transcript into numbered pieces and writes the instructions (<code>work/tidy/HOW-TO-TIDY.md</code>). The same as <em>Get the transcripts ready</em> on the Prepare page.</td></tr>' +
+        '<tr><td>Coding</td><td>writes the AI export: every interview as numbered turns, your codebook, and the instructions (<code>ai_export/HOW-TO-CODE.md</code>). The same as <em>Write AI export</em> on the AI coding page.</td></tr></table>') +
+      infoDialog('ho-i-src', 'Which interview', '<p class="lead">Copy and paste works on one interview at a time. The list says how far each has got.</p><p>What you have saved is kept: you can stop at any piece and carry on later from the next one.</p>') +
+      infoDialog('ho-i-reply', 'The reply', '<p class="lead">Paste everything the AI replied, from its first character to its last. Anything it wrote around the answer does no harm.</p>' +
+        '<table><tr><td>Check and save</td><td>finds the answer in the reply and checks it. If it passes it is saved; if not, nothing is saved and the page says what is wrong.</td></tr>' +
+        '<tr><td>Copy the correction request</td><td>puts a message on the clipboard that tells the AI exactly what was wrong. Paste it into the same conversation, then paste the new reply here.</td></tr>' +
+        '<tr><td>Accept as they are</td><td>offered for tidying when there are warnings but no errors: for example, a word the AI corrected. Read the warnings first.</td></tr>' +
+        '<tr><td>Leave those out</td><td>offered for coding: keeps the codings that could be placed and drops the ones that could not.</td></tr>' +
+        '<tr><td>Do this piece again</td><td>sets aside what was saved for it, so you can paste a new reply. For tidying, later pieces of that transcript are set aside too.</td></tr></table>') +
+      infoDialog('ho-i-import', 'Import the codings', '<p class="lead">Adds the codings you have kept for this interview to the project, through the same import as Claude\'s.</p>' +
+        '<table><tr><td>New codes</td><td>codes the AI proposed. Untick any you do not want: codings that used only those codes are left out with them.</td></tr>' +
+        '<tr><td>Recorded under</td><td><em>' + esc(ai) + ' (auto)</em>, so they can be told from your own.</td></tr></table><p>Then read the result as a draft: remove what is wrong, and merge or rename codes on the Codebook page.</p>');
+
+    function namesOf(key, label, warn) {
+      var w = R.waiting[key];
+      return w.n ? '<p class="names"><span class="pill' + (warn ? ' warn' : '') + '">' + w.n + ' ' + label + '</span> ' + w.names.map(esc).join(', ') + '</p>' : '';
+    }
+    function claudeSteps(id, readyHtml) {
+      return '<ol class="steps"><li>' + readyHtml + '</li><li>Connect the project folder (above) to Claude, and nothing else.</li>' +
+        '<li>Say to Claude:<blockquote class="say" id="ho-say-' + id + '">' + esc(R.say[id]) + '</blockquote>' + copyBtn('ho-say-' + id, 'Copy the sentence') + '</li>' +
+        '<li>' + esc(R.writes[id]) + '</li><li>' + esc(R.then[id]) + ' <a href="' + link(id === 'code' ? 'ai' : 'prepare') + '">Go there</a></li></ol>';
+    }
+    function readyBtn(id, label, done, note) {
+      return '<button type="button" data-ready="' + id + '">' + label + '</button>' + info('ho-i-ready', 'About making it ready') + ' ' +
+        (done ? '<span class="pill ok" id="ho-ready-' + id + '">ready</span>' : '<span class="pill warn" id="ho-ready-' + id + '">' + note + '</span>') +
+        '<span class="small muted" id="ho-readyout-' + id + '"></span>';
+    }
+    function state(id, n, text) { var e = $('#hs-' + id); e.textContent = text; e.className = 'state' + (n ? '' : ' done'); }
+    function draw() {
+      var w = R.waiting, skip4 = R.skip.indexOf(4) >= 0, skip5 = R.skip.indexOf(5) >= 0;
+      $('#ho-sum').innerHTML = '<div class="grid"><div class="stat"><b id="ho-n">' + R.interviews + '</b>anonymised transcripts</div>' +
+        '<div class="stat"><b id="ho-ai">' + R.for_ai + '</b>waiting for an AI</div><div class="stat"><b>' + R.review.n + '</b>for a second look</div>' +
+        '<div class="stat"><b>' + R.tidy.n + '</b>to tidy</div><div class="stat"><b>' + R.code.n + '</b>to code</div></div>' +
+        (!R.interviews ? '<div class="notice">There are no anonymised transcripts yet, so nothing can be handed over. Start on the <a href="' + link('prepare') + '">Prepare</a> page.</div>'
+          : !R.for_ai ? '<p class="counts" id="ho-none">Nothing is waiting for an AI.</p>' : '');
+      var you = '';
+      if (R.raw_without) you += '<li><b>' + plural(R.raw_without, 'raw transcript') + '</b> in the locked store ' + (R.raw_without === 1 ? 'has' : 'have') + ' no anonymised transcript, so an AI cannot be given ' + (R.raw_without === 1 ? 'it' : 'them') +
+        '. The usual cause is a speaker who is not in your table yet: on the Prepare page, find the names again (step 2), fill in the new speaker, build the table and anonymise (step 3).</li>';
+      if (R.raw_without === null) you += '<li>This computer does not know where the locked store is, so Qualcite cannot say whether every raw transcript has been anonymised. Everything below works on what is in the project folder.</li>';
+      if (w.no_group.n) you += '<li><b>' + plural(w.no_group.n, 'interview has', 'interviews have') + ' no group:</b> ' + w.no_group.names.map(esc).join(', ') + '. Enter the group in Excel (Prepare, step 3 says how).</li>';
+      if (w.not_built.n) you += '<li><b>' + plural(w.not_built.n, 'transcript is', 'transcripts are') + ' not built into the project yet:</b> ' + w.not_built.names.map(esc).join(', ') + '. Step 6 of Prepare does that; an interview can only be coded once it is built in.</li>';
+      if (w.changed.n) you += '<li><b>' + plural(w.changed.n, 'interview has', 'interviews have') + ' changed since ' + (w.changed.n === 1 ? 'it was' : 'they were') + ' built into the project:</b> ' + w.changed.names.map(esc).join(', ') + '. Run step 6 of Prepare again.</li>';
+      $('#ho-you').innerHTML = you ? '<div class="card" id="ho-yours"><h2 style="margin-top:0">First, on your side</h2><ul class="plainlist">' + you + '</ul><p style="margin-bottom:0"><a href="' + link('prepare') + '">Go to Prepare</a></p></div>' : '';
+      /* 1: the second look */
+      state('review', R.review.n, skip4 ? 'skipped' : R.review.n ? R.review.n + ' waiting' : 'nothing waiting');
+      $('#hw-review').innerHTML = skip4 ? '<p class="small muted">Step 4 is ticked Skip on the Prepare page, so no transcript is listed for a second look.</p>'
+        : (namesOf('not_reviewed', 'not yet looked at') || '<p class="small muted">Every anonymised transcript has had a second look in its present wording.</p>') +
+          (R.review.suggestions ? '<div class="notice" id="ho-sug">' + plural(R.review.suggestions, 'suggestion is', 'suggestions are') + ' waiting for your decision. <a href="' + link('prepare') + '">Go to step 4 of Prepare</a></div>' : '') +
+          (R.review.problem ? '<div class="error">' + esc(R.review.problem) + '</div>' : '');
+      $('#hcb-review').innerHTML = claudeSteps('review', readyBtn('review', 'Make it ready for Claude', R.review.ready, 'not made ready'));
+      /* 2: tidying */
+      state('tidy', R.tidy.n, skip5 ? 'skipped' : R.tidy.n ? R.tidy.n + ' waiting' : 'nothing waiting');
+      $('#hw-tidy').innerHTML = skip5 ? '<p class="small muted">Step 5 is ticked Skip on the Prepare page: Zoom\'s own turns are used, and nothing is listed for tidying.</p>'
+        : (namesOf('not_ready', 'not made ready') + namesOf('tidy_again', 'anonymised again: to be made ready and tidied again', true) + namesOf('to_tidy', 'ready, not tidied') + namesOf('tidy_part', 'tidied in part')) ||
+          '<p class="small muted">Every anonymised transcript is tidied.</p>';
+      $('#hcb-tidy').innerHTML = claudeSteps('tidy', readyBtn('tidy', 'Get the transcripts ready', R.tidy.ready, 'not made ready'));
+      /* 3: coding */
+      state('code', R.code.n, R.code.n ? R.code.n + ' waiting' : 'nothing waiting');
+      $('#hw-code').innerHTML = namesOf('not_coded', 'built in, with no coding') || '<p class="small muted">Every interview that is built into the project has some coding.</p>';
+      $('#hcb-code').innerHTML = claudeSteps('code', readyBtn('code', 'Write the AI export', R.code.ready, R.code.export === 'behind' ? 'the export is behind the project' : 'not written')) +
+        (R.code.returned ? '<p class="small muted" style="margin-bottom:0">A file of codings (<code>ai_export/codings.json</code>) is in the project folder. Import it on the <a href="' + link('ai') + '">AI coding</a> page if you have not.</p>' : '');
+      fillSelect(T, R.paste.tidy.filter(function (x) { return !skip5; }), function (x) {
+        return x.name + ' (' + ({ notready: 'not made ready', again: 'anonymised again: make ready first', done: 'tidied' }[x.stage] || x.saved.length + ' of ' + x.pieces + ' pieces saved') + ')';
+      }, skip5 ? 'Step 5 is ticked Skip on the Prepare page.' : 'There are no anonymised transcripts yet.');
+      fillSelect(C, R.paste.code.filter(function (x) { return x.stage !== 'notbuilt'; }), function (x) {
+        return x.name + ' (' + (x.stage === 'imported' ? 'imported' : x.saved.length + ' of ' + x.sections + ' sections kept') + '; ' + plural(x.codings, 'coding') + ' in the project)';
+      }, 'No interview is built into the project yet (Prepare, step 6).');
+    }
+    /* --- copy and paste --- */
+    function fillSelect(X, list, label, none) {
+      var box = $('#' + X.box);
+      if (!$('#' + X.box + '-src')) {
+        box.innerHTML = '<p class="small muted">One interview at a time, one ' + (X.kind === 'tidy' ? 'piece' : 'section') + ' at a time. Qualcite prepares what you paste into ' + esc(ai) + ', and checks what comes back.</p>' +
+          '<label>Interview' + info('ho-i-src', 'About choosing the interview') + '</label><select id="' + X.box + '-src"></select><div id="' + X.box + '-body"></div>';
+        $('#' + X.box + '-src').onchange = function () { X.src = this.value; X.piece = null; X.last = null; loadPiece(X); };
+      }
+      var sel = $('#' + X.box + '-src');
+      sel.innerHTML = '<option value="">' + (list.length ? 'Choose an interview&hellip;' : esc(none)) + '</option>' + list.map(function (x) {
+        return '<option value="' + x.id + '"' + (x.id === X.src ? ' selected' : '') + '>' + esc(label(x)) + '</option>';
+      }).join('');
+      sel.disabled = !list.length;
+    }
+    function loadPiece(X, k) {
+      var body = $('#' + X.box + '-body');
+      if (!X.src) { body.innerHTML = ''; return Promise.resolve(); }
+      return api(P('paste/' + X.kind + '?source=' + X.src + (k ? '&k=' + k : '')), null, true).then(function (p) { X.piece = p; drawPiece(X); },
+        function (e) { X.piece = null; body.innerHTML = '<div class="notice">' + esc(e.message) + '</div>'; });
+    }
+    function drawPiece(X) {
+      var p = X.piece, b = X.box, word = X.kind === 'tidy' ? 'piece' : 'section', Word = X.kind === 'tidy' ? 'Piece' : 'Section';
+      var done = p.all_saved ? (X.kind === 'tidy'
+        ? '<div class="counts" id="pt-all">Every piece of this transcript is saved. <button type="button" id="pt-check">Check the tidied wording</button> Then build it into the project: <a href="' + link('prepare') + '">step 6 of Prepare</a>.<span id="pt-checkout"></span></div>'
+        : '<div class="counts" id="pc-all"><b>Every section of this interview has its codings.</b><div id="pc-kept"></div></div>') : '';
+      $('#' + b + '-body').innerHTML = '<p class="piece-head"><b id="' + b + '-which">' + Word + ' ' + p.k + ' of ' + p.of + '</b> <span class="muted small">' +
+        (X.kind === 'tidy' ? 'cues ' + p.first + ' to ' + p.last : 'turns #' + p.first + ' to #' + p.last) + '</span> ' +
+        (p.saved ? '<span class="pill ok" id="' + b + '-saved">saved' + (X.kind === 'code' ? ': ' + plural(p.kept, 'coding') : '') + '</span>' : '<span class="pill warn">not done yet</span>') +
+        ' <button type="button" class="link" id="' + b + '-prev"' + (p.k <= 1 ? ' disabled' : '') + '>&lsaquo; previous</button> <button type="button" class="link" id="' + b + '-next"' + (p.k >= p.of ? ' disabled' : '') + '>next &rsaquo;</button></p>' +
+        '<p><button type="button" class="primary" id="' + b + '-copy">Copy ' + word + ' ' + p.k + '</button> <span class="small muted">then paste it into ' + esc(ai) + ' and send it</span></p>' +
+        '<details class="seen"><summary>See what is copied</summary><textarea readonly id="' + b + '-text" class="tall"></textarea></details>' +
+        '<label>Paste ' + esc(ai) + '\'s whole reply here' + info('ho-i-reply', 'About the reply') + '</label><textarea id="' + b + '-reply" spellcheck="false" placeholder="Copy the whole reply, and paste it here"></textarea>' +
+        '<p><button type="button" class="primary" id="' + b + '-go">Check and save</button>' + (p.saved ? ' <button type="button" id="' + b + '-redo">Do this ' + word + ' again</button>' : '') + '</p>' +
+        '<div id="' + b + '-out"></div>' + (p.notes ? '<p class="small muted" id="' + b + '-notes"><b>' + esc(ai) + '\'s notes on this ' + word + ':</b> ' + esc(p.notes) + '</p>' : '') + done;
+      $('#' + b + '-text').value = p.text;
+      $('#' + b + '-copy').onclick = function () { copyText(p.text, Word + ' ' + p.k + ' copied. Paste it into ' + ai + '.'); };
+      $('#' + b + '-prev').onclick = function () { loadPiece(X, p.k - 1); };
+      $('#' + b + '-next').onclick = function () { loadPiece(X, p.k + 1); };
+      $('#' + b + '-go').onclick = function () { send(X, {}); };
+      if ($('#' + b + '-redo')) $('#' + b + '-redo').onclick = function () {
+        if (!confirm(X.kind === 'tidy' ? 'Set aside the tidied turns saved for this piece and for the later pieces of this transcript?' : 'Set aside the codings kept for this section?')) return;
+        api(P('paste/' + X.kind + '/clear'), { source: X.src, k: p.k }).then(function () { return load(); }).then(function () { return loadPiece(X, p.k); });
+      };
+      if ($('#pt-check') && X.kind === 'tidy') $('#pt-check').onclick = function () {
+        api(P('prep/tidy-check'), {}).then(function (r) { $('#pt-checkout').textContent = ' ' + (r.ok === false ? 'Not finished. ' : '') + counts(r.counts); });
+      };
+      if (X.kind === 'code' && p.all_saved) drawKept();
+      if (X.last) showResult(X, X.last);
+    }
+    function send(X, extra) {
+      var b = X.box, p = X.piece, reply = $('#' + b + '-reply').value;
+      var body = { source: X.src, k: p.k, reply: reply };
+      Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
+      $('#' + b + '-go').disabled = true;
+      api(P('paste/' + X.kind), body).then(function (r) {
+        if (r.saved) {
+          toast((X.kind === 'tidy' ? r.rows + ' rows' : r.placed + ' codings') + ' saved');
+          X.last = null;
+          return load().then(function () { return loadPiece(X, r.left ? null : p.k); });
+        }
+        X.last = r; showResult(X, r); $('#' + b + '-go').disabled = false;
+      }, function () { $('#' + b + '-go').disabled = false; });
+    }
+    function showResult(X, r) {
+      var b = X.box, html = '<div class="error" id="' + b + '-bad"><b>Not saved.</b> ';
+      if (X.kind === 'tidy') {
+        html += (r.errors.length ? plural(r.errors.length, 'error') : 'No errors') + ', ' + plural(r.warnings.length, 'warning') + (r.rows ? ' in ' + plural(r.rows, 'row') : '') + '.<ul>' +
+          r.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + r.warnings.map(function (e) { return '<li class="warn-text">warning: ' + esc(e) + '</li>'; }).join('') + '</ul>';
+      } else {
+        html += (r.errors.length ? esc(r.errors.join(' ')) : r.placed + ' placed, ' + r.refused.length + ' could not be placed.') + '<ul>' +
+          r.refused.map(function (x) { return '<li>' + esc(x.t) + ' &ldquo;' + esc(x.from) + '&rdquo;: ' + esc(x.why) + '</li>'; }).join('') + '</ul>';
+      }
+      html += '</div><p>' + (r.fix ? '<button type="button" id="' + b + '-fix">Copy the correction request</button> ' : '') +
+        (X.kind === 'tidy' && !r.errors.length && r.warnings.length ? '<button type="button" id="pt-accept">Accept the rows as they are</button>' : '') +
+        (X.kind === 'code' && !r.errors.length && r.refused.length ? '<button type="button" id="pc-drop">Leave those out and keep the rest</button>' : '') + '</p>';
+      $('#' + b + '-out').innerHTML = html;
+      if ($('#' + b + '-fix')) $('#' + b + '-fix').onclick = function () { copyText(r.fix, 'Copied. Paste it into the same conversation, then paste the new reply here.'); };
+      if ($('#pt-accept') && X.kind === 'tidy') $('#pt-accept').onclick = function () { send(X, { accept: true }); };
+      if ($('#pc-drop') && X.kind === 'code') $('#pc-drop').onclick = function () { send(X, { drop: true }); };
+    }
+    function drawKept() {
+      api(P('paste/code/kept?source=' + C.src)).then(function (k) {
+        var box = $('#pc-kept');
+        if (!box) return;
+        box.innerHTML = '<p>' + plural(k.codings, 'coding') + ' kept' + (C.piece.imported ? ', and imported.' : '.') + '</p>' +
+          (k['new'].length ? '<p class="small"><b>New codes ' + esc(ai) + ' proposes</b> (untick any you do not want):</p>' + k['new'].map(function (c, i) {
+            return '<label class="check"><input type="checkbox" checked data-newcode="' + i + '"> <b>' + esc(c.code) + '</b> <span class="muted">' + esc(c.description || '(no description given)') + '</span></label>';
+          }).join('') : '') +
+          '<p style="margin-bottom:0"><button type="button" class="primary" id="pc-import"' + (k.codings ? '' : ' disabled') + '>Import ' + plural(k.codings, 'coding') + '</button>' + info('ho-i-import', 'About importing') + '</p><div id="pc-imported"></div>';
+        $('#pc-import').onclick = function () {
+          var drop = [];
+          $$('[data-newcode]', box).forEach(function (c) { if (!c.checked) drop.push(k['new'][+c.dataset.newcode].code); });
+          this.disabled = true;
+          api(P('paste/code/import'), { source: C.src, drop_codes: drop }).then(function (r) {
+            return loadSummary().then(load).then(function () {
+              if ($('#pc-imported')) $('#pc-imported').innerHTML = '<p id="pc-done"><b>' + r.added + '</b> codings added under <span class="pill ai">' + esc(r.user) + '</span>, ' + r.duplicates + ' already present, <b>' + r.failures.length + '</b> not placed.</p>' +
+                (r.failures.length ? '<pre class="out">' + esc(r.failures.join('\n')) + '</pre>' : '');
+            });
+          }, function () { if ($('#pc-import')) $('#pc-import').disabled = false; });
+        };
+      });
+    }
+    function load() { return api(P('handover')).then(function (r) { R = r; draw(); }); }
+    main.onclick = function (e) {
+      var b = e.target.closest('[data-ready]');
+      if (!b) return;
+      var id = b.dataset.ready, label = b.textContent;
+      b.disabled = true; b.textContent = 'Working…';
+      api(P('handover/ready'), { what: id }).then(function (r) {
+        R = r.report; draw();
+        var out = $('#ho-readyout-' + id);
+        if (out) out.textContent = ' ' + counts(r.counts);
+        toast('Ready');
+        if (id === 'tidy' && T.src) loadPiece(T);
+        if (id === 'code') loadSummary();
+      }, function () { b.disabled = false; b.textContent = label; });
+    };
+    load();
+  }
+
   /* ---------- prepare: Zoom transcripts to anonymised sources ---------- */
   function prepPage() {
     chrome('prepare');
@@ -973,6 +1237,7 @@
     main.innerHTML = '<h1>Prepare transcripts</h1><p class="lede">From Zoom\'s transcript files to anonymised sources you can read, play and code, in six steps. ' +
       'Real names are replaced before any AI sees the text, and nothing identifiable is written to the project folder. Work down the page; each step says when it is done. ' +
       'Click a step\'s heading to fold it away.</p>' +
+      '<p class="small" id="pp-ho">What is waiting for an AI, and both ways of handing it over, are on the <a href="' + link('handover') + '">Hand-over</a> page.</p>' +
       '<p class="small"><button class="link" data-foldall="1">Fold all</button> &middot; <button class="link" data-foldall="0">Unfold all</button></p><div id="pp"></div>';
     var skippable = { 4: 1, 5: 1 }, fkey = 'qc-prepfold-' + S.pid, folds = {};
     try { folds = JSON.parse(localStorage.getItem(fkey) || '{}') || {}; } catch (e) { folds = {}; }
@@ -1019,8 +1284,11 @@
           '<p class="small muted">Applies your table to every transcript and writes the anonymised copies into the project folder. The result is the same every time, so fixing a gap means adding a row and running this again.</p>' +
           '<p><button class="primary" data-act="apply"' + off + '>Anonymise the transcripts</button> <button data-open="audit"' + off + '>Open the audit folder</button> <button data-open="anonymised">Open the anonymised transcripts</button></p>' + groupNote) +
         card(4, 'A second look by Claude (optional)', 'p-4',
-          '<p class="small muted">Claude reads only the anonymised text and suggests anything that could still point to a person. In Claude, with <b>this project folder and nothing else</b> connected, say: ' +
-          '<i>review the anonymised transcripts</i>. Add each suggestion you approve here, then run step 3 again.</p>' +
+          '<p class="small muted">Claude reads only the anonymised text and suggests anything that could still point to a person. In Claude, with <b>this project folder and nothing else</b> connected, say:</p>' +
+          '<blockquote class="say" id="pp-say-review">' + esc(st.say.review) + '</blockquote><p>' + copyBtn('pp-say-review', 'Copy the sentence') +
+          ' <span class="small muted">First make it ready for Claude on the <a href="' + link('handover') + '">Hand-over</a> page.</span></p>' +
+          '<h3>Claude\'s suggestions</h3><div id="pg"></div>' +
+          '<h3>A row of your own</h3><p class="small muted">For anything you have found yourself. Then run step 3 again.</p>' +
           '<div class="row"><div><label>Sheet</label><input type="text" id="pa-sheet" list="pa-sheets" value="Organisations"><datalist id="pa-sheets">' +
           ['Organisations', 'Places', 'Third parties', 'Roles and descriptions', 'Dates', 'Contacts', 'Retained verbatim'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></div>' +
           '<div><label>Term, exactly as it appears</label><input type="text" id="pa-term"></div>' +
@@ -1031,7 +1299,9 @@
           '<p class="small muted">Zoom breaks speech into fragments. Claude can join them into readable turns, working on the anonymised text only. ' +
           'Skip this step to use Zoom\'s own turns with repeated words removed.</p>' +
           '<p><button data-act="tidy-prepare">Get the transcripts ready for Claude</button> <button data-act="tidy-check">Check Claude\'s work</button></p>' +
-          '<p class="small muted">Then, in Claude, with this project folder connected: <i>tidy the transcripts</i>.</p><div id="pf"></div>') +
+          '<p class="small muted">Then, in Claude, with this project folder and nothing else connected, say:</p>' +
+          '<blockquote class="say" id="pp-say-tidy">' + esc(st.say.tidy) + '</blockquote><p>' + copyBtn('pp-say-tidy', 'Copy the sentence') +
+          ' <span class="small muted">Or tidy by copy and paste, on the <a href="' + link('handover') + '">Hand-over</a> page.</span></p><div id="pf"></div>') +
         card(6, 'Build into the project', 'p-6',
           '<p class="small muted">Builds the turns of each interview and makes them the text you read, code and search. Run it again after any change above: your coding is carried across to the new wording.</p>' +
           '<label><input type="radio" name="pmode" value="auto"> Use the wording Claude tidied, where a transcript is fully tidied; Zoom\'s turns for the rest</label>' +
@@ -1058,7 +1328,12 @@
           '<tr><td>Names of the files</td><td>each anonymised transcript is named from the table, <code>Group_Pseudonym</code>, never after the Zoom file.</td></tr></table>' +
           '<p>The audit folder is in the locked store and holds real names. Open it yourself; it is never shown to an AI.</p>') +
         infoDialog('p-4', 'A second look by Claude', '<p class="lead">A scan for capital letters cannot catch everything: a role like "the only female principal in the diocese" has no name in it. Claude reads the anonymised text and points out what could still point to someone.</p>' +
-          '<p>Claude suggests rows; you decide. For each one you accept, fill in the four boxes and click <b>Add to the table</b>, then run step 3 again, and step 6 if the interviews are already in the project. Repeat until nothing new turns up.</p>' +
+          '<table><tr><td>Claude\'s suggestions</td><td>Claude writes its suggestions to a file in the project folder, and they are listed here. For each: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where Claude saw it.</td></tr>' +
+          '<tr><td>Accept</td><td>adds the row to your table, exactly as if you had typed it. You can change the sheet and the replacement first. The row then leaves the list.</td></tr>' +
+          '<tr><td>Reject</td><td>the row leaves the list and is not offered again, even if Claude suggests it another time.</td></tr>' +
+          '<tr><td>In square brackets</td><td>a phrase that contains a replacement already made is not the wording of the raw transcript, so it cannot be accepted. Find the raw wording yourself and add it as a row of your own.</td></tr>' +
+          '<tr><td>A row of your own</td><td>the four boxes, for anything you have found yourself.</td></tr></table>' +
+          '<p>After accepting, run step 3 again, and step 6 if the interviews are already in the project. A transcript that changes goes back on the list for a second look. Repeat until nothing new turns up.</p>' +
           '<p><b>The list of phrases worth a look</b> is made by step 3 from the anonymised text: capitalised phrases that were not replaced.</p>' +
           '<p>Claude sees whatever step 2 missed. That is the cost of this check, and the reason step 2 comes first. Skip this step if your ethics approval does not allow anonymised text to go to an AI. Connect the project folder only: never the OneDrive folder or the locked store.</p>') +
         infoDialog('p-5', 'Tidy the wording', '<p class="lead">Zoom\'s transcript is a stream of short fragments with stutters and odd punctuation. Tidying joins them into readable turns without changing what was said.</p>' +
@@ -1086,6 +1361,22 @@
           return '<tr><td>' + esc(f.name) + '</td><td class="num">' + f.chunks + '</td><td class="num">' + f.rows + (f.outdated ? ' <span class="pill warn">anonymised again: tidy again</span>' : '') + '</td><td>' +
             (f.in_project ? (f.wording === 'tidied' ? 'yes, tidied wording' : 'yes, Zoom\'s turns') + (f.stale ? ' <span class="pill warn">changed since: run step 6</span>' : '') : 'no') + '</td></tr>';
         }).join('') + '</table>' : '';
+      if ($('#pg')) {
+        var sg = st.suggestions, rows = sg.rows;
+        $('#pg').innerHTML = (sg.problem ? '<div class="error">' + esc(sg.problem) + '</div>' : '') +
+          (rows.length ? '<table class="sug"><tr><th>Phrase, as it appears</th><th>Sheet</th><th>Replace with</th><th>Where, and why</th><th></th></tr>' + rows.map(function (r) {
+            return '<tr data-row="' + r.id + '"><td><b>' + esc(r.term) + '</b>' + (r.certain ? '' : ' <span class="pill">judgement call</span>') +
+              (r.marker ? ' <span class="pill warn">contains a replacement</span>' : r.found_in ? '' : ' <span class="pill warn">not found in the transcripts now</span>') + '</td>' +
+              '<td><select' + (r.marker ? ' disabled' : '') + '><option value="">(choose)</option>' + sg.sheets.map(function (x) { return '<option' + (x === r.sheet ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td>' +
+              '<td><input type="text" value="' + esc(r.substitution) + '"' + (r.marker ? ' disabled' : '') + '></td>' +
+              '<td class="small muted">' + esc(r.where) + (r.why ? '<br>' + esc(r.why) : '') + '</td>' +
+              '<td class="acts"><button type="button" data-sug="accept" data-id="' + r.id + '"' + (r.marker || !st.locked_known ? ' disabled title="' + (r.marker ? 'Contains a replacement: add the raw wording yourself' : 'Needs the locked store on this computer') + '"' : '') + '>Accept</button> ' +
+              '<button type="button" data-sug="reject" data-id="' + r.id + '">Reject</button></td></tr>';
+          }).join('') + '</table>'
+            : '<p class="small muted" id="pg-none">' + (sg.exists ? 'No suggestions are waiting for a decision.' : 'Claude has not written any suggestions yet.') +
+              (sg.accepted ? ' ' + sg.accepted + ' accepted so far.' : '') + '</p>') +
+          (sg.rejected_before ? '<p class="small muted">' + sg.rejected_before + ' suggestion' + (sg.rejected_before === 1 ? '' : 's') + ' you rejected before ' + (sg.rejected_before === 1 ? 'is' : 'are') + ' not shown again.</p>' : '');
+      }
       $$('input[name=pmode]').forEach(function (r) {
         r.checked = r.value === (skipped(5) ? 'zoom' : 'auto');
         if (r.value === 'auto' && skipped(5)) { r.disabled = true; r.parentNode.classList.add('muted'); r.parentNode.title = 'Step 5 is skipped'; }
@@ -1122,6 +1413,21 @@
         api(P('prep/open'), { what: o.dataset.open }).then(function (r) {
           toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders and workbooks for you on Windows.', !r.opened);
         }, function () {});
+        return;
+      }
+      var sgb = e.target.closest('[data-sug]');
+      if (sgb) {
+        var tr = sgb.closest('tr');
+        sgb.disabled = true;
+        api(P('prep/suggest'), { id: sgb.dataset.id, action: sgb.dataset.sug, sheet: $('select', tr).value, substitution: $('input', tr).value }).then(function (r) {
+          return load(true).then(function () {
+            var pc = $('#sc-4'), pre = $('#so-4');
+            if (r.rejected) { toast('Rejected'); return; }
+            pc.hidden = false; pc.className = 'counts' + (r.ok === false ? ' bad' : '');
+            pc.textContent = r.ok === false ? 'Not added. The message below says why.' : 'Added to the table. Run step 3 again when you have decided the rest.';
+            pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim();
+          });
+        }).catch(function () { sgb.disabled = false; });
         return;
       }
       var b = e.target.closest('[data-act]');
@@ -1363,7 +1669,9 @@
       '<label>Project name</label><input type="text" id="st-name" value="' + esc(s.name) + '">' +
       '<label>Your name as coder (recorded on each passage you code)</label><input type="text" id="st-coder" value="' + esc(s.coder) + '">' +
       '<label>Researcher speaker labels, separated by commas (besides [Researcher 1], Interviewer, Moderator)</label>' +
-      '<input type="text" id="st-res" value="' + esc(s.researchers.join(', ')) + '"><p><button class="primary" id="st-go">Save</button></p>' +
+      '<input type="text" id="st-res" value="' + esc(s.researchers.join(', ')) + '">' +
+      '<label>Name of the AI you use by copy and paste' + info('se-i-paste', 'About the AI used by copy and paste') + '</label><input type="text" id="st-paste" value="' + esc(s.paste_ai) + '">' +
+      '<p><button class="primary" id="st-go">Save</button></p>' +
       '<p class="small muted" style="margin-bottom:0">Project folder: ' + esc(s.folder) + '<br>A copy of the project file is kept in its <code>backups</code> folder each time Qualcite opens it.</p></div>' +
       '<div class="card" style="max-width:760px"><h2 style="margin-top:0">Participant groups' + info('se-i-groups', 'About participant groups') + '</h2>' +
       '<table class="groups" id="sg"></table><p><button type="button" id="sg-add">Add a group</button> <button class="primary" id="sg-save">Save the groups</button></p>' +
@@ -1372,6 +1680,8 @@
       infoDialog('se-i-proj', 'This project', '<table><tr><td>Project name</td><td>what appears in the bar at the top and in the list of projects. Changing it does not rename any folder.</td></tr>' +
         '<tr><td>Your name as coder</td><td>recorded on every passage you code from then on.</td></tr>' +
         '<tr><td>Researcher speaker labels</td><td>tells Qualcite which speakers are researchers, beyond the usual labels such as [Researcher 1] or Interviewer. Researchers\' turns are shown in grey and are not coded by an AI.</td></tr></table>') +
+      infoDialog('se-i-paste', 'The AI used by copy and paste', '<p class="lead">The Hand-over page offers a second way of giving work to an AI: you copy a piece of anonymised text, paste it into the AI yourself, and paste its reply back. This is the name the page uses for that AI.</p>' +
+        '<p>It starts as <em>Spark</em>, the University of Melbourne\'s own AI service. Change it if you use another. It is a name only: Qualcite never contacts the AI. Codings that come back this way are recorded under this name with <em>(auto)</em> after it.</p>') +
       infoDialog('se-i-groups', 'Participant groups', '<p class="lead">The groups of this study, if it has any. They are yours to define; nothing is assumed.</p>' +
         '<table><tr><td>Code</td><td>a short word of letters and numbers. It is the choice offered in the Group column in Excel, and it starts the name of each of that group\'s transcripts.</td></tr>' +
         '<tr><td>Label and Set name</td><td>the group in words, and the name of its Set in NVivo and other programs.</td></tr>' +
@@ -1381,7 +1691,7 @@
         '<p>On a computer that has not used this project before, Qualcite does not know where the locked store is. Wait for OneDrive to bring <code>Qualcite-locked</code> down, then click <strong>Confirm the locked store</strong>. Qualcite checks that the folder is this project\'s own before accepting it.</p>' +
         '<p>Until then the project still opens for reading, coding, searching and AI coding. Preparing transcripts and playing recordings wait for the locked store.</p>');
     $('#st-go').onclick = function () {
-      api(P('settings'), { name: $('#st-name').value, coder: $('#st-coder').value, researchers: $('#st-res').value.split(',') })
+      api(P('settings'), { name: $('#st-name').value, coder: $('#st-coder').value, researchers: $('#st-res').value.split(','), paste_ai: $('#st-paste').value })
         .then(loadSummary).then(function () { toast('Saved'); chrome('settings'); });
     };
     function drawGroups() {
@@ -1465,6 +1775,7 @@
       if (page === 'search') return search(q);
       if (page === 'ai') return aiPage();
       if (page === 'prepare') return prepPage();
+      if (page === 'handover') return handPage();
       if (page === 'export') return exportPage();
       if (page === 'site') return sitePage(q);
       if (page === 'settings') return settings();

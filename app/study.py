@@ -266,6 +266,8 @@ class Study:
             self.d["name"] = name
         if d.get("coder"):
             self.settings["coder"] = d["coder"].strip()
+        if "paste_ai" in d:
+            self.settings["paste_ai"] = " ".join(str(d["paste_ai"] or "").split())[:40]
         if "researchers" in d:
             self.settings["researchers"] = [x.strip() for x in d["researchers"] if x.strip()]
         self.save()
@@ -278,6 +280,7 @@ class Study:
             per_code[c["code"]] += 1
         return {"id": self.p.id, "name": self.p.name, "folder": self.root, "coder": self.coder(),
                 "researchers": self.researchers(), "groups": self.p.groups,
+                "paste_ai": " ".join(str(self.settings.get("paste_ai") or "Spark").split()) or "Spark",
                 "no_group": len([s for s in self.p.ungrouped() if not s.get("missing")]),
                 "sources": [{"id": s["id"], "name": s["name"], "group": s.get("group"),
                              "text": self.text(s) is not None, "missing": bool(s.get("missing")),

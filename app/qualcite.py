@@ -15,6 +15,7 @@ run the scripts in app/pipeline, which need openpyxl.
     qualcite.py add <project folder> --sheet S --term X --substitution Y
     qualcite.py tidy-prepare | tidy-check <project folder>
     qualcite.py sources <project folder> [--zoom-turns]
+    qualcite.py handover <project folder>
     qualcite.py ai-export <project folder>
     qualcite.py ai-import <project folder> <codings.json> [--user "Claude (auto)"]
     qualcite.py export-qdpx <project folder> [<copy to this file>]
@@ -38,6 +39,8 @@ work is done by the modules beside it:
     sources.py    each source's working text; tidying; carrying codings across
     media.py      recordings, by source id, from the locked store
     exchange.py   AI coding: the export and the import of codings
+    handover.py   what is waiting for an AI; the instructions an AI is given; the second look
+    paste.py      the copy-and-paste route to an AI (Spark): tidying and coding
     qdpx.py       the .qdpx file: the one writer, and the narrow reading back
     sitebuild.py  the site: read-only pages of the project, in <project>/site
 """
@@ -66,8 +69,10 @@ if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
 import exchange                                   # noqa: E402
+import handover                                   # noqa: E402
 import media                                      # noqa: E402
 import model                                      # noqa: E402
+import paste                                      # noqa: E402
 import qdpx                                       # noqa: E402
 import sitebuild                                  # noqa: E402
 import sources                                    # noqa: E402
@@ -75,7 +80,7 @@ from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
 from study import AI_USER, Study                  # noqa: E402
 
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -263,7 +268,8 @@ def summary(st):
     states = media.states(st.p, locked)
     for src in s["sources"]:
         src["media"] = states.get(src["id"], {"state": "none", "kind": None})
-    s.update(version=VERSION, locked_known=bool(locked), locked_why="" if locked else NO_STORE)
+    s.update(version=VERSION, locked_known=bool(locked), locked_why="" if locked else NO_STORE,
+             say={k: handover.say(st, k) for k in ("review", "tidy", "code")})
     return s
 
 
@@ -285,7 +291,9 @@ def prep_status(st):
          "groups": [g["code"] for g in st.p.groups],
          "no_group": len([s for s in st.p.ungrouped() if not s.get("missing")]),
          "skip": [n for n in st.settings.get("skip") or [] if n in (4, 5)],
-         "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0}
+         "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0,
+         "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
+         "suggestions": handover.suggestions(st)}
     if not locked:
         d["why"] = NO_STORE
         return d
@@ -297,6 +305,57 @@ def prep_status(st):
     d.update(raw=s["raw transcripts"], recordings=s["recordings"], review=s["review workbook"], table=s["table"])
     d["with_recording"] = len([1 for v in media.states(st.p, locked).values() if v["state"] in ("ok", "online")])
     return d
+
+
+def raw_without(st):
+    """The one thing the hand-over report takes from the locked store: how many raw
+    transcripts have no anonymised transcript. A number, or None where the store is
+    not known on this computer."""
+    m = DESK.machine()
+    if not m.locked_for(st.p):
+        return None
+    try:
+        return model.Prepare(st.p, m).n_not_anonymised()
+    except (ModelError, OSError):
+        return None
+
+
+def handover_report(st):
+    r = handover.report(st, raw_without(st))
+    r.update(paste=paste.status(st), locked_known=bool(DESK.locked(st)), version=VERSION)
+    return r
+
+
+def suggest_do(st, d):
+    """Accept or reject one row of Claude's second look. An accepted row goes into the
+    table in the locked store, as a row typed into the four boxes does."""
+    row = handover.find_row(st, d.get("id") or "")
+    if d.get("action") == "reject":
+        handover.reject(st, row["id"])
+        return {"ok": True, "rejected": True, "suggestions": handover.suggestions(st)}
+    if d.get("action") != "accept":
+        raise KeyError("action")
+    if row["marker"]:
+        raise ValueError("This phrase contains a replacement in square brackets, so it is not the wording of the "
+                         "raw transcript and cannot go into the table as it stands. Find the raw wording yourself "
+                         "and add it with the boxes below, then reject this row.")
+    sheet = next((x for x in handover.SHEETS if x.lower() == str(d.get("sheet") or row["sheet"]).strip().lower()), "")
+    sub = " ".join(str(d.get("substitution") if d.get("substitution") is not None else row["substitution"]).split())
+    if not sheet:
+        raise ValueError("Choose the sheet of the table this belongs on.")
+    if sheet.lower().startswith("retained"):
+        sub = row["term"]
+    if not sub:
+        raise ValueError("Say what the phrase is to be replaced with.")
+    if not have_module("openpyxl"):
+        raise ValueError("This step needs the Python package openpyxl. Double-click "
+                         "Install-pipeline-requirements.cmd in the tools folder inside the Qualcite folder, "
+                         "then try again.")
+    r = model.Prepare(st.p, DESK.machine()).add(sheet, row["term"], sub, "second look")
+    st.mtime = st.stamp()
+    if r.get("ok"):
+        handover.accepted(st, row["id"])
+    return dict(r, suggestions=handover.suggestions(st))
 
 
 def open_here(st, what):
@@ -332,8 +391,10 @@ def prep_do(st, action, d):
         return prep_status(st)
     if action == "open":
         return open_here(st, d.get("what"))
+    if action == "suggest":
+        return suggest_do(st, d)
     if action == "tidy-prepare":
-        return sources.tidy_prepare(st)
+        return handover.ready_tidy(st, VERSION)
     if action == "tidy-check":
         return sources.tidy_check(st)
     if action == "finish":
@@ -678,6 +739,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(st.matrix())
         if what == "qdpx/status":
             return self.send_json(AUTO.status(st))
+        if what == "handover":
+            return self.send_json(handover_report(st))
+        if what == "paste/tidy":
+            return self.send_json(paste.tidy_piece(st, qs["source"], int(qs["k"]) if qs.get("k") else None))
+        if what == "paste/code":
+            return self.send_json(paste.code_piece(st, qs["source"], int(qs["k"]) if qs.get("k") else None))
+        if what == "paste/code/kept":
+            _src, _idx, codebook, codings = paste.code_gathered(st, qs["source"])
+            return self.send_json({"codings": len(codings), "new": [{"code": c, "description": v}
+                                                                    for c, v in codebook.items()]})
         if what == "site/status":
             return self.send_json(sitebuild.status(st))
         if what == "export.qdpx":                       # the same file the project keeps, made current first
@@ -731,7 +802,22 @@ class Handler(BaseHTTPRequestHandler):
             st.remove_source(d["id"])
             return self.send_json({"ok": True})
         if what == "ai/export":
-            return self.send_json(exchange.ai_export(st, VERSION))
+            return self.send_json(handover.ready_code(st, VERSION))
+        if what == "handover/ready":
+            r = handover.ready(st, d.get("what"), VERSION)
+            return self.send_json({"ok": r.get("ok", True), "counts": r.get("counts") or
+                                   {k: r[k] for k in ("sources", "not_built_yet", "codes") if k in r},
+                                   "report": handover_report(st)})
+        if what == "paste/tidy":
+            return self.send_json(paste.tidy_reply(st, d["source"], d["k"], d.get("reply"), bool(d.get("accept"))))
+        if what == "paste/tidy/clear":
+            return self.send_json(paste.tidy_clear(st, d["source"], d["k"]))
+        if what == "paste/code":
+            return self.send_json(paste.code_reply(st, d["source"], d["k"], d.get("reply"), bool(d.get("drop"))))
+        if what == "paste/code/clear":
+            return self.send_json(paste.code_clear(st, d["source"], d["k"]))
+        if what == "paste/code/import":
+            return self.send_json(paste.code_import(st, d["source"], d.get("drop_codes") or []))
         if what == "ai/import":
             if d.get("json") is not None:
                 spec = d["json"] if isinstance(d["json"], dict) else json.loads(d["json"])
@@ -988,6 +1074,7 @@ def main(argv=None):
                        ("apply", "anonymise the transcripts"),
                        ("tidy-prepare", "cut the anonymised transcripts into pieces for Claude"),
                        ("tidy-check", "check the rows Claude wrote"),
+                       ("handover", "counts of what is waiting for an AI"),
                        ("ai-export", "write the anonymised text and codebook for an AI to code"),
                        ("build-site", "build the site: read-only pages of the project, in its 'site' folder")):
         sub.add_parser(name, help=text).add_argument("project")
@@ -1052,6 +1139,9 @@ def main(argv=None):
                                               "changed since built": len([f for f in fs if f["stale"]])},
                                              sort_keys=True))
             return 0
+        if a.cmd == "handover":
+            print("Hand-over: %s" % json.dumps(handover.counts(handover.report(st, raw_without(st))), sort_keys=True))
+            return 0
         st.backup()
         if a.cmd in ("scan", "build", "check", "apply", "tidy-prepare", "tidy-check"):
             code = show(a.cmd, prep_do(st, a.cmd, {}))
@@ -1066,7 +1156,7 @@ def main(argv=None):
             code = show("sources", prep_do(st, "finish", {"mode": "zoom" if a.zoom_turns else "auto"}))
             return keep_qdpx(st) or code
         if a.cmd == "ai-export":
-            print("[ok] %s" % json.dumps(exchange.ai_export(st, VERSION), sort_keys=True))
+            print("[ok] %s" % json.dumps(handover.ready_code(st, VERSION), sort_keys=True))
             return 0
         if a.cmd == "build-site":
             r = sitebuild.build(st, VERSION)

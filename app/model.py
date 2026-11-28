@@ -508,6 +508,25 @@ class Prepare:
         return len([f for f in os.listdir(self.raw) if f.lower().endswith(".vtt")
                     and not f.lower().endswith("_anon.vtt")]) if os.path.isdir(self.raw) else 0
 
+    def n_not_anonymised(self):
+        """How many raw transcripts in the locked store have no anonymised transcript in
+        the project folder. Only file names are read there, and only a number comes back."""
+        if not os.path.isdir(self.raw):
+            return 0
+        raws = [f.lower() for f in os.listdir(self.raw) if f.lower().endswith(".vtt")
+                and not f.lower().endswith("_anon.vtt")]
+        have = {f.lower() for f in os.listdir(self.anon) if f.lower().endswith("_anon.vtt")} \
+            if os.path.isdir(self.anon) else set()
+        try:
+            manifest = read_json(os.path.join(self.audit, "manifest.json"))
+        except (OSError, ValueError):
+            manifest = {}
+        made = set()
+        for name, info in (manifest.items() if isinstance(manifest, dict) else ()):
+            if name.lower() in have and isinstance(info, dict) and info.get("raw"):
+                made.add(os.path.basename(str(info["raw"]).replace("\\", "/")).lower())
+        return len([f for f in raws if f not in made])
+
     def groups_arg(self):
         return ["--groups", ",".join(self.p.group_codes())] if self.p.groups else []
 

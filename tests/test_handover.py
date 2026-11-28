@@ -1,0 +1,583 @@
+#!/usr/bin/env python3
+"""Tests on handing work over to an AI (roadmap Phase 7): the report of what is
+waiting, the Claude route (the sentences and the instructions), the second look
+as a file, and the copy-and-paste route for tidying and coding.
+
+    python -B -m unittest discover -s tests -v
+
+Everything runs on the synthetic study. Nothing here reads a real study, and
+no AI is called: the replies an AI would give are written by the tests.
+"""
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.dont_write_bytecode = True
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP = os.path.join(ROOT, "app", "qualcite.py")
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "app"))
+import make_synthetic_study as syn      # noqa: E402
+import handover                         # noqa: E402
+import model                            # noqa: E402
+import paste                            # noqa: E402
+import sources                          # noqa: E402
+from study import Study                 # noqa: E402
+from test_app import Server, leaks_in   # noqa: E402
+
+NAMES = ["COORD_Helena", "COORD_Sylvia", "VOL_Agnes", "VOL_Julian"]
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def n_of(report):
+    return {k: v["n"] for k, v in report["waiting"].items()}
+
+
+def identifiable_strings(p):
+    """Everything that must never be shown or printed: the invented real names, the name
+    of every file in the locked store, and where the locked store is."""
+    out = [x for x in syn.LEAKS if x != "Qualcite-locked"] + ["Qualcite-locked", p["locked"], p["onedrive"]]
+    for d, _dirs, files in os.walk(p["locked"]):
+        out += [f for f in files if f not in ("qualcite-store.json",)]
+    return out
+
+
+def turns_as_rows(cues, first=None, last=None, change=None):
+    """Stands in for an AI tidying a piece: one row for each run of cues by one speaker."""
+    rows, prev = [], None
+    for c in cues:
+        if (first and c["n"] < first) or (last and c["n"] > last):
+            continue
+        if c["speaker"] != prev:
+            rows.append({"cue": c["n"], "content": c["text"]})
+        else:
+            rows[-1]["content"] += " " + c["text"]
+        prev = c["speaker"]
+    for r in rows:
+        r["content"] = re.sub(r"\b(\w+) \1\b", r"\1", r["content"])
+        if change:
+            r["content"] = change(r["content"])
+    return rows
+
+
+class HandOver(unittest.TestCase):
+    """One study taken from raw Zoom files to coded interviews, with the report read at each stage."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-handover-")
+        cls.p = syn.build(os.path.join(cls.tmp, "study"), "raw", quiet=True)
+        cls.s = Server(cls.p["machine"])
+        cls.pid = model.Project(cls.p["root"]).id
+        cls.P = "/api/p/%s/" % cls.pid
+        cls.bad = identifiable_strings(cls.p)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    # -- helpers ---------------------------------------------------------
+    def report(self):
+        r = self.s.get(self.P + "handover")
+        text = json.dumps(r)
+        for leak in self.bad:
+            self.assertNotIn(leak, text.replace("\\\\", "\\"))
+        return r
+
+    def study(self):
+        return Study(self.p["root"])
+
+    def sid(self, name):
+        return next(x["id"] for x in self.s.get(self.P + "summary")["sources"] if x["name"] == name)
+
+    def cues(self, name):
+        with open(os.path.join(self.p["root"], "work", "tidy", name + "_anon", "cues.json"), encoding="utf-8") as f:
+            return json.load(f)["cues"]
+
+    def anonymise(self):
+        s = self.s
+        self.assertTrue(s.post(self.P + "prep/scan")["ok"])
+        syn.fill_review(self.p["review"])
+        self.assertTrue(s.post(self.P + "prep/build")["ok"])
+        for sheet, term, sub in syn.REPLACE:
+            s.post(self.P + "prep/add", {"sheet": sheet, "term": term, "substitution": sub})
+        for term in syn.KEEP:
+            s.post(self.P + "prep/add", {"sheet": "Retained verbatim", "term": term, "substitution": term})
+        self.assertTrue(s.post(self.P + "prep/apply")["ok"])
+
+    # -- the report, stage by stage --------------------------------------------
+    def test_01_before_anything_is_anonymised(self):
+        r = self.report()
+        self.assertEqual((r["interviews"], r["for_ai"]), (0, 0))
+        self.assertEqual(r["raw_without"], 4)                 # a number, and the only thing from the locked store
+        self.assertTrue(all(v == 0 for v in n_of(r).values()))
+
+    def test_02_anonymised_and_nothing_else(self):
+        self.anonymise()
+        r = self.report()
+        self.assertEqual(r["raw_without"], 0)
+        self.assertEqual(n_of(r), {"not_reviewed": 4, "not_ready": 4, "to_tidy": 0, "tidy_part": 0, "tidy_again": 0,
+                                   "not_built": 4, "changed": 0, "not_coded": 0, "no_group": 0})
+        self.assertEqual(r["waiting"]["not_reviewed"]["names"], NAMES)        # anonymised names, and only those
+        self.assertEqual((r["interviews"], r["for_ai"], r["review"]["n"], r["tidy"]["n"], r["code"]["n"]), (4, 4, 4, 4, 0))
+        self.assertFalse(r["review"]["ready"] or r["tidy"]["ready"] or r["code"]["ready"])
+
+    def test_03_a_raw_transcript_with_no_anonymised_one_is_counted_not_named(self):
+        stray = os.path.join(self.p["raw"], "GMT20260401-020000_Recording.transcript.vtt")
+        with open(stray, "w", encoding="utf-8") as f:
+            f.write("WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\nOrla Fenwick: Hello there.\n")
+        try:
+            r = self.report()
+            self.assertEqual(r["raw_without"], 1)
+            self.assertNotIn("GMT20260401", json.dumps(r))
+            self.assertNotIn("Fenwick", json.dumps(r))
+        finally:
+            os.remove(stray)
+        self.assertEqual(self.report()["raw_without"], 0)
+
+    def test_04_the_sentences_name_the_project_folder_and_nothing_identifiable(self):
+        r = self.report()
+        for job, start in (("review", "Review the anonymised transcripts"), ("tidy", "Tidy the transcripts"),
+                           ("code", "Code the AI export")):
+            say = r["say"][job]
+            self.assertTrue(say.startswith(start), say)                       # the words the skills answer to
+            self.assertIn(self.p["root"], say)
+            self.assertNotIn("Qualcite-locked", say)
+            self.assertNotIn(self.p["onedrive"], say)
+            self.assertNotIn(self.p["locked"], say)
+            m = re.search(r"Follow the file (\S+) in that folder", say)
+            self.assertTrue(m, say)
+            for text in (r["writes"][job], r["then"][job]):
+                self.assertNotIn("locked", text.lower())
+        self.assertEqual(self.s.get(self.P + "summary")["say"], r["say"])     # the same sentences on every page
+
+    def test_05_made_ready_for_the_second_look(self):
+        r = self.s.post(self.P + "handover/ready", {"what": "review"})
+        self.assertEqual(r["counts"], {"transcripts to read": 4, "guidance files": 4})
+        self.assertTrue(r["report"]["review"]["ready"])
+        brief = os.path.join(self.p["root"], "work", "review", "HOW-TO-REVIEW.md")
+        text = read(brief)
+        for name in NAMES:
+            self.assertIn("- " + name, text)
+        self.assertIn("work/review/suggestions.json", text)
+        self.assertIn("Never ask for another folder", text)
+        self.assertEqual(len(os.listdir(os.path.join(self.p["root"], "work", "review", "guidance"))), 4)
+        for leak in self.bad:
+            self.assertNotIn(leak, text)
+
+    def test_06_the_second_look_comes_back_as_a_file(self):
+        path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
+        claude = {"reviewed": ["COORD_Helena", "COORD_Sylvia", "VOL_Julian"], "suggestions": [
+            {"term": "post office", "sheet": "Roles and descriptions", "substitution": "[former workplace]",
+             "where": "VOL_Julian 00:00:21 Julian", "certain": False, "why": "a former employer in a small suburb"},
+            {"term": "seventy-three", "sheet": "roles and descriptions", "substitution": "[age]", "where": "VOL_Agnes"},
+            {"term": "[suburb A] hall", "sheet": "Places", "substitution": "[hall A]", "where": "COORD_Sylvia"},
+            {"term": "", "sheet": "Places"}, "not a row"]}
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(claude, f)
+        st = self.s.get(self.P + "prep/status")
+        rows = {r["term"]: r for r in st["suggestions"]["rows"]}
+        self.assertEqual(sorted(rows), ["[suburb A] hall", "post office", "seventy-three"])   # what is not a row is left out
+        self.assertEqual(rows["seventy-three"]["sheet"], "Roles and descriptions")
+        self.assertTrue(rows["[suburb A] hall"]["marker"])
+        self.assertEqual(rows["post office"]["found_in"], 1)
+        self.assertFalse(rows["post office"]["certain"])
+        r = self.report()
+        self.assertEqual(r["waiting"]["not_reviewed"]["names"], ["VOL_Agnes"])        # the one Claude did not list
+        self.assertEqual(r["review"]["suggestions"], 3)
+        # a phrase holding a replacement is not the raw wording, and cannot go into the table
+        e = self.s.post(self.P + "prep/suggest", {"id": rows["[suburb A] hall"]["id"], "action": "accept"}, ok=400)
+        self.assertIn("square brackets", e["error"])
+        # reject one: it leaves the file, and is not offered again when Claude writes it again
+        self.s.post(self.P + "prep/suggest", {"id": rows["seventy-three"]["id"], "action": "reject"})
+        self.assertNotIn("seventy-three", read(path))
+        # accept one, with the replacement changed first: it goes into the table as a typed row does
+        r = self.s.post(self.P + "prep/suggest", {"id": rows["post office"]["id"], "action": "accept",
+                                                  "substitution": "[former employer]"})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["counts"], {"rows added": 1})
+        left = json.loads(read(path))
+        self.assertEqual([x["term"] for x in left["suggestions"] if isinstance(x, dict) and x.get("term")], ["[suburb A] hall"])
+        self.assertEqual(left["reviewed"], claude["reviewed"])
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(claude, f)                                               # Claude writes the same rows again
+        sg = self.s.get(self.P + "prep/status")["suggestions"]
+        self.assertEqual(sg["rejected_before"], 1)
+        self.assertNotIn("seventy-three", [x["term"] for x in sg["rows"]])
+        self.assertEqual(sg["accepted"], 1)
+        self.s.post(self.P + "prep/suggest", {"id": rows["[suburb A] hall"]["id"], "action": "reject"})
+        self.s.post(self.P + "prep/suggest", {"id": rows["post office"]["id"], "action": "reject"})
+        # the record in the project folder holds fingerprints and numbers, never a phrase
+        rec = read(os.path.join(self.p["root"], "records", "review.json"))
+        for term in ("post office", "seventy-three", "hall"):
+            self.assertNotIn(term, rec)
+
+    def test_07_anonymising_again_puts_a_transcript_back_for_its_second_look(self):
+        self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
+        vtt = read(os.path.join(self.p["anonymised"], "VOL_Julian_anon.vtt"))
+        self.assertIn("[former employer]", vtt)
+        self.assertNotIn("post office", vtt)
+        r = self.report()
+        self.assertEqual(r["waiting"]["not_reviewed"]["names"], ["VOL_Agnes", "VOL_Julian"])
+        # Qualcite's own rewriting of the file (a rejection) is not a second look by anyone
+        path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"reviewed": [], "suggestions": [{"term": "bless him", "sheet": "Places", "substitution": "[x]"}]}, f)
+        row = self.s.get(self.P + "prep/status")["suggestions"]["rows"][0]
+        self.s.post(self.P + "prep/suggest", {"id": row["id"], "action": "reject"})
+        self.assertEqual(self.report()["waiting"]["not_reviewed"]["names"], ["VOL_Agnes", "VOL_Julian"])
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"reviewed": ["VOL_Julian_anon.vtt", "VOL_Agnes"], "suggestions": []}, f)
+        self.assertEqual(self.report()["waiting"]["not_reviewed"]["n"], 0)
+
+    def test_08_made_ready_for_tidying(self):
+        r = self.s.post(self.P + "handover/ready", {"what": "tidy"})
+        self.assertEqual(r["counts"], {"transcripts made ready": 4})
+        w = n_of(r["report"])
+        self.assertEqual((w["not_ready"], w["to_tidy"], w["tidy_part"]), (0, 4, 0))
+        self.assertTrue(r["report"]["tidy"]["ready"])
+        text = read(os.path.join(self.p["root"], "work", "tidy", "HOW-TO-TIDY.md"))
+        self.assertIn("rows-NN.json", text)
+        for name in NAMES:
+            self.assertIn("- " + name, text)
+        for leak in self.bad:
+            self.assertNotIn(leak, text)
+        # the instructions sit beside the pieces and do not disturb the check
+        self.assertEqual(self.s.post(self.P + "prep/tidy-check")["counts"]["not tidied yet"], 4)
+
+    def test_09_tidying_by_copy_and_paste(self):
+        sid = self.sid("VOL_Agnes")
+        piece = self.s.get(self.P + "paste/tidy?source=" + sid)
+        self.assertEqual((piece["k"], piece["of"], piece["first"], piece["saved"], piece["ai"]), (1, 1, 1, False, "Spark"))
+        self.assertIn("[1] 00:00:", piece["text"])
+        self.assertIn("Reply with a JSON list of rows", piece["text"])
+        for leak in self.bad:                                   # what is pasted into the AI is anonymised text only
+            self.assertNotIn(leak, piece["text"])
+        cues = self.cues("VOL_Agnes")
+        good = turns_as_rows(cues, change=lambda t: t.replace("You feel like it's yours.", "You feel as though it's yours."))
+        P = self.P + "paste/tidy"
+        # nothing to read
+        r = self.s.post(P, {"source": sid, "k": 1, "reply": "I'm sorry, I can't help with that."})
+        self.assertFalse(r["saved"])
+        self.assertIn("No complete list of rows", r["errors"][0])
+        # an error: a replacement in square brackets dropped. Not saved, and a request for correction is offered
+        broken = json.loads(json.dumps(good))
+        at = next(i for i, x in enumerate(broken) if "[" in x["content"])
+        broken[at]["content"] = re.sub(r"\[[^\]]+\]", "someone", broken[at]["content"])
+        r = self.s.post(P, {"source": sid, "k": 1, "reply": json.dumps(broken)})
+        self.assertFalse(r["saved"])
+        self.assertTrue(any("dropped anonymisation marker" in e for e in r["errors"]), r)
+        self.assertIn("Return the complete corrected JSON", r["fix"])
+        r = self.s.post(P, {"source": sid, "k": 1, "reply": json.dumps(broken), "accept": True})
+        self.assertFalse(r["saved"])                            # an error cannot be accepted
+        # a warning: a name the transcript does not hold. Not saved until accepted
+        named = json.loads(json.dumps(good))
+        named[-1]["content"] += " Thanks, Marguerite."
+        r = self.s.post(P, {"source": sid, "k": 1, "reply": json.dumps(named)})
+        self.assertFalse(r["saved"])
+        self.assertEqual(r["errors"], [])
+        self.assertTrue(any("new capitalised word" in w for w in r["warnings"]), r)
+        self.assertFalse(os.path.exists(os.path.join(self.p["root"], "work", "tidy", "VOL_Agnes_anon", "rows-01.json")))
+        # a good reply, with the AI's own words around the answer
+        reply = "Here are the rows.\n```json\n%s\n```\nNOTES: nothing looked like a name.\n" % json.dumps(good, indent=1)
+        r = self.s.post(P, {"source": sid, "k": 1, "reply": reply})
+        self.assertTrue(r["saved"], r)
+        self.assertEqual((r["left"], r["notes"]), (0, "nothing looked like a name."))
+        # what came back passes the check Claude's work passes, and is used the same way
+        chk = self.s.post(self.P + "prep/tidy-check")
+        self.assertEqual((chk["counts"]["errors"], chk["counts"]["not tidied yet"]), (0, 3))
+        w = n_of(self.report())
+        self.assertEqual((w["to_tidy"], w["tidy_part"]), (3, 0))
+        fin = self.s.post(self.P + "prep/finish", {"mode": "auto"})
+        self.assertEqual(fin["counts"]["new"], 4)
+        st = {f["name"]: f["wording"] for f in self.s.get(self.P + "prep/status")["files"]}
+        self.assertEqual((st["VOL_Agnes"], st["VOL_Julian"]), ("tidied", "zoom"))
+        v = self.s.get(self.P + "source/" + sid)
+        self.assertIn("You feel as though it's yours.", " ".join(b["text"] for b in v["blocks"]))
+
+    def test_10_pieces_are_done_in_order_and_part_done_is_reported(self):
+        st = self.study()
+        sources.run_turns(st, "prepare", ["--chunk-words", "40"])          # shorter pieces, so a transcript has several
+        sid = self.sid("VOL_Julian")
+        piece = self.s.get(self.P + "paste/tidy?source=" + sid)
+        self.assertGreater(piece["of"], 1)
+        cues = self.cues("VOL_Julian")
+        two = self.s.get(self.P + "paste/tidy?source=%s&k=2" % sid)
+        r = self.s.post(self.P + "paste/tidy", {"source": sid, "k": 2,
+                                                "reply": json.dumps(turns_as_rows(cues, two["first"], two["last"]))}, ok=400)
+        self.assertIn("done in order", r["error"])
+        r = self.s.post(self.P + "paste/tidy", {"source": sid, "k": 1,
+                                                "reply": json.dumps(turns_as_rows(cues, piece["first"], piece["last"]))})
+        self.assertTrue(r["saved"], r)
+        self.assertEqual(r["left"], piece["of"] - 1)
+        rep = self.report()
+        self.assertIn("VOL_Julian", rep["waiting"]["tidy_part"]["names"])
+        row = next(x for x in rep["paste"]["tidy"] if x["name"] == "VOL_Julian")
+        self.assertEqual((row["stage"], row["saved"]), ("pieces", [1]))
+        self.assertEqual(self.s.get(self.P + "paste/tidy?source=" + sid)["k"], 2)        # carries on from the next piece
+        self.assertEqual(self.s.post(self.P + "paste/tidy/clear", {"source": sid, "k": 1})["cleared"], 1)
+        self.assertIn("VOL_Julian", self.report()["waiting"]["to_tidy"]["names"])
+
+    def test_11_built_in_and_waiting_to_be_coded(self):
+        r = self.report()
+        w = n_of(r)
+        self.assertEqual((w["not_built"], w["not_coded"]), (0, 4))
+        self.assertEqual(r["code"], {"n": 4, "export": "none", "ready": False, "returned": False})
+        made = self.s.post(self.P + "handover/ready", {"what": "code"})
+        self.assertEqual(made["counts"]["sources"], 4)
+        self.assertEqual(made["report"]["code"]["export"], "current")
+        out = os.path.join(self.p["root"], "ai_export")
+        text = read(os.path.join(out, "HOW-TO-CODE.md"))
+        self.assertIn("ai_export/codings.json", text)
+        for name in NAMES:
+            self.assertIn("- " + name, text)
+        self.assertEqual(leaks_in(out, [x for x in syn.LEAKS if x != "Qualcite-locked"]), [])
+        code = self.s.post(self.P + "code", {"name": "Council", "description": "dealings with the council"})["id"]
+        self.assertEqual(self.report()["code"]["export"], "behind")            # the codebook has changed since
+        self.s.post(self.P + "code/delete", {"id": code})
+        self.assertEqual(self.s.post(self.P + "ai/export")["sources"], 4)      # the AI coding page writes the same thing
+        self.assertEqual(self.report()["code"]["export"], "current")
+
+    def test_12_coding_by_copy_and_paste(self):
+        sid = self.sid("COORD_Helena")
+        self.s.post(self.P + "code", {"name": "Council", "description": "dealings with the council"})
+        sec = self.s.get(self.P + "paste/code?source=" + sid)
+        self.assertEqual((sec["k"], sec["of"], sec["saved"]), (1, 1, False))
+        self.assertIn("EXISTING CODEBOOK (1 codes)", sec["text"])
+        self.assertIn("- Council: dealings with the council", sec["text"])
+        self.assertIn("INTERVIEW COORD_Helena, section 1 of 1", sec["text"])
+        for leak in self.bad:
+            self.assertNotIn(leak, sec["text"])
+        v = self.s.get(self.P + "source/" + sid)
+        turn = next(b for b in v["blocks"] if "Well, nobody" in b["text"])
+        researcher = next(b for b in v["blocks"] if b["researcher"])
+        good = {"t": turn["ts"], "from": "Well, nobody", "to": "what they want", "codes": ["Council > Uncertainty"],
+                "note": "not knowing the criteria"}
+        elsewhere = {"t": turn["ts"], "quote": "these words are not in that turn", "codes": ["Council"]}
+        theirs = {"t": researcher["ts"], "whole": True, "codes": ["Council"]}
+        misspelt = {"t": turn["ts"], "whole": True, "codes": ["Counsil"]}
+        reply = "Sure.\n" + json.dumps({"codebook": [{"code": "Council > Uncertainty", "description": "not knowing"},
+                                                     {"code": "Never used", "description": "x"}],
+                                        "codings": [good, elsewhere, theirs, misspelt]}) + "\nNOTES\nUnsure of the second."
+        P = self.P + "paste/code"
+        r = self.s.post(P, {"source": sid, "k": 1, "reply": reply})
+        self.assertFalse(r["saved"])
+        self.assertEqual((r["placed"], len(r["refused"])), (1, 3))
+        why = " | ".join(x["why"] for x in r["refused"])
+        self.assertIn("text not found in the turn", why)
+        self.assertIn("researcher's", why)
+        self.assertIn("not in the codebook: Counsil", why)
+        self.assertIn("copied character for character", r["fix"])
+        # the same codings, given to the import the Claude route uses, are refused for the same reasons
+        spec = {"codebook": [], "codings": [dict(c, source="COORD_Helena") for c in (elsewhere, theirs, misspelt)]}
+        direct = self.s.post(self.P + "ai/import", {"json": spec, "user": "check"})
+        self.assertEqual((direct["added"], len(direct["failures"])), (0, 3))
+        both = " | ".join(direct["failures"])
+        for reason in ("text not found in the turn", "researcher's", "is not in the codebook"):
+            self.assertIn(reason, both)
+        # keep what could be placed
+        r = self.s.post(P, {"source": sid, "k": 1, "reply": reply, "drop": True})
+        self.assertTrue(r["saved"], r)
+        self.assertEqual([c["code"] for c in r["new"]], ["Council > Uncertainty"])     # a code no kept coding uses is not proposed
+        kept = self.s.get(self.P + "paste/code/kept?source=" + sid)
+        self.assertEqual((kept["codings"], [c["code"] for c in kept["new"]]), (1, ["Council > Uncertainty"]))
+        row = next(x for x in self.report()["paste"]["code"] if x["name"] == "COORD_Helena")
+        self.assertEqual((row["stage"], row["saved"], row["codings"]), ("ready", [1], 0))
+        done = self.s.post(self.P + "paste/code/import", {"source": sid})
+        self.assertEqual((done["added"], done["failures"], done["user"]), (1, [], "Spark (auto)"))
+        s = self.s.get(self.P + "summary")
+        self.assertIn("Spark (auto)", s["users"])
+        self.assertIn("Uncertainty", [c["name"] for c in s["codes"]])
+        self.assertEqual(self.s.post(self.P + "paste/code/import", {"source": sid})["added"], 0)     # twice adds nothing
+        rep = self.report()
+        self.assertEqual(n_of(rep)["not_coded"], 3)
+        self.assertNotIn("COORD_Helena", rep["waiting"]["not_coded"]["names"])
+        # the coding is where the words are
+        v = self.s.get(self.P + "source/" + sid)
+        c = v["codings"][0]
+        b = next(b for b in v["blocks"] if b["o"] <= c["start"] < b["o"] + len(b["text"]))
+        said = b["text"][c["start"] - b["o"]:c["end"] - b["o"]]
+        self.assertTrue(said.startswith("Well, nobody") and said.endswith("what they want"), said)
+
+    def test_13_a_proposed_code_can_be_left_out_and_the_ai_can_be_renamed(self):
+        self.s.post(self.P + "settings", {"paste_ai": "  Another   AI "})
+        sid = self.sid("COORD_Sylvia")
+        sec = self.s.get(self.P + "paste/code?source=" + sid)
+        self.assertEqual(sec["ai"], "Another AI")
+        v = self.s.get(self.P + "source/" + sid)
+        turns = [b for b in v["blocks"] if not b["researcher"]]
+        reply = json.dumps({"codebook": [{"code": "Tools", "description": "a"}, {"code": "Unwanted", "description": "b"}],
+                            "codings": [{"t": turns[0]["ts"], "whole": True, "codes": ["Tools", "Unwanted"]},
+                                        {"t": turns[1]["ts"], "whole": True, "codes": ["Unwanted"]}]})
+        self.assertTrue(self.s.post(self.P + "paste/code", {"source": sid, "k": 1, "reply": reply})["saved"])
+        done = self.s.post(self.P + "paste/code/import", {"source": sid, "drop_codes": ["Unwanted"]})
+        self.assertEqual((done["added"], done["user"], done["dropped_codes"]), (1, "Another AI (auto)", 1))
+        self.assertNotIn("Unwanted", [c["name"] for c in self.s.get(self.P + "summary")["codes"]])
+        self.s.post(self.P + "settings", {"paste_ai": ""})
+        self.assertEqual(self.s.get(self.P + "summary")["paste_ai"], "Spark")
+
+    def test_14_anonymised_again_after_tidying(self):
+        self.s.post(self.P + "prep/add", {"sheet": "Roles and descriptions", "term": "seventy-three", "substitution": "[age]"})
+        self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
+        r = self.report()
+        self.assertIn("VOL_Agnes", r["waiting"]["tidy_again"]["names"])
+        self.assertIn("VOL_Agnes", r["waiting"]["changed"]["names"])
+        self.assertIn("VOL_Agnes", r["waiting"]["not_reviewed"]["names"])
+        self.assertFalse(r["tidy"]["ready"])
+        e = self.s.get(self.P + "paste/tidy?source=" + self.sid("VOL_Agnes"), ok=400)
+        self.assertIn("anonymised again", e["error"])          # wording tidied before is not taken by this route either
+        self.s.post(self.P + "prep/finish", {"mode": "auto"})
+        # the sections cut for coding follow the text: codings kept for an earlier wording are set aside
+        sid = self.sid("VOL_Agnes")
+        self.assertEqual(self.s.get(self.P + "paste/code?source=" + sid)["saved"], False)
+
+    def test_15_skipped_steps_and_missing_groups(self):
+        self.s.post(self.P + "prep/set", {"skip": [4, 5]})
+        r = self.report()
+        self.assertEqual((r["skip"], r["review"]["n"], r["tidy"]["n"]), ([4, 5], 0, 0))
+        self.assertEqual(r["for_ai"], r["code"]["n"])
+        self.s.post(self.P + "prep/set", {"skip": []})
+        project = model.Project(self.p["root"])
+        next(s for s in project.sources if s["name"] == "VOL_Julian")["group"] = None
+        project.save()
+        r = self.report()
+        self.assertEqual(r["waiting"]["no_group"]["names"], ["VOL_Julian"])
+
+    def test_16_the_command_line_prints_counts_and_no_names(self):
+        out = subprocess.run([sys.executable, "-B", APP, "--machine", self.p["machine"], "handover", self.p["root"]],
+                             capture_output=True, text=True).stdout
+        self.assertTrue(out.startswith("Hand-over: {"), out)
+        counts = json.loads(out[len("Hand-over: "):])
+        self.assertEqual(counts["interviews anonymised"], 4)
+        self.assertEqual(counts["raw transcripts with no anonymised transcript"], 0)
+        self.assertIn("waiting for an AI", counts)
+        self.assertTrue(all(isinstance(v, int) for v in counts.values()))
+        for word in NAMES + ["Helena", "Julian"] + self.bad:
+            self.assertNotIn(word, out)
+
+    def test_17_without_the_locked_store_the_report_still_works(self):
+        other = Server(os.path.join(self.tmp, "elsewhere", "projects.json"))
+        try:
+            other.post("/api/onedrive", {"folder": self.p["onedrive"]})
+            pid = other.post("/api/projects/open", {"folder": self.p["root"]})["id"]
+            r = other.get("/api/p/%s/handover" % pid)
+            self.assertIsNone(r["raw_without"])
+            self.assertFalse(r["locked_known"])
+            self.assertEqual(r["interviews"], 4)
+            row = other.get("/api/p/%s/prep/status" % pid)["suggestions"]
+            self.assertEqual(row["rows"], [])
+        finally:
+            other.stop()
+
+    def test_18_nothing_identifiable_is_in_the_project_folder_after_all_of_it(self):
+        self.assertEqual(leaks_in(self.p["root"], [x for x in syn.LEAKS if x != "Qualcite-locked"]), [])
+        self.assertEqual(model.find_identifiable(self.p["root"]), {})
+        for d, _dirs, files in os.walk(self.p["root"]):
+            for name in files:
+                with open(os.path.join(d, name), encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+                self.assertNotIn("Qualcite-locked", text, name)
+                self.assertNotIn(os.path.basename(self.tmp), text.replace(self.p["root"], ""), name)
+
+
+class OnThisComputerOnly(unittest.TestCase):
+    """Qualcite never calls an AI: both routes are things the researcher does."""
+
+    def test_no_request_leaves_this_computer(self):
+        tmp = tempfile.mkdtemp(prefix="qualcite-handover-net-")
+        real = (socket.socket.connect, socket.create_connection, socket.getaddrinfo)
+        tried = []
+
+        def refuse(*a, **k):
+            tried.append(a)
+            raise AssertionError("a network connection was attempted")
+        try:
+            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            socket.socket.connect, socket.create_connection, socket.getaddrinfo = refuse, refuse, refuse
+            st = Study(p["root"])
+            handover.report(st, 0)
+            handover.ready_review(st, "test")
+            handover.ready_tidy(st, "test")
+            sid = st.sources[0]["id"]
+            piece = paste.tidy_piece(st, sid)
+            with open(os.path.join(p["root"], "work", "tidy", st.sources[0]["name"] + "_anon", "cues.json"), encoding="utf-8") as f:
+                rows = turns_as_rows(json.load(f)["cues"])
+            self.assertTrue(paste.tidy_reply(st, sid, piece["k"], json.dumps(rows))["saved"])
+            sources.bring_in(st, "auto")
+            handover.ready_code(st, "test")
+            sec = paste.code_piece(st, sid)
+            turn = next(t for t in paste.parse_turns(st.text(st.sources[0])) if not t["researcher"])
+            reply = json.dumps({"codebook": [{"code": "A", "description": "a"}],
+                                "codings": [{"t": turn["ts"], "whole": True, "codes": ["A"]}]})
+            self.assertTrue(paste.code_reply(st, sid, sec["k"], reply)["saved"])
+            self.assertEqual(paste.code_import(st, sid)["added"], 1)
+            handover.report(st, 0)
+            self.assertEqual(tried, [])
+        finally:
+            socket.socket.connect, socket.create_connection, socket.getaddrinfo = real
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_the_two_modules_hold_nothing_that_could_send(self):
+        for name in ("handover.py", "paste.py"):
+            with open(os.path.join(ROOT, "app", name), encoding="utf-8") as f:
+                text = f.read()
+            for word in ("import socket", "urllib", "http.client", "http.server", "webbrowser", "subprocess", "ctypes",
+                         "powershell", "requests", "smtplib", "ftplib", "https://", "http://"):
+                self.assertNotIn(word, text, "%s in %s" % (word, name))
+
+    def test_the_report_cannot_open_the_locked_store(self):
+        # handover.py and paste.py work on the project folder: neither asks where the locked store is
+        for name in ("handover.py", "paste.py"):
+            with open(os.path.join(ROOT, "app", name), encoding="utf-8") as f:
+                text = f.read()
+            for word in ("locked_for", "Machine(", "DESK", "import media", "TABLE_NAME", "REVIEW_NAME", "manifest",
+                         '"raw"', "LOCKED_", "check_store", "Prepare("):
+                self.assertNotIn(word, text, "%s in %s" % (word, name))
+
+    def test_the_interface_names_no_address_outside_this_computer(self):
+        with open(os.path.join(ROOT, "app", "ui", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertEqual(re.findall(r"https?://(?!localhost)[^\s'\"<]+", js), [])
+
+
+class NoGroupsOfAnotherStudy(unittest.TestCase):
+    WORDS = ("cohort", "GenIFER", "Strong Beginnings", "pre-service teacher", "beginning teacher", "mentor teacher",
+             "ITE educator", "Adam Taylor")
+    CODES = ("PST", "BT", "MT", "ITE")
+
+    def test_nothing_of_genifer_was_carried_in(self):
+        found = []
+        for rel in ("app/handover.py", "app/paste.py", "app/ui/app.js", "app/ui/help.html"):
+            with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
+                text = f.read()
+            found += ["%s in %s" % (w, rel) for w in self.WORDS if w.lower() in text.lower()]
+            found += ["%s in %s" % (c, rel) for c in self.CODES if re.search(r"(?<![A-Za-z])%s(?![A-Za-z])" % c, text)]
+        self.assertEqual(found, [])
+
+    def test_a_project_without_groups_hands_over_like_any_other(self):
+        tmp = tempfile.mkdtemp(prefix="qualcite-handover-nogroups-")
+        try:
+            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True, groups=False)
+            st = Study(p["root"])
+            r = handover.report(st, 0)
+            self.assertFalse(r["groups"])
+            self.assertEqual((r["interviews"], r["waiting"]["no_group"]["n"]), (4, 0))
+            self.assertEqual(r["waiting"]["not_reviewed"]["names"], ["Agnes", "Helena", "Julian", "Sylvia"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
