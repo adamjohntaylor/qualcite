@@ -6,7 +6,7 @@
 
 **Home:** `D:\Projects\Qualcite` on Hannah. Claude.ai Project: "Qualcite".
 
-**Phase:** Phases 1 to 3 of `docs/ROADMAP.md` done (2026-11-28, version 0.9.0): synthetic study, tests, port, one pipeline, and the project model in `app/model.py` (two places, one project file, project-defined groups). Next: Phase 4, which moves the app's pages onto the model and removes the identifiable view. `app/qualcite.py` and `app/ui/` are still the 0.6.2 code apart from the port change and do not use the model yet.
+**Phase:** Phases 1 to 3 of `docs/ROADMAP.md` done (2026-11-28, version 0.9.0): synthetic study, tests, port, one pipeline, and the project model in `app/model.py` (two places, one project file, project-defined groups). Next: Phase 4, which moves the app's pages onto the model and removes the identifiable view; `docs/PHASE-4-PROMPT.md` is the brief for the session that builds it. `app/qualcite.py` and `app/ui/` are still the 0.6.2 code apart from the port change and do not use the model yet.
 
 ## Read order for any session
 
