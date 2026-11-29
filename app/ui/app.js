@@ -1081,7 +1081,7 @@
       if (R.raw_without) you += '<li><b>' + plural(R.raw_without, 'raw transcript') + '</b> in the locked store ' + (R.raw_without === 1 ? 'has' : 'have') + ' no anonymised transcript, so an AI cannot be given ' + (R.raw_without === 1 ? 'it' : 'them') +
         '. The usual cause is a speaker who is not in your table yet: on the Prepare page, find the names again (step 2), fill in the new speaker, build the table and anonymise (step 3).</li>';
       if (R.raw_without === null) store = '<li id="ho-nostore">This computer does not know where the locked store is, so Qualcite cannot say whether every raw transcript has been anonymised, and a suggestion from a second look cannot be accepted or rejected here, because each decision is recorded in the locked store. Everything below works on what is in the project folder. <a href="' + link('settings') + '">Confirm the locked store on the Settings page</a></li>';
-      if (w.no_group.n) you += '<li><b>' + plural(w.no_group.n, 'interview has', 'interviews have') + ' no group:</b> ' + w.no_group.names.map(esc).join(', ') + '. Enter the group in Excel (Prepare, step 3 says how).</li>';
+      if (w.no_group.n) you += '<li><b>' + plural(w.no_group.n, 'interview has', 'interviews have') + ' no group:</b> ' + w.no_group.names.map(esc).join(', ') + '. Step 3 of Prepare says why and what to do: either the group is blank in the table, or the interview is not matched to a participant.</li>';
       if (w.not_built.n) you += '<li><b>' + plural(w.not_built.n, 'transcript is', 'transcripts are') + ' not built into the project yet:</b> ' + w.not_built.names.map(esc).join(', ') + '. Step 6 of Prepare does that; an interview can only be coded once it is built in.</li>';
       if (w.changed.n) you += '<li><b>' + plural(w.changed.n, 'interview has', 'interviews have') + ' changed since ' + (w.changed.n === 1 ? 'it was' : 'they were') + ' built into the project:</b> ' + w.changed.names.map(esc).join(', ') + '. Run step 6 of Prepare again.</li>';
       $('#ho-you').innerHTML = you || store ? '<div class="card" id="ho-yours"><h2 style="margin-top:0">First, on your side</h2><ul class="plainlist">' + store + you + '</ul>' +
@@ -1266,9 +1266,15 @@
         '<b>Install-pipeline-requirements.cmd</b> in the <b>tools</b> folder inside the Qualcite folder, and start Qualcite again.</div>' : '';
       var noStore = st.locked_known ? '' : '<div class="notice" style="margin-bottom:12px"><b>Preparing transcripts is not available on this computer yet.</b> ' + esc(st.why) +
         ' <a href="' + link('settings') + '">Go to Settings</a><br>Steps 5 and 6 work on the anonymised transcripts already in the project folder, so they are still available.</div>';
-      var groupNote = st.no_group ? '<div class="notice" id="nogroup"><b>' + plural(st.no_group, 'interview has', 'interviews have') + ' no group.</b> Qualcite never assigns one. To fix it: click <em>Open the table</em>, go to the <b>Participants</b> sheet, ' +
+      var unid = st.groups.length ? Math.min(st.not_identified || 0, st.no_group) : 0, blank = st.no_group - unid;
+      var groupNote = (blank ? '<div class="notice" id="nogroup"><b>' + plural(blank, 'interview has', 'interviews have') + ' no group.</b> Qualcite never assigns one. To fix it: click <em>Open the table</em>, go to the <b>Participants</b> sheet, ' +
         'choose the group for each participant in the <b>Group</b> column (one of: ' + st.groups.map(esc).join(', ') + '), save and close Excel, then click <em>Anonymise the transcripts</em> again. ' +
-        'The transcript is renamed to start with its group and keeps its coding.</div>' : '';
+        'The transcript is renamed to start with its group and keeps its coding.</div>' : '') +
+        (unid ? '<div class="notice" id="noperson"><b>' + plural(unid, 'interview is', 'interviews are') + ' not matched to a participant, so ' + (unid === 1 ? 'it has' : 'they have') + ' no group.</b> ' +
+        'This is not about the Group column: the participant may well have a group there. In ' + (unid === 1 ? 'this transcript' : 'each of these transcripts') + ' no speaker label is one of the names on a row of the <b>Participants</b> sheet, ' +
+        'so Qualcite cannot tell whose interview it is and has named it <code>Interview</code>. To fix it: click <em>Open the audit folder</em>; the audit file of each such transcript says <em>Interviewee: not identified</em> and lists its speaker labels. ' +
+        'Click <em>Open the table</em>, go to the <b>Participants</b> sheet, and add the participant\'s label, exactly as the audit file writes it, to that participant\'s row in the <b>Real-name variants</b> column (after a semicolon if the cell already has something). ' +
+        'Save and close Excel, then click <em>Anonymise the transcripts</em> again. The transcript is renamed <code>Group_Pseudonym</code> and keeps its coding.</div>' : '');
       $('#pp').innerHTML = need + noStore +
         card(1, 'Where the identifiable files are', 'p-1',
           (st.locked_known ? '<p class="small muted">The locked store for this project, on this computer. Put the Zoom <code>.vtt</code> transcripts in its <code>raw</code> folder and the recordings in its <code>recordings</code> folder. Nothing is copied from there.</p>' +
@@ -1327,6 +1333,7 @@
           '<table><tr><td>transcripts not written</td><td>a transcript has a speaker who is not in your table. Go back to step 2, find the names again, fill in the new speaker, and build.</td></tr>' +
           '<tr><td>ambiguous</td><td>a first name shared by a researcher and the interviewee. Qualcite decided by who said it; check the audit file.</td></tr>' +
           '<tr><td>possible leftovers</td><td>a term from your table still appears in another form, often an ordinary word such as "mark". Check the audit file.</td></tr>' +
+          '<tr><td>interviewee not identified</td><td>no speaker label in the transcript is one of the names on a row of the Participants sheet, so Qualcite cannot say whose interview it is. The transcript is still anonymised, but it is named <code>Interview</code> and has no group. The note under the buttons says how to fix it.</td></tr>' +
           '<tr><td>Names of the files</td><td>each anonymised transcript is named from the table, <code>Group_Pseudonym</code>, never after the Zoom file.</td></tr></table>' +
           '<p>The audit folder is in the locked store and holds real names. Open it yourself; it is never shown to an AI.</p>') +
         infoDialog('p-4', 'A second look by Claude', '<p class="lead">A scan for capital letters cannot catch everything: a role like "the only female principal in the diocese" has no name in it. Claude reads the anonymised text and points out what could still point to someone.</p>' +
@@ -1354,7 +1361,7 @@
       var nIn = fs.filter(function (f) { return f.in_project && !f.stale; }).length, nStale = fs.filter(function (f) { return f.stale; }).length;
       state(1, st.locked_known && st.raw, st.locked_known ? plural(st.raw, 'Zoom transcript') + ' in the locked store' : 'locked store not known here');
       state(2, st.table, st.table ? 'table built' : st.review ? 'workbook ready to fill in' : st.locked_known ? 'not started' : 'not available here');
-      state(3, nAnon && !st.no_group, nAnon ? nAnon + ' anonymised' + (st.no_group ? '; ' + st.no_group + ' with no group' : '') : 'not done');
+      state(3, nAnon && !st.no_group, nAnon ? nAnon + ' anonymised' + (blank ? '; ' + blank + ' with no group' : '') + (unid ? '; ' + unid + ' not matched to a participant' : '') : 'not done');
       state(4, false, 'optional');
       state(5, nAnon && nTidied === nAnon, nAnon ? nTidied + ' of ' + nAnon + ' tidied' : 'optional');
       [4, 5].forEach(function (n) { if (skipped(n)) { var e = $('#ss-' + n); e.textContent = 'skipped'; e.className = 'state skip'; } });
@@ -1443,7 +1450,7 @@
       b.disabled = true; b.textContent = 'Working…';
       api(P('prep/' + act), body).then(function (r) {
         var n = stepOf[act], line = counts(r.counts);
-        if (r.sources) line += (line ? '\n' : '') + 'In the project: ' + counts(r.sources) + '  ·  with no group: ' + (r.no_group || 0);
+        if (r.sources) line += (line ? '\n' : '') + 'In the project: ' + counts(r.sources) + '  ·  with no group: ' + (r.no_group || 0) + (r.not_identified ? '  ·  of which not matched to a participant: ' + r.not_identified : '');
         if (r.recordings) line += (line ? '\n' : '') + 'Recordings: ' + counts(r.recordings);
         return ((act === 'finish' || act === 'apply') ? loadSummary() : Promise.resolve()).then(function () { return load(true); }).then(function () {
           var pc = $('#sc-' + n), pre = $('#so-' + n);

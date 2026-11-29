@@ -308,6 +308,57 @@ class GroupChanges(unittest.TestCase):
         after = {s["pseudonym"]: s["id"] for s in model.Project(p["root"]).sources}
         self.assertEqual(after, ids)                    # same sources, so codings would stay attached
 
+    def _relabel(self, p, new_label):
+        """Change the participant's speaker label in the first raw transcript. Returns
+        (prepare, the file's text as it was, its path)."""
+        import glob
+        sys.path.insert(0, os.path.join(ROOT, "app", "pipeline"))
+        from anon_table import Table, read_vtt
+        machine, project = model.Machine(p["machine"]), model.Project(p["root"])
+        prep = model.Prepare(project, machine)
+        raw = sorted(glob.glob(os.path.join(prep.raw, "*.vtt")))[0]
+        table = Table(p["table"], [g["code"] for g in syn.GROUPS])
+        labels = {c["speaker"] for c in read_vtt(raw) if c["speaker"]}
+        label = next(l for l in labels if any(l in rec["forms"] for rec in table.participants.values()))
+        with open(raw, encoding="utf-8") as f:
+            was = f.read()
+        with open(raw, "w", encoding="utf-8") as f:
+            f.write(was.replace(label + ":", new_label(label) + ":"))
+        return prep, was, raw
+
+    def test_a_speaker_label_that_holds_the_participants_name_still_gives_the_group(self):
+        p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
+        names = sorted(f for f in os.listdir(p["anonymised"]) if f.endswith(".vtt"))
+        ids = {s["file"]: s["id"] for s in model.Project(p["root"]).sources}
+        prep, _was, _raw = self._relabel(p, lambda label: label + " (she/her)")
+        r = prep.apply()
+        self.assertTrue(r["ok"], r["out"])
+        self.assertEqual((r["no_group"], r["not_identified"]), (0, 0))
+        self.assertNotIn("interviewee not identified", r["out"])
+        self.assertEqual(sorted(f for f in os.listdir(p["anonymised"]) if f.endswith(".vtt")), names)
+        self.assertEqual({s["file"]: s["id"] for s in model.Project(p["root"]).sources}, ids)
+
+    def test_an_interview_not_matched_to_a_participant_is_counted_apart_and_keeps_its_source(self):
+        p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
+        names = sorted(f for f in os.listdir(p["anonymised"]) if f.endswith(".vtt"))
+        before = sorted(s["id"] for s in model.Project(p["root"]).sources)
+        prep, was, raw = self._relabel(p, lambda label: "Speaker 2")      # a label Zoom gives; no name in it
+        r = prep.apply()
+        self.assertTrue(r["ok"], r["out"])
+        self.assertEqual((r["no_group"], r["not_identified"]), (1, 1))      # every participant has a group in the table
+        self.assertEqual(r["counts"].get("interviewee not identified"), 1)
+        self.assertIn("Interview_anon.vtt", os.listdir(p["anonymised"]))
+        project = model.Project(p["root"])
+        self.assertEqual(sorted(s["id"] for s in project.sources), before)          # the same source under its new name
+        self.assertEqual(project.summary()["not_identified"], 1)
+        with open(raw, "w", encoding="utf-8") as f:                                 # the label is put right
+            f.write(was)
+        r = model.Prepare(project, model.Machine(p["machine"])).apply()
+        self.assertEqual((r["no_group"], r["not_identified"]), (0, 0))
+        self.assertEqual(sorted(f for f in os.listdir(p["anonymised"]) if f.endswith(".vtt")), names)
+        self.assertEqual(sorted(s["id"] for s in model.Project(p["root"]).sources), before)
+        self.assertEqual(r["sources"], {"added": 0, "updated": 0, "renamed": 1, "missing": 0})
+
     def test_a_reused_table_with_a_cohort_column(self):
         import openpyxl
         p = syn.build(os.path.join(self.tmp, "s"), "table", quiet=True, groups=False)

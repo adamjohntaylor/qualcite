@@ -389,6 +389,12 @@ class Project:
         """Sources with no group, when the project has groups. Qualcite reports them; it never assigns one."""
         return [s for s in self.sources if not s.get("group")] if self.groups else []
 
+    def unidentified(self):
+        """Sources whose participant the anonymiser could not identify: no speaker label in
+        the transcript is a name on the Participants sheet, so there is no pseudonym and no
+        group to take from it. Filling in the Group column does not help these."""
+        return [s for s in self.sources if not s.get("pseudonym") and not s.get("missing")]
+
     def sync_sources(self, record):
         """Bring the list of sources into line with the anonymised transcripts just
         written. `record` is what anonymise_vtt.py wrote with --sources-out: for each
@@ -403,7 +409,8 @@ class Project:
             group = rec.get("group") if rec.get("group") in codes else None
             s = by_file.get(fname)
             if s is None:
-                s = next((x for x in gone if x.get("pseudonym") and x.get("pseudonym") == rec.get("pseudonym")), None)
+                s = next((x for x in gone if rec.get("was") and x["file"] == rec.get("was")), None) or \
+                    next((x for x in gone if x.get("pseudonym") and x.get("pseudonym") == rec.get("pseudonym")), None)
                 if s is not None:
                     gone.remove(s)
                     counts["renamed"] += 1
@@ -431,6 +438,7 @@ class Project:
                 by_group[s.get("group") or ""] = by_group.get(s.get("group") or "", 0) + 1
         return {"sources": sum(by_group.values()), "by_group": by_group, "groups": len(self.groups),
                 "no_group": len([s for s in self.ungrouped() if not s.get("missing")]),
+                "not_identified": len(self.unidentified()),
                 "codes": len(self.d["codebook"]), "codings": len(self.d["codings"])}
 
 
@@ -652,10 +660,12 @@ class Prepare:
                          ("ambiguous", r"ambiguous (\d+)"),
                          ("possible leftovers", r"possible leftovers (\d+)"),
                          ("renamed", r"^Renamed: (\d+)"),
+                         ("interviewee not identified", r"^Interviewee not identified: (\d+)"),
                          ("review candidates", r"^Review candidates \(anonymised text\): (\d+)")]))
         if os.path.isfile(self.sources_file):
             r["sources"] = self.p.sync_sources(read_json(self.sources_file).get("transcripts", {}))
-            r["no_group"] = len(self.p.ungrouped())
+            r["no_group"] = len([s for s in self.p.ungrouped() if not s.get("missing")])
+            r["not_identified"] = len(self.p.unidentified())
         return r
 
     def status(self):

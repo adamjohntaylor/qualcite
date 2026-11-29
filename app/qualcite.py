@@ -80,7 +80,7 @@ from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
 from study import Study                  # noqa: E402
 
-VERSION = "0.15.0"
+VERSION = "0.15.1"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -290,6 +290,7 @@ def prep_status(st):
          "openpyxl": have_module("openpyxl"), "files": sources.files_status(st),
          "groups": [g["code"] for g in st.p.groups],
          "no_group": len([s for s in st.p.ungrouped() if not s.get("missing")]),
+         "not_identified": len(st.p.unidentified()),
          "skip": [n for n in st.settings.get("skip") or [] if n in (4, 5)],
          "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0, "decisions": 0,
          "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
@@ -1047,7 +1048,8 @@ def show(step, r):
     """One line for a step: counts and nothing else."""
     print("[%s] %s: %s" % ("ok" if r.get("ok") else "FAILED", step, json.dumps(r.get("counts", {}), sort_keys=True)))
     if "sources" in r:
-        print("Sources: %s; with no group: %d" % (json.dumps(r["sources"], sort_keys=True), r.get("no_group", 0)))
+        print("Sources: %s; with no group: %d; interviewee not identified: %d"
+              % (json.dumps(r["sources"], sort_keys=True), r.get("no_group", 0), r.get("not_identified", 0)))
     if "recordings" in r:
         print("Recordings: %s" % json.dumps(r["recordings"], sort_keys=True))
     return 0 if r.get("ok") else 1
