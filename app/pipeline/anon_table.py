@@ -70,7 +70,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.4.0"
+VERSION = "2.5.0"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -112,30 +112,87 @@ def looks_like_name(s):
                for w in words)
 
 
+START_ONLY_RE = re.compile(r"^\s*((?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3})\s*$")
+LABEL_LINE_BAD = re.compile(r"[.?!,;:\"]")
+
+
+def _label_lines(bodies):
+    """True when the speaker is written on a line of its own below the timing.
+
+    bodies: for each cue, the lines below its timing. In this layout nearly
+    every cue has a line and then the words, and the first lines are a few
+    strings said over and over (the speakers), not sentences.
+    """
+    multi = [b[0].strip() for b in bodies if len(b) >= 2]
+    if not multi or len(multi) * 2 < len(bodies):
+        return False
+    if sum(1 for l in multi if len(l) > 80 or LABEL_LINE_BAD.search(l)) * 5 > len(multi):
+        return False      # sentences, not speakers: wrapped text in Zoom's own layout
+    counts = Counter(multi)
+    repeated = sum(1 for l in multi if counts[l] >= 2)
+    if repeated * 5 >= len(multi) * 4:
+        return True
+    return len(bodies) < 6 and all(len(l.split()) <= 5 and not LABEL_LINE_BAD.search(l) for l in multi)
+
+
 def read_vtt(path):
     """Return a list of cues: {n, id, start, end, timing, speaker, text}.
 
-    Zoom writes the speaker as a 'Name: ' prefix on the cue text. A prefix is
+    Two layouts are read.
+
+    Zoom's own: the speaker is a 'Name: ' prefix on the cue text. A prefix is
     taken as a speaker if it starts at least two cues in the file, or if it
     looks like a name (up to five words, each capitalised or a user name such
     as 'zara.quill'); a cue without one continues the previous speaker.
+
+    Speaker on a line of its own: the line immediately below the timing is the
+    speaker and the words follow on the next line. The first such line is a
+    speaker, and every different string met in that place is another speaker,
+    whoever speaks first. A cue with one line only continues the previous
+    speaker, unless that line is itself one of the file's speakers.
+
+    A timing line may be 'start --> end' or the start time alone; with the
+    start alone, a cue ends where the next one starts.
     """
     with open(path, encoding="utf-8-sig") as f:
         raw = f.read().replace("\r\n", "\n").replace("\r", "\n")
     blocks = re.split(r"\n\s*\n", raw)
-    cues = []
+    cues, bodies = [], []
     for b in blocks:
         lines = [l for l in b.split("\n") if l.strip() != ""]
         if not lines:
             continue
         ti = next((i for i, l in enumerate(lines) if TIME_RE.match(l)), None)
-        if ti is None:
-            continue  # WEBVTT header, NOTE, STYLE
-        m = TIME_RE.match(lines[ti])
+        if ti is not None:
+            m = TIME_RE.match(lines[ti])
+            start, end, settings = norm_time(m.group(1)), norm_time(m.group(2)), m.group(3)
+        else:
+            # the start time alone: only as the first line, or the line after a cue number
+            ti = next((i for i, l in enumerate(lines[:2]) if START_ONLY_RE.match(l)
+                       and (i == 0 or lines[0].strip().isdigit())), None)
+            if ti is None:
+                continue  # WEBVTT header, NOTE, STYLE
+            start, end, settings = norm_time(START_ONLY_RE.match(lines[ti]).group(1)), None, ""
         cid = lines[ti - 1].strip() if ti > 0 else ""
-        text = " ".join(l.strip() for l in lines[ti + 1:])
-        cues.append({"id": cid, "start": norm_time(m.group(1)), "end": norm_time(m.group(2)),
-                     "settings": m.group(3), "text": text})
+        body = [l.strip() for l in lines[ti + 1:]]
+        cues.append({"id": cid, "start": start, "end": end, "settings": settings, "text": " ".join(body)})
+        bodies.append(body)
+    for i, c in enumerate(cues):
+        if c["end"] is None:
+            c["end"] = cues[i + 1]["start"] if i + 1 < len(cues) else c["start"]
+    if _label_lines(bodies):
+        labels = {b[0] for b in bodies if len(b) >= 2}
+        prev = ""
+        for i, (c, b) in enumerate(zip(cues, bodies)):
+            c["n"] = i + 1
+            if len(b) >= 2:
+                c["speaker"], c["text"] = b[0], " ".join(b[1:])
+            elif len(b) == 1 and b[0] in labels:
+                c["speaker"], c["text"] = b[0], ""
+            else:
+                c["speaker"] = prev
+            prev = c["speaker"]
+        return cues
     prefixes = Counter()
     for c in cues:
         sm = SPEAKER_RE.match(c["text"])

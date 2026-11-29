@@ -160,5 +160,78 @@ class Pipeline(unittest.TestCase):
             self.assertNotIn(name, said)
 
 
+class SpeakerOnItsOwnLine(unittest.TestCase):
+    """Transcripts where the speaker is the line immediately below the timing (0.15.1)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="qc-lines-")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write(self, name, turns, arrow=True, colon=False):
+        out = ["WEBVTT", ""]
+        for i, (who, words) in enumerate(turns):
+            out.append(str(i + 1))
+            out.append("00:00:%02d.080 --> 00:00:%02d.900" % (i, i) if arrow else "00:00:%02d.080" % i)
+            out += ["%s: %s" % (who, words)] if colon else ([who, words] if who else [words])
+            out.append("")
+        path = os.path.join(self.tmp, name)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(out))
+        return path
+
+    TURNS = [("Speaker1", "Good"), ("Speaker2", "we're recording. And can I ask you: who are you?"),
+             ("Speaker1", "Yes. I lead a school."), ("", "And I have for ten years."),
+             ("Speaker2", "Thank you."), ("Speaker1", "My pleasure.")]
+
+    def test_each_different_line_below_the_timing_is_a_speaker(self):
+        cues = anon_table.read_vtt(self.write("a.vtt", self.TURNS))
+        self.assertEqual([c["speaker"] for c in cues],
+                         ["Speaker1", "Speaker2", "Speaker1", "Speaker1", "Speaker2", "Speaker1"])
+        self.assertEqual(cues[0]["text"], "Good")
+        self.assertEqual(cues[1]["text"], "we're recording. And can I ask you: who are you?")
+        self.assertEqual(cues[3]["text"], "And I have for ten years.")
+
+    def test_who_speaks_first_makes_no_difference(self):
+        swapped = [("Speaker2" if w == "Speaker1" else "Speaker1" if w else "", t) for w, t in self.TURNS]
+        a = anon_table.read_vtt(self.write("a.vtt", self.TURNS))
+        b = anon_table.read_vtt(self.write("b.vtt", swapped))
+        self.assertEqual({c["speaker"] for c in a}, {c["speaker"] for c in b})
+        self.assertEqual([c["text"] for c in a], [c["text"] for c in b])
+
+    def test_names_as_speakers_and_the_start_time_alone(self):
+        turns = [(syn.R1 if w == "Speaker2" else "Vesna Okonkwo-Hale" if w else "", t) for w, t in self.TURNS]
+        cues = anon_table.read_vtt(self.write("a.vtt", turns, arrow=False))
+        self.assertEqual(len(cues), 6)
+        self.assertEqual({c["speaker"] for c in cues}, {syn.R1, "Vesna Okonkwo-Hale"})
+        self.assertEqual(cues[0]["end"], cues[1]["start"])
+        self.assertEqual(cues[-1]["end"], cues[-1]["start"])
+
+    def test_zooms_own_layout_is_read_as_before(self):
+        turns = [(w or "Speaker1", t) for w, t in self.TURNS]
+        cues = anon_table.read_vtt(self.write("a.vtt", turns, colon=True))
+        self.assertEqual([c["speaker"] for c in cues],
+                         ["Speaker1", "Speaker2", "Speaker1", "Speaker1", "Speaker2", "Speaker1"])
+        self.assertEqual(cues[1]["text"], "we're recording. And can I ask you: who are you?")
+
+    def test_wrapped_text_in_zooms_layout_is_not_a_speaker(self):
+        path = os.path.join(self.tmp, "w.vtt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("WEBVTT\n\n" + "\n\n".join(
+                "%d\n00:00:%02d.000 --> 00:00:%02d.900\n%s: line one of what was said,\nand line two of it %d."
+                % (i + 1, i, i, ("Ana Bell", "Col Dow")[i % 2], i) for i in range(8)) + "\n")
+        cues = anon_table.read_vtt(path)
+        self.assertEqual({c["speaker"] for c in cues}, {"Ana Bell", "Col Dow"})
+
+    def test_written_out_in_zooms_layout(self):
+        cues = anon_table.read_vtt(self.write("a.vtt", self.TURNS, arrow=False))
+        out = os.path.join(self.tmp, "o.vtt")
+        anon_table.write_vtt(out, cues)
+        again = anon_table.read_vtt(out)
+        self.assertEqual([(c["speaker"], c["text"], c["start"]) for c in cues],
+                         [(c["speaker"], c["text"], c["start"]) for c in again])
+
+
 if __name__ == "__main__":
     unittest.main()

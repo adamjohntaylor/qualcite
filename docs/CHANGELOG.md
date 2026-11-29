@@ -1,5 +1,12 @@
 # Qualcite: changes
 
+- 0.15.2: a second layout of raw transcript is read. Found by Adam in Governance, where *Find the names* listed the speakers of some transcripts and not of others.
+  - **The speaker on a line of its own.** Until now a speaker was recognised only as Zoom writes it, as `Name: ` at the start of the words. A transcript that gives the speaker on the line immediately below the timing, with the words on the next line, was read as having no speakers at all: every cue went under "(no speaker label)" and the speaker's name was taken as the first word said. Now the first line below the timing is a speaker, and every different string met in that place is another speaker, whoever speaks first. A cue with one line only continues the previous speaker.
+  - **A timing line with the start time alone** is read too; such a cue ends where the next one starts.
+  - Which layout a file is in is decided file by file: nearly every cue must have a line and then the words, and those first lines must be a few strings repeated, not sentences. Zoom's own layout is read exactly as before, wrapped lines included. The anonymised transcript is written in Zoom's layout whichever the raw file was in, so nothing after step 3 changes.
+  - After this change, click *Find the names* again: the speakers of those transcripts appear on the Speakers sheet as new rows to decide. Decisions already made are kept.
+  - Code: `app/pipeline/anon_table.py` 2.5.0 (`read_vtt`), six new checks in `tests/test_pipeline.py`.
+
 - 0.15.1: step 3 of Prepare said interviews had no group when every participant had one (Adam, on Governance).
   - **The cause it could not see.** An interview takes its group from its participant's row in the table, so Qualcite must first tell whose interview a transcript is. It did that only where a speaker label was, whole, one of the participant's names. A transcript where that failed was still anonymised, but was named `Interview`, had no group, and was counted with the interviews whose Group cell is blank, under an instruction to fill in the Group column.
   - **Two counts, two instructions.** Step 3 now says how many interviews have a blank group, and separately how many are *not matched to a participant*, with what to do about each: for the second, add the speaker's label (from the audit file) to the participant's row in the Real-name variants column and anonymise again. The run's own numbers show *interviewee not identified*, and `prep apply` prints it.
