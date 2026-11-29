@@ -17,7 +17,9 @@ Matching (the rules of process_corpus.py version 2):
   names derived from a canonical name match in any case;
 - a leading "The" in a term is optional in the text;
 - the interviewee is found from the file-name code (AR in AR20260331_...)
-  or from the speaker labels; their own name forms take precedence;
+  or from the speaker labels (a label that is a participant's name form, or,
+  failing that, labels that hold the name of one participant and no more);
+  their own name forms take precedence;
 - a first name shared by a researcher and the interviewee is decided by who
   says it: said by a researcher -> the interviewee's pseudonym; said by
   anyone else -> the researcher's code. Each such decision is AMBIGUOUS in
@@ -79,7 +81,7 @@ from anon_table import (Table, read_vtt, write_vtt, list_vtt, compile_terms, nor
                         audit_dir, context, TABLE_NAME, VERSION, EMAIL_RE, URL_RE, PHONE_RE, DATE_RE)
 
 
-def resolve_file(table, kept, shared, cues, code):
+def resolve_file(table, kept, shared, cues, code, regex=None):
     """Work out the interviewee and the per-file lookup."""
     labels = {c["speaker"] for c in cues if c["speaker"]}
     label_keys = {norm_key(l) for l in labels}
@@ -91,6 +93,22 @@ def resolve_file(table, kept, shared, cues, code):
             if {norm_key(f) for f in rec["forms"]} & label_keys:
                 interviewee = key
                 break
+    if not interviewee and regex:
+        # No speaker label is, whole, a name form of a participant. A label may still
+        # hold one ("Jane Smith (she/her)", "Jane Smith - Principal"): the name in it is
+        # replaced below, so the same name identifies the interviewee here. Only when
+        # the labels name one participant and no more; a shared first name decides nothing.
+        named = set()
+        for l in labels:
+            if norm_key(l) in kept:
+                continue
+            for m in regex.finditer(l):
+                k = norm_key(m.group(0))
+                e = kept.get(k)
+                if e and e["kind"] == "participant" and k not in shared and e["person"] in table.participants:
+                    named.add(e["person"])
+        if len(named) == 1:
+            interviewee = named.pop()
     lookup = {k: e for k, e in kept.items()}
     if interviewee:
         for e in table.entries:
@@ -104,7 +122,7 @@ def resolve_file(table, kept, shared, cues, code):
 def anonymise_file(path, table, kept, shared, regex, terms_any):
     cues = read_vtt(path)
     code = participant_code_from_filename(path)
-    interviewee, lookup = resolve_file(table, kept, shared, cues, code)
+    interviewee, lookup = resolve_file(table, kept, shared, cues, code, regex)
     log, ambiguous = [], []
     counts = Counter()
 
@@ -366,6 +384,10 @@ def main(argv=None):
         outputs.append((outname, r["cues"]))
         sources[outname] = {"group": (who or {}).get("group") or None, "pseudonym": (who or {}).get("pseudonym") or None,
                             "cues": r["n"]}
+        if old and old != outname:
+            sources[outname]["was"] = old        # the name it had, so the project keeps the source and its codings
+        if not who:
+            totals["unidentified"] += 1
         manifest[outname] = {"raw": path, "cues": r["n"], "written": _dt.datetime.now().isoformat(timespec="seconds")}
         totals["files"] += 1
         totals["subs"] += len(r["log"])
@@ -403,6 +425,9 @@ def main(argv=None):
     print("Review candidates (anonymised text): %d phrase(s) in %s" % (n_cand, cand_path))
     if totals["renamed"]:
         print("Renamed: %d transcript(s) whose group or pseudonym changed." % totals["renamed"])
+    if totals["unidentified"]:
+        print("Interviewee not identified: %d transcript(s). No speaker label in them is a name on the "
+              "Participants sheet, so they are named Interview and have no group." % totals["unidentified"])
     print("Audit logs and manifest (IDENTIFIABLE, not for AI): %s" % aud)
     if totals["skipped"] and not totals["files"]:
         sys.exit(2)                       # nothing was written: the caller must not report success
