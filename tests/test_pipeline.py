@@ -160,5 +160,175 @@ class Pipeline(unittest.TestCase):
             self.assertNotIn(name, said)
 
 
+CORIN_A, CORIN_B, THIRD = "Corin Abernethy", "corin.vt", "Ottoline Fairweather"   # invented
+CORIN_B_FULL = "Corin Vasquez-Thorne"
+
+
+class NamesInTheTable(unittest.TestCase):
+    """Build and the table check on an invented study of its own: two participants with the
+    same first name (one under a user name), and a third who names one of them."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-names-")
+        self.raw = os.path.join(self.tmp, "raw")
+        os.makedirs(self.raw)
+        self.table = os.path.join(self.tmp, "Anonymisation_Table.xlsx")
+        self.review = os.path.join(self.tmp, "Anonymisation_Review.xlsx")
+        talk = lambda who: [(syn.R1, "Thanks for joining, Corin."), (who, "Glad to be here."),
+                            (syn.R1, "Where do you garden?"), (who, "Mostly at the far beds, and I like it there."),
+                            (syn.R1, "And the others?"), (who, "They come on the weekend, most of them do.")]
+        syn.write_vtt(os.path.join(self.raw, "GMT20260401-010000_Recording.transcript.vtt"), syn.timed(talk(CORIN_A)))
+        syn.write_vtt(os.path.join(self.raw, "GMT20260402-010000_Recording.transcript.vtt"), syn.timed(talk(CORIN_B)))
+        syn.write_vtt(os.path.join(self.raw, "GMT20260403-010000_Recording.transcript.vtt"), syn.timed(
+            [(syn.R1, "Thanks for joining."), (THIRD, "Glad to be here. I heard about it from Corin."),
+             (syn.R1, "Where do you garden?"), (THIRD, "Mostly at the near beds, and I like it there."),
+             (syn.R1, "And the others?"), (THIRD, "They come on the weekend, most of them do.")]))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def scan(self):
+        r = run("anon_table.py", "scan", self.raw, "--table", self.table, "--review", self.review)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def build(self, **cells):
+        """Fill in the Speakers sheet and build. cells: column name -> {speaker label: value}."""
+        import openpyxl
+        wb = openpyxl.load_workbook(self.review)
+        ws = wb["Speakers"]
+        hdr = [c.value for c in ws[1]]
+        pseud = {CORIN_A: "Agnes", CORIN_B: "Julian", THIRD: "Sylvia"}
+        for r in range(2, ws.max_row + 1):
+            label = ws.cell(r, 1).value
+            ws.cell(r, hdr.index("Role") + 1).value = "participant" if label in pseud else "researcher"
+            if label in pseud:
+                ws.cell(r, hdr.index("Pseudonym or code") + 1).value = pseud[label]
+            for col, by_label in cells.items():
+                if label in by_label:
+                    ws.cell(r, hdr.index(col) + 1).value = by_label[label]
+        wb.save(self.review)
+        r = run("anon_table.py", "build", "--table", self.table, "--review", self.review)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout
+
+    def candidates(self):
+        import openpyxl
+        self.scan()
+        wb = openpyxl.load_workbook(self.review, data_only=True)
+        terms = [str(r[0]) for r in wb["Candidates"].iter_rows(min_row=2, values_only=True) if r[0]]
+        wb.close()
+        return terms
+
+    def apply(self):
+        out, audit = os.path.join(self.tmp, "anonymised"), os.path.join(self.tmp, "audit")
+        r = run("anonymise_vtt.py", self.raw, "--table", self.table, "--out", out, "--audit", audit)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        texts = {}
+        for f in sorted(glob.glob(os.path.join(out, "*_anon.vtt"))):
+            with open(f, encoding="utf-8") as fh:
+                texts[os.path.basename(f)[:11]] = fh.read()
+        return r.stdout, texts
+
+    # -- "Same person as" filled in after the participant is in the table
+    def test_a_full_name_given_later_reaches_the_table(self):
+        for codes in ({}, {CORIN_B: "CV"}):
+            with self.subTest(code=bool(codes)):
+                self.setUp()
+                self.scan()
+                self.build(**{"Participant code": codes})
+                said = self.build(**{"Participant code": codes, "Same person as": {CORIN_B: CORIN_B_FULL}})
+                self.assertIn("participant full names filled in", said)
+                rows = participants(self.table)
+                self.assertEqual(len(rows), 3, "a second row was added for the same person")
+                row = next(r for r in rows if r["Pseudonym (first name)"] == "Julian")
+                self.assertEqual(row["Canonical real name"], CORIN_B_FULL)
+                self.assertIn(CORIN_B, row["Real-name variants in transcripts (';'-separated)"])
+                self.tearDown()
+
+    def test_first_name_leaves_the_candidates_once_the_full_name_is_given(self):
+        import openpyxl
+        self.scan()
+        self.build()
+        # take the other Corin out, so that only the user name stands for this first name
+        wb = openpyxl.load_workbook(self.table)
+        ws = wb["Participants"]
+        for r in range(2, ws.max_row + 1):
+            if ws.cell(r, 4).value == "Agnes":
+                ws.delete_rows(r)
+                break
+        wb.save(self.table)
+        self.assertIn("Corin", self.candidates())
+        self.build(**{"Same person as": {CORIN_B: CORIN_B_FULL}})
+        self.assertNotIn("Corin", self.candidates())
+
+    def test_a_name_already_in_the_table_is_never_replaced(self):
+        import openpyxl
+        self.scan()
+        self.build(**{"Same person as": {CORIN_B: CORIN_B_FULL}})
+        said = self.build(**{"Same person as": {CORIN_B: "Corin Somebody-Else"}})
+        self.assertIn("participant full names that differ (table kept)", said)
+        row = next(r for r in participants(self.table) if r["Pseudonym (first name)"] == "Julian")
+        self.assertEqual(row["Canonical real name"], CORIN_B_FULL)
+
+    def test_building_twice_is_the_same_as_building_once(self):
+        self.scan()
+        self.build(**{"Same person as": {CORIN_B: CORIN_B_FULL}})
+        before = participants(self.table)
+        said = self.build(**{"Same person as": {CORIN_B: CORIN_B_FULL}})
+        self.assertNotIn("filled in", said)
+        self.assertEqual(participants(self.table), before)
+
+    # -- a name written surname first
+    def test_surname_first_is_read_in_spoken_order(self):
+        self.assertEqual(anon_table.first_name("Vasquez-Thorne, Corin"), "Corin")
+        self.assertEqual(anon_table.first_name("Dr Corin Vasquez-Thorne"), "Corin")
+        self.assertEqual(anon_table.first_name("Corin Vasquez-Thorne, PhD"), "Corin")
+        self.assertEqual(anon_table.natural_order("Abernethy, Corin, and others"), "Abernethy, Corin, and others")
+        self.scan()
+        self.build(**{"Same person as": {CORIN_B: "Vasquez-Thorne, Corin"}})
+        t = anon_table.Table(self.table)
+        mine = {e["term"]: e for e in t.entries if e["repl"] == "Julian"}
+        self.assertIn("Corin Vasquez-Thorne", mine)
+        self.assertTrue(mine["Corin"]["derived"])
+
+    # -- the table check
+    def test_a_first_name_shared_by_participants_is_not_a_conflict(self):
+        self.scan()
+        said = self.build(**{"Same person as": {CORIN_B: CORIN_B_FULL}})
+        self.assertIn(" 0 conflict(s)", said)
+        self.assertIn("1 name(s) shared by participants (resolved by transcript)", said)
+        with open(os.path.join(self.tmp, "audit", "table_check.md"), encoding="utf-8") as f:
+            check = f.read()
+        shared = check.split("## Names shared by participants, resolved by transcript")[1].split("\n## ")[0]
+        self.assertIn("**corin**", shared)
+        self.assertNotIn("**corin**", check.split("## Shared first names")[0])
+
+    def test_a_participant_and_someone_else_with_one_name_is_still_a_conflict(self):
+        self.scan()
+        self.build(**{"Same person as": {CORIN_B: CORIN_B_FULL}})
+        import openpyxl
+        wb = openpyxl.load_workbook(self.table)
+        ws = wb.create_sheet("Third parties")
+        ws.append(["Name in transcripts", "Form", "Substitution"])
+        ws.append(["Corin", "a neighbour, not a participant", "[neighbour A]"])
+        wb.save(self.table)
+        r = run("anon_table.py", "check", "--table", self.table)
+        self.assertIn(" 1 conflict(s)", r.stdout)
+        self.assertIn(" 0 name(s) shared by participants", r.stdout)
+
+    def test_each_transcript_gets_its_own_participants_pseudonym(self):
+        self.scan()
+        self.build(**{"Same person as": {CORIN_B: CORIN_B_FULL}})
+        said, texts = self.apply()
+        self.assertEqual(len(texts), 3)
+        a, b, c = (texts[k] for k in sorted(texts))
+        self.assertIn("Thanks for joining, Agnes.", a)
+        self.assertIn("Thanks for joining, Julian.", b)
+        self.assertNotIn("Corin", a + b + c)
+        # in the third transcript the name is neither's own: the first listed is used, and it is counted
+        self.assertIn("I heard about it from Agnes.", c)
+        self.assertRegex(said, r"(?m)^Substitutions \d+, ambiguous 1,")
+
+
 if __name__ == "__main__":
     unittest.main()

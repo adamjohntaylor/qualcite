@@ -70,7 +70,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.4.0"
+VERSION = "2.5.0"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -280,10 +280,44 @@ def norm_key(s):
     return s
 
 
+AFTER_A_NAME = ("phd", "dphil", "edd", "md", "jr", "snr", "sr", "ii", "iii", "am", "ao", "ac", "oam", "obe",
+                "mbe", "cbe", "kc", "qc", "sc", "sj", "op", "rsm", "fms", "cfc", "esq")
+
+
+def natural_order(name):
+    """'Castellanos, Miriam' -> 'Miriam Castellanos'. Anything else is returned as it is.
+
+    Only a name with exactly one comma is turned round, and not when what
+    follows the comma is a post-nominal ('Miriam Castellanos, PhD').
+    """
+    name = " ".join(str(name).split())
+    if name.count(",") != 1:
+        return name
+    head, tail = (x.strip() for x in name.split(","))
+    if not head or not tail or tail.split()[0].rstrip(".").lower() in AFTER_A_NAME:
+        return name
+    return "%s %s" % (tail, head)
+
+
 def first_name(name):
-    words = [w for w in re.sub(r"[()]", " ", name).split()
+    name = natural_order(name)
+    words = [w.strip(",;") for w in re.sub(r"[()]", " ", name).split()
              if w.rstrip(".").lower() not in ("dr", "prof", "professor", "mr", "mrs", "ms", "miss", "rev", "fr", "sr", "br", "a/prof")]
+    words = [w for w in words if w]
     return words[0] if words else ""
+
+
+def canonical_forms(cell):
+    """The term forms of a Canonical name cell: as expand_term, and a name
+    written surname first also stands for the name in its spoken order."""
+    forms = expand_term(cell)
+    seen = {f.lower() for f in forms}
+    for f in list(forms):
+        n = natural_order(f)
+        if n.lower() not in seen:
+            seen.add(n.lower())
+            forms.append(n)
+    return forms
 
 
 class Table:
@@ -338,7 +372,7 @@ class Table:
                         continue
                     forms = self.researchers.setdefault(code, set())
                     for col in (ci_name, ci_can):
-                        for t in expand_term(get(col)):
+                        for t in (canonical_forms if col == ci_can else expand_term)(get(col)):
                             self._add(t, code, "researcher", title, person=code)
                             forms.add(t)
                     fn = first_name(get(ci_can) or get(ci_name))
@@ -360,7 +394,7 @@ class Table:
                     rec = self.participants.setdefault(key, {"canonical": get(ci_can), "pseudonym": ps, "forms": set(),
                                                              "group": norm_group(get(ci_gr), self.groups)})
                     for col in (ci_can, ci_var):
-                        for t in expand_term(get(col)):
+                        for t in (canonical_forms if col == ci_can else expand_term)(get(col)):
                             self._add(t, ps, "participant", title, person=key)
                             rec["forms"].add(t)
                     fn = first_name(get(ci_can))
@@ -396,7 +430,15 @@ class Table:
         shared: norm_key -> {person: entry} for derived first names shared by
         a researcher and a participant; these are resolved per file by speaker
         and are not conflicts.
+
+        A name that belongs to participants only (two participants with the
+        same first name) is not a conflict either: in each one's own
+        transcript it becomes that participant's pseudonym. It is left out
+        of conflicts and kept in self.by_transcript, norm_key -> {person:
+        entry}. In any other transcript the first listed is used, which
+        anonymise_vtt.py counts as ambiguous.
         """
+        self.by_transcript = {}
         by = defaultdict(list)
         for e in self.entries:
             by[norm_key(e["term"])].append(e)
@@ -412,7 +454,16 @@ class Table:
                 shared[k] = {e["person"]: e for e in es if e["kind"] in ("researcher", "participant")}
             repls = {e["repl"] for e in es}
             if len(repls) > 1 and k not in shared:
-                conflicts.append((k, es_sorted))
+                said = defaultdict(set)
+                for e in es:
+                    said[e["person"]].add(e["repl"])
+                if kinds == {"participant"} and len(said) > 1 and all(len(v) == 1 for v in said.values()):
+                    first = {}
+                    for e in es_sorted:
+                        first.setdefault(e["person"], e)
+                    self.by_transcript[k] = first
+                else:
+                    conflicts.append((k, es_sorted))
             kept[k] = win
         return kept, conflicts, shared
 
@@ -998,11 +1049,15 @@ def cmd_build(a):
             hr, header = find_header(ws_p)
         if ensure_group_dropdown(ws_p, hr, ci_gr, groups):
             counts["group drop-down list set"] += 1
+    p_labels = {}        # a name form of a participant already in the table -> that row
     for r in range(hr + 1, ws_p.max_row + 1):
         code = _cell(ws_p.cell(r, ci_code + 1).value) if ci_code is not None else ""
         can = _cell(ws_p.cell(r, ci_can + 1).value) if ci_can is not None else ""
         if code or can:
             p_rows[(code or can).lower()] = r
+            var = _cell(ws_p.cell(r, ci_var + 1).value) if ci_var is not None else ""
+            for form in expand_term(can) + expand_term(var):
+                p_labels.setdefault(norm_key(form), r)
     all_known = table.all_terms()
     if "Speakers" in rv.sheetnames:
         ws = rv["Speakers"]
@@ -1039,12 +1094,32 @@ def cmd_build(a):
                     counts["participants without a pseudonym (skipped)"] += 1
                     continue
                 key = (pcode or same).lower()
+                if key not in p_rows and norm_key(label) in p_labels:
+                    # the same speaker label as a participant already in the table: the same person,
+                    # unless the two rows carry different participant codes
+                    r = p_labels[norm_key(label)]
+                    rcode = _cell(ws_p.cell(r, ci_code + 1).value) if ci_code is not None else ""
+                    if not pcode or not rcode or pcode.lower() == rcode.lower():
+                        key = "row %d" % r
+                        p_rows[key] = r
                 when = interview_date(d.get("Files", ""))
                 group = norm_group(d.get("Group", ""), groups)
                 if groups and d.get("Group", "") and not group:
                     counts["groups not recognised (left blank)"] += 1
                 if key in p_rows:
                     r = p_rows[key]
+                    # "Same person as" filled in after the participant went into the table: the full
+                    # name replaces a speaker label standing in for it. A name is never replaced.
+                    full = d.get("Same person as", "")
+                    cur_can = _cell(ws_p.cell(r, ci_can + 1).value) if ci_can is not None else ""
+                    if ci_can is not None and full and norm_key(full) != norm_key(cur_can):
+                        stand_ins = {norm_key(label)} | {norm_key(x) for x in expand_term(
+                            _cell(ws_p.cell(r, ci_var + 1).value) if ci_var is not None else "")}
+                        if not cur_can or norm_key(cur_can) in stand_ins:
+                            ws_p.cell(r, ci_can + 1).value = full
+                            counts["participant full names filled in"] += 1
+                        else:
+                            counts["participant full names that differ (table kept)"] += 1
                     # a blank group is filled in; a group already there is never changed
                     if ci_gr is not None and group and not _cell(ws_p.cell(r, ci_gr + 1).value):
                         ws_p.cell(r, ci_gr + 1).value = group
@@ -1068,6 +1143,7 @@ def cmd_build(a):
                     if ci_gr is not None and group:
                         ws_p.cell(ws_p.max_row, ci_gr + 1).value = group
                     p_rows[key] = ws_p.max_row
+                    p_labels.setdefault(norm_key(label), ws_p.max_row)
                     counts["participants"] += 1
             elif role == "other":
                 if not val:
@@ -1119,7 +1195,8 @@ def cmd_build(a):
     print("Table: %s" % a.table)
     for k in ("group column added", "group drop-down list set", "groups added", "groups not recognised (left blank)",
               "participants with no group",
-              "researchers", "participants", "participant name forms added", "interview dates added",
+              "researchers", "participants", "participant name forms added", "participant full names filled in",
+              "participant full names that differ (table kept)", "interview dates added",
               "third parties", "replacements",
               "retained verbatim", "already in table", "speakers undecided", "candidates undecided",
               "participants without a pseudonym (skipped)", "other speakers without a pseudonym (skipped)",
@@ -1167,15 +1244,23 @@ def cmd_check(a):
         f.write("\n## Shared first names (researcher and participant), resolved by speaker\n\n")
         for k, by in shared.items():
             f.write("- **%s**: " % k + "; ".join("%s -> %s" % (p, e["repl"]) for p, e in by.items()) + "\n")
+        f.write("\n## Names shared by participants, resolved by transcript\n\n"
+                "Not conflicts. In each participant's own transcript the name becomes that participant's "
+                "pseudonym. In any other transcript the first listed here is used, and each such place is "
+                "counted as ambiguous and listed in that transcript's audit. Where one of these people is "
+                "named in another's interview, add the fuller form of the name to the table.\n\n")
+        for k, by in table.by_transcript.items():
+            f.write("- **%s**: " % k + "; ".join("%s -> %s" % (p, e["repl"]) for p, e in by.items()) + "\n")
         f.write("\n## One pseudonym for several people\n\n")
         for ps, ids in collisions.items():
             f.write("- %s: %s\n" % (ps, ", ".join(sorted(ids))))
         f.write("\n## Substitutions that are themselves real names in the table\n\n")
         for s in leaky:
             f.write("- %s\n" % s)
-    print("Table check: %d term(s), %d conflict(s), %d shared first name(s), %d pseudonym collision(s), "
+    print("Table check: %d term(s), %d conflict(s), %d shared first name(s), %d name(s) shared by participants "
+          "(resolved by transcript), %d pseudonym collision(s), "
           "%d substitution(s) that are also real names in the table."
-          % (len(kept), len(conflicts), len(shared), len(collisions), len(leaky)))
+          % (len(kept), len(conflicts), len(shared), len(table.by_transcript), len(collisions), len(leaky)))
     print("Details (identifiable): %s" % path)
 
 

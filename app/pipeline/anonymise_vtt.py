@@ -102,6 +102,7 @@ def resolve_file(table, kept, shared, cues, code):
 
 
 def anonymise_file(path, table, kept, shared, regex, terms_any):
+    by_transcript = getattr(table, "by_transcript", {})
     cues = read_vtt(path)
     code = participant_code_from_filename(path)
     interviewee, lookup = resolve_file(table, kept, shared, cues, code)
@@ -119,6 +120,10 @@ def anonymise_file(path, table, kept, shared, regex, terms_any):
             if e is None:
                 return found
             repl = e["repl"]
+            if k in by_transcript and interviewee not in by_transcript[k]:
+                # a name shared by participants, said in a transcript that is none of theirs:
+                # the first listed is used, and the researcher is told
+                ambiguous.append((ts, speaker, found, repl))
             if k in shared:
                 by = shared[k]
                 res = [p for p, x in by.items() if x["kind"] == "researcher"]
@@ -198,7 +203,8 @@ def write_audit(path, raw, outname, r, conflicts):
         f.write("## Speaker labels\n\n| Label | Becomes | From |\n|---|---|---|\n")
         for l, (new, kind) in sorted(r["speaker_map"].items()):
             f.write("| %s | %s | %s |\n" % (l, new, kind))
-        f.write("\n## AMBIGUOUS (shared first names, decided by speaker)\n\n")
+        f.write("\n## AMBIGUOUS (shared first names: decided by speaker, or, for a name shared by "
+                "participants and said in a transcript that is none of theirs, the first listed in the table)\n\n")
         for ts, sp, found, repl in r["ambiguous"]:
             f.write("- %s %s: '%s' -> %s\n" % (ts, sp, found, repl))
         f.write("\n## Possible leftovers (a table term still present, e.g. in another case)\n\n")
@@ -313,8 +319,8 @@ def main(argv=None):
     files = list_vtt(folder, a.pattern)
     if not files:
         sys.exit("No .vtt files in %s" % folder)
-    print("Table: %d terms, %d conflict(s), %d shared first name(s) (details: anon_table.py check)." %
-          (len(kept), len(conflicts), len(shared)))
+    print("Table: %d terms, %d conflict(s), %d shared first name(s), %d name(s) shared by participants "
+          "(details: anon_table.py check)." % (len(kept), len(conflicts), len(shared), len(table.by_transcript)))
 
     man_path = os.path.join(aud, "manifest.json")
     manifest = {}
