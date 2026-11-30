@@ -304,6 +304,84 @@ class HandOver(unittest.TestCase):
             f.write(before)
         self.s.get(self.P + "prep/status")                 # taken in now, as it was before this check
 
+    def test_06c_accept_all_takes_every_row_left_on_the_list(self):
+        """Asked for by Adam on Governance (0.15.4): reject the rows that are wrong one by one,
+        then accept the rest together. Each goes in exactly as Accept adds it, and is recorded."""
+        path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
+        record = os.path.join(self.p["audit"], model.DECISIONS_NAME)
+        before = read(path)
+
+        def decided():
+            with open(record, encoding="utf-8-sig", newline="") as f:
+                return list(csv.DictReader(f))
+        n0 = len(decided())
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"reviewed": [], "suggestions": [
+                {"term": "Zebulon Works", "sheet": "Organisations", "substitution": "[organisation Z]", "certain": True},
+                {"term": syn.REPLACE[0][1], "sheet": syn.REPLACE[0][0], "substitution": "[something else]"},
+                {"term": "Marrowby Lane", "sheet": "Places", "substitution": "[street M]", "where": "VOL_Agnes"},
+                {"term": "Fennimore", "sheet": "Places", "substitution": "[town F]"},
+                {"term": "[suburb A] oval", "sheet": "Places", "substitution": "[oval A]"},
+                {"term": "Brindlewick", "sheet": "", "substitution": "[x]"},
+                {"term": "Osterbury", "sheet": "Places", "substitution": ""},
+                {"term": "Kettlesing", "sheet": "Places", "substitution": "[town K]"}]}, f)
+        rows = {r["term"]: r for r in self.s.get(self.P + "prep/status")["suggestions"]["rows"]}
+        self.assertEqual(len(rows), 8)
+        # nothing is accepted unless the page says which rows it was showing
+        e = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": []}, ok=400)
+        self.assertIn("nothing on the list", e["error"])
+        self.assertEqual(len(decided()), n0)
+        # the researcher rejects one, then accepts the rest; Kettlesing was written after the page was loaded
+        self.s.post(self.P + "prep/suggest", {"id": rows["Fennimore"]["id"], "action": "reject"})
+        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]}
+                 for t, r in rows.items() if t not in ("Fennimore", "Kettlesing")]
+        next(x for x in shown if x["id"] == rows["Marrowby Lane"]["id"])["substitution"] = "[street A]"   # changed in its box
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["counts"], {"added to the table": 2, "already in the table": 0, "left on the list": 5,
+                                       "not taken by the table": 1})
+        self.assertEqual(sorted(x["term"] for x in r["suggestions"]["rows"]),
+                         sorted(["Brindlewick", "Kettlesing", "Osterbury", "[suburb A] oval", syn.REPLACE[0][1]]))
+        for words in ("square brackets", "no sheet chosen", "nothing to be replaced with", "after this page was loaded",
+                      "with a different substitution"):       # a refusal by the table does not stop the rest
+            self.assertIn(words, r["out"])
+        kept = decided()[n0:]
+        self.assertEqual([(k["decision"], k["phrase"], k["sheet"], k["replace with"]) for k in kept],
+                         [("rejected", "Fennimore", "Places", "[town F]"),
+                          ("accepted with the rest", "Zebulon Works", "Organisations", "[organisation Z]"),
+                          ("accepted with the rest", "Marrowby Lane", "Places", "[street A]")])
+        self.assertTrue(all(k["decided by"] == "Researcher" and k["when"] for k in kept))
+        self.assertEqual([(k["where it was seen"], k["why it was suggested"]) for k in kept[1:]],
+                         [("", ""), ("VOL_Agnes", "")])              # an empty cell is left empty
+        left = [x["term"] for x in json.loads(read(path))["suggestions"]]
+        self.assertNotIn("Zebulon Works", left)                     # a decided row leaves the file, as with Accept
+        self.assertNotIn("Marrowby Lane", left)
+        # a row the table already holds is counted as such, and still recorded
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"reviewed": [], "suggestions": [
+                {"term": "Zebulon Works", "sheet": "Organisations", "substitution": "[organisation Z]"}]}, f)
+        row = self.s.get(self.P + "prep/status")["suggestions"]["rows"][0]
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": [{"id": row["id"]}]})
+        self.assertEqual(r["counts"], {"added to the table": 0, "already in the table": 1, "left on the list": 0})
+        self.assertEqual(decided()[-1]["decision"], "accepted with the rest (already in the table)")
+        # with the record open in Excel nothing is accepted
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"reviewed": [], "suggestions": [{"term": "Pellwater", "sheet": "Places", "substitution": "[x]"}]}, f)
+        row = self.s.get(self.P + "prep/status")["suggestions"]["rows"][0]
+        held = record + ".held"
+        os.rename(record, held)
+        os.mkdir(record)                                             # stands in for a file that cannot be written
+        try:
+            e = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": [{"id": row["id"]}]}, ok=400)
+            self.assertIn("could not be written", e["error"])
+        finally:
+            os.rmdir(record)
+            os.rename(held, record)
+        self.assertEqual(len(self.s.get(self.P + "prep/status")["suggestions"]["rows"]), 1)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(before)
+        self.s.get(self.P + "prep/status")                 # taken in now, as it was before this check
+
     def test_07_anonymising_again_puts_a_transcript_back_for_its_second_look(self):
         self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
         vtt = read(os.path.join(self.p["anonymised"], "VOL_Julian_anon.vtt"))

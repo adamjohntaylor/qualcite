@@ -80,7 +80,7 @@ from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
 from study import Study                  # noqa: E402
 
-VERSION = "0.15.3"
+VERSION = "0.15.4"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -335,6 +335,8 @@ def suggest_do(st, d):
     table in the locked store, as a row typed into the four boxes does. Either way the
     phrase and the decision are written to a record in the locked store before the
     row leaves the file in the project folder."""
+    if d.get("action") == "accept-all":
+        return suggest_all(st, d)
     row = handover.find_row(st, d.get("id") or "")
     if d.get("action") not in ("accept", "reject"):
         raise KeyError("action")
@@ -350,12 +352,9 @@ def suggest_do(st, d):
         raise ValueError("This phrase contains a replacement in square brackets, so it is not the wording of the "
                          "raw transcript and cannot go into the table as it stands. Find the raw wording yourself "
                          "and add it with the boxes below, then reject this row.")
-    sheet = next((x for x in handover.SHEETS if x.lower() == str(d.get("sheet") or row["sheet"]).strip().lower()), "")
-    sub = " ".join(str(d.get("substitution") if d.get("substitution") is not None else row["substitution"]).split())
+    sheet, sub = _sheet_and_sub(row, d)
     if not sheet:
         raise ValueError("Choose the sheet of the table this belongs on.")
-    if sheet.lower().startswith("retained"):
-        sub = row["term"]
     if not sub:
         raise ValueError("Say what the phrase is to be replaced with.")
     if not have_module("openpyxl"):
@@ -370,6 +369,82 @@ def suggest_do(st, d):
         prep.note_decision("accepted" if added else "accepted (already in the table)", row, sheet, sub, st.coder())
         handover.accepted(st, row["id"])
     return dict(r, suggestions=handover.suggestions(st))
+
+
+def _sheet_and_sub(row, d):
+    """The sheet and the replacement a row is accepted with: what the researcher has in the
+    row's two boxes, or failing that what the AI suggested."""
+    sheet = next((x for x in handover.SHEETS if x.lower() == str(d.get("sheet") or row["sheet"]).strip().lower()), "")
+    sub = " ".join(str(d.get("substitution") if d.get("substitution") is not None else row["substitution"]).split())
+    if sheet.lower().startswith("retained"):
+        sub = row["term"]
+    return sheet, sub
+
+
+def suggest_all(st, d):
+    """Accept every row the researcher has left on the list, each exactly as Accept does it:
+    into the table by the same `add`, and recorded in the locked store first. Only rows the
+    page was showing are taken (`rows`: id, sheet, substitution), so a row an AI wrote after
+    the page was loaded is never accepted unseen. A row that cannot be accepted as it stands,
+    or that the table refuses (the phrase is already there with another replacement), stays
+    on the list and the rest go on. Each is recorded as accepted with the rest, so the record shows which
+    rows were decided one by one."""
+    if not DESK.locked(st):
+        raise ModelError("A suggestion is decided on a computer that has the project's locked store, because "
+                         "each decision is recorded there. Use 'Confirm the locked store' on the Settings page.")
+    shown = {str(e.get("id")): e for e in d.get("rows") or [] if isinstance(e, dict)}
+    if not shown:
+        raise ValueError("There is nothing on the list to accept. Reload the page.")
+    if not have_module("openpyxl"):
+        raise ValueError("This step needs the Python package openpyxl. Double-click "
+                         "Install-pipeline-requirements.cmd in the tools folder inside the Qualcite folder, "
+                         "then try again.")
+    prep = model.Prepare(st.p, DESK.machine())
+    prep.can_note_decision()                     # no row goes into the table without its record
+    n = {"added to the table": 0, "already in the table": 0, "left on the list": 0}
+    why = {"marker": 0, "sheet": 0, "sub": 0, "unseen": 0}
+    ok, out, refused, in_a_row = True, [], [], 0
+    for row in handover.suggestions(st)["rows"]:
+        if row["id"] not in shown:
+            why["unseen"] += 1
+            continue
+        if row["marker"]:
+            why["marker"] += 1
+            continue
+        sheet, sub = _sheet_and_sub(row, shown[row["id"]])
+        if not sheet or not sub:
+            why["sheet" if not sheet else "sub"] += 1
+            continue
+        r = prep.add(sheet, row["term"], sub, "second look")
+        if not r.get("ok"):
+            refused.append((r.get("out") or "").strip())
+            in_a_row += 1
+            if in_a_row >= 5:                        # the table itself is in trouble: stop, and say so
+                ok = False
+                break
+            continue
+        in_a_row = 0
+        added = r.get("counts", {}).get("rows added")
+        n["added to the table" if added else "already in the table"] += 1
+        prep.note_decision("accepted with the rest" + ("" if added else " (already in the table)"), row, sheet, sub,
+                           st.coder())
+        handover.accepted(st, row["id"])
+    st.mtime = st.stamp()
+    sg = handover.suggestions(st)
+    n["left on the list"] = len(sg["rows"])
+    if refused:
+        n["not taken by the table"] = len(refused)
+        out.append(("Stopped: the table did not take five rows running. The rows before them are done; the rest "
+                    "are still on the list. " if not ok else "Left on the list: %d that the table did not take. "
+                    % len(refused)) + "What it said:")
+        out += sorted(set(x for x in refused if x))[:20]
+    for key, text in (("marker", "contain a replacement in square brackets, so are not the wording of the raw "
+                                 "transcript: add the raw wording yourself with the boxes below, then reject the row"),
+                      ("sheet", "have no sheet chosen"), ("sub", "have nothing to be replaced with"),
+                      ("unseen", "were written after this page was loaded, so you have not seen them")):
+        if why[key]:
+            out.append("Left on the list: %d that %s." % (why[key], text))
+    return {"ok": ok, "counts": n, "out": "\n".join(x for x in out if x), "suggestions": sg}
 
 
 def open_here(st, what):

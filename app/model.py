@@ -629,7 +629,7 @@ class Prepare:
         is why the record is kept here and not in the project folder."""
         def cell(v):
             v = " ".join(str(v or "").split())
-            return "'" + v if v[:1] in "=+-@" else v        # a spreadsheet must not read a phrase as a formula
+            return "'" + v if v and v[0] in "=+-@" else v        # a spreadsheet must not read a phrase as a formula
         f, new = self._decisions_open()
         with f:
             w = csv.writer(f, lineterminator="\r\n")

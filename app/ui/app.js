@@ -1213,7 +1213,8 @@
         };
       });
     }
-    function load() { return api(P('handover')).then(function (r) { R = r; draw(); }); }
+    function load() { return api(P('handover')).then(function (r) { if (!$('#ho-sum')) return;   /* the page was left before the answer came */
+      R = r; draw(); }); }
     main.onclick = function (e) {
       var b = e.target.closest('[data-ready]');
       if (!b) return;
@@ -1346,6 +1347,7 @@
           '<tr><td>Claude\'s suggestions</td><td>Claude writes its suggestions to a file in the project folder, and they are listed here. For each: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where Claude saw it.</td></tr>' +
           '<tr><td>Accept</td><td>adds the row to your table, exactly as if you had typed it. You can change the sheet and the replacement first. The row then leaves the list.</td></tr>' +
           '<tr><td>Reject</td><td>the row leaves the list and is not offered again, even if Claude suggests it another time.</td></tr>' +
+          '<tr><td>Accept all</td><td>for a long list: reject the rows you do not want, one by one, then click <em>Accept all</em>. Every row still on the list goes into your table, each exactly as <em>Accept</em> would add it, with the sheet and the replacement shown in its row. Qualcite asks you to confirm first. A row that cannot be accepted as it stands (a phrase containing a replacement; no sheet chosen), or that your table refuses because the phrase is already in it with a different replacement, stays on the list, and the note under the button says so. The record of decisions marks these rows <em>accepted with the rest</em>, so it shows which rows you decided one by one.</td></tr>' +
           '<tr><td>The record of decisions</td><td>every suggestion you accept or reject is written, with the phrase, what was decided, when and by whom, to <code>second_look.csv</code> in the <code>audit</code> folder of the locked store. It opens in Excel. It is kept there, not in the project folder, because a suggested phrase may be a name your table missed. Close it in Excel before deciding more rows.</td></tr>' +
           '<tr><td>In square brackets</td><td>a phrase that contains a replacement already made is not the wording of the raw transcript, so it cannot be accepted. Find the raw wording yourself and add it as a row of your own.</td></tr>' +
           '<tr><td>A row of your own</td><td>the four boxes, for anything you have found yourself.</td></tr></table>' +
@@ -1378,8 +1380,11 @@
             (f.in_project ? (f.wording === 'tidied' ? 'yes, tidied wording' : 'yes, Zoom\'s turns') + (f.stale ? ' <span class="pill warn">changed since: run step 6</span>' : '') : 'no') + '</td></tr>';
         }).join('') + '</table>' : '';
       if ($('#pg')) {
-        var sg = st.suggestions, rows = sg.rows;
+        var sg = st.suggestions, rows = sg.rows, can = rows.filter(function (r) { return !r.marker; }).length;
         $('#pg').innerHTML = (sg.problem ? '<div class="error">' + esc(sg.problem) + '</div>' : '') +
+          (rows.length ? '<p id="pg-all"><button type="button" data-sugall' + (can && st.locked_known ? '' : ' disabled title="' + (st.locked_known ? 'No row on the list can be accepted as it stands' : 'Needs the locked store on this computer') + '"') + '>Accept all (' + can + ')</button> ' +
+            '<span class="small muted">Reject the ones you do not want first. <em>Accept all</em> then accepts every row left, each with the sheet and the replacement shown in its row.' +
+            (rows.length - can ? ' ' + (rows.length - can) + ' cannot be accepted as ' + (rows.length - can === 1 ? 'it stands' : 'they stand') + ' and will stay on the list.' : '') + '</span></p>' : '') +
           (rows.length ? '<table class="sug"><tr><th>Phrase, as it appears</th><th>Sheet</th><th>Replace with</th><th>Where, and why</th><th></th></tr>' + rows.map(function (r) {
             return '<tr data-row="' + r.id + '"><td><b>' + esc(r.term) + '</b>' + (r.certain ? '' : ' <span class="pill">judgement call</span>') +
               (r.marker ? ' <span class="pill warn">contains a replacement</span>' : r.found_in ? '' : ' <span class="pill warn">not found in the transcripts now</span>') + '</td>' +
@@ -1430,6 +1435,22 @@
         api(P('prep/open'), { what: o.dataset.open }).then(function (r) {
           toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders and workbooks for you on Windows.', !r.opened);
         }, function () {});
+        return;
+      }
+      var sga = e.target.closest('[data-sugall]');
+      if (sga) {
+        var shown = $$('#pg tr[data-row]').map(function (tr) { return { id: tr.dataset.row, sheet: $('select', tr).value, substitution: $('input', tr).value }; });
+        var nAll = $$('#pg tr[data-row] [data-sug="accept"]:not([disabled])').length, lbl = sga.textContent;
+        if (!confirm('Accept all ' + nAll + ' suggestions still on the list?\n\nEach goes into your table with the sheet and the replacement shown in its row, and each is recorded in the locked store. Reject the ones you do not want before doing this.')) return;
+        sga.disabled = true; sga.textContent = 'Working\u2026';
+        api(P('prep/suggest'), { action: 'accept-all', rows: shown }).then(function (r) {
+          return load(true).then(function () {
+            var pc = $('#sc-4'), pre = $('#so-4'), done = r.counts['added to the table'] + r.counts['already in the table'];
+            pc.hidden = false; pc.className = 'counts' + (r.ok === false ? ' bad' : '');
+            pc.textContent = (r.ok === false ? 'Stopped part-way. ' : '') + counts(r.counts) + (done ? '  \u00b7  Run step 3 again.' : '');
+            pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim();
+          });
+        }).catch(function () { sga.disabled = false; sga.textContent = lbl; });
         return;
       }
       var sgb = e.target.closest('[data-sug]');

@@ -611,6 +611,9 @@ def main():
                   page.locator('#pg tr:has-text("[suburb A] hall") [data-sug="accept"]').is_disabled()
                   and "contains a replacement" in page.inner_text('#pg tr:has-text("[suburb A] hall")'))
             check("the sentence for the second look is on the Prepare page too", page.inner_text("#pp-say-review") == say)
+            check("Accept all is above the list and counts the rows that can be accepted",
+                  page.inner_text("#pg-all button") == "Accept all (2)" and "1 cannot be accepted" in page.inner_text("#pg-all")
+                  and page.locator("#pg-all + table.sug").count() == 1, page.inner_text("#pg-all"))
             page.click('#pg tr:has-text("bless him") [data-sug="reject"]')
             page.wait_for_function("document.querySelectorAll('#pg tr[data-row]').length === 2")
             check("a rejected suggestion leaves the list", "bless him" not in page.inner_text("#pg"))
@@ -757,6 +760,34 @@ def main():
             check("the record holds the phrase and the decision, and is not in the project folder",
                   "rejected,bless him" in kept and "accepted," in kept
                   and not any("second_look.csv" in fs for _d, _ds, fs in os.walk(p["root"])), kept)
+            # Accept all (0.15.4): reject what is wrong, then accept the rest together
+            check("with nothing left that can be accepted, Accept all is greyed out", page.locator("#pg-all button").is_disabled(),
+                  page.inner_text("#pg"))
+            with open(os.path.join(p["root"], "work", "review", "suggestions.json"), "w", encoding="utf-8") as f:
+                json.dump({"reviewed": [], "suggestions": [      # stands in for Claude
+                    {"term": "Zebulon Works", "sheet": "Organisations", "substitution": "[organisation Z]"},
+                    {"term": "Marrowby Lane", "sheet": "Places", "substitution": "[street M]"},
+                    {"term": "Fennimore", "sheet": "Places", "substitution": "[town F]"},
+                    {"term": "[suburb A] oval", "sheet": "Places", "substitution": "[oval A]"}]}, f)
+            page.reload()
+            page.wait_for_selector('#pg tr:has-text("Fennimore")')
+            page.click('#pg tr:has-text("Fennimore") [data-sug="reject"]')
+            page.wait_for_function("document.querySelectorAll('#pg tr[data-row]').length === 3")
+            page.fill('#pg tr:has-text("Marrowby Lane") input', "[street A]")
+            check("after a rejection, Accept all counts the rest", page.inner_text("#pg-all button") == "Accept all (2)",
+                  page.inner_text("#pg-all"))
+            page.click("#pg-all button")                  # the question it asks is answered yes
+            page.wait_for_function("document.querySelector('#sc-4').textContent.indexOf('added to the table: 2') >= 0", timeout=120000)
+            check("Accept all adds every row left, and says what stays on the list",
+                  "left on the list: 1" in page.inner_text("#sc-4") and "Run step 3 again" in page.inner_text("#sc-4")
+                  and "square brackets" in page.inner_text("#so-4") and "Zebulon" not in page.inner_text("#pg")
+                  and "Marrowby" not in page.inner_text("#pg") and page.locator("#pg tr[data-row]").count() == 1,
+                  page.inner_text("#sc-4") + " / " + page.inner_text("#so-4"))
+            with open(os.path.join(p["audit"], "second_look.csv"), encoding="utf-8-sig") as f:
+                kept = f.read()
+            check("each row is recorded as accepted with the rest, with the replacement as changed in its box",
+                  "accepted with the rest,Zebulon Works" in kept and "accepted with the rest,Marrowby Lane,Places,[street A]" in kept
+                  and "rejected,Fennimore" in kept, kept)
             server.post("/api/p/%s/settings" % pid, {"ai_user": "", "paste_url": ""})
             page.goto(base + "#/p/%s/settings" % pid)
             page.wait_for_selector("#st-paste")
