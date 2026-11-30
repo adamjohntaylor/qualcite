@@ -130,8 +130,24 @@ def main():
             check("Anonymise reports counts and no missing group",
                   "transcripts written: 4" in page.inner_text("#sc-3") and page.locator("#nogroup").count() == 0,
                   page.inner_text("#sc-3"))
+            # steps 4 and 5 make their own job ready: no sentence is offered for a file that is not there (0.15.3)
+            brief4 = os.path.join(p["root"], "work", "review", "HOW-TO-REVIEW.md")
+            check("before step 4 is made ready it offers no sentence, and says why",
+                  page.locator("#pp-say-review").count() == 0 and page.locator("#pp-nosay-review").count() == 1
+                  and "not made ready" in page.inner_text("#pp-ready-review") and not os.path.exists(brief4))
+            act('[data-act="review-ready"]', "#sc-4:not([hidden])")
+            page.wait_for_selector("#pp-ready-review.ok")
+            check("Make it ready for Claude, in step 4, writes the instructions and then shows the sentence",
+                  os.path.isfile(brief4) and "transcripts to read: 4" in page.inner_text("#sc-4")
+                  and "HOW-TO-REVIEW.md" in page.inner_text("#pp-say-review") and page.locator("#pp-nosay-review").count() == 0,
+                  page.inner_text("#sc-4"))
+            shutil.rmtree(os.path.join(p["root"], "work", "review", "guidance"))
+            os.remove(brief4)                             # so the Hand-over page, below, is seen to write it too
+            check("before step 5 is made ready it offers no sentence either",
+                  page.locator("#pp-say-tidy").count() == 0 and page.locator("#pp-nosay-tidy").count() == 1)
             act('[data-act="tidy-prepare"]', "#sc-5:not([hidden])")
             check("the transcripts are made ready for tidying", "transcripts made ready: 4" in page.inner_text("#sc-5"))
+            check("and step 5 then shows its sentence", "HOW-TO-TIDY.md" in page.inner_text("#pp-say-tidy"))
             page.click('[data-act="finish"]')
             page.wait_for_function("document.querySelector('#ss-6').textContent.indexOf('4 of 4') === 0", timeout=120000)
             check("Build into the project", "new: 4" in page.inner_text("#sc-6"), page.inner_text("#sc-6"))

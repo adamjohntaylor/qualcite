@@ -2,7 +2,7 @@
 
 A local qualitative research app. It takes the transcript files Zoom gives you, replaces the names in them, and gives you anonymised transcripts to read, play against their recordings, code by hand, search, and hand to an AI for a first pass at coding. It runs on this computer only, makes no network connections, and shows anonymised text only.
 
-Version 0.15.2. Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, which the Prepare steps need, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated).
+Version 0.15.3. Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, which the Prepare steps need, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated).
 
 ## Start
 

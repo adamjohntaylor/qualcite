@@ -80,7 +80,7 @@ from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
 from study import Study                  # noqa: E402
 
-VERSION = "0.15.2"
+VERSION = "0.15.3"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -294,6 +294,8 @@ def prep_status(st):
          "skip": [n for n in st.settings.get("skip") or [] if n in (4, 5)],
          "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0, "decisions": 0,
          "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
+         "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
+                   "tidy": os.path.isfile(st.p.path(*handover.TIDY_BRIEF))},
          "suggestions": handover.suggestions(st)}
     if not locked:
         d["why"] = NO_STORE
@@ -406,6 +408,8 @@ def prep_do(st, action, d):
         return open_here(st, d.get("what"))
     if action == "suggest":
         return suggest_do(st, d)
+    if action == "review-ready":
+        return handover.ready_review(st, VERSION)
     if action == "tidy-prepare":
         return handover.ready_tidy(st, VERSION)
     if action == "tidy-check":
@@ -434,6 +438,8 @@ def prep_do(st, action, d):
     st.mtime = st.stamp()            # the step may have saved the project file
     if action == "apply" and r.get("ok"):
         r["recordings"] = media.build_record(st.p, prep.locked)
+        if os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)):
+            handover.ready_review(st, VERSION)       # its list of transcripts to read is now out of date
     return r
 
 

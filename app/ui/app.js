@@ -1041,7 +1041,7 @@
         '<tr><td>One thread</td><td>keep one conversation for one interview, so a correction can be asked for in the same place.</td></tr></table>' +
         '<p>Qualcite sends nothing anywhere: the text leaves this computer only when you paste it. The name shown for this AI is set on the Settings page. Use one way or the other for an interview, not both.</p>') +
       infoDialog('ho-i-ready', 'Make it ready', '<p class="lead">Writes what the AI needs into the project folder. It changes no transcript and no coding.</p>' +
-        '<table><tr><td>Second look</td><td>the instructions (<code>work/review/HOW-TO-REVIEW.md</code>), with the list of transcripts still to read and a copy of Qualcite\'s guidance on identifiers.</td></tr>' +
+        '<table><tr><td>Second look</td><td>the instructions (<code>work/review/HOW-TO-REVIEW.md</code>), with the list of transcripts still to read and a copy of Qualcite\'s guidance on identifiers. The same as <em>Make it ready for Claude</em> in step 4 of the Prepare page.</td></tr>' +
         '<tr><td>Tidying</td><td>cuts each anonymised transcript into numbered pieces and writes the instructions (<code>work/tidy/HOW-TO-TIDY.md</code>). The same as <em>Get the transcripts ready</em> on the Prepare page.</td></tr>' +
         '<tr><td>Coding</td><td>writes the AI export: every interview as numbered turns, your codebook, and the instructions (<code>ai_export/HOW-TO-CODE.md</code>). The same as <em>Write AI export</em> on the AI coding page.</td></tr></table>') +
       infoDialog('ho-i-src', 'Which interview', '<p class="lead">Copy and paste works on one interview at a time. The list says how far each has got.</p><p>What you have saved is kept: you can stop at any piece and carry on later from the next one.</p>') +
@@ -1260,6 +1260,12 @@
         '<p class="counts" id="sc-' + n + '" hidden></p><pre class="out" id="so-' + n + '" hidden></pre></div></div>';
     }
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+    /* The sentence names an instruction file, so it is offered only once that file is in the project folder. */
+    function sayFor(job, after) {
+      if (!st.ready[job]) return '<p class="small muted" id="pp-nosay-' + job + '">The sentence to give Claude appears here once you have clicked the button above: until then, the instructions it names are not in the project folder.' + after + '</p>';
+      return '<p class="small muted">Then, in Claude, with <b>this project folder and nothing else</b> connected, say:</p>' +
+        '<blockquote class="say" id="pp-say-' + job + '">' + esc(st.say[job]) + '</blockquote><p>' + copyBtn('pp-say-' + job, 'Copy the sentence') + after + '</p>';
+    }
     function draw() {
       var off = st.locked_known ? '' : ' disabled title="Needs the locked store on this computer"';
       var need = st.locked_known && !st.openpyxl ? '<div class="error" style="margin-bottom:12px">Steps 2 and 3 need a small add-on for Python. Close Qualcite, double-click ' +
@@ -1291,9 +1297,10 @@
           '<p class="small muted">Applies your table to every transcript and writes the anonymised copies into the project folder. The result is the same every time, so fixing a gap means adding a row and running this again.</p>' +
           '<p><button class="primary" data-act="apply"' + off + '>Anonymise the transcripts</button> <button data-open="audit"' + off + '>Open the audit folder</button> <button data-open="anonymised">Open the anonymised transcripts</button></p>' + groupNote) +
         card(4, 'A second look by Claude (optional)', 'p-4',
-          '<p class="small muted">Claude reads only the anonymised text and suggests anything that could still point to a person. In Claude, with <b>this project folder and nothing else</b> connected, say:</p>' +
-          '<blockquote class="say" id="pp-say-review">' + esc(st.say.review) + '</blockquote><p>' + copyBtn('pp-say-review', 'Copy the sentence') +
-          ' <span class="small muted">First make it ready for Claude on the <a href="' + link('handover') + '">Hand-over</a> page.</span></p>' +
+          '<p class="small muted">Claude reads only the anonymised text and suggests anything that could still point to a person. Qualcite first writes Claude\'s instructions into the project folder.</p>' +
+          '<p><button data-act="review-ready">Make it ready for Claude</button> ' +
+          (st.ready.review ? '<span class="pill ok" id="pp-ready-review">ready</span>' : '<span class="pill warn" id="pp-ready-review">not made ready</span>') + '</p>' +
+          sayFor('review', '') +
           '<h3>Claude\'s suggestions</h3><div id="pg"></div>' +
           '<p class="small muted" id="pg-rec">Each decision is recorded in the locked store, with the phrase: <span id="pg-recn"></span> <button type="button" data-open="decisions"' + off + '>Open the record of decisions</button></p>' +
           '<h3>A row of your own</h3><p class="small muted">For anything you have found yourself. Then run step 3 again.</p>' +
@@ -1307,9 +1314,7 @@
           '<p class="small muted">Zoom breaks speech into fragments. Claude can join them into readable turns, working on the anonymised text only. ' +
           'Skip this step to use Zoom\'s own turns with repeated words removed.</p>' +
           '<p><button data-act="tidy-prepare">Get the transcripts ready for Claude</button> <button data-act="tidy-check">Check Claude\'s work</button></p>' +
-          '<p class="small muted">Then, in Claude, with this project folder and nothing else connected, say:</p>' +
-          '<blockquote class="say" id="pp-say-tidy">' + esc(st.say.tidy) + '</blockquote><p>' + copyBtn('pp-say-tidy', 'Copy the sentence') +
-          ' <span class="small muted">Or tidy by copy and paste, on the <a href="' + link('handover') + '">Hand-over</a> page.</span></p><div id="pf"></div>') +
+          sayFor('tidy', ' <span class="small muted">Or tidy by copy and paste, on the <a href="' + link('handover') + '">Hand-over</a> page.</span>') + '<div id="pf"></div>') +
         card(6, 'Build into the project', 'p-6',
           '<p class="small muted">Builds the turns of each interview and makes them the text you read, code and search. Run it again after any change above: your coding is carried across to the new wording.</p>' +
           '<label><input type="radio" name="pmode" value="auto"> Use the wording Claude tidied, where a transcript is fully tidied; Zoom\'s turns for the rest</label>' +
@@ -1337,7 +1342,8 @@
           '<tr><td>Names of the files</td><td>each anonymised transcript is named from the table, <code>Group_Pseudonym</code>, never after the Zoom file.</td></tr></table>' +
           '<p>The audit folder is in the locked store and holds real names. Open it yourself; it is never shown to an AI.</p>') +
         infoDialog('p-4', 'A second look by Claude', '<p class="lead">A scan for capital letters cannot catch everything: a role like "the only female principal in the diocese" has no name in it. Claude reads the anonymised text and points out what could still point to someone.</p>' +
-          '<table><tr><td>Claude\'s suggestions</td><td>Claude writes its suggestions to a file in the project folder, and they are listed here. For each: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where Claude saw it.</td></tr>' +
+          '<table><tr><td>Make it ready for Claude</td><td>writes Claude\'s instructions into the project folder (<code>work/review/HOW-TO-REVIEW.md</code>), with the list of transcripts still to read and a copy of Qualcite\'s guidance on identifiers. The sentence to give Claude appears once that is done. Each time you run step 3 afterwards, Qualcite writes the instructions again, so the list is never out of date. The same as <em>Make it ready for Claude</em> on the Hand-over page.</td></tr>' +
+          '<tr><td>Claude\'s suggestions</td><td>Claude writes its suggestions to a file in the project folder, and they are listed here. For each: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where Claude saw it.</td></tr>' +
           '<tr><td>Accept</td><td>adds the row to your table, exactly as if you had typed it. You can change the sheet and the replacement first. The row then leaves the list.</td></tr>' +
           '<tr><td>Reject</td><td>the row leaves the list and is not offered again, even if Claude suggests it another time.</td></tr>' +
           '<tr><td>The record of decisions</td><td>every suggestion you accept or reject is written, with the phrase, what was decided, when and by whom, to <code>second_look.csv</code> in the <code>audit</code> folder of the locked store. It opens in Excel. It is kept there, not in the project folder, because a suggested phrase may be a name your table missed. Close it in Excel before deciding more rows.</td></tr>' +
@@ -1347,7 +1353,7 @@
           '<p><b>The list of phrases worth a look</b> is made by step 3 from the anonymised text: capitalised phrases that were not replaced.</p>' +
           '<p>Claude sees whatever step 2 missed. That is the cost of this check, and the reason step 2 comes first. Skip this step if your ethics approval does not allow anonymised text to go to an AI. Connect the project folder only: never the OneDrive folder or the locked store.</p>') +
         infoDialog('p-5', 'Tidy the wording', '<p class="lead">Zoom\'s transcript is a stream of short fragments with stutters and odd punctuation. Tidying joins them into readable turns without changing what was said.</p>' +
-          '<table><tr><td>Get the transcripts ready</td><td>cuts each anonymised transcript into numbered pieces for Claude.</td></tr>' +
+          '<table><tr><td>Get the transcripts ready</td><td>cuts each anonymised transcript into numbered pieces for Claude and writes its instructions into the project folder (<code>work/tidy/HOW-TO-TIDY.md</code>). The sentence to give Claude appears once that is done.</td></tr>' +
           '<tr><td>In Claude</td><td>ask it to tidy the transcripts. It works through every piece.</td></tr>' +
           '<tr><td>Check Claude\'s work</td><td>confirms nothing was dropped, added or reordered, and that every replacement marker is still there.</td></tr></table>' +
           '<p>The table below the buttons shows how far each interview has got. If a transcript is anonymised again after it was tidied, its tidied wording is set aside, because it could still hold what you have since replaced: get it ready and tidy it again.</p>') +
@@ -1401,7 +1407,7 @@
         Object.keys(outs).forEach(function (id) { var p = document.getElementById(id); if (p) { p.hidden = false; p.textContent = outs[id]; } });
       });
     }
-    var stepOf = { scan: 2, build: 2, check: 2, apply: 3, add: 4, 'tidy-prepare': 5, 'tidy-check': 5, finish: 6 };
+    var stepOf = { scan: 2, build: 2, check: 2, apply: 3, add: 4, 'review-ready': 4, 'tidy-prepare': 5, 'tidy-check': 5, finish: 6 };
     function fold(n, on) {
       folds[n] = on; var c = $('#st-' + n);
       if (c) { c.classList.toggle('folded', on); $('button.fold', c).setAttribute('aria-expanded', on ? 'false' : 'true'); }

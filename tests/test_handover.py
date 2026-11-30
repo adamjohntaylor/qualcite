@@ -134,6 +134,8 @@ class HandOver(unittest.TestCase):
         self.assertEqual(r["waiting"]["not_reviewed"]["names"], NAMES)        # anonymised names, and only those
         self.assertEqual((r["interviews"], r["for_ai"], r["review"]["n"], r["tidy"]["n"], r["code"]["n"]), (4, 4, 4, 4, 0))
         self.assertFalse(r["review"]["ready"] or r["tidy"]["ready"] or r["code"]["ready"])
+        # the Prepare page knows that neither instruction file is there, so it offers neither sentence
+        self.assertEqual(self.s.get(self.P + "prep/status")["ready"], {"review": False, "tidy": False})
 
     def test_03_a_raw_transcript_with_no_anonymised_one_is_counted_not_named(self):
         stray = os.path.join(self.p["raw"], "GMT20260401-020000_Recording.transcript.vtt")
@@ -163,6 +165,34 @@ class HandOver(unittest.TestCase):
             for text in (r["writes"][job], r["then"][job]):
                 self.assertNotIn("locked", text.lower())
         self.assertEqual(self.s.get(self.P + "summary")["say"], r["say"])     # the same sentences on every page
+
+    def test_04b_step_4_of_prepare_makes_the_second_look_ready_itself(self):
+        """Found on Governance (0.15.3): step 4 gave the sentence, and the file it names was written
+        only by a button on the Hand-over page. Step 4 now writes it, with no visit to that page."""
+        brief = os.path.join(self.p["root"], "work", "review", "HOW-TO-REVIEW.md")
+        self.assertFalse(os.path.exists(brief))
+        r = self.s.post(self.P + "prep/review-ready")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["counts"], {"transcripts to read": 4, "guidance files": 4})
+        text = read(brief)
+        for name in NAMES:
+            self.assertIn("- " + name, text)
+        for leak in self.bad:
+            self.assertNotIn(leak, text)
+        self.assertEqual(len(os.listdir(os.path.join(self.p["root"], "work", "review", "guidance"))), 4)
+        self.assertEqual(self.s.get(self.P + "prep/status")["ready"], {"review": True, "tidy": False})
+        self.assertTrue(self.report()["review"]["ready"])               # and the Hand-over page agrees
+        shutil.rmtree(os.path.join(self.p["root"], "work", "review", "guidance"))
+        os.remove(brief)                                                # the next check starts from nothing, as before
+
+    def test_04c_the_prepare_page_offers_a_sentence_only_when_its_file_is_there(self):
+        with open(os.path.join(ROOT, "app", "ui", "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('data-act="review-ready"', js)
+        self.assertIn("if (!st.ready[job]) return", js)
+        self.assertNotIn("esc(st.say.review)", js)                      # the sentences are drawn in one place only
+        self.assertNotIn("esc(st.say.tidy)", js)
+        self.assertNotIn("First make it ready for Claude on the", js)   # no step of Prepare sends you to another page first
 
     def test_05_made_ready_for_the_second_look(self):
         r = self.s.post(self.P + "handover/ready", {"what": "review"})
@@ -281,6 +311,13 @@ class HandOver(unittest.TestCase):
         self.assertNotIn("post office", vtt)
         r = self.report()
         self.assertEqual(r["waiting"]["not_reviewed"]["names"], ["VOL_Agnes", "VOL_Julian"])
+        # the instructions already in the folder were written again by step 3: they list those two and no others
+        brief = read(os.path.join(self.p["root"], "work", "review", "HOW-TO-REVIEW.md"))
+        to_read = brief.split("## Transcripts to read")[1].split("All the anonymised transcripts")[0]
+        self.assertIn("- VOL_Agnes", to_read)
+        self.assertIn("- VOL_Julian", to_read)
+        self.assertNotIn("- COORD_Helena", to_read)
+        self.assertNotIn("- COORD_Sylvia", to_read)
         # Qualcite's own rewriting of the file (a rejection) is not a second look by anyone
         path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
         with open(path, "w", encoding="utf-8") as f:
@@ -298,6 +335,7 @@ class HandOver(unittest.TestCase):
         w = n_of(r["report"])
         self.assertEqual((w["not_ready"], w["to_tidy"], w["tidy_part"]), (0, 4, 0))
         self.assertTrue(r["report"]["tidy"]["ready"])
+        self.assertTrue(self.s.get(self.P + "prep/status")["ready"]["tidy"])
         text = read(os.path.join(self.p["root"], "work", "tidy", "HOW-TO-TIDY.md"))
         self.assertIn("rows-NN.json", text)
         for name in NAMES:
