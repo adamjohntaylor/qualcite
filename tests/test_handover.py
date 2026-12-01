@@ -815,12 +815,9 @@ class PeopleAreKeptApart(unittest.TestCase):
             self.assertIn("two people must not share", self.do(rows[a], ok=400)["error"])
         # two rows share a replacement and nothing says whether they are one person: Qualcite asks
         self.assertIn('also the replacement for "Barney"', rows["Barnaby"]["ask"])
+        self.assertTrue(rows["Barnaby"]["bulk"])       # Accept all would take it unasked (0.16.1); one by one, it asks
+        self.assertEqual([rows[t]["bulk"] for t in ("Zebedee", "Zebedy", "Quentin")], [False] * 3)
         n0 = len(self.decided())
-        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
-        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
-        self.assertEqual(r["counts"], {"added to the table": 0, "already in the table": 0, "left on the list": 5})
-        self.assertIn("Left on the list: 2 that have a replacement that is in use for another phrase", r["out"])
-        self.assertEqual(len(self.decided()), n0)
         # the researcher swaps the placeholder for a pseudonym: Qualcite offers it to the person's other row
         r = self.do(rows["Zebedee"], "edit", substitution="Rosalind")
         self.assertEqual((r["edited"], r["others"]), (1, 1))
@@ -852,7 +849,8 @@ class PeopleAreKeptApart(unittest.TestCase):
         self.assertEqual(r["need"], "same_person")
         self.assertIn("already been accepted as the replacement for another phrase", r["text"])
         self.assertTrue(self.do(rows["Barney"], same_person=True)["ok"])
-        # later, an AI gives a replacement already accepted to somebody new: asked singly, left out in bulk
+        # later, an AI gives a replacement already accepted to somebody new: Accept asks. Accept all does not
+        # (0.16.1): the researcher has read the list, where the row says so, and it goes in with the rest
         rows = self.write([
             {"term": "Peregrine", "sheet": "Third parties", "substitution": "[third party 1]", "same_as": "tp77"},
             {"term": "Zebby", "sheet": "Third parties", "substitution": "Rosalind", "same_as": "tp1"}])
@@ -860,7 +858,9 @@ class PeopleAreKeptApart(unittest.TestCase):
         self.assertEqual((rows["Zebby"]["ask"], rows["Zebby"]["bulk"]), ("", True))      # the same person: no question
         shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
         r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
-        self.assertEqual(r["counts"], {"added to the table": 1, "already in the table": 0, "left on the list": 1})
+        self.assertEqual(r["counts"], {"added to the table": 2, "already in the table": 0, "left on the list": 0})
+        self.assertEqual(r["out"], "")
+        self.assertEqual([k["decision"] for k in self.decided()[-2:]], ["accepted with the rest"] * 2)
         # a replacement typed into the table by hand is noticed too
         rows = self.write([{"term": "Cuthbert", "sheet": "Third parties", "substitution": "[spouse]"}])
         self.assertIn("already a replacement on the Third parties sheet of your table", rows["Cuthbert"]["ask"])
@@ -911,15 +911,19 @@ class PeopleAreKeptApart(unittest.TestCase):
         self.assertIn("Your table would replace it 3 times, in 2 of the 4 raw transcripts.", rows["shed"]["check"])
         self.assertIn("once in lower case, as an ordinary word", rows["Scones"]["check"])
         self.assertEqual((rows["Bramblewick Road"]["check"], rows["Ng"]["check"]), ("", ""))   # kept, not replaced
-        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
-        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
-        self.assertEqual(r["counts"], {"added to the table": 2, "already in the table": 0, "left on the list": 2})
-        self.assertIn("Left on the list: 2 that are ordinary or very short words", r["out"])
+        # one by one, Accept asks first and adds nothing until answered
         r = self.do(rows["shed"])
         self.assertEqual((r["ok"], r["need"]), (False, "checked"))
         self.assertNotIn("shed", [x["name in transcripts"] for x in self.table("Places")])
         self.assertTrue(self.do(rows["shed"], checked=True)["ok"])
         self.assertIn("shed", [x["name in transcripts"] for x in self.table("Places")])
+        # Accept all asks nothing (0.16.1): the flagged word goes in with the rest
+        self.assertTrue(rows["Scones"]["bulk"])
+        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
+        self.assertEqual(r["counts"], {"added to the table": 3, "already in the table": 0, "left on the list": 0})
+        self.assertEqual(r["out"], "")
+        self.assertIn("Scones", [x["name in transcripts"] for x in self.table("Roles and descriptions")])
 
     def test_5_the_instructions_tell_the_ai_how_to_mark_people(self):
         self.write([{"term": "Leopold", "sheet": "Third parties", "substitution": "[third party 41]", "same_as": "tp41"}])

@@ -612,9 +612,9 @@ def main():
                   and page.locator('#pg input[data-raw]').count() == 1
                   and "contains a replacement" in page.inner_text('#pg tr:has-text("[suburb A] hall")'))
             check("the sentence for the second look is on the Prepare page too", page.inner_text("#pp-say-review") == say)
-            check("Accept all is above the list and counts the rows that need no answer: none here, two being ordinary words",
-                  page.inner_text("#pg-all button") == "Accept all (0)" and "3 will stay on the list" in page.inner_text("#pg-all")
-                  and page.locator("#pg-all button").is_disabled()
+            check("Accept all is above the list and counts every row that can go into the table, flagged words included",
+                  page.inner_text("#pg-all button") == "Accept all (2)" and "1 cannot go into your table" in page.inner_text("#pg-all")
+                  and "asks nothing more" in page.inner_text("#pg-all")
                   and page.locator("#pg-all + table.sug").count() == 1, page.inner_text("#pg-all"))
             check("an ordinary phrase says how often the raw transcripts have it",
                   "Your table would replace it once, in 1 of the 4 raw transcripts"
@@ -810,7 +810,7 @@ def main():
                   str(order))
             check("a general placeholder for a person is refused in its row, and Accept all will not take it",
                   page.locator('#pg .sg-block:has-text("could stand for anybody")').count() == 3
-                  and page.inner_text("#pg-all button") == "Accept all (0)", page.inner_text("#pg-all"))
+                  and page.inner_text("#pg-all button") == "Accept all (1)", page.inner_text("#pg-all"))
             page.click('#pg tr:has-text("Ottoline") [data-sug="accept"]')
             page.wait_for_selector("#toast.err:not([hidden])")
             check("Accept on such a row says why, and adds nothing",
@@ -828,18 +828,18 @@ def main():
                                    "function(r){return r.querySelector('b').textContent==='Zebedy';})[0];"
                                    "return t && t.querySelector('input[data-sub]').value==='Rosalind';})()", timeout=60000)
             check("a replacement typed for one row of a person is given to the other, and both can now be accepted",
-                  page.locator('#pg .sg-block').count() == 1 and page.inner_text("#pg-all button") == "Accept all (2)",
+                  page.locator('#pg .sg-block').count() == 1 and page.inner_text("#pg-all button") == "Accept all (3)",
                   page.inner_text("#pg-all"))
             page.click('#pg tr:has-text("Thistlewood") [data-sug="accept"]')
             page.wait_for_function("document.querySelector('#toast').textContent.indexOf('raw wording') >= 0")
             check("without the raw wording, a phrase that holds a pseudonym is not accepted",
                   "contains a pseudonym from your table" in page.inner_text("#toast"), page.inner_text("#toast"))
             page.click("#pg-all button")
-            page.wait_for_function("document.querySelector('#sc-4').textContent.indexOf('added to the table: 2') >= 0", timeout=120000)
+            page.wait_for_function("document.querySelector('#sc-4').textContent.indexOf('added to the table: 3') >= 0", timeout=120000)
             left = page.locator("#pg tr[data-row] b").all_inner_texts()
-            check("Accept all takes the two rows of that person and leaves every row that needs an answer",
-                  sorted(left) == sorted(["Ottoline", "shed", "Julian Thistlewood"])
-                  and "ordinary or very short" in page.inner_text("#so-4") and "until the replacement is changed" in page.inner_text("#so-4"),
+            check("Accept all takes every row that can go into the table, the short word too, and asks nothing (0.16.1)",
+                  sorted(left) == sorted(["Ottoline", "Julian Thistlewood"])
+                  and "contain a replacement" in page.inner_text("#so-4") and "until the replacement is changed" in page.inner_text("#so-4"),
                   str(left) + " / " + page.inner_text("#so-4"))
             with open(os.path.join(p["audit"], "second_look.csv"), encoding="utf-8-sig") as f:
                 kept = f.read()

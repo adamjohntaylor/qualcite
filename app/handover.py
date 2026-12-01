@@ -293,7 +293,7 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
         block                why it cannot be accepted as it stands (the replacement must change)
         ask                  the replacement is in use for another phrase: one person, or two?
         check                an ordinary or very short word, with how often the raw transcripts have it
-        bulk                 True when Accept all may take it
+        bulk                 True when Accept all takes it: every row but needs_raw and block
     """
     shown = shown or {}
     rec = _record(study)
@@ -357,7 +357,9 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
                     "Your table would replace it %s, in %d of the %d raw transcripts."
                     % (_times(c["n"]), c["files"], c["of"])) if c else
                     "How often the raw transcripts have it cannot be counted on this computer.")
-        row["bulk"] = not (row["needs_raw"] or row["block"] or row["ask"] or row["check"])
+        # Accept all comes after the researcher has read the list: it takes every row that can go
+        # into the table as it stands, with no further question (Adam, 0.16.1)
+        row["bulk"] = not (row["needs_raw"] or row["block"])
     return sg
 
 

@@ -80,7 +80,7 @@ from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
 from study import Study                  # noqa: E402
 
-VERSION = "0.16.0"
+VERSION = "0.16.1"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -445,14 +445,16 @@ def suggest_do(st, d):
 
 
 def suggest_all(st, d):
-    """Accept every row the researcher has left on the list that can be accepted without a
-    question, each exactly as Accept does it: into the table by the same `add`, and recorded
-    in the locked store first. Only rows the page was showing are taken (`rows`: id, sheet,
-    substitution), so a row an AI wrote after the page was loaded is never accepted unseen.
-    Left on the list, with the reason counted: a phrase that is not raw wording; a
-    replacement on the Third parties sheet that is general or is in use for another person;
-    an ordinary or very short word; a row with no sheet or no replacement; a row the table
-    refuses. Each row taken is recorded as accepted with the rest, so the record shows which
+    """Accept every row the researcher has left on the list, with no further question: the
+    researcher has read the list and rejected what is wrong (0.16.1). Each goes in exactly as
+    Accept does it: into the table by the same `add`, and recorded in the locked store first.
+    Only rows the page was showing are taken (`rows`: id, sheet, substitution), so a row an
+    AI wrote after the page was loaded is never accepted unseen. The questions Accept asks
+    of one row (one person or two; an ordinary or very short word) are not asked here.
+    Left on the list, with the reason counted, is only what cannot go into the table as it
+    stands: a phrase that is not raw wording; a replacement on the Third parties sheet that
+    is general, or is shared with a row the AI marked as a different person; a row with no
+    sheet or no replacement; a row the table refuses. Each row taken is recorded as accepted with the rest, so the record shows which
     rows were decided one by one."""
     if not DESK.locked(st):
         raise ModelError(NEEDS_STORE)
@@ -464,7 +466,7 @@ def suggest_all(st, d):
     prep = model.Prepare(st.p, DESK.machine())
     prep.can_note_decision()                     # no row goes into the table without its record
     n = {"added to the table": 0, "already in the table": 0, "left on the list": 0}
-    why = {"raw": 0, "block": 0, "ask": 0, "check": 0, "sheet": 0, "sub": 0, "unseen": 0}
+    why = {"raw": 0, "block": 0, "sheet": 0, "sub": 0, "unseen": 0}
     ok, out, refused, in_a_row = True, [], [], 0
     for row in suggestions_view(st, shown)["rows"]:
         if row["id"] not in shown:
@@ -472,7 +474,7 @@ def suggest_all(st, d):
             continue
         sheet, sub = row["eff_sheet"], row["eff_sub"]
         reason = ("raw" if row["needs_raw"] else "sheet" if not sheet else "sub" if not sub else
-                  "block" if row["block"] else "ask" if row["ask"] else "check" if row["check"] else "")
+                  "block" if row["block"] else "")
         if reason:
             why[reason] += 1
             continue
@@ -503,10 +505,6 @@ def suggest_all(st, d):
                               "the wording of the raw transcript: type the raw wording in the row's box and accept "
                               "it by itself, or reject it"),
                       ("block", "cannot be accepted until the replacement is changed: the row says why"),
-                      ("ask", "have a replacement that is in use for another phrase: accept each by itself, and "
-                              "Qualcite asks whether they are the same person"),
-                      ("check", "are ordinary or very short words: accept each by itself, once you have seen how "
-                                "often the raw transcripts have it"),
                       ("sheet", "have no sheet chosen"), ("sub", "have nothing to be replaced with"),
                       ("unseen", "were written after this page was loaded, so you have not seen them")):
         if why[key]:
