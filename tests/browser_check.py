@@ -793,6 +793,17 @@ def main():
             check("each row is recorded as accepted with the rest, with the replacement as changed in its box",
                   "accepted with the rest,Zebulon Works" in kept and "accepted with the rest,Marrowby Lane,Places,[street A]" in kept
                   and "rejected,Fennimore" in kept, kept)
+            # a row the table refuses says so at the foot of the window, not only under a long list (0.17.1)
+            with open(os.path.join(p["root"], "work", "review", "suggestions.json"), "w", encoding="utf-8") as f:
+                json.dump({"reviewed": [], "suggestions": [
+                    {"term": syn.REPLACE[0][1], "sheet": syn.REPLACE[0][0], "substitution": "[something else]"}]}, f)
+            page.reload()
+            page.wait_for_selector('#pg tr[data-row] [data-sug="accept"]')
+            page.click('#pg tr[data-row] [data-sug="accept"]')
+            page.wait_for_function("document.querySelector('#toast').textContent.indexOf('Not added') >= 0", timeout=60000)
+            check("a row the table refuses says why at the foot of the window, and stays on the list",
+                  "with a different substitution" in page.inner_text("#toast") and "still on the list" in page.inner_text("#toast")
+                  and page.locator("#pg tr[data-row]").count() == 1, page.inner_text("#toast"))
             # people are kept apart (0.16.0): a general placeholder is refused; a person's rows are changed together
             with open(os.path.join(p["root"], "work", "review", "suggestions.json"), "w", encoding="utf-8") as f:
                 json.dump({"reviewed": [], "suggestions": [      # stands in for an AI that could not name a pseudonym

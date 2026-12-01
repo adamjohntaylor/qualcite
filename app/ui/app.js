@@ -1450,6 +1450,11 @@
       });
       if ($('#pg-all')) $('#pg-all').innerHTML = sugAll(sg);
     }
+    /* A message about a decision, shown at the foot of the window and left there long enough to read. */
+    function sugSay(msg, bad) {
+      toast(msg, bad);
+      clearTimeout(toast.t); toast.t = setTimeout(function () { $('#toast').hidden = true; }, bad ? 20000 : 6000);
+    }
     function sugEdit(id, val, group) {
       delete sugTimers[id];
       return api(P('prep/suggest'), { id: id, action: 'edit', substitution: val, group: !!group }).then(function (r) {
@@ -1511,6 +1516,7 @@
             pc.hidden = false; pc.className = 'counts' + (r.ok === false ? ' bad' : '');
             pc.textContent = (r.ok === false ? 'Stopped part-way. ' : '') + counts(r.counts) + (done ? '  \u00b7  Run step 3 again.' : '');
             pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim();
+            sugSay((r.ok === false ? 'Stopped part-way. ' : '') + counts(r.counts) + ((r.out || '').trim() ? '. The reasons are under the list, below "A row of your own".' : ''), r.ok === false);
           });
         }).catch(function () { sga.disabled = false; sga.textContent = lbl; });
         return;
@@ -1535,6 +1541,9 @@
               pc.hidden = false; pc.className = 'counts' + (r.ok === false ? ' bad' : '');
               pc.textContent = r.ok === false ? 'Not added. The message below says why.' : 'Added to the table. Run step 3 again when you have decided the rest.';
               pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim();
+              /* the list can be hundreds of rows long and these two lines are below it: say it where the click was */
+              if (r.ok === false) sugSay('Not added. ' + ((r.out || '').trim().split('\n')[0] || 'Your table did not take the row.') + ' The row is still on the list.', true);
+              else toast('Added to the table');
             });
           });
         })().catch(function () { sgb.disabled = false; });
