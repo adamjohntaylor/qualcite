@@ -1345,11 +1345,15 @@
         infoDialog('p-4', 'A second look by Claude', '<p class="lead">A scan for capital letters cannot catch everything: a role like "the only female principal in the diocese" has no name in it. Claude reads the anonymised text and points out what could still point to someone.</p>' +
           '<table><tr><td>Make it ready for Claude</td><td>writes Claude\'s instructions into the project folder (<code>work/review/HOW-TO-REVIEW.md</code>), with the list of transcripts still to read and a copy of Qualcite\'s guidance on identifiers. The sentence to give Claude appears once that is done. Each time you run step 3 afterwards, Qualcite writes the instructions again, so the list is never out of date. The same as <em>Make it ready for Claude</em> on the Hand-over page.</td></tr>' +
           '<tr><td>Claude\'s suggestions</td><td>Claude writes its suggestions to a file in the project folder, and they are listed here. For each: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where Claude saw it.</td></tr>' +
-          '<tr><td>Accept</td><td>adds the row to your table, exactly as if you had typed it. You can change the sheet and the replacement first. The row then leaves the list.</td></tr>' +
+          '<tr><td>Accept</td><td>adds the row to your table. The phrase goes in word for word as the transcript has it, even where that wording is a mishearing by Zoom: it is the original your table has to record. The row in the table says it came from the AI\'s second look and is the transcript\'s wording, and Claude\'s reason is kept in a <em>Notes</em> column beside it. You can change the sheet and the replacement first. The row then leaves the list.</td></tr>' +
+          '<tr><td>Changing the replacement</td><td>type in the row\'s <em>Replace with</em> box, for instance to swap a marker such as [third party 4] for a pseudonym of your choosing. Qualcite keeps the change when you leave the box. Where Claude marked other rows as the same person, Qualcite offers to give them the same replacement. Each change is recorded.</td></tr>' +
+          '<tr><td>People (the Third parties sheet)</td><td>Claude cannot see your table, so it cannot know a person\'s pseudonym. It is told to give each person a marker of their own, [third party 1], [third party 2] and so on, with every form of one person\'s name under the same marker. Qualcite then keeps people apart: it <b>refuses</b> a replacement that could stand for anybody, such as [name], [person] or "a pseudonym", and a replacement that two rows share when Claude marked them as different people. The row says why; change the replacement and it can be accepted. Where two rows share a replacement and nothing says whether they are one person, or the replacement is already in your table for another phrase, <em>Accept</em> asks you: one person, or two?</td></tr>' +
+          '<tr><td>same person: n rows</td><td>Claude marked these rows as one person (a misspelling, a first name alone, a surname alone). They are listed together.</td></tr>' +
+          '<tr><td>Ordinary or very short words</td><td>a phrase such as "act", "Star" or "Bill" may be a name in one place and an ordinary word in fifty others, and your table replaces every one. The row says how many times your table would replace it, and in how many of the raw transcripts. Qualcite counts this on your computer; nothing from the raw transcripts is shown or sent. <em>Accept</em> asks you to confirm.</td></tr>' +
           '<tr><td>Reject</td><td>the row leaves the list and is not offered again, even if Claude suggests it another time.</td></tr>' +
-          '<tr><td>Accept all</td><td>for a long list: reject the rows you do not want, one by one, then click <em>Accept all</em>. Every row still on the list goes into your table, each exactly as <em>Accept</em> would add it, with the sheet and the replacement shown in its row. Qualcite asks you to confirm first. A row that cannot be accepted as it stands (a phrase containing a replacement; no sheet chosen), or that your table refuses because the phrase is already in it with a different replacement, stays on the list, and the note under the button says so. The record of decisions marks these rows <em>accepted with the rest</em>, so it shows which rows you decided one by one.</td></tr>' +
+          '<tr><td>Accept all</td><td>for a long list: reject the rows you do not want, one by one, then click <em>Accept all</em>. Every row still on the list that needs no answer from you goes into your table, each exactly as <em>Accept</em> would add it, with the sheet and the replacement shown in its row. Qualcite asks you to confirm first. These stay on the list, and the note under the button counts them: a phrase that is not raw wording (it contains a replacement or a pseudonym); a person\'s row whose replacement is refused or is in use for another phrase; an ordinary or very short word; a row with no sheet chosen; and a row your table refuses because the phrase is already in it with a different replacement. Accept those one at a time. The record of decisions marks these rows <em>accepted with the rest</em>, so it shows which rows you decided one by one.</td></tr>' +
           '<tr><td>The record of decisions</td><td>every suggestion you accept or reject is written, with the phrase, what was decided, when and by whom, to <code>second_look.csv</code> in the <code>audit</code> folder of the locked store. It opens in Excel. It is kept there, not in the project folder, because a suggested phrase may be a name your table missed. Close it in Excel before deciding more rows.</td></tr>' +
-          '<tr><td>In square brackets</td><td>a phrase that contains a replacement already made is not the wording of the raw transcript, so it cannot be accepted. Find the raw wording yourself and add it as a row of your own.</td></tr>' +
+          '<tr><td>Contains a replacement, or a pseudonym</td><td>a phrase that holds a replacement already made is not the wording of the raw transcript, so it cannot go into your table as it stands. That is so for text in square brackets and for a pseudonym from your table (a participant\'s pseudonym followed by a real surname, for instance). The row has a box for the raw wording: open the raw transcript yourself, type the words as it has them, then <em>Accept</em>. Qualcite checks that what you typed is in the raw transcripts. Or reject the row.</td></tr>' +
           '<tr><td>A row of your own</td><td>the four boxes, for anything you have found yourself.</td></tr></table>' +
           '<p>After accepting, run step 3 again, and step 6 if the interviews are already in the project. A transcript that changes goes back on the list for a second look. Repeat until nothing new turns up.</p>' +
           '<p><b>The list of phrases worth a look</b> is made by step 3 from the anonymised text: capitalised phrases that were not replaced.</p>' +
@@ -1379,30 +1383,70 @@
           return '<tr><td>' + esc(f.name) + '</td><td class="num">' + f.chunks + '</td><td class="num">' + f.rows + (f.outdated ? ' <span class="pill warn">anonymised again: tidy again</span>' : '') + '</td><td>' +
             (f.in_project ? (f.wording === 'tidied' ? 'yes, tidied wording' : 'yes, Zoom\'s turns') + (f.stale ? ' <span class="pill warn">changed since: run step 6</span>' : '') : 'no') + '</td></tr>';
         }).join('') + '</table>' : '';
-      if ($('#pg')) {
-        var sg = st.suggestions, rows = sg.rows, can = rows.filter(function (r) { return !r.marker; }).length;
-        $('#pg').innerHTML = (sg.problem ? '<div class="error">' + esc(sg.problem) + '</div>' : '') +
-          (rows.length ? '<p id="pg-all"><button type="button" data-sugall' + (can && st.locked_known ? '' : ' disabled title="' + (st.locked_known ? 'No row on the list can be accepted as it stands' : 'Needs the locked store on this computer') + '"') + '>Accept all (' + can + ')</button> ' +
-            '<span class="small muted">Reject the ones you do not want first. <em>Accept all</em> then accepts every row left, each with the sheet and the replacement shown in its row.' +
-            (rows.length - can ? ' ' + (rows.length - can) + ' cannot be accepted as ' + (rows.length - can === 1 ? 'it stands' : 'they stand') + ' and will stay on the list.' : '') + '</span></p>' : '') +
-          (rows.length ? '<table class="sug"><tr><th>Phrase, as it appears</th><th>Sheet</th><th>Replace with</th><th>Where, and why</th><th></th></tr>' + rows.map(function (r) {
-            return '<tr data-row="' + r.id + '"><td><b>' + esc(r.term) + '</b>' + (r.certain ? '' : ' <span class="pill">judgement call</span>') +
-              (r.marker ? ' <span class="pill warn">contains a replacement</span>' : r.found_in ? '' : ' <span class="pill warn">not found in the transcripts now</span>') + '</td>' +
-              '<td><select' + (r.marker ? ' disabled' : '') + '><option value="">(choose)</option>' + sg.sheets.map(function (x) { return '<option' + (x === r.sheet ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td>' +
-              '<td><input type="text" value="' + esc(r.substitution) + '"' + (r.marker ? ' disabled' : '') + '></td>' +
-              '<td class="small muted">' + esc(r.where) + (r.why ? '<br>' + esc(r.why) : '') + '</td>' +
-              '<td class="acts"><button type="button" data-sug="accept" data-id="' + r.id + '"' + (r.marker || !st.locked_known ? ' disabled title="' + (r.marker ? 'Contains a replacement: add the raw wording yourself' : 'Needs the locked store on this computer') + '"' : '') + '>Accept</button> ' +
-              '<button type="button" data-sug="reject" data-id="' + r.id + '"' + (st.locked_known ? '' : ' disabled title="Needs the locked store on this computer"') + '>Reject</button></td></tr>';
-          }).join('') + '</table>'
-            : '<p class="small muted" id="pg-none">' + (sg.exists ? 'No suggestions are waiting for a decision.' : 'Claude has not written any suggestions yet.') +
-              (sg.accepted ? ' ' + sg.accepted + ' accepted so far.' : '') + '</p>') +
-          (sg.rejected_before ? '<p class="small muted">' + sg.rejected_before + ' suggestion' + (sg.rejected_before === 1 ? '' : 's') + ' you rejected before ' + (sg.rejected_before === 1 ? 'is' : 'are') + ' not shown again.</p>' : '');
-      }
+      if ($('#pg')) drawSug();
       if ($('#pg-recn')) $('#pg-recn').textContent = !st.locked_known ? 'not available on this computer.' : st.decisions ? st.decisions + (st.decisions === 1 ? ' decision so far.' : ' decisions so far.') : 'none yet.';
       $$('input[name=pmode]').forEach(function (r) {
         r.checked = r.value === (skipped(5) ? 'zoom' : 'auto');
         if (r.value === 'auto' && skipped(5)) { r.disabled = true; r.parentNode.classList.add('muted'); r.parentNode.title = 'Step 5 is skipped'; }
       });
+    }
+    /* Step 4: Claude's suggestions. Each row carries what Qualcite found when it judged the row
+       on this computer: not raw wording (needs_raw), cannot be accepted as it stands (block),
+       a replacement in use for another phrase (ask), an ordinary or very short word (check). */
+    var sugTimers = {};
+    function sugNotes(r) {
+      return (r.certain ? '' : ' <span class="pill">judgement call</span>') +
+        (r.group > 1 ? ' <span class="pill" title="The AI marked these rows as one person">same person: ' + r.group + ' rows</span>' : '') +
+        (r.needs_raw === 'marker' ? ' <span class="pill warn">contains a replacement</span>'
+          : r.needs_raw === 'pseudonym' ? ' <span class="pill warn">contains the pseudonym ' + esc(r.pseudonym) + '</span>'
+          : r.found_in ? '' : ' <span class="pill warn">not found in the transcripts now</span>') +
+        (r.needs_raw ? '<div class="small sg-ask">Not the wording of the raw transcript. Type the raw wording below, then Accept; or reject the row.</div>' : '') +
+        (r.block ? '<div class="small sg-block">' + esc(r.block) + '</div>' : '') +
+        (r.ask ? '<div class="small sg-ask">' + esc(r.ask) + ' <em>Accept</em> asks you whether they are one person.</div>' : '') +
+        (r.check ? '<div class="small sg-check">' + esc(r.check) + '</div>' : '');
+    }
+    function sugAll(sg) {
+      var rows = sg.rows, can = rows.filter(function (r) { return r.bulk; }).length;
+      return '<button type="button" data-sugall' + (can && st.locked_known ? '' : ' disabled title="' + (st.locked_known ? 'No row on the list can be accepted without an answer from you' : 'Needs the locked store on this computer') + '"') + '>Accept all (' + can + ')</button> ' +
+        '<span class="small muted">Reject the ones you do not want first. <em>Accept all</em> then accepts every row left that needs no answer from you, each with the sheet and the replacement shown in its row.' +
+        (rows.length - can ? ' ' + (rows.length - can) + ' will stay on the list: ' + (rows.length - can === 1 ? 'its row says' : 'each row says') + ' why.' : '') + '</span>';
+    }
+    function drawSug() {
+      var sg = st.suggestions, rows = sg.rows, offS = st.locked_known ? '' : ' disabled title="Needs the locked store on this computer"';
+      $('#pg').innerHTML = (sg.problem ? '<div class="error">' + esc(sg.problem) + '</div>' : '') +
+        (rows.length ? '<p id="pg-all">' + sugAll(sg) + '</p>' : '') +
+        (rows.length ? '<table class="sug"><tr><th>Phrase, as it appears</th><th>Sheet</th><th>Replace with</th><th>Where, and why</th><th></th></tr>' + rows.map(function (r) {
+          return '<tr data-row="' + r.id + '"><td><b>' + esc(r.term) + '</b><span class="sg-notes">' + sugNotes(r) + '</span>' +
+            (r.needs_raw ? '<div><input type="text" data-raw placeholder="The raw wording, as the raw transcript has it"' + offS + '></div>' : '') + '</td>' +
+            '<td><select><option value="">(choose)</option>' + sg.sheets.map(function (x) { return '<option' + (x === r.sheet ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td>' +
+            '<td><input type="text" data-sub value="' + esc(r.substitution) + '"' + offS + '></td>' +
+            '<td class="small muted">' + esc(r.where) + (r.why ? '<br>' + esc(r.why) : '') + '</td>' +
+            '<td class="acts"><button type="button" data-sug="accept" data-id="' + r.id + '"' + offS + '>Accept</button> ' +
+            '<button type="button" data-sug="reject" data-id="' + r.id + '"' + offS + '>Reject</button></td></tr>';
+        }).join('') + '</table>'
+          : '<p class="small muted" id="pg-none">' + (sg.exists ? 'No suggestions are waiting for a decision.' : 'Claude has not written any suggestions yet.') +
+            (sg.accepted ? ' ' + sg.accepted + ' accepted so far.' : '') + '</p>') +
+        (sg.rejected_before ? '<p class="small muted">' + sg.rejected_before + ' suggestion' + (sg.rejected_before === 1 ? '' : 's') + ' you rejected before ' + (sg.rejected_before === 1 ? 'is' : 'are') + ' not shown again.</p>' : '');
+    }
+    /* After a replacement is changed: bring the notes and the boxes up to date without replacing
+       the buttons, so a click already on its way to Accept is not lost. */
+    function paintSug(sg) {
+      var trs = $$('#pg tr[data-row]'), same = trs.length === sg.rows.length && sg.rows.every(function (r, i) { return trs[i].dataset.row === r.id; });
+      st.suggestions = sg;
+      if (!same) { drawSug(); return; }
+      sg.rows.forEach(function (r, i) {
+        $('.sg-notes', trs[i]).innerHTML = sugNotes(r);
+        var box = $('input[data-sub]', trs[i]);
+        if (box !== document.activeElement && !sugTimers[r.id]) box.value = r.substitution;
+      });
+      if ($('#pg-all')) $('#pg-all').innerHTML = sugAll(sg);
+    }
+    function sugEdit(id, val, group) {
+      delete sugTimers[id];
+      return api(P('prep/suggest'), { id: id, action: 'edit', substitution: val, group: !!group }).then(function (r) {
+        paintSug(r.suggestions);
+        if (!group && r.others && confirm('Give "' + val + '" to the other ' + plural(r.others, 'row') + ' the AI marked as the same person?\n\nEach change is recorded. You can still change any row afterwards.')) return sugEdit(id, val, true);
+      }, function () {});
     }
     function load(keep) {
       return api(P('prep/status')).then(function (s) {
@@ -1418,6 +1462,14 @@
       if (c) { c.classList.toggle('folded', on); $('button.fold', c).setAttribute('aria-expanded', on ? 'false' : 'true'); }
     }
     main.onchange = function (e) {
+      var sb = e.target.closest('#pg input[data-sub]');
+      if (sb && st) {
+        var sid = sb.closest('tr').dataset.row, val = sb.value.replace(/\s+/g, ' ').trim();
+        var was = st.suggestions.rows.filter(function (r) { return r.id === sid; })[0];
+        clearTimeout(sugTimers[sid]); delete sugTimers[sid];
+        if (was && val && val !== was.substitution && st.locked_known) sugTimers[sid] = setTimeout(function () { sugEdit(sid, val); }, 350);
+        return;
+      }
       var c = e.target.closest('[data-skip]');
       if (!c || !st) return;
       var n = +c.dataset.skip, on = c.checked, skip = st.skip.filter(function (x) { return x !== n; });
@@ -1439,9 +1491,10 @@
       }
       var sga = e.target.closest('[data-sugall]');
       if (sga) {
-        var shown = $$('#pg tr[data-row]').map(function (tr) { return { id: tr.dataset.row, sheet: $('select', tr).value, substitution: $('input', tr).value }; });
-        var nAll = $$('#pg tr[data-row] [data-sug="accept"]:not([disabled])').length, lbl = sga.textContent;
-        if (!confirm('Accept all ' + nAll + ' suggestions still on the list?\n\nEach goes into your table with the sheet and the replacement shown in its row, and each is recorded in the locked store. Reject the ones you do not want before doing this.')) return;
+        var shown = $$('#pg tr[data-row]').map(function (tr) { return { id: tr.dataset.row, sheet: $('select', tr).value, substitution: $('input[data-sub]', tr).value }; });
+        var nAll = st.suggestions.rows.filter(function (r) { return r.bulk; }).length, nStay = st.suggestions.rows.length - nAll, lbl = sga.textContent;
+        if (!confirm('Accept ' + nAll + ' of the suggestions still on the list?\n\nEach goes into your table with the sheet and the replacement shown in its row, word for word as the transcript has it, and each is recorded in the locked store. Reject the ones you do not want before doing this.' + (nStay ? '\n\n' + nStay + ' will stay on the list, because ' + (nStay === 1 ? 'it needs' : 'they need') + ' an answer from you.' : ''))) return;
+        Object.keys(sugTimers).forEach(function (k) { clearTimeout(sugTimers[k]); delete sugTimers[k]; });
         sga.disabled = true; sga.textContent = 'Working\u2026';
         api(P('prep/suggest'), { action: 'accept-all', rows: shown }).then(function (r) {
           return load(true).then(function () {
@@ -1455,17 +1508,27 @@
       }
       var sgb = e.target.closest('[data-sug]');
       if (sgb) {
-        var tr = sgb.closest('tr');
+        var tr = sgb.closest('tr'), rawBox = $('input[data-raw]', tr);
+        var body = { id: sgb.dataset.id, action: sgb.dataset.sug, sheet: $('select', tr).value, substitution: $('input[data-sub]', tr).value, raw_term: rawBox ? rawBox.value : '' };
+        clearTimeout(sugTimers[body.id]); delete sugTimers[body.id];
         sgb.disabled = true;
-        api(P('prep/suggest'), { id: sgb.dataset.id, action: sgb.dataset.sug, sheet: $('select', tr).value, substitution: $('input', tr).value }).then(function (r) {
-          return load(true).then(function () {
-            var pc = $('#sc-4'), pre = $('#so-4');
-            if (r.rejected) { toast('Rejected'); return; }
-            pc.hidden = false; pc.className = 'counts' + (r.ok === false ? ' bad' : '');
-            pc.textContent = r.ok === false ? 'Not added. The message below says why.' : 'Added to the table. Run step 3 again when you have decided the rest.';
-            pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim();
+        (function send() {
+          return api(P('prep/suggest'), body).then(function (r) {
+            if (r.need) {            /* only you can answer: one person or two; an ordinary word */
+              var q = r.need === 'same_person' ? r.text + '\n\nAre they the same person?\n\nOK: yes, accept this row with that replacement.\nCancel: leave it, so that you can change the replacement.'
+                : r.text + '\n\nAccept it all the same?';
+              if (confirm(q)) { body[r.need] = true; return send(); }
+              sgb.disabled = false; paintSug(r.suggestions); return;
+            }
+            return load(true).then(function () {
+              var pc = $('#sc-4'), pre = $('#so-4');
+              if (r.rejected) { toast('Rejected'); return; }
+              pc.hidden = false; pc.className = 'counts' + (r.ok === false ? ' bad' : '');
+              pc.textContent = r.ok === false ? 'Not added. The message below says why.' : 'Added to the table. Run step 3 again when you have decided the rest.';
+              pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim();
+            });
           });
-        }).catch(function () { sgb.disabled = false; });
+        })().catch(function () { sgb.disabled = false; });
         return;
       }
       var b = e.target.closest('[data-act]');

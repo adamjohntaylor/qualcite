@@ -257,3 +257,7 @@ table.sug td{vertical-align:top}
 table.sug td.acts{white-space:nowrap}
 table.sug select,table.sug input[type=text]{min-width:150px}
 .piece-head button.link:disabled{color:var(--muted);cursor:default}
+table.sug .sg-notes div{margin-top:4px;max-width:44em}
+table.sug .sg-block{color:#991b1b}
+table.sug .sg-ask,table.sug .sg-check{color:#92400e}
+table.sug input[data-raw]{margin-top:6px;min-width:260px}

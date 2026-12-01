@@ -607,18 +607,23 @@ def main():
             page.wait_for_selector("#pg table.sug tr[data-row]")
             check("step 4 of Prepare lists the suggestions", page.locator("#pg tr[data-row]").count() == 3
                   and "post office" in page.inner_text("#pg") and "judgement call" in page.inner_text("#pg"))
-            check("a phrase that holds a replacement cannot be accepted",
-                  page.locator('#pg tr:has-text("[suburb A] hall") [data-sug="accept"]').is_disabled()
+            check("a phrase that holds a replacement is marked, and its row asks for the raw wording (0.16.0)",
+                  page.locator('#pg tr:has-text("[suburb A] hall") input[data-raw]').count() == 1
+                  and page.locator('#pg input[data-raw]').count() == 1
                   and "contains a replacement" in page.inner_text('#pg tr:has-text("[suburb A] hall")'))
             check("the sentence for the second look is on the Prepare page too", page.inner_text("#pp-say-review") == say)
-            check("Accept all is above the list and counts the rows that can be accepted",
-                  page.inner_text("#pg-all button") == "Accept all (2)" and "1 cannot be accepted" in page.inner_text("#pg-all")
+            check("Accept all is above the list and counts the rows that need no answer: none here, two being ordinary words",
+                  page.inner_text("#pg-all button") == "Accept all (0)" and "3 will stay on the list" in page.inner_text("#pg-all")
+                  and page.locator("#pg-all button").is_disabled()
                   and page.locator("#pg-all + table.sug").count() == 1, page.inner_text("#pg-all"))
+            check("an ordinary phrase says how often the raw transcripts have it",
+                  "Your table would replace it once, in 1 of the 4 raw transcripts"
+                  in page.inner_text('#pg tr:has-text("post office")'), page.inner_text('#pg tr:has-text("post office")'))
             page.click('#pg tr:has-text("bless him") [data-sug="reject"]')
             page.wait_for_function("document.querySelectorAll('#pg tr[data-row]').length === 2")
             check("a rejected suggestion leaves the list", "bless him" not in page.inner_text("#pg"))
-            page.fill('#pg tr:has-text("post office") input', "[former employer]")
-            page.click('#pg tr:has-text("post office") [data-sug="accept"]')
+            page.fill('#pg tr:has-text("post office") input[data-sub]', "[former employer]")
+            page.click('#pg tr:has-text("post office") [data-sug="accept"]')     # it asks first; the answer is yes
             page.wait_for_selector("#sc-4:not([hidden])", timeout=60000)
             check("an accepted suggestion is added to the table and leaves the list",
                   "Added to the table" in page.inner_text("#sc-4") and "post office" not in page.inner_text("#pg"),
@@ -773,7 +778,7 @@ def main():
             page.wait_for_selector('#pg tr:has-text("Fennimore")')
             page.click('#pg tr:has-text("Fennimore") [data-sug="reject"]')
             page.wait_for_function("document.querySelectorAll('#pg tr[data-row]').length === 3")
-            page.fill('#pg tr:has-text("Marrowby Lane") input', "[street A]")
+            page.fill('#pg tr:has-text("Marrowby Lane") input[data-sub]', "[street A]")
             check("after a rejection, Accept all counts the rest", page.inner_text("#pg-all button") == "Accept all (2)",
                   page.inner_text("#pg-all"))
             page.click("#pg-all button")                  # the question it asks is answered yes
@@ -788,11 +793,84 @@ def main():
             check("each row is recorded as accepted with the rest, with the replacement as changed in its box",
                   "accepted with the rest,Zebulon Works" in kept and "accepted with the rest,Marrowby Lane,Places,[street A]" in kept
                   and "rejected,Fennimore" in kept, kept)
+            # people are kept apart (0.16.0): a general placeholder is refused; a person's rows are changed together
+            with open(os.path.join(p["root"], "work", "review", "suggestions.json"), "w", encoding="utf-8") as f:
+                json.dump({"reviewed": [], "suggestions": [      # stands in for an AI that could not name a pseudonym
+                    {"term": "Zebedee", "sheet": "Third parties", "substitution": "[name]", "same_as": "tp1"},
+                    {"term": "Ottoline", "sheet": "Third parties", "substitution": "[name]", "same_as": "tp2"},
+                    {"term": "Zebedy", "sheet": "Third parties", "substitution": "[name]", "same_as": "tp1",
+                     "why": "probably a mishearing of Zebedee"},
+                    {"term": "shed", "sheet": "Places", "substitution": "[building A]"},
+                    {"term": "Julian Thistlewood", "sheet": "Third parties", "substitution": "[third party 8]"}]}, f)
+            page.reload()
+            page.wait_for_selector('#pg tr:has-text("Ottoline")')
+            order = page.locator("#pg tr[data-row] b").all_inner_texts()
+            check("rows the AI marked as one person stand together and say so",
+                  order[:3] == ["Zebedee", "Zebedy", "Ottoline"] and "same person: 2 rows" in page.inner_text('#pg tr:has-text("Zebedy")'),
+                  str(order))
+            check("a general placeholder for a person is refused in its row, and Accept all will not take it",
+                  page.locator('#pg .sg-block:has-text("could stand for anybody")').count() == 3
+                  and page.inner_text("#pg-all button") == "Accept all (0)", page.inner_text("#pg-all"))
+            page.click('#pg tr:has-text("Ottoline") [data-sug="accept"]')
+            page.wait_for_selector("#toast.err:not([hidden])")
+            check("Accept on such a row says why, and adds nothing",
+                  "turn different people into one" in page.inner_text("#toast")
+                  and page.locator('#pg tr:has-text("Ottoline")').count() == 1, page.inner_text("#toast"))
+            check("a very short ordinary word shows how often the raw transcripts have it",
+                  "Your table would replace it 3 times, in 2 of the 4 raw transcripts" in page.inner_text('#pg tr:has-text("shed")'),
+                  page.inner_text('#pg tr:has-text("shed")'))
+            check("a phrase that holds a pseudonym is marked, and its row asks for the raw wording",
+                  "contains the pseudonym Julian" in page.inner_text('#pg tr:has-text("Thistlewood")')
+                  and page.locator('#pg tr:has-text("Thistlewood") input[data-raw]').count() == 1)
+            page.fill('#pg tr:has-text("Zebedee") input[data-sub]', "Rosalind")
+            page.press('#pg tr:has-text("Zebedee") input[data-sub]', "Tab")      # the offer for the other row is answered yes
+            page.wait_for_function("(function(){var t=[].filter.call(document.querySelectorAll('#pg tr[data-row]'),"
+                                   "function(r){return r.querySelector('b').textContent==='Zebedy';})[0];"
+                                   "return t && t.querySelector('input[data-sub]').value==='Rosalind';})()", timeout=60000)
+            check("a replacement typed for one row of a person is given to the other, and both can now be accepted",
+                  page.locator('#pg .sg-block').count() == 1 and page.inner_text("#pg-all button") == "Accept all (2)",
+                  page.inner_text("#pg-all"))
+            page.click('#pg tr:has-text("Thistlewood") [data-sug="accept"]')
+            page.wait_for_function("document.querySelector('#toast').textContent.indexOf('raw wording') >= 0")
+            check("without the raw wording, a phrase that holds a pseudonym is not accepted",
+                  "contains a pseudonym from your table" in page.inner_text("#toast"), page.inner_text("#toast"))
+            page.click("#pg-all button")
+            page.wait_for_function("document.querySelector('#sc-4').textContent.indexOf('added to the table: 2') >= 0", timeout=120000)
+            left = page.locator("#pg tr[data-row] b").all_inner_texts()
+            check("Accept all takes the two rows of that person and leaves every row that needs an answer",
+                  sorted(left) == sorted(["Ottoline", "shed", "Julian Thistlewood"])
+                  and "ordinary or very short" in page.inner_text("#so-4") and "until the replacement is changed" in page.inner_text("#so-4"),
+                  str(left) + " / " + page.inner_text("#so-4"))
+            with open(os.path.join(p["audit"], "second_look.csv"), encoding="utf-8-sig") as f:
+                kept = f.read()
+            check("the change of replacement and both acceptances are in the record",
+                  "replacement changed (was: [name]),Zebedee,Third parties,Rosalind" in kept
+                  and "replacement changed (was: [name]),Zebedy,Third parties,Rosalind" in kept
+                  and "accepted with the rest,Zebedy,Third parties,Rosalind" in kept, kept[-900:])
+            import openpyxl
+            ws = openpyxl.load_workbook(p["table"])["Third parties"]
+            cells = [[c or "" for c in r] for r in ws.iter_rows(values_only=True)]
+            row = next(dict(zip([str(h).lower() for h in cells[0]], r)) for r in cells[1:] if r[0] == "Zebedy")
+            check("the table holds the phrase word for word, where it came from, and the AI's reason",
+                  row.get("substitution") == "Rosalind" and "transcript's wording (may be a mishearing)" in row.get("form", "")
+                  and row.get("notes") == "probably a mishearing of Zebedee", str(row))
+            shot(page, "15b-prepare-people")
+            check("the step 4 pop-up explains people, changing a replacement, and short words",
+                  all(w in page.locator("#p-4").text_content() for w in
+                      ("People (the Third parties sheet)", "Changing the replacement", "Ordinary or very short words",
+                       "word for word", "Contains a replacement, or a pseudonym")))
+            for term in left:
+                page.click('#pg tr:has-text("%s") [data-sug="reject"]' % term)
+                page.wait_for_function("!Array.prototype.some.call(document.querySelectorAll('#pg tr[data-row] b'),"
+                                       "function(b){return b.textContent===%s;})" % json.dumps(term))
             server.post("/api/p/%s/settings" % pid, {"ai_user": "", "paste_url": ""})
             page.goto(base + "#/p/%s/settings" % pid)
             page.wait_for_selector("#st-paste")
             page.click("#helplink")
             page.wait_for_selector(".help h2#handover")
+            check("Help says how people are kept apart and that the original wording is kept",
+                  all(w in page.inner_text(".help") for w in ("People are kept apart.", "The original wording is kept.",
+                                                               "Swapping a marker for a pseudonym.", "Ordinary and very short words.")))
             check("Help has a section on handing over to an AI, with both routes",
                   "by copy and paste" in page.inner_text(".help").lower() and "with claude" in page.inner_text(".help").lower()
                   and "qualcite itself never contacts an ai" in page.inner_text(".help").lower())

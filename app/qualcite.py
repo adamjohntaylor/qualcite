@@ -80,7 +80,7 @@ from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
 from study import Study                  # noqa: E402
 
-VERSION = "0.15.4"
+VERSION = "0.16.0"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -296,7 +296,7 @@ def prep_status(st):
          "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
          "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
                    "tidy": os.path.isfile(st.p.path(*handover.TIDY_BRIEF))},
-         "suggestions": handover.suggestions(st)}
+         "suggestions": suggestions_view(st)}
     if not locked:
         d["why"] = NO_STORE
         return d
@@ -330,92 +330,153 @@ def handover_report(st):
     return r
 
 
+NEEDS_STORE = ("A suggestion is decided on a computer that has the project's locked store, because "
+               "each decision is recorded there. Use 'Confirm the locked store' on the Settings page.")
+NEEDS_OPENPYXL = ("This step needs the Python package openpyxl. Double-click "
+                  "Install-pipeline-requirements.cmd in the tools folder inside the Qualcite folder, "
+                  "then try again.")
+RAW_WANTED = {
+    "marker": "This phrase contains a replacement in square brackets, so it is not the wording of the raw "
+              "transcript and cannot go into the table as it stands. Type the raw wording in the row's box "
+              "(open the raw transcript yourself to find it), or reject this row.",
+    "pseudonym": "This phrase contains a pseudonym from your table, which is itself a replacement, so it is not "
+                 "the wording of the raw transcript and cannot go into the table as it stands. Type the raw "
+                 "wording in the row's box (open the raw transcript yourself to find it), or reject this row.",
+}
+
+
+def suggestions_view(st, shown=None):
+    """The waiting rows of the second look, each judged before it can be accepted
+    (handover.annotate). Where this computer has the locked store, the judging also uses
+    the table (pseudonyms in use, replacements on the Third parties sheet) and the raw
+    transcripts (how often a phrase occurs). All of that is worked out here, for the
+    researcher's own screen; none of it is written to the project folder."""
+    sg = handover.suggestions(st)
+    extra = {}
+    m = DESK.machine()
+    if sg["rows"] and m.locked_for(st.p) and have_module("openpyxl"):
+        try:
+            prep = model.Prepare(st.p, m)
+            words = prep.table_words()
+            extra = {"pseudonyms": words["pseudonyms"], "third": words["third"],
+                     "counts": prep.raw_counts([r["term"] for r in sg["rows"]])}
+        except (ModelError, OSError):
+            extra = {}
+    return handover.annotate(st, sg, shown=shown, **extra)
+
+
+def _raw_wording(prep, raw):
+    """The raw wording the researcher typed for a phrase that was not raw wording. It must
+    itself be raw, and must be in the raw transcripts as typed."""
+    raw = " ".join(str(raw or "").split())
+    if not raw:
+        return ""
+    if handover.MARKER_RX.search(raw) or re.search(r"[;()]", raw):
+        raise ValueError("The raw wording you typed contains a bracket or a semicolon. Type the words as the raw "
+                         "transcript has them, and nothing else.")
+    for w in prep.table_words()["pseudonyms"]:
+        if re.search(r"(?<![\w@])%s(?![\w@])" % re.escape(w), raw):
+            raise ValueError("The raw wording you typed contains a pseudonym from your table. Type the words as the "
+                             "raw transcript has them.")
+    if not prep.raw_counts([raw]).get(raw, {}).get("n"):
+        raise ValueError("The raw wording you typed is not in the raw transcripts as typed. Check it against the "
+                         "raw transcript, letter for letter. Nothing has been changed.")
+    return raw
+
+
 def suggest_do(st, d):
-    """Accept or reject one row of Claude's second look. An accepted row goes into the
-    table in the locked store, as a row typed into the four boxes does. Either way the
-    phrase and the decision are written to a record in the locked store before the
-    row leaves the file in the project folder."""
-    if d.get("action") == "accept-all":
+    """Accept, reject or change one row of Claude's second look. An accepted row goes into
+    the table in the locked store with the phrase word for word as the original. Either way
+    the phrase and the decision are written to a record in the locked store before the row
+    leaves the file in the project folder."""
+    action = d.get("action")
+    if action == "accept-all":
         return suggest_all(st, d)
-    row = handover.find_row(st, d.get("id") or "")
-    if d.get("action") not in ("accept", "reject"):
+    row_id = d.get("id") or ""
+    handover.find_row(st, row_id)
+    if action not in ("accept", "reject", "edit"):
         raise KeyError("action")
     if not DESK.locked(st):
-        raise ModelError("A suggestion is decided on a computer that has the project's locked store, because "
-                         "each decision is recorded there. Use 'Confirm the locked store' on the Settings page.")
+        raise ModelError(NEEDS_STORE)
     prep = model.Prepare(st.p, DESK.machine())
-    if d.get("action") == "reject":
-        prep.note_decision("rejected", row, who=st.coder())
-        handover.reject(st, row["id"])
-        return {"ok": True, "rejected": True, "suggestions": handover.suggestions(st)}
-    if row["marker"]:
-        raise ValueError("This phrase contains a replacement in square brackets, so it is not the wording of the "
-                         "raw transcript and cannot go into the table as it stands. Find the raw wording yourself "
-                         "and add it with the boxes below, then reject this row.")
-    sheet, sub = _sheet_and_sub(row, d)
+    if action == "reject":
+        prep.note_decision("rejected", handover.find_row(st, row_id), who=st.coder())
+        handover.reject(st, row_id)
+        return {"ok": True, "rejected": True, "suggestions": suggestions_view(st)}
+    if action == "edit":
+        sub = " ".join(str(d.get("substitution") or "").split())[:200]
+        if not sub:
+            raise ValueError("Say what the phrase is to be replaced with.")
+        prep.can_note_decision()
+        changed, others = handover.edit(st, row_id, sub, group=bool(d.get("group")))
+        for was in changed:
+            prep.note_decision("replacement changed (was: %s)" % (was["substitution"] or "nothing"), was,
+                               was["sheet"], sub, st.coder())
+        return {"ok": True, "edited": len(changed), "others": others, "suggestions": suggestions_view(st)}
+    shown = {row_id: {"sheet": d.get("sheet"), "substitution": d.get("substitution")}}
+    row = next(r for r in suggestions_view(st, shown)["rows"] if r["id"] == row_id)
+    sheet, sub, term, form = row["eff_sheet"], row["eff_sub"], row["term"], handover.FROM_AI
+    if not have_module("openpyxl"):
+        raise ValueError(NEEDS_OPENPYXL)
+    if row["needs_raw"]:
+        term, form = _raw_wording(prep, d.get("raw_term")), handover.FROM_AI_RAW
+        if not term:
+            raise ValueError(RAW_WANTED[row["needs_raw"]])
     if not sheet:
         raise ValueError("Choose the sheet of the table this belongs on.")
     if not sub:
         raise ValueError("Say what the phrase is to be replaced with.")
-    if not have_module("openpyxl"):
-        raise ValueError("This step needs the Python package openpyxl. Double-click "
-                         "Install-pipeline-requirements.cmd in the tools folder inside the Qualcite folder, "
-                         "then try again.")
+    if row["block"]:
+        raise ValueError(row["block"])
     prep.can_note_decision()                     # no row goes into the table without its record
-    r = prep.add(sheet, row["term"], sub, "second look")
+    # two things only the researcher can settle: asked on the page, and nothing is done until answered
+    if row["ask"] and not d.get("same_person"):
+        return {"ok": False, "need": "same_person", "text": row["ask"], "suggestions": suggestions_view(st)}
+    if row["check"] and not d.get("checked"):
+        return {"ok": False, "need": "checked", "text": row["check"], "suggestions": suggestions_view(st)}
+    r = prep.add(sheet, term, sub, form, note=row["why"])
     st.mtime = st.stamp()
     if r.get("ok"):
         added = r.get("counts", {}).get("rows added")
-        prep.note_decision("accepted" if added else "accepted (already in the table)", row, sheet, sub, st.coder())
-        handover.accepted(st, row["id"])
-    return dict(r, suggestions=handover.suggestions(st))
-
-
-def _sheet_and_sub(row, d):
-    """The sheet and the replacement a row is accepted with: what the researcher has in the
-    row's two boxes, or failing that what the AI suggested."""
-    sheet = next((x for x in handover.SHEETS if x.lower() == str(d.get("sheet") or row["sheet"]).strip().lower()), "")
-    sub = " ".join(str(d.get("substitution") if d.get("substitution") is not None else row["substitution"]).split())
-    if sheet.lower().startswith("retained"):
-        sub = row["term"]
-    return sheet, sub
+        prep.note_decision("accepted" + (" (raw wording entered by the researcher)" if row["needs_raw"] else "")
+                           + ("" if added else " (already in the table)"), row, sheet, sub, st.coder())
+        handover.accepted(st, row_id, sheet, sub, handover.person_key(row))
+    return dict(r, suggestions=suggestions_view(st))
 
 
 def suggest_all(st, d):
-    """Accept every row the researcher has left on the list, each exactly as Accept does it:
-    into the table by the same `add`, and recorded in the locked store first. Only rows the
-    page was showing are taken (`rows`: id, sheet, substitution), so a row an AI wrote after
-    the page was loaded is never accepted unseen. A row that cannot be accepted as it stands,
-    or that the table refuses (the phrase is already there with another replacement), stays
-    on the list and the rest go on. Each is recorded as accepted with the rest, so the record shows which
+    """Accept every row the researcher has left on the list that can be accepted without a
+    question, each exactly as Accept does it: into the table by the same `add`, and recorded
+    in the locked store first. Only rows the page was showing are taken (`rows`: id, sheet,
+    substitution), so a row an AI wrote after the page was loaded is never accepted unseen.
+    Left on the list, with the reason counted: a phrase that is not raw wording; a
+    replacement on the Third parties sheet that is general or is in use for another person;
+    an ordinary or very short word; a row with no sheet or no replacement; a row the table
+    refuses. Each row taken is recorded as accepted with the rest, so the record shows which
     rows were decided one by one."""
     if not DESK.locked(st):
-        raise ModelError("A suggestion is decided on a computer that has the project's locked store, because "
-                         "each decision is recorded there. Use 'Confirm the locked store' on the Settings page.")
+        raise ModelError(NEEDS_STORE)
     shown = {str(e.get("id")): e for e in d.get("rows") or [] if isinstance(e, dict)}
     if not shown:
         raise ValueError("There is nothing on the list to accept. Reload the page.")
     if not have_module("openpyxl"):
-        raise ValueError("This step needs the Python package openpyxl. Double-click "
-                         "Install-pipeline-requirements.cmd in the tools folder inside the Qualcite folder, "
-                         "then try again.")
+        raise ValueError(NEEDS_OPENPYXL)
     prep = model.Prepare(st.p, DESK.machine())
     prep.can_note_decision()                     # no row goes into the table without its record
     n = {"added to the table": 0, "already in the table": 0, "left on the list": 0}
-    why = {"marker": 0, "sheet": 0, "sub": 0, "unseen": 0}
+    why = {"raw": 0, "block": 0, "ask": 0, "check": 0, "sheet": 0, "sub": 0, "unseen": 0}
     ok, out, refused, in_a_row = True, [], [], 0
-    for row in handover.suggestions(st)["rows"]:
+    for row in suggestions_view(st, shown)["rows"]:
         if row["id"] not in shown:
             why["unseen"] += 1
             continue
-        if row["marker"]:
-            why["marker"] += 1
+        sheet, sub = row["eff_sheet"], row["eff_sub"]
+        reason = ("raw" if row["needs_raw"] else "sheet" if not sheet else "sub" if not sub else
+                  "block" if row["block"] else "ask" if row["ask"] else "check" if row["check"] else "")
+        if reason:
+            why[reason] += 1
             continue
-        sheet, sub = _sheet_and_sub(row, shown[row["id"]])
-        if not sheet or not sub:
-            why["sheet" if not sheet else "sub"] += 1
-            continue
-        r = prep.add(sheet, row["term"], sub, "second look")
+        r = prep.add(sheet, row["term"], sub, handover.FROM_AI, note=row["why"])
         if not r.get("ok"):
             refused.append((r.get("out") or "").strip())
             in_a_row += 1
@@ -428,9 +489,9 @@ def suggest_all(st, d):
         n["added to the table" if added else "already in the table"] += 1
         prep.note_decision("accepted with the rest" + ("" if added else " (already in the table)"), row, sheet, sub,
                            st.coder())
-        handover.accepted(st, row["id"])
+        handover.accepted(st, row["id"], sheet, sub, handover.person_key(row))
     st.mtime = st.stamp()
-    sg = handover.suggestions(st)
+    sg = suggestions_view(st)
     n["left on the list"] = len(sg["rows"])
     if refused:
         n["not taken by the table"] = len(refused)
@@ -438,8 +499,14 @@ def suggest_all(st, d):
                     "are still on the list. " if not ok else "Left on the list: %d that the table did not take. "
                     % len(refused)) + "What it said:")
         out += sorted(set(x for x in refused if x))[:20]
-    for key, text in (("marker", "contain a replacement in square brackets, so are not the wording of the raw "
-                                 "transcript: add the raw wording yourself with the boxes below, then reject the row"),
+    for key, text in (("raw", "contain a replacement (square brackets, or a pseudonym from your table), so are not "
+                              "the wording of the raw transcript: type the raw wording in the row's box and accept "
+                              "it by itself, or reject it"),
+                      ("block", "cannot be accepted until the replacement is changed: the row says why"),
+                      ("ask", "have a replacement that is in use for another phrase: accept each by itself, and "
+                              "Qualcite asks whether they are the same person"),
+                      ("check", "are ordinary or very short words: accept each by itself, once you have seen how "
+                                "often the raw transcripts have it"),
                       ("sheet", "have no sheet chosen"), ("sub", "have nothing to be replaced with"),
                       ("unseen", "were written after this page was loaded, so you have not seen them")):
         if why[key]:

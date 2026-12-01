@@ -70,7 +70,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.5.0"
+VERSION = "2.6.0"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -942,6 +942,15 @@ def append_row(ws, values_by_header):
     ws.append(row)
 
 
+def ensure_column(ws, title):
+    """Make sure the sheet has a column with this heading, adding it at the right if it has not."""
+    hr, header = find_header(ws)
+    if hr is None or col_index(header, title.lower()) is not None:
+        return
+    from openpyxl.styles import Font
+    ws.cell(hr, len(header) + 1, title).font = Font(bold=True)
+
+
 def backup(path):
     if os.path.exists(path):
         stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -1255,11 +1264,15 @@ def cmd_add(a):
     backup(a.table)
     wb = openpyxl.load_workbook(a.table)
     ws = _sheet(wb, a.sheet)
+    note = {}
+    if (a.note or "").strip():
+        ensure_column(ws, "Notes")              # the reason a row was added is kept beside it
+        note = {"notes": " ".join(a.note.split())}
     if a.sheet.lower().startswith("retained"):
-        append_row(ws, {"name": a.term, "rationale": a.form or "added after review"})
+        append_row(ws, dict({"name": a.term, "rationale": a.form or "added after review"}, **note))
     else:
-        append_row(ws, {"name in transcripts": a.term, "form": a.form or "added after review",
-                        "substitution": a.substitution, "descriptor": a.substitution})
+        append_row(ws, dict({"name in transcripts": a.term, "form": a.form or "added after review",
+                             "substitution": a.substitution, "descriptor": a.substitution}, **note))
     wb.save(a.table)
     print("Added to %s: %s -> %s" % (a.sheet, a.term, a.substitution))
 
@@ -1292,6 +1305,7 @@ def main(argv=None):
     d.add_argument("--term", required=True)
     d.add_argument("--substitution", required=True, help="for Retained verbatim, repeat the term")
     d.add_argument("--form", default="")
+    d.add_argument("--note", default="", help="kept in a Notes column beside the row (added if the sheet has none)")
     a = p.parse_args(argv)
     if getattr(a, "review", "x") is None:
         a.review = os.path.join(os.path.dirname(os.path.abspath(a.table)), REVIEW_NAME)

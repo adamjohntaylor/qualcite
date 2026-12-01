@@ -38,6 +38,15 @@ import sources                             # noqa: E402
 SHEETS = ["Organisations", "Places", "Third parties", "Roles and descriptions", "Dates", "Contacts",
           "Retained verbatim"]
 MARKER_RX = re.compile(r"\[[^\]\n]{1,80}\]")
+THIRD = "Third parties"
+NUMBERED_RX = re.compile(r"\[third party (\d{1,5})\]", re.I)
+# A replacement made only of these words could stand for anybody.
+GENERIC_WORDS = set("""a an the name names first last full sur surname forename given family person persons
+people pseudonym pseudonyms third party parties someone somebody anyone individual individuals anonymised
+anonymized anonymous redacted removed unknown unnamed real other another placeholder tbc tbd x xx xxx xxxx
+insert here goes s of this that some any""".split())
+FROM_AI = "AI second look: the transcript's wording (may be a mishearing)"
+FROM_AI_RAW = "AI second look: raw wording entered by the researcher"
 REVIEW_BRIEF = ("work", "review", "HOW-TO-REVIEW.md")
 TIDY_BRIEF = ("work", "tidy", "HOW-TO-TIDY.md")
 CODE_BRIEF = ("ai_export", "HOW-TO-CODE.md")
@@ -106,6 +115,8 @@ def _record(study):
     d.setdefault("reviewed", {})
     d.setdefault("rejected", [])
     d.setdefault("accepted", 0)
+    if not isinstance(d.get("markers"), dict):
+        d["markers"] = {}                      # a Third parties replacement in use -> a fingerprint of whose it is
     return d
 
 
@@ -189,7 +200,46 @@ def _clean_row(r):
     return {"term": term, "sheet": sheet, "substitution": " ".join(str(r.get("substitution") or "").split())[:200],
             "where": " ".join(str(r.get("where") or "").split())[:200],
             "why": " ".join(str(r.get("why") or "").split())[:400],
+            "same_as": " ".join(str(r.get("same_as") or "").split()).casefold()[:60],
             "certain": bool(r.get("certain")), "id": _row_id(sheet, term)}
+
+
+def is_third(sheet):
+    return str(sheet or "").strip().lower().startswith("third")
+
+
+def is_generic(substitution):
+    """True for a replacement that could stand for anybody: "[name]", "[person]", "a pseudonym"."""
+    text = str(substitution or "").strip()
+    if re.search(r"\w+\s+(\d+|[A-Z]{1,2}\d*)\s*\]?$", text):
+        return False                           # numbered or lettered: [third party 7], [person B]
+    words = re.findall(r"[a-z0-9]+", text.lower())
+    return not words or all(w in GENERIC_WORDS for w in words)
+
+
+def person_key(row):
+    """Whose row this is: the AI's "same_as" key, or failing that the row alone."""
+    return "s:" + row["same_as"] if row.get("same_as") else "r:" + row["id"]
+
+
+def _mark(key):
+    return hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
+
+
+def next_marker(study):
+    """The first free number for [third party N]: one more than the highest in the anonymised
+    transcripts, in the file of suggestions and among the replacements already accepted."""
+    seen = list(_record(study)["markers"])
+    for s in study.sources:
+        vtt = sources.vtt_of(study, s)
+        if not s.get("missing") and os.path.isfile(vtt):
+            with open(vtt, encoding="utf-8-sig", errors="replace") as f:
+                seen.append(f.read())
+    d, _problem = _read_suggestions(study)
+    for r in (d or {}).get("suggestions", []):
+        if isinstance(r, dict):
+            seen.append(str(r.get("substitution") or ""))
+    return 1 + max([int(n) for text in seen for n in NUMBERED_RX.findall(text)] or [0])
 
 
 def suggestions(study):
@@ -219,7 +269,129 @@ def suggestions(study):
         row["marker"] = bool(MARKER_RX.search(row["term"]))
         row["found_in"] = len([1 for t in texts if row["term"] in t])
         out["rows"].append(row)
+    # rows the AI marked as one person are listed together, where the first of them stands
+    first, groups = {}, Counter(r["same_as"] for r in out["rows"] if r["same_as"])
+    for i, r in enumerate(out["rows"]):
+        first.setdefault(r["same_as"] or r["id"], i)
+        r["group"] = groups.get(r["same_as"], 1) if r["same_as"] else 1
+    out["rows"].sort(key=lambda r: first[r["same_as"] or r["id"]])
     return out
+
+
+def _times(n):
+    return "once" if n == 1 else "%d times" % n
+
+
+def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
+    """Judge each waiting row before it can be accepted. `shown` is what the researcher has
+    in a row's boxes ({id: {sheet, substitution}}); without it the file's own values count.
+    `pseudonyms`, `third` and `counts` come from the table and the raw transcripts by way of
+    model.Prepare (None where the locked store is not known here). Sets on each row:
+
+        eff_sheet, eff_sub   the sheet and the replacement it would be accepted with
+        needs_raw            "marker" or "pseudonym": the phrase is not raw wording
+        block                why it cannot be accepted as it stands (the replacement must change)
+        ask                  the replacement is in use for another phrase: one person, or two?
+        check                an ordinary or very short word, with how often the raw transcripts have it
+        bulk                 True when Accept all may take it
+    """
+    shown = shown or {}
+    rec = _record(study)
+    for row in sg["rows"]:
+        e = shown.get(row["id"]) or {}
+        sheet = next((x for x in SHEETS if x.lower() == str(e.get("sheet") or row["sheet"]).strip().lower()), "")
+        sub = " ".join(str(e["substitution"] if e.get("substitution") is not None else row["substitution"]).split())
+        if sheet.lower().startswith("retained"):
+            sub = row["term"]
+        row["eff_sheet"], row["eff_sub"] = sheet, sub
+    for row in sg["rows"]:
+        term, sheet, sub = row["term"], row["eff_sheet"], row["eff_sub"]
+        row.update(needs_raw="", pseudonym="", block="", ask="", check="", occurs=None)
+        if row["marker"]:
+            row["needs_raw"] = "marker"
+        else:
+            for w in pseudonyms or []:
+                if re.search(r"(?<![\w@])%s(?![\w@])" % re.escape(w), term):
+                    row["needs_raw"], row["pseudonym"] = "pseudonym", w
+                    break
+        if not row["needs_raw"] and re.search(r"[;()]", term):
+            row["block"] = ("This phrase contains a semicolon or a bracket, which your table reads as more than one "
+                            "term, so it cannot be kept word for word. Add the wording yourself with the boxes below, "
+                            "then reject this row.")
+        if is_third(sheet) and not row["block"]:
+            mine = person_key(row)
+            if is_generic(sub):
+                row["block"] = ('On the Third parties sheet each person needs a replacement of their own. "%s" could '
+                                "stand for anybody, so accepting it would turn different people into one. Change it "
+                                "to a numbered marker such as [third party %d], or to a pseudonym."
+                                % (sub or "(nothing)", next_marker(study)))
+            else:
+                others = [o for o in sg["rows"] if o["id"] != row["id"] and is_third(o["eff_sheet"])
+                          and o["eff_sub"].casefold() == sub.casefold() and person_key(o) != mine]
+                named = [o for o in others if o["same_as"]]
+                if row["same_as"] and named:
+                    row["block"] = ('"%s" is also the replacement for %s, which the AI marked as a different person. '
+                                    "Change one of them: two people must not share a replacement."
+                                    % (sub, _some([o["term"] for o in named])))
+                elif others:
+                    row["ask"] = ('"%s" is also the replacement for %s, and nothing says they are the same person.'
+                                  % (sub, _some([o["term"] for o in others])))
+                elif rec["markers"].get(sub.casefold(), _mark(mine)) != _mark(mine):
+                    row["ask"] = ('"%s" has already been accepted as the replacement for another phrase, and nothing '
+                                  "says this is the same person." % sub)
+                elif third is not None and sub.casefold() in third and sub.casefold() not in rec["markers"]:
+                    row["ask"] = ('"%s" is already a replacement on the Third parties sheet of your table, for another '
+                                  "phrase." % sub)
+        if not sheet.lower().startswith("retained") and not row["needs_raw"]:
+            c = (counts or {}).get(term)
+            row["occurs"] = c
+            why = []
+            if len(re.findall(r"[^\W_]", term)) <= 4:
+                why.append("very short")
+            if term == term.lower() and re.fullmatch(r"[a-z][a-z' \u2019-]*", term):
+                why.append("ordinary words, with no capital letter, so your table replaces it however it is written")
+            elif c and c["lower"]:
+                why.append("also in the raw transcripts %s in lower case, as an ordinary word" % _times(c["lower"]))
+            if why:
+                row["check"] = "%s. %s" % ("; ".join(why).capitalize(), (
+                    "Your table would replace it %s, in %d of the %d raw transcripts."
+                    % (_times(c["n"]), c["files"], c["of"])) if c else
+                    "How often the raw transcripts have it cannot be counted on this computer.")
+        row["bulk"] = not (row["needs_raw"] or row["block"] or row["ask"] or row["check"])
+    return sg
+
+
+def _some(terms, most=4):
+    return ", ".join('"%s"' % t for t in terms[:most]) + (" and %d more" % (len(terms) - most) if len(terms) > most else "")
+
+
+def edit(study, row_id, substitution, group=False):
+    """Change the replacement of one waiting row in the file, or of every row the AI marked
+    as the same person. Returns (the rows changed, as they were; how many others of the same
+    person still have a different replacement). Qualcite's own writing of the file is not a
+    new second look."""
+    row = find_row(study, row_id)
+    path = study.p.path(*SUGGESTIONS)
+    d, _problem = _read_suggestions(study)
+    changed, others = [], 0
+    for r in d["suggestions"]:
+        c = _clean_row(r)
+        if c is None:
+            continue
+        same = bool(row["same_as"]) and c["same_as"] == row["same_as"] and c["id"] != row_id
+        if c["id"] == row_id or (group and same):
+            if c["substitution"] != substitution:
+                r.setdefault("suggested", c["substitution"])       # what the AI wrote, kept beside the change
+                r["substitution"] = substitution
+                changed.append(c)
+        elif same and c["substitution"] != substitution:
+            others += 1
+    if changed:
+        model.write_json(path, d)
+        rec = _record(study)
+        rec["file"] = _stamp(path)
+        model.write_json(study.p.path(*RECORD), rec)
+    return changed, others
 
 
 def _drop_row(study, row_id):
@@ -257,10 +429,13 @@ def reject(study, row_id):
     _drop_row(study, row_id)
 
 
-def accepted(study, row_id):
-    """Call after the row has gone into the table."""
+def accepted(study, row_id, sheet="", substitution="", key=""):
+    """Call after the row has gone into the table. A Third parties replacement is noted as
+    in use, with a fingerprint of whose it is: never the phrase."""
     rec = _record(study)
     rec["accepted"] = int(rec.get("accepted", 0)) + 1
+    if is_third(sheet) and substitution and key:
+        rec["markers"].setdefault(substitution.casefold(), _mark(key))
     model.write_json(study.p.path(*RECORD), rec)
     _drop_row(study, row_id)
 
@@ -380,6 +555,7 @@ def ready_review(study, version=""):
             shutil.copyfile(os.path.join(refs, name), os.path.join(gdir, name))
             copied += 1
     all_names = [s["name"] for s in study.sources if not s.get("missing")]
+    nxt = next_marker(study)
     text = """# A second look at the anonymised transcripts (instructions for an AI)
 
 Written by Qualcite %s for the project "%s". The researcher has replaced the names in these
@@ -424,20 +600,56 @@ Write one file, work/review/suggestions.json, and nothing else:
  "suggestions": [
   {"term": "Wollumai", "sheet": "Organisations", "substitution": "[community network A]",
    "where": "<transcript> 00:12:40 <speaker>", "certain": true,
-   "why": "a misheard form of a name already replaced"}
+   "why": "a misheard form of a name already replaced"},
+  {"term": "Mackelroy", "sheet": "Third parties", "substitution": "[third party %d]", "same_as": "tp%d",
+   "where": "<transcript> 00:03:10 <speaker>", "certain": true,
+   "why": "a surname; the same person as \\"Macilroy\\" and \\"Dermot\\""},
+  {"term": "Macilroy", "sheet": "Third parties", "substitution": "[third party %d]", "same_as": "tp%d",
+   "where": "<transcript> 00:21:05 <speaker>", "certain": false,
+   "why": "probably a mishearing of the surname; the same person as \\"Mackelroy\\" and \\"Dermot\\""}
  ]
 }
 ```
 
-- "term" is the wording exactly as it appears in the transcript, letter for letter, and as short as
-  will still catch it. The researcher's table replaces whole words, so do not include words around it.
-- A term that contains a replacement in square brackets is not the wording of the raw transcript.
-  List it all the same, so the researcher sees it: Qualcite will ask them to enter the raw wording.
+- "term" is the wording exactly as it appears in the anonymised transcript, letter for letter, and as
+  short as will still catch it. The researcher's table replaces whole words, so do not include words
+  around it. If the wording looks like a mishearing by the transcription, still give it exactly as it
+  is written: do not correct the spelling, and do not give the name you think was meant. What is
+  written in the transcript is the original the table has to record.
+- A term must not include a replacement that has already been made. That covers text in square
+  brackets, and it covers a pseudonym: the name a participant or another person has been given, such
+  as the name in a transcript's file name or a speaker's label. Where a pseudonym is followed by a
+  surname that was left behind, list the surname alone, and say in "why" that it follows that
+  pseudonym. If you cannot avoid it (the leftover makes no sense without the replacement), list the
+  term all the same: Qualcite will ask the researcher for the raw wording.
 - "sheet" is one of: %s. Use "Retained verbatim" for something that looks like an identifier but
   should be kept (a public figure, for instance), with the term as its own substitution.
 - "substitution" follows work/review/guidance/pseudonym-conventions.md: a description in square
   brackets, such as [regional town A].
 - "certain" is true when you are sure it identifies, false when it is a judgement call.
+
+### People on the Third parties sheet
+
+You cannot see the researcher's table, so you cannot give a person the pseudonym the researcher
+would choose. Do not try, and never write a general placeholder such as "[name]", "[person]" or
+"a pseudonym": Qualcite refuses those, because accepting them would turn different people into one.
+
+- Give each distinct person a marker of their own: [third party %d], [third party %d], and so on.
+  The researcher can swap a marker for a pseudonym before accepting.
+- Start at [third party %d]. That is one more than the highest number in use in the transcripts, in
+  the file of suggestions and among the rows the researcher has accepted. If you add to a file that
+  already holds rows, go on from the highest number in it.
+- Every form of the same person gets the same marker: a misspelling, a mishearing, the first name
+  alone, the surname alone. In "why", say which other terms are the same person.
+- Two different people never share a marker. If you cannot tell whether two names are one person,
+  give them different markers and say so in "why".
+- A marker that already stands in a transcript, such as [third party 3], belongs to the person it
+  replaced there. If you find another form of that same person left behind, give it that marker and
+  say so in "why". If the file already has a row for the person, use that row's marker and its
+  "same_as".
+- "same_as" is optional but wanted for people: a short key shared by every row that is one person,
+  and by no other row. Use the marker's number, "tp%d" for [third party %d]. Never a name. Qualcite
+  groups rows by it, so the researcher can decide a person's rows together.
 - If the file is already there, read it first and keep every row in it: the researcher has not yet
   decided those. Add your rows and add to "reviewed".
 - If you find nothing in a transcript, still list it under "reviewed".
@@ -448,7 +660,7 @@ Tell the researcher: how many transcripts you read, how many suggestions you wro
 judgement calls. Then say that the next step is theirs: on Qualcite's Prepare page, step 4 lists the
 suggestions for them to accept or reject, and step 3 is run again afterwards.
 """ % (version, study.p.name, RULES, _listing(names, "(none: every transcript has had its second look)"),
-       _listing(all_names), ", ".join(SHEETS))
+       _listing(all_names), nxt, nxt, nxt, nxt, ", ".join(SHEETS), nxt, nxt + 1, nxt, nxt, nxt)
     _write(study.p.path(*REVIEW_BRIEF), text)
     return {"ok": True, "counts": {"transcripts to read": len(names), "guidance files": copied}}
 

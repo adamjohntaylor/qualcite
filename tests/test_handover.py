@@ -234,9 +234,15 @@ class HandOver(unittest.TestCase):
         # reject one: it leaves the file, and is not offered again when Claude writes it again
         self.s.post(self.P + "prep/suggest", {"id": rows["seventy-three"]["id"], "action": "reject"})
         self.assertNotIn("seventy-three", read(path))
-        # accept one, with the replacement changed first: it goes into the table as a typed row does
+        # accept one, with the replacement changed first. It is ordinary words with no capital letter, so
+        # Qualcite first says how often the raw transcripts have it (0.16.0), and adds nothing until answered
         r = self.s.post(self.P + "prep/suggest", {"id": rows["post office"]["id"], "action": "accept",
                                                   "substitution": "[former employer]"})
+        self.assertEqual((r["ok"], r["need"]), (False, "checked"))
+        self.assertIn("once, in 1 of the 4 raw transcripts", r["text"])
+        self.assertIn("post office", read(path))
+        r = self.s.post(self.P + "prep/suggest", {"id": rows["post office"]["id"], "action": "accept",
+                                                  "substitution": "[former employer]", "checked": True})
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["counts"], {"rows added": 1})
         left = json.loads(read(path))
@@ -704,6 +710,233 @@ class HandOver(unittest.TestCase):
                     text = f.read()
                 self.assertNotIn("Qualcite-locked", text, name)
                 self.assertNotIn(os.path.basename(self.tmp), text.replace(self.p["root"], ""), name)
+
+
+class PeopleAreKeptApart(unittest.TestCase):
+    """The second look, 0.16.0. Found on Governance: an AI cannot see the table, so it cannot name a
+    pseudonym, and it gave one general placeholder to many different people. Accepting those rows would
+    have turned different people into one. Step 4 now refuses that, keeps the transcript's wording word
+    for word as the original, and asks before it adds an ordinary or very short word."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-people-")
+        cls.p = syn.build(os.path.join(cls.tmp, "study"), "raw", quiet=True)
+        cls.s = Server(cls.p["machine"])
+        cls.P = "/api/p/%s/" % model.Project(cls.p["root"]).id
+        cls.bad = identifiable_strings(cls.p)
+        cls.path = os.path.join(cls.p["root"], "work", "review", "suggestions.json")
+        cls.record = os.path.join(cls.p["audit"], model.DECISIONS_NAME)
+        s = cls.s
+        assert s.post(cls.P + "prep/scan")["ok"]
+        syn.fill_review(cls.p["review"])
+        assert s.post(cls.P + "prep/build")["ok"]
+        for sheet, term, sub in syn.REPLACE:
+            s.post(cls.P + "prep/add", {"sheet": sheet, "term": term, "substitution": sub})
+        assert s.post(cls.P + "prep/apply")["ok"]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def write(self, rows):
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump({"reviewed": [], "suggestions": rows}, f)
+        return self.rows()
+
+    def rows(self):
+        st = self.s.get(self.P + "prep/status")
+        text = json.dumps(st["suggestions"])
+        for leak in self.bad:                       # the judging of each row gives away nothing from the locked store
+            self.assertNotIn(leak, text.replace("\\\\", "\\"))
+        return {r["term"]: r for r in st["suggestions"]["rows"]}
+
+    def do(self, row, action="accept", ok=200, **more):
+        return self.s.post(self.P + "prep/suggest", dict({"id": row["id"], "action": action}, **more), ok=ok)
+
+    def table(self, sheet):
+        """The rows of one sheet of the table, as {heading: value}. The test may open the table; Qualcite's
+        pages and an AI never do."""
+        import openpyxl
+        wb = openpyxl.load_workbook(self.p["table"])
+        ws = next(w for w in wb.worksheets if w.title.strip().lower() == sheet.lower())
+        cells = [[c if c is not None else "" for c in r] for r in ws.iter_rows(values_only=True)]
+        head = [str(h).lower() for h in cells[0]]
+        return [dict(zip(head, r)) for r in cells[1:]]
+
+    def decided(self):
+        if not os.path.isfile(self.record):
+            return []
+        with open(self.record, encoding="utf-8-sig", newline="") as f:
+            return list(csv.DictReader(f))
+
+    def test_1_a_general_placeholder_is_refused_singly_and_in_bulk(self):
+        rows = self.write([
+            {"term": "Zebedee", "sheet": "Third parties", "substitution": "[name]", "same_as": "tp1"},
+            {"term": "Ottoline", "sheet": "Third parties", "substitution": "[name]", "same_as": "tp2"},
+            {"term": "Thaddeus", "sheet": "Third parties", "substitution": "a pseudonym"},
+            {"term": "Wisteria Lane", "sheet": "Places", "substitution": "[street A]", "why": "a street"}])
+        for term in ("Zebedee", "Ottoline", "Thaddeus"):
+            self.assertIn("could stand for anybody", rows[term]["block"])
+            self.assertFalse(rows[term]["bulk"])
+            e = self.do(rows[term], ok=400)
+            self.assertIn("turn different people into one", e["error"])
+        self.assertIn("[third party 1]", rows["Zebedee"]["block"])           # the next free number is offered
+        for words in ("[person]", "[Name]", "[third party]", "someone", "[a person's name]", "XXX", ""):
+            self.assertTrue(handover.is_generic(words), words)
+        for words in ("[third party 12]", "[person B]", "Rosalind", "[former coordinator]", "[spouse]"):
+            self.assertFalse(handover.is_generic(words), words)
+        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
+        self.assertEqual(r["counts"], {"added to the table": 1, "already in the table": 0, "left on the list": 3})
+        self.assertIn("Left on the list: 3 that cannot be accepted until the replacement is changed", r["out"])
+        names = [x["name in transcripts"] for x in self.table("Third parties")]
+        for term in ("Zebedee", "Ottoline", "Thaddeus"):
+            self.assertNotIn(term, names)
+        # the same placeholder on another sheet is not a person, and is not refused
+        self.assertEqual(self.write([{"term": "Fernleigh", "sheet": "Places", "substitution": "[name]"}])
+                         ["Fernleigh"]["block"], "")
+
+    def test_2_one_replacement_is_never_shared_by_two_people(self):
+        rows = self.write([
+            {"term": "Zebedee", "sheet": "Third parties", "substitution": "[name]", "same_as": "tp1",
+             "why": "a first name; the same person as Zebedy"},
+            {"term": "Zebedy", "sheet": "Third parties", "substitution": "[third party 1]", "same_as": "TP1",
+             "why": "probably a mishearing of Zebedee"},
+            {"term": "Quentin", "sheet": "Third parties", "substitution": "[third party 1]", "same_as": "tp9"},
+            {"term": "Barnaby", "sheet": "Third parties", "substitution": "[third party 5]"},
+            {"term": "Barney", "sheet": "Third parties", "substitution": "[third party 5]"}])
+        self.assertEqual(list(rows)[:2], ["Zebedee", "Zebedy"])              # one person's rows stand together
+        self.assertEqual((rows["Zebedee"]["group"], rows["Quentin"]["group"], rows["Barney"]["group"]), (2, 1, 1))
+        # two rows the AI marked as different people share a replacement: neither can be accepted
+        for a, b in (("Zebedy", "Quentin"), ("Quentin", "Zebedy")):
+            self.assertIn('also the replacement for "%s", which the AI marked as a different person' % b, rows[a]["block"])
+            self.assertIn("two people must not share", self.do(rows[a], ok=400)["error"])
+        # two rows share a replacement and nothing says whether they are one person: Qualcite asks
+        self.assertIn('also the replacement for "Barney"', rows["Barnaby"]["ask"])
+        n0 = len(self.decided())
+        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
+        self.assertEqual(r["counts"], {"added to the table": 0, "already in the table": 0, "left on the list": 5})
+        self.assertIn("Left on the list: 2 that have a replacement that is in use for another phrase", r["out"])
+        self.assertEqual(len(self.decided()), n0)
+        # the researcher swaps the placeholder for a pseudonym: Qualcite offers it to the person's other row
+        r = self.do(rows["Zebedee"], "edit", substitution="Rosalind")
+        self.assertEqual((r["edited"], r["others"]), (1, 1))
+        r = self.do(rows["Zebedee"], "edit", substitution="Rosalind", group=True)
+        self.assertEqual((r["edited"], r["others"]), (1, 0))
+        rows = {x["term"]: x for x in r["suggestions"]["rows"]}
+        self.assertEqual((rows["Zebedee"]["substitution"], rows["Zebedy"]["substitution"]), ("Rosalind", "Rosalind"))
+        self.assertEqual((rows["Zebedy"]["block"], rows["Quentin"]["block"]), ("", ""))   # no longer shared
+        self.assertTrue(rows["Zebedy"]["bulk"])
+        self.assertEqual([(k["decision"], k["phrase"], k["replace with"]) for k in self.decided()[n0:]],
+                         [("replacement changed (was: [name])", "Zebedee", "Rosalind"),
+                          ("replacement changed (was: [third party 1])", "Zebedy", "Rosalind")])
+        self.assertIn("no longer in the file", self.s.post(self.P + "prep/suggest", {"id": "nope", "action": "edit",
+                      "substitution": "x"}, ok=400)["error"])                            # an unknown row is refused
+        # accepted: the phrase is in the table word for word, with where it came from and the AI's reason
+        for term in ("Zebedee", "Zebedy", "Quentin"):
+            self.assertTrue(self.do(rows[term])["ok"], term)
+        got = {x["name in transcripts"]: x for x in self.table("Third parties")}
+        self.assertEqual((got["Zebedy"]["substitution"], got["Zebedy"]["form"], got["Zebedy"]["notes"]),
+                         ("Rosalind", "AI second look: the transcript's wording (may be a mishearing)",
+                          "probably a mishearing of Zebedee"))
+        self.assertEqual((got["Zebedee"]["substitution"], got["Quentin"]["substitution"]), ("Rosalind", "[third party 1]"))
+        # one person or two? nothing is added until the researcher has said
+        r = self.do(rows["Barnaby"])
+        self.assertEqual((r["ok"], r["need"]), (False, "same_person"))
+        self.assertNotIn("Barnaby", [x["name in transcripts"] for x in self.table("Third parties")])
+        self.assertTrue(self.do(rows["Barnaby"], same_person=True)["ok"])
+        r = self.do(rows["Barney"])                    # the other row left: its replacement is now in the table
+        self.assertEqual(r["need"], "same_person")
+        self.assertIn("already been accepted as the replacement for another phrase", r["text"])
+        self.assertTrue(self.do(rows["Barney"], same_person=True)["ok"])
+        # later, an AI gives a replacement already accepted to somebody new: asked singly, left out in bulk
+        rows = self.write([
+            {"term": "Peregrine", "sheet": "Third parties", "substitution": "[third party 1]", "same_as": "tp77"},
+            {"term": "Zebby", "sheet": "Third parties", "substitution": "Rosalind", "same_as": "tp1"}])
+        self.assertIn("already been accepted", rows["Peregrine"]["ask"])
+        self.assertEqual((rows["Zebby"]["ask"], rows["Zebby"]["bulk"]), ("", True))      # the same person: no question
+        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
+        self.assertEqual(r["counts"], {"added to the table": 1, "already in the table": 0, "left on the list": 1})
+        # a replacement typed into the table by hand is noticed too
+        rows = self.write([{"term": "Cuthbert", "sheet": "Third parties", "substitution": "[spouse]"}])
+        self.assertIn("already a replacement on the Third parties sheet of your table", rows["Cuthbert"]["ask"])
+        # what the project folder keeps of all this is fingerprints: no phrase, and no key an AI wrote
+        rec = read(os.path.join(self.p["root"], "records", "review.json"))
+        for word in ("Zebed", "Quentin", "Barn", "Peregrine", "tp1", "tp9", "tp77"):
+            self.assertNotIn(word, rec)
+        self.assertIn("[third party 5]", rec)
+
+    def test_3_a_phrase_that_holds_a_pseudonym_is_not_raw_wording(self):
+        rows = self.write([
+            {"term": "Julian Thistlewood", "sheet": "Third parties", "substitution": "[third party 8]"},
+            {"term": "[suburb A] hall", "sheet": "Places", "substitution": "[hall A]"},
+            {"term": "Juliana", "sheet": "Third parties", "substitution": "[third party 9]"},
+            {"term": "Hollis (the younger)", "sheet": "Third parties", "substitution": "[third party 10]"}])
+        self.assertEqual((rows["Julian Thistlewood"]["needs_raw"], rows["Julian Thistlewood"]["pseudonym"]),
+                         ("pseudonym", "Julian"))
+        self.assertEqual((rows["[suburb A] hall"]["needs_raw"], rows["Juliana"]["needs_raw"]), ("marker", ""))
+        self.assertIn("more than one term", rows["Hollis (the younger)"]["block"])
+        e = self.do(rows["Julian Thistlewood"], ok=400)
+        self.assertIn("contains a pseudonym from your table", e["error"])
+        self.assertIn("square brackets", self.do(rows["[suburb A] hall"], ok=400)["error"])
+        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
+        self.assertEqual(r["counts"], {"added to the table": 1, "already in the table": 0, "left on the list": 3})
+        self.assertIn("Left on the list: 2 that contain a replacement", r["out"])
+        # the raw wording is asked for, and must be raw wording that the raw transcripts have
+        for typed, words in (("Julian Smith", "contains a pseudonym"), ("[x] hall", "bracket"),
+                             ("Thistlewood", "not in the raw transcripts as typed")):
+            self.assertIn(words, self.do(rows["Julian Thistlewood"], ok=400, raw_term=typed)["error"])
+        r = self.do(rows["Julian Thistlewood"], raw_term="trowel", checked=True)
+        self.assertTrue(r["ok"], r)
+        got = {x["name in transcripts"]: x for x in self.table("Third parties")}
+        self.assertNotIn("Julian Thistlewood", got)
+        self.assertEqual((got["trowel"]["substitution"], got["trowel"]["form"]),
+                         ("[third party 8]", "AI second look: raw wording entered by the researcher"))
+        self.assertEqual(self.decided()[-1]["decision"], "accepted (raw wording entered by the researcher)")
+        self.assertEqual(self.decided()[-1]["phrase"], "Julian Thistlewood")
+
+    def test_4_an_ordinary_or_very_short_word_is_counted_in_the_raw_transcripts_first(self):
+        rows = self.write([
+            {"term": "shed", "sheet": "Places", "substitution": "[building A]"},
+            {"term": "Scones", "sheet": "Roles and descriptions", "substitution": "[food]"},
+            {"term": "Bramblewick Road", "sheet": "Places", "substitution": "[road A]"},
+            {"term": "Ng", "sheet": "Retained verbatim", "substitution": ""}])
+        self.assertEqual(rows["shed"]["occurs"], {"n": 3, "files": 2, "lower": 0, "of": 4})
+        self.assertIn("Very short; ordinary words, with no capital letter", rows["shed"]["check"])
+        self.assertIn("Your table would replace it 3 times, in 2 of the 4 raw transcripts.", rows["shed"]["check"])
+        self.assertIn("once in lower case, as an ordinary word", rows["Scones"]["check"])
+        self.assertEqual((rows["Bramblewick Road"]["check"], rows["Ng"]["check"]), ("", ""))   # kept, not replaced
+        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
+        self.assertEqual(r["counts"], {"added to the table": 2, "already in the table": 0, "left on the list": 2})
+        self.assertIn("Left on the list: 2 that are ordinary or very short words", r["out"])
+        r = self.do(rows["shed"])
+        self.assertEqual((r["ok"], r["need"]), (False, "checked"))
+        self.assertNotIn("shed", [x["name in transcripts"] for x in self.table("Places")])
+        self.assertTrue(self.do(rows["shed"], checked=True)["ok"])
+        self.assertIn("shed", [x["name in transcripts"] for x in self.table("Places")])
+
+    def test_5_the_instructions_tell_the_ai_how_to_mark_people(self):
+        self.write([{"term": "Leopold", "sheet": "Third parties", "substitution": "[third party 41]", "same_as": "tp41"}])
+        self.assertTrue(self.s.post(self.P + "prep/review-ready")["ok"])
+        text = read(os.path.join(self.p["root"], "work", "review", "HOW-TO-REVIEW.md"))
+        for words in ('never write a general placeholder such as "[name]", "[person]"', "Start at [third party 42].",
+                      "Every form of the same person gets the same marker", "Two different people never share a marker",
+                      '"same_as" is optional', "go on from the highest number in it",
+                      "do not correct the spelling", "it covers a pseudonym", "list the surname alone",
+                      "You cannot see the researcher's table"):
+            self.assertIn(words, " ".join(text.split()), words)
+        for leak in self.bad:
+            self.assertNotIn(leak, text)
+        block = re.search(r"```json\n(.*?)```", text, re.S).group(1)          # the example is valid, and passes
+        example = json.loads(block)["suggestions"]
+        self.assertEqual({x["same_as"] for x in example if "same_as" in x}, {"tp42"})
+        self.assertFalse(any(handover.is_generic(x["substitution"]) for x in example))
 
 
 class OnThisComputerOnly(unittest.TestCase):

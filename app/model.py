@@ -47,6 +47,7 @@ REVIEW_NAME = "Anonymisation_Review.xlsx"
 DECISIONS_NAME = "second_look.csv"           # in the locked store's audit folder: each suggestion, and what was decided
 DECISIONS_HEAD = ["when", "decision", "phrase", "sheet", "replace with", "where it was seen", "judgement call",
                   "why it was suggested", "decided by"]
+_TABLE_WORDS, _RAW_COUNTS = {}, {}           # kept in this process only: see Prepare.table_words, raw_counts
 RECORDING_EXT = (".mp4", ".m4v", ".mov", ".webm", ".m4a", ".mp3", ".wav", ".ogg", ".aac", ".flac")
 GROUP_CODE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,11}$")
 
@@ -595,10 +596,91 @@ class Prepare:
     def check(self):
         return self.run("check", "anon_table.py", ["check", "--table", self.table], lambda out: {})
 
-    def add(self, sheet, term, substitution, form=""):
+    def add(self, sheet, term, substitution, form="", note=""):
+        """One row into the table. `term` goes in exactly as given: it is the original wording.
+        `form` says where the row came from; `note` is kept in a Notes column beside it."""
         return self.run("add", "anon_table.py", ["add", "--table", self.table, "--sheet", sheet, "--term", term,
-                                                 "--substitution", substitution, "--form", form],
+                                                 "--substitution", substitution, "--form", form]
+                        + (["--note=" + note] if note else []),
                         lambda out: {"rows added": 1 if out.startswith("Added") else 0})
+
+    # -- checks on a suggestion before it is accepted. They read the table and the raw
+    #    transcripts here, on this computer, and give back words already in use as
+    #    replacements and numbers. Nothing from them is written to the project folder.
+    @staticmethod
+    def _pipeline():
+        if PIPE not in sys.path:
+            sys.path.insert(0, PIPE)
+        import anon_table
+        return anon_table
+
+    def table_words(self):
+        """{"pseudonyms": [...], "third": [...]}: the replacements in the table that are a
+        name and not a description in square brackets (so a phrase holding one is not raw
+        wording), and the replacements on the Third parties sheet, in lower case."""
+        try:
+            st = os.stat(self.table)
+        except OSError:
+            return {"pseudonyms": [], "third": []}
+        stamp = (st.st_mtime_ns, st.st_size)
+        hit = _TABLE_WORDS.get(self.table)
+        if hit and hit[0] == stamp:
+            return hit[1]
+        table = self._pipeline().Table(self.table, self.p.group_codes())
+        pseudonyms, third = set(), set()
+        for e in table.entries:
+            repl = " ".join(str(e["repl"] or "").split())
+            if not repl or e["kind"] == "retained":
+                continue
+            if e["sheet"].strip().lower().startswith("third"):
+                third.add(repl.casefold())
+            if "[" not in repl and len(repl) > 1 and repl.casefold() != e["term"].casefold():
+                pseudonyms.add(repl)
+        words = {"pseudonyms": sorted(pseudonyms, key=lambda w: (-len(w), w)), "third": sorted(third)}
+        _TABLE_WORDS[self.table] = (stamp, words)
+        return words
+
+    def raw_counts(self, terms):
+        """For each phrase, numbers only: `n`, how many times the table would find it in the
+        words spoken in the raw transcripts; `files`, in how many transcripts; `lower`, how
+        many times it is there written all in lower case (a sign of an ordinary word)."""
+        at = self._pipeline()
+        files = sorted(f for f in os.listdir(self.raw) if f.lower().endswith(".vtt")
+                       and not f.lower().endswith("_anon.vtt")) if os.path.isdir(self.raw) else []
+        sig = []
+        for f in files:
+            st = os.stat(os.path.join(self.raw, f))
+            sig.append((f, st.st_mtime_ns, st.st_size))
+        hit = _RAW_COUNTS.get(self.raw)
+        if not hit or hit[0] != sig:
+            hit = _RAW_COUNTS[self.raw] = (sig, {})
+        known = hit[1]
+        todo = [t for t in dict.fromkeys(terms) if t and t not in known]
+        if todo:
+            texts = []
+            for f in files:
+                try:
+                    texts.append(" ".join(c["text"] for c in at.read_vtt(os.path.join(self.raw, f))))
+                except (OSError, ValueError):
+                    continue
+            lowered = [t.lower() for t in texts]
+            for term in todo:
+                first = term.lower().split()[0]
+                rx = at.compile_terms([(term, not term[:1].isupper())])
+                low = None
+                if term != term.lower():
+                    low = re.compile(r"(?<![\w@])%s(?![\w@])" % r"\s+".join(re.escape(w) for w in term.lower().split()))
+                n = nfiles = nlow = 0
+                for text, lw in zip(texts, lowered):
+                    if first not in lw:
+                        continue
+                    k = len(rx.findall(text))
+                    n += k
+                    nfiles += 1 if k else 0
+                    if low is not None:
+                        nlow += len(low.findall(text))
+                known[term] = {"n": n, "files": nfiles, "lower": nlow, "of": len(texts)}
+        return {t: known[t] for t in terms if t in known}
 
     # -- the record of the second look: kept here, in the locked store ------------
     def decisions_file(self):
@@ -636,7 +718,8 @@ class Prepare:
             if new:
                 w.writerow(DECISIONS_HEAD)
             w.writerow([now(), decision, cell(row.get("term")), cell(sheet or row.get("sheet")),
-                        cell(substitution if decision.startswith("accepted") else row.get("substitution")),
+                        cell(substitution if decision.startswith(("accepted", "replacement changed"))
+                             else row.get("substitution")),
                         cell(row.get("where")), "" if row.get("certain") else "yes", cell(row.get("why")), cell(who)])
 
     def n_decisions(self):
