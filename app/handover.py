@@ -45,6 +45,7 @@ GENERIC_WORDS = set("""a an the name names first last full sur surname forename 
 people pseudonym pseudonyms third party parties someone somebody anyone individual individuals anonymised
 anonymized anonymous redacted removed unknown unnamed real other another placeholder tbc tbd x xx xxx xxxx
 insert here goes s of this that some any""".split())
+INDEFINITE = "[a name]"         # the indefinite marker: a person, not said which. It may stand for many people.
 FROM_AI = "AI second look: the transcript's wording (may be a mishearing)"
 FROM_AI_RAW = "AI second look: raw wording entered by the researcher"
 REVIEW_BRIEF = ("work", "review", "HOW-TO-REVIEW.md")
@@ -291,6 +292,7 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
         eff_sheet, eff_sub   the sheet and the replacement it would be accepted with
         needs_raw            "marker" or "pseudonym": the phrase is not raw wording
         block                why it cannot be accepted as it stands (the replacement must change)
+        indefinite           a person with a general replacement: it goes in as [a name]
         ask                  the replacement is in use for another phrase: one person, or two?
         check                an ordinary or very short word, with how often the raw transcripts have it
         bulk                 True when Accept all takes it: every row but needs_raw and block
@@ -303,6 +305,13 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
         sub = " ".join(str(e["substitution"] if e.get("substitution") is not None else row["substitution"]).split())
         if sheet.lower().startswith("retained"):
             sub = row["term"]
+        row["indefinite"] = is_third(sheet) and is_generic(sub)
+        if row["indefinite"]:
+            # a general replacement for a person ([name], [person], "a pseudonym") goes in as the indefinite
+            # marker. It does not say who, so it does not say that two people are one (Adam, 0.17.0)
+            sub = INDEFINITE
+            if e.get("substitution") is None:
+                row["substitution"] = INDEFINITE         # what the row's box shows
         row["eff_sheet"], row["eff_sub"] = sheet, sub
     for row in sg["rows"]:
         term, sheet, sub = row["term"], row["eff_sheet"], row["eff_sub"]
@@ -318,14 +327,9 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
             row["block"] = ("This phrase contains a semicolon or a bracket, which your table reads as more than one "
                             "term, so it cannot be kept word for word. Add the wording yourself with the boxes below, "
                             "then reject this row.")
-        if is_third(sheet) and not row["block"]:
+        if is_third(sheet) and not row["block"] and not row["indefinite"]:
             mine = person_key(row)
-            if is_generic(sub):
-                row["block"] = ('On the Third parties sheet each person needs a replacement of their own. "%s" could '
-                                "stand for anybody, so accepting it would turn different people into one. Change it "
-                                "to a numbered marker such as [third party %d], or to a pseudonym."
-                                % (sub or "(nothing)", next_marker(study)))
-            else:
+            if True:
                 others = [o for o in sg["rows"] if o["id"] != row["id"] and is_third(o["eff_sheet"])
                           and o["eff_sub"].casefold() == sub.casefold() and person_key(o) != mine]
                 named = [o for o in others if o["same_as"]]
@@ -361,8 +365,7 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
         # into the table as it stands, with no further question (Adam, 0.16.1)
         row["bulk"] = not (row["needs_raw"] or row["block"])
         # why a row stays on the list after Accept all, as one word, so the page can count the reasons
-        row["stay"] = (row["needs_raw"] or ("" if not row["block"] else "general" if "could stand for anybody"
-                       in row["block"] else "shared" if "different person" in row["block"] else "split"))
+        row["stay"] = (row["needs_raw"] or ("" if not row["block"] else "shared" if "different person" in row["block"] else "split"))
     sg["stay"] = dict(Counter(r["stay"] for r in sg["rows"] if r["stay"]))
     return sg
 
@@ -440,7 +443,7 @@ def accepted(study, row_id, sheet="", substitution="", key=""):
     in use, with a fingerprint of whose it is: never the phrase."""
     rec = _record(study)
     rec["accepted"] = int(rec.get("accepted", 0)) + 1
-    if is_third(sheet) and substitution and key:
+    if is_third(sheet) and substitution and key and not is_generic(substitution):     # [a name] is nobody's
         rec["markers"].setdefault(substitution.casefold(), _mark(key))
     model.write_json(study.p.path(*RECORD), rec)
     _drop_row(study, row_id)
@@ -637,8 +640,10 @@ Write one file, work/review/suggestions.json, and nothing else:
 ### People on the Third parties sheet
 
 You cannot see the researcher's table, so you cannot give a person the pseudonym the researcher
-would choose. Do not try, and never write a general placeholder such as "[name]", "[person]" or
-"a pseudonym": Qualcite refuses those, because accepting them would turn different people into one.
+would choose. Do not try. Give each person a numbered marker, as below, wherever you can tell who is
+who. Where you cannot (a first name that could be any of several people, say), write the indefinite
+marker [a name]: it means "a person, not said which". Do not write "[name]", "[person]" or
+"a pseudonym": Qualcite turns each of those into [a name].
 
 - Give each distinct person a marker of their own: [third party %d], [third party %d], and so on.
   The researcher can swap a marker for a pseudonym before accepting.
@@ -647,8 +652,8 @@ would choose. Do not try, and never write a general placeholder such as "[name]"
   already holds rows, go on from the highest number in it.
 - Every form of the same person gets the same marker: a misspelling, a mishearing, the first name
   alone, the surname alone. In "why", say which other terms are the same person.
-- Two different people never share a marker. If you cannot tell whether two names are one person,
-  give them different markers and say so in "why".
+- Two different people never share a numbered marker. If you cannot tell whether two names are one
+  person, give them different markers and say so in "why", or give both [a name].
 - A marker that already stands in a transcript, such as [third party 3], belongs to the person it
   replaced there. If you find another form of that same person left behind, give it that marker and
   say so in "why". If the file already has a row for the person, use that row's marker and its

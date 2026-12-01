@@ -771,32 +771,41 @@ class PeopleAreKeptApart(unittest.TestCase):
         with open(self.record, encoding="utf-8-sig", newline="") as f:
             return list(csv.DictReader(f))
 
-    def test_1_a_general_placeholder_is_refused_singly_and_in_bulk(self):
+    def test_1_a_general_placeholder_goes_in_as_the_indefinite_marker(self):
         rows = self.write([
-            {"term": "Zebedee", "sheet": "Third parties", "substitution": "[name]", "same_as": "tp1"},
-            {"term": "Ottoline", "sheet": "Third parties", "substitution": "[name]", "same_as": "tp2"},
+            {"term": "Zachariah", "sheet": "Third parties", "substitution": "[name]", "same_as": "tp1"},
+            {"term": "Octavia", "sheet": "Third parties", "substitution": "[name]", "same_as": "tp2"},
             {"term": "Thaddeus", "sheet": "Third parties", "substitution": "a pseudonym"},
             {"term": "Wisteria Lane", "sheet": "Places", "substitution": "[street A]", "why": "a street"}])
-        for term in ("Zebedee", "Ottoline", "Thaddeus"):
-            self.assertIn("could stand for anybody", rows[term]["block"])
-            self.assertFalse(rows[term]["bulk"])
-            e = self.do(rows[term], ok=400)
-            self.assertIn("turn different people into one", e["error"])
-        self.assertIn("[third party 1]", rows["Zebedee"]["block"])           # the next free number is offered
+        # 0.16.0 refused these. Adam's decision (0.17.0): they go in under the indefinite marker, [a name],
+        # which does not say who and so does not say that two people are one
+        for term in ("Zachariah", "Octavia", "Thaddeus"):
+            self.assertEqual((rows[term]["indefinite"], rows[term]["substitution"], rows[term]["eff_sub"],
+                              rows[term]["block"], rows[term]["ask"], rows[term]["bulk"]),
+                             (True, "[a name]", "[a name]", "", "", True), term)
+        self.assertFalse(rows["Wisteria Lane"]["indefinite"])
         for words in ("[person]", "[Name]", "[third party]", "someone", "[a person's name]", "XXX", ""):
             self.assertTrue(handover.is_generic(words), words)
         for words in ("[third party 12]", "[person B]", "Rosalind", "[former coordinator]", "[spouse]"):
             self.assertFalse(handover.is_generic(words), words)
         shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
         r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
-        self.assertEqual(r["counts"], {"added to the table": 1, "already in the table": 0, "left on the list": 3})
-        self.assertIn("Left on the list: 3 that cannot be accepted until the replacement is changed", r["out"])
-        names = [x["name in transcripts"] for x in self.table("Third parties")]
-        for term in ("Zebedee", "Ottoline", "Thaddeus"):
-            self.assertNotIn(term, names)
-        # the same placeholder on another sheet is not a person, and is not refused
-        self.assertEqual(self.write([{"term": "Fernleigh", "sheet": "Places", "substitution": "[name]"}])
-                         ["Fernleigh"]["block"], "")
+        self.assertEqual(r["counts"], {"added to the table": 4, "already in the table": 0, "left on the list": 0})
+        self.assertEqual(r["out"], "")
+        got = {x["name in transcripts"]: x["substitution"] for x in self.table("Third parties")}
+        self.assertEqual([got[t] for t in ("Zachariah", "Octavia", "Thaddeus")], ["[a name]"] * 3)
+        # accepted one at a time it is the same, with no question, whatever general words the box holds
+        rows = self.write([{"term": "Ignatius", "sheet": "Third parties", "substitution": "[name]"},
+                           {"term": "Cornelius", "sheet": "Third parties", "substitution": "[third party 30]"}])
+        self.assertTrue(self.do(rows["Ignatius"])["ok"])
+        self.assertTrue(self.do(rows["Cornelius"], substitution="[person]")["ok"])
+        got = {x["name in transcripts"]: x["substitution"] for x in self.table("Third parties")}
+        self.assertEqual((got["Ignatius"], got["Cornelius"]), ("[a name]", "[a name]"))
+        self.assertEqual([k["replace with"] for k in self.decided()[-2:]], ["[a name]"] * 2)
+        self.assertNotIn("[a name]", read(os.path.join(self.p["root"], "records", "review.json")))   # it is nobody's
+        # the same words on another sheet are not a person, and are left as they are
+        row = self.write([{"term": "Fernleigh", "sheet": "Places", "substitution": "[name]"}])["Fernleigh"]
+        self.assertEqual((row["indefinite"], row["eff_sub"], row["block"]), (False, "[name]", ""))
 
     def test_2_one_replacement_is_never_shared_by_two_people(self):
         rows = self.write([
@@ -816,7 +825,7 @@ class PeopleAreKeptApart(unittest.TestCase):
         # two rows share a replacement and nothing says whether they are one person: Qualcite asks
         self.assertIn('also the replacement for "Barney"', rows["Barnaby"]["ask"])
         self.assertTrue(rows["Barnaby"]["bulk"])       # Accept all would take it unasked (0.16.1); one by one, it asks
-        self.assertEqual([rows[t]["bulk"] for t in ("Zebedee", "Zebedy", "Quentin")], [False] * 3)
+        self.assertEqual([rows[t]["bulk"] for t in ("Zebedee", "Zebedy", "Quentin")], [True, False, False])
         n0 = len(self.decided())
         # the researcher swaps the placeholder for a pseudonym: Qualcite offers it to the person's other row
         r = self.do(rows["Zebedee"], "edit", substitution="Rosalind")
@@ -931,8 +940,8 @@ class PeopleAreKeptApart(unittest.TestCase):
         self.write([{"term": "Leopold", "sheet": "Third parties", "substitution": "[third party 41]", "same_as": "tp41"}])
         self.assertTrue(self.s.post(self.P + "prep/review-ready")["ok"])
         text = read(os.path.join(self.p["root"], "work", "review", "HOW-TO-REVIEW.md"))
-        for words in ('never write a general placeholder such as "[name]", "[person]"', "Start at [third party 42].",
-                      "Every form of the same person gets the same marker", "Two different people never share a marker",
+        for words in ('write the indefinite marker [a name]', 'Qualcite turns each of those into [a name]', "Start at [third party 42].",
+                      "Every form of the same person gets the same marker", "Two different people never share a numbered marker",
                       '"same_as" is optional', "go on from the highest number in it",
                       "do not correct the spelling", "it covers a pseudonym", "list the surname alone",
                       "You cannot see the researcher's table"):

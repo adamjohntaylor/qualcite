@@ -808,17 +808,14 @@ def main():
             check("rows the AI marked as one person stand together and say so",
                   order[:3] == ["Zebedee", "Zebedy", "Ottoline"] and "same person: 2 rows" in page.inner_text('#pg tr:has-text("Zebedy")'),
                   str(order))
-            check("a general placeholder for a person is refused in its row, and Accept all will not take it",
-                  page.locator('#pg .sg-block:has-text("could stand for anybody")').count() == 3
-                  and page.inner_text("#pg-all button") == "Accept all (1)", page.inner_text("#pg-all"))
+            check("a general placeholder for a person is shown as [a name], says so, and Accept all will take it (0.17.0)",
+                  page.locator('#pg .sg-indef:has-text("the indefinite marker")').count() == 3
+                  and page.input_value('#pg tr:has-text("Ottoline") input[data-sub]') == "[a name]"
+                  and page.locator("#pg .sg-block").count() == 0
+                  and page.inner_text("#pg-all button") == "Accept all (4)", page.inner_text("#pg-all"))
             check("under Accept all the page counts, by reason, the rows that will stay (0.16.2)",
-                  "3 are people with a general replacement" in page.inner_text("#pg-stay")
-                  and "1 contain a pseudonym" in page.inner_text("#pg-stay"), page.inner_text("#pg-all"))
-            page.click('#pg tr:has-text("Ottoline") [data-sug="accept"]')
-            page.wait_for_selector("#toast.err:not([hidden])")
-            check("Accept on such a row says why, and adds nothing",
-                  "turn different people into one" in page.inner_text("#toast")
-                  and page.locator('#pg tr:has-text("Ottoline")').count() == 1, page.inner_text("#toast"))
+                  "1 contain a pseudonym" in page.inner_text("#pg-stay") and "general" not in page.inner_text("#pg-stay"),
+                  page.inner_text("#pg-all"))
             check("a very short ordinary word shows how often the raw transcripts have it",
                   "Your table would replace it 3 times, in 2 of the 4 raw transcripts" in page.inner_text('#pg tr:has-text("shed")'),
                   page.inner_text('#pg tr:has-text("shed")'))
@@ -831,25 +828,25 @@ def main():
                                    "function(r){return r.querySelector('b').textContent==='Zebedy';})[0];"
                                    "return t && t.querySelector('input[data-sub]').value==='Rosalind';})()", timeout=60000)
             check("a replacement typed for one row of a person is given to the other, and both can now be accepted",
-                  page.locator('#pg .sg-block').count() == 1 and page.inner_text("#pg-all button") == "Accept all (3)",
+                  page.locator('#pg .sg-indef').count() == 1 and page.inner_text("#pg-all button") == "Accept all (4)",
                   page.inner_text("#pg-all"))
             page.click('#pg tr:has-text("Thistlewood") [data-sug="accept"]')
             page.wait_for_function("document.querySelector('#toast').textContent.indexOf('raw wording') >= 0")
             check("without the raw wording, a phrase that holds a pseudonym is not accepted",
                   "contains a pseudonym from your table" in page.inner_text("#toast"), page.inner_text("#toast"))
             page.click("#pg-all button")
-            page.wait_for_function("document.querySelector('#sc-4').textContent.indexOf('added to the table: 3') >= 0", timeout=120000)
+            page.wait_for_function("document.querySelector('#sc-4').textContent.indexOf('added to the table: 4') >= 0", timeout=120000)
             left = page.locator("#pg tr[data-row] b").all_inner_texts()
-            check("Accept all takes every row that can go into the table, the short word too, and asks nothing (0.16.1)",
-                  sorted(left) == sorted(["Ottoline", "Julian Thistlewood"])
-                  and "contain a replacement" in page.inner_text("#so-4") and "until the replacement is changed" in page.inner_text("#so-4"),
+            check("Accept all takes every row that can go into the table, the short word and [a name] too, and asks nothing",
+                  left == ["Julian Thistlewood"] and "contain a replacement" in page.inner_text("#so-4"),
                   str(left) + " / " + page.inner_text("#so-4"))
             with open(os.path.join(p["audit"], "second_look.csv"), encoding="utf-8-sig") as f:
                 kept = f.read()
             check("the change of replacement and both acceptances are in the record",
                   "replacement changed (was: [name]),Zebedee,Third parties,Rosalind" in kept
                   and "replacement changed (was: [name]),Zebedy,Third parties,Rosalind" in kept
-                  and "accepted with the rest,Zebedy,Third parties,Rosalind" in kept, kept[-900:])
+                  and "accepted with the rest,Zebedy,Third parties,Rosalind" in kept
+                  and "accepted with the rest,Ottoline,Third parties,[a name]" in kept, kept[-900:])
             import openpyxl
             ws = openpyxl.load_workbook(p["table"])["Third parties"]
             cells = [[c or "" for c in r] for r in ws.iter_rows(values_only=True)]
