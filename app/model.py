@@ -615,13 +615,13 @@ class Prepare:
         return anon_table
 
     def table_words(self):
-        """{"pseudonyms": [...], "third": [...]}: the replacements in the table that are a
+        """{"pseudonyms": [...], "third": [...], "terms": {...}}: the replacements in the table that are a
         name and not a description in square brackets (so a phrase holding one is not raw
         wording), and the replacements on the Third parties sheet, in lower case."""
         try:
             st = os.stat(self.table)
         except OSError:
-            return {"pseudonyms": [], "third": []}
+            return {"pseudonyms": [], "third": [], "terms": {}}
         stamp = (st.st_mtime_ns, st.st_size)
         hit = _TABLE_WORDS.get(self.table)
         if hit and hit[0] == stamp:
@@ -636,7 +636,12 @@ class Prepare:
                 third.add(repl.casefold())
             if "[" not in repl and len(repl) > 1 and repl.casefold() != e["term"].casefold():
                 pseudonyms.add(repl)
-        words = {"pseudonyms": sorted(pseudonyms, key=lambda w: (-len(w), w)), "third": sorted(third)}
+        kept, _conflicts, _shared = table.conflicts()
+        at = self._pipeline()
+        # every term the table holds, as the table compares them, with a fingerprint of its replacement:
+        # enough to tell that a phrase is already there with another replacement, without holding either
+        terms = {k: at.norm_key(str(e["repl"] or "")) for k, e in kept.items()}
+        words = {"pseudonyms": sorted(pseudonyms, key=lambda w: (-len(w), w)), "third": sorted(third), "terms": terms}
         _TABLE_WORDS[self.table] = (stamp, words)
         return words
 

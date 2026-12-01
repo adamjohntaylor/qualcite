@@ -804,6 +804,12 @@ def main():
             check("a row the table refuses says why at the foot of the window, and stays on the list",
                   "with a different substitution" in page.inner_text("#toast") and "still on the list" in page.inner_text("#toast")
                   and page.locator("#pg tr[data-row]").count() == 1, page.inner_text("#toast"))
+            check("such a row says it is already in the table, and a button offers to reject those rows together (0.18.0)",
+                  page.locator("#pg .sg-intable").count() == 1 and page.inner_text("#pg-intable") == "Reject the 1 already in the table"
+                  and page.inner_text("#pg-all button >> nth=0") == "Accept all (0)", page.inner_text("#pg-all"))
+            page.click("#pg-intable")
+            page.wait_for_selector("#pg-none")
+            check("the button rejects them, and the list is empty", page.locator("#pg tr[data-row]").count() == 0)
             # people are kept apart (0.16.0): a general placeholder is refused; a person's rows are changed together
             with open(os.path.join(p["root"], "work", "review", "suggestions.json"), "w", encoding="utf-8") as f:
                 json.dump({"reviewed": [], "suggestions": [      # stands in for an AI that could not name a pseudonym

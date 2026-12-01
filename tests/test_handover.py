@@ -344,12 +344,11 @@ class HandOver(unittest.TestCase):
         next(x for x in shown if x["id"] == rows["Marrowby Lane"]["id"])["substitution"] = "[street A]"   # changed in its box
         r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
         self.assertTrue(r["ok"], r)
-        self.assertEqual(r["counts"], {"added to the table": 2, "already in the table": 0, "left on the list": 5,
-                                       "not taken by the table": 1})
+        self.assertEqual(r["counts"], {"added to the table": 2, "already in the table": 0, "left on the list": 5})
         self.assertEqual(sorted(x["term"] for x in r["suggestions"]["rows"]),
                          sorted(["Brindlewick", "Kettlesing", "Osterbury", "[suburb A] oval", syn.REPLACE[0][1]]))
         for words in ("square brackets", "no sheet chosen", "nothing to be replaced with", "after this page was loaded",
-                      "with a different substitution"):       # a refusal by the table does not stop the rest
+                      "already in your table with a different replacement"):   # seen beforehand, and not tried (0.18.0)
             self.assertIn(words, r["out"])
         kept = decided()[n0:]
         self.assertEqual([(k["decision"], k["phrase"], k["sheet"], k["replace with"]) for k in kept],
@@ -952,6 +951,29 @@ class PeopleAreKeptApart(unittest.TestCase):
         r = self.do(rows["Hawthornden"])                 # a real name that is nobody's replacement is still refused
         self.assertFalse(r["ok"])
         self.assertIn("is a real name in the table", r["out"])
+
+    def test_7_rows_already_in_the_table_are_rejected_together(self):
+        """Asked for on Governance (0.18.0): Accept all stopped part-way on rows the table already held."""
+        have = [(s, t) for s, t, _sub in syn.REPLACE[:7]]
+        with open(self.path, "w", encoding="utf-8") as f:      # these terms are real names: the file stands in for a slip
+            json.dump({"reviewed": [], "suggestions": [{"term": t.lower(), "sheet": s, "substitution": "[other]"}
+                                                       for s, t in have]
+                       + [{"term": "Quillon Street", "sheet": "Places", "substitution": "[street Q]"},
+                          {"term": have[0][1], "sheet": have[0][0], "substitution": syn.REPLACE[0][2]}]}, f)
+        sg = self.s.get(self.P + "prep/status")["suggestions"]
+        self.assertEqual(sg["stay"], {"table": 7})
+        self.assertEqual(sorted(r["in_table"] for r in sg["rows"]), [""] + ["other"] * 7 + ["same"])
+        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in sg["rows"]]
+        n0 = len(self.decided())
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
+        self.assertTrue(r["ok"])                                 # seven would have stopped it at the fifth
+        self.assertEqual(r["counts"], {"added to the table": 1, "already in the table": 1, "left on the list": 7})
+        self.assertIn("Left on the list: 7 that are already in your table with a different replacement", r["out"])
+        r = self.s.post(self.P + "prep/suggest", {"action": "reject-in-table", "rows": shown})
+        self.assertEqual(r["counts"], {"rejected, being in the table already": 7, "left on the list": 0})
+        self.assertEqual([k["decision"] for k in self.decided()[n0 + 2:]], ["rejected (already in the table)"] * 7)
+        got = {x["name in transcripts"]: x["substitution"] for x in self.table(have[0][0])}
+        self.assertEqual(got[have[0][1]], syn.REPLACE[0][2])     # the table kept its own
 
     def test_5_the_instructions_tell_the_ai_how_to_mark_people(self):
         self.write([{"term": "Leopold", "sheet": "Third parties", "substitution": "[third party 41]", "same_as": "tp41"}])

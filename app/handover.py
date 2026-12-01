@@ -283,7 +283,13 @@ def _times(n):
     return "once" if n == 1 else "%d times" % n
 
 
-def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
+def table_key(text):
+    """A phrase as the table compares phrases (anon_table.norm_key)."""
+    s = " ".join(str(text or "").replace("\u2019", "'").split()).casefold()
+    return s[4:] if s.startswith("the ") and len(s) > 4 else s
+
+
+def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None, terms=None):
     """Judge each waiting row before it can be accepted. `shown` is what the researcher has
     in a row's boxes ({id: {sheet, substitution}}); without it the file's own values count.
     `pseudonyms`, `third` and `counts` come from the table and the raw transcripts by way of
@@ -295,7 +301,9 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
         indefinite           a person with a general replacement: it goes in as [a name]
         ask                  the replacement is in use for another phrase: one person, or two?
         check                an ordinary or very short word, with how often the raw transcripts have it
-        bulk                 True when Accept all takes it: every row but needs_raw and block
+        in_table             "other": the table already holds the phrase with another replacement, and
+                             will keep its own; "same": it holds it with this one
+        bulk                 True when Accept all takes it: every row but needs_raw, block and in_table "other"
     """
     shown = shown or {}
     rec = _record(study)
@@ -315,7 +323,10 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
         row["eff_sheet"], row["eff_sub"] = sheet, sub
     for row in sg["rows"]:
         term, sheet, sub = row["term"], row["eff_sheet"], row["eff_sub"]
-        row.update(needs_raw="", pseudonym="", block="", ask="", check="", occurs=None)
+        row.update(needs_raw="", pseudonym="", block="", ask="", check="", occurs=None, in_table="")
+        if terms is not None and table_key(term) in terms:
+            # the table already holds this phrase: with the same replacement ("same"), or with another ("other")
+            row["in_table"] = "same" if terms[table_key(term)] == table_key(sub) else "other"
         if row["marker"]:
             row["needs_raw"] = "marker"
         else:
@@ -363,9 +374,9 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
                     "How often the raw transcripts have it cannot be counted on this computer.")
         # Accept all comes after the researcher has read the list: it takes every row that can go
         # into the table as it stands, with no further question (Adam, 0.16.1)
-        row["bulk"] = not (row["needs_raw"] or row["block"])
+        row["bulk"] = not (row["needs_raw"] or row["block"] or row["in_table"] == "other")
         # why a row stays on the list after Accept all, as one word, so the page can count the reasons
-        row["stay"] = (row["needs_raw"] or ("" if not row["block"] else "shared" if "different person" in row["block"] else "split"))
+        row["stay"] = ("table" if row["in_table"] == "other" else row["needs_raw"] or ("" if not row["block"] else "shared" if "different person" in row["block"] else "split"))
     sg["stay"] = dict(Counter(r["stay"] for r in sg["rows"] if r["stay"]))
     return sg
 

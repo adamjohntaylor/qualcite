@@ -1,5 +1,11 @@
 # Qualcite: changes
 
+- 0.18.0: suggestions already in the table can be rejected together. Asked for by Adam on Governance, where *Accept all* stopped part-way: thirteen rows were phrases his table already held with a different replacement, the table refused each, and after five refusals running *Accept all* gave up.
+  - **Seen before they are tried.** Qualcite now checks each waiting phrase against the table on your computer. A phrase the table already holds with a different replacement is marked in its row, counted under the *Accept all* button, and left out of *Accept all*, so these rows no longer use up the five refusals that stop it.
+  - **Reject the n already in the table.** A button beside *Accept all*, shown when there are any. After one confirmation it rejects them all; each is recorded as *rejected (already in the table)*. The table is not changed: it keeps the replacement it has.
+  - A phrase the table holds with the *same* replacement says so too; *Accept* or *Accept all* clears it from the list as before.
+  - Code: `app/model.py` (`table_words`: `terms`), `app/handover.py` (`annotate`: `in_table`), `app/qualcite.py` (`suggest_reject_in_table`; `prep/suggest` gains `reject-in-table`), `app/ui/app.js`, Help and the step 4 pop-up. Checks: one new and one changed in `tests/test_handover.py`, one new in `tests/browser_check.py`.
+
 - 0.17.2: a pseudonym is not taken for a real name. Found by Adam on Governance: a row was refused with "the substitution 'Grace' is a real name in the table", when Grace is a participant's pseudonym.
   - **The cause.** The table refuses a replacement that is somebody's real name, and it judged that by one test: is the word listed anywhere in the table as a term? An earlier round had put the pseudonym itself into the table as a term (anonymised wording, accepted before 0.16.0 began catching that), so from then on the pseudonym looked like a real name and could not be given to anyone else.
   - **Now** a word the table already uses as a replacement (a pseudonym on the Participants sheet, or the replacement of any other row) is not a real name for this test, whatever else lists it. A real name that is nobody's replacement is refused as before.

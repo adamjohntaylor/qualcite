@@ -1352,6 +1352,7 @@
           '<tr><td>Ordinary or very short words</td><td>a phrase such as "act", "Star" or "Bill" may be a name in one place and an ordinary word in fifty others, and your table replaces every one. The row says how many times your table would replace it, and in how many of the raw transcripts. Qualcite counts this on your computer; nothing from the raw transcripts is shown or sent. <em>Accept</em> asks you to confirm; <em>Accept all</em> does not ask.</td></tr>' +
           '<tr><td>Reject</td><td>the row leaves the list and is not offered again, even if Claude suggests it another time.</td></tr>' +
           '<tr><td>Accept all</td><td>for a long list: reject the rows you do not want, one by one, then click <em>Accept all</em>. Every row still on the list goes into your table, each exactly as <em>Accept</em> would add it, with the sheet and the replacement shown in its row. Qualcite asks once whether to go ahead, and then asks nothing more: the questions <em>Accept</em> puts for one row (one person or two; an ordinary or very short word) are not put here, because you have read the list. Read the notes in the rows before you click. Only a row that cannot go into your table as it stands is left on the list, and the note under the button counts them: a phrase that is not raw wording (it contains a replacement or a pseudonym); a person\'s row whose replacement is refused; a row with no sheet chosen; and a row your table refuses because the phrase is already in it with a different replacement. The record of decisions marks these rows <em>accepted with the rest</em>, so it shows which rows you decided one by one.</td></tr>' +
+          '<tr><td>Reject the n already in the table</td><td>appears beside <em>Accept all</em> when some rows on the list are phrases your table already holds with a different replacement. Your table keeps its own row, so accepting such a suggestion would add nothing, and <em>Accept all</em> leaves them. The button rejects them all at once, after you confirm. Your table is not changed. If one of the table\'s replacements is the one that is wrong, edit the table by hand.</td></tr>' +
           '<tr><td>The record of decisions</td><td>every suggestion you accept or reject is written, with the phrase, what was decided, when and by whom, to <code>second_look.csv</code> in the <code>audit</code> folder of the locked store. It opens in Excel. It is kept there, not in the project folder, because a suggested phrase may be a name your table missed. Close it in Excel before deciding more rows.</td></tr>' +
           '<tr><td>Contains a replacement, or a pseudonym</td><td>a phrase that holds a replacement already made is not the wording of the raw transcript, so it cannot go into your table as it stands. That is so for text in square brackets and for a pseudonym from your table (a participant\'s pseudonym followed by a real surname, for instance). The row has a box for the raw wording: open the raw transcript yourself, type the words as it has them, then <em>Accept</em>. Qualcite checks that what you typed is in the raw transcripts. Or reject the row.</td></tr>' +
           '<tr><td>A row of your own</td><td>the four boxes, for anything you have found yourself.</td></tr></table>' +
@@ -1402,11 +1403,14 @@
           : r.found_in ? '' : ' <span class="pill warn">not found in the transcripts now</span>') +
         (r.needs_raw ? '<div class="small sg-ask">Not the wording of the raw transcript. Type the raw wording below, then Accept; or reject the row.</div>' : '') +
         (r.indefinite ? '<div class="small muted sg-indef">Goes in as <strong>[a name]</strong>, the indefinite marker: a person, not said which. To keep this person apart from others, type a marker or a pseudonym instead.</div>' : '') +
+        (r.in_table === 'other' ? '<div class="small sg-block sg-intable">Already in your table, with a different replacement. Your table keeps its own, so this row adds nothing: reject it. If the table\'s replacement is the one that should change, edit the table by hand.</div>'
+          : r.in_table === 'same' ? '<div class="small muted">Already in your table with this replacement. <em>Accept</em> clears it from the list.</div>' : '') +
         (r.block ? '<div class="small sg-block">' + esc(r.block) + '</div>' : '') +
         (r.ask ? '<div class="small sg-ask">' + esc(r.ask) + ' <em>Accept</em> asks you whether they are one person; <em>Accept all</em> takes the row as it is.</div>' : '') +
         (r.check ? '<div class="small sg-check">' + esc(r.check) + ' <em>Accept all</em> takes the row as it is.</div>' : '');
     }
-    var STAY = [['marker', 'contain a replacement in square brackets, so are not the wording of the raw transcript and need the raw wording typed in'],
+    var STAY = [['table', 'are already in your table with a different replacement, which your table keeps: reject them together with the button above'],
+      ['marker', 'contain a replacement in square brackets, so are not the wording of the raw transcript and need the raw wording typed in'],
       ['pseudonym', 'contain a pseudonym from your table, so are not the wording of the raw transcript and need the raw wording typed in'],
       ['shared', 'share a replacement with a row the AI marked as a different person'],
       ['split', 'contain a semicolon or a bracket, which your table would read as more than one term']];
@@ -1417,6 +1421,7 @@
     function sugAll(sg) {
       var rows = sg.rows, can = rows.filter(function (r) { return r.bulk; }).length;
       return '<button type="button" data-sugall' + (can && st.locked_known ? '' : ' disabled title="' + (st.locked_known ? 'No row on the list can go into your table as it stands' : 'Needs the locked store on this computer') + '"') + '>Accept all (' + can + ')</button> ' +
+        ((sg.stay || {}).table && st.locked_known ? '<button type="button" data-sugintable id="pg-intable">Reject the ' + sg.stay.table + ' already in the table</button> ' : '') +
         '<span class="small muted">Reject the ones you do not want first. <em>Accept all</em> then accepts every row left, each with the sheet and the replacement shown in its row, and asks nothing more.' +
         (rows.length - can ? ' ' + (rows.length - can) + ' cannot go into your table as ' + (rows.length - can === 1 ? 'it stands' : 'they stand') + ' and will stay on the list: ' + (rows.length - can === 1 ? 'its row says' : 'each row says') + ' why. Of those:' : '') + '</span>' + sugStay(sg);
     }
@@ -1519,6 +1524,16 @@
             sugSay((r.ok === false ? 'Stopped part-way. ' : '') + counts(r.counts) + ((r.out || '').trim() ? '. The reasons are under the list, below "A row of your own".' : ''), r.ok === false);
           });
         }).catch(function () { sga.disabled = false; sga.textContent = lbl; });
+        return;
+      }
+      var sgt = e.target.closest('[data-sugintable]');
+      if (sgt) {
+        var nT = (st.suggestions.stay || {}).table;
+        if (!confirm('Reject the ' + plural(nT, 'suggestion') + ' whose phrase is already in your table with a different replacement?\n\nYour table is not changed: it keeps the replacement it has. Each rejection is recorded, and these rows are not offered again.')) return;
+        sgt.disabled = true;
+        api(P('prep/suggest'), { action: 'reject-in-table', rows: $$('#pg tr[data-row]').map(function (tr) { return { id: tr.dataset.row, sheet: $('select', tr).value, substitution: $('input[data-sub]', tr).value }; }) }).then(function (r) {
+          return load(true).then(function () { sugSay(counts(r.counts)); });
+        }).catch(function () { sgt.disabled = false; });
         return;
       }
       var sgb = e.target.closest('[data-sug]');

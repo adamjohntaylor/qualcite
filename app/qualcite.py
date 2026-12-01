@@ -80,7 +80,7 @@ from model import ModelError                      # noqa: E402
 from search import QueryError                     # noqa: E402
 from study import Study                  # noqa: E402
 
-VERSION = "0.17.2"
+VERSION = "0.18.0"
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -358,7 +358,7 @@ def suggestions_view(st, shown=None):
         try:
             prep = model.Prepare(st.p, m)
             words = prep.table_words()
-            extra = {"pseudonyms": words["pseudonyms"], "third": words["third"],
+            extra = {"pseudonyms": words["pseudonyms"], "third": words["third"], "terms": words["terms"],
                      "counts": prep.raw_counts([r["term"] for r in sg["rows"]])}
         except (ModelError, OSError):
             extra = {}
@@ -392,6 +392,8 @@ def suggest_do(st, d):
     action = d.get("action")
     if action == "accept-all":
         return suggest_all(st, d)
+    if action == "reject-in-table":
+        return suggest_reject_in_table(st, d)
     row_id = d.get("id") or ""
     handover.find_row(st, row_id)
     if action not in ("accept", "reject", "edit"):
@@ -466,14 +468,15 @@ def suggest_all(st, d):
     prep = model.Prepare(st.p, DESK.machine())
     prep.can_note_decision()                     # no row goes into the table without its record
     n = {"added to the table": 0, "already in the table": 0, "left on the list": 0}
-    why = {"raw": 0, "block": 0, "sheet": 0, "sub": 0, "unseen": 0}
+    why = {"raw": 0, "block": 0, "table": 0, "sheet": 0, "sub": 0, "unseen": 0}
     ok, out, refused, in_a_row = True, [], [], 0
     for row in suggestions_view(st, shown)["rows"]:
         if row["id"] not in shown:
             why["unseen"] += 1
             continue
         sheet, sub = row["eff_sheet"], row["eff_sub"]
-        reason = ("raw" if row["needs_raw"] else "sheet" if not sheet else "sub" if not sub else
+        reason = ("table" if row["in_table"] == "other" else
+                  "raw" if row["needs_raw"] else "sheet" if not sheet else "sub" if not sub else
                   "block" if row["block"] else "")
         if reason:
             why[reason] += 1
@@ -505,11 +508,33 @@ def suggest_all(st, d):
                               "the wording of the raw transcript: type the raw wording in the row's box and accept "
                               "it by itself, or reject it"),
                       ("block", "cannot be accepted until the replacement is changed: the row says why"),
+                      ("table", "are already in your table with a different replacement, which your table keeps: "
+                                "reject them together with the button beside Accept all, or edit the table by "
+                                "hand where it should change"),
                       ("sheet", "have no sheet chosen"), ("sub", "have nothing to be replaced with"),
                       ("unseen", "were written after this page was loaded, so you have not seen them")):
         if why[key]:
             out.append("Left on the list: %d that %s." % (why[key], text))
     return {"ok": ok, "counts": n, "out": "\n".join(x for x in out if x), "suggestions": sg}
+
+
+def suggest_reject_in_table(st, d):
+    """Reject, together, every row the page was showing whose phrase the table already holds
+    with a different replacement. The table keeps its own row; each rejection is recorded."""
+    if not DESK.locked(st):
+        raise ModelError(NEEDS_STORE)
+    shown = {str(e.get("id")): e for e in d.get("rows") or [] if isinstance(e, dict)}
+    prep = model.Prepare(st.p, DESK.machine())
+    prep.can_note_decision()
+    n = 0
+    for row in suggestions_view(st, shown)["rows"]:
+        if row["id"] in shown and row["in_table"] == "other":
+            prep.note_decision("rejected (already in the table)", row, who=st.coder())
+            handover.reject(st, row["id"])
+            n += 1
+    sg = suggestions_view(st)
+    return {"ok": True, "counts": {"rejected, being in the table already": n, "left on the list": len(sg["rows"])},
+            "out": "", "suggestions": sg}
 
 
 def open_here(st, what):
