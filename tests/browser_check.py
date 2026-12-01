@@ -811,6 +811,9 @@ def main():
             check("a general placeholder for a person is refused in its row, and Accept all will not take it",
                   page.locator('#pg .sg-block:has-text("could stand for anybody")').count() == 3
                   and page.inner_text("#pg-all button") == "Accept all (1)", page.inner_text("#pg-all"))
+            check("under Accept all the page counts, by reason, the rows that will stay (0.16.2)",
+                  "3 are people with a general replacement" in page.inner_text("#pg-stay")
+                  and "1 contain a pseudonym" in page.inner_text("#pg-stay"), page.inner_text("#pg-all"))
             page.click('#pg tr:has-text("Ottoline") [data-sug="accept"]')
             page.wait_for_selector("#toast.err:not([hidden])")
             check("Accept on such a row says why, and adds nothing",

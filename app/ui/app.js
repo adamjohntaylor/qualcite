@@ -1405,16 +1405,25 @@
         (r.ask ? '<div class="small sg-ask">' + esc(r.ask) + ' <em>Accept</em> asks you whether they are one person; <em>Accept all</em> takes the row as it is.</div>' : '') +
         (r.check ? '<div class="small sg-check">' + esc(r.check) + ' <em>Accept all</em> takes the row as it is.</div>' : '');
     }
+    var STAY = [['marker', 'contain a replacement in square brackets, so are not the wording of the raw transcript and need the raw wording typed in'],
+      ['pseudonym', 'contain a pseudonym from your table, so are not the wording of the raw transcript and need the raw wording typed in'],
+      ['general', 'are people with a general replacement such as [name], which would turn different people into one'],
+      ['shared', 'share a replacement with a row the AI marked as a different person'],
+      ['split', 'contain a semicolon or a bracket, which your table would read as more than one term']];
+    function sugStay(sg) {
+      var parts = STAY.filter(function (k) { return (sg.stay || {})[k[0]]; }).map(function (k) { return '<li><b>' + sg.stay[k[0]] + '</b> ' + k[1] + '</li>'; });
+      return parts.length ? '<ul class="small muted" id="pg-stay">' + parts.join('') + '</ul>' : '';
+    }
     function sugAll(sg) {
       var rows = sg.rows, can = rows.filter(function (r) { return r.bulk; }).length;
       return '<button type="button" data-sugall' + (can && st.locked_known ? '' : ' disabled title="' + (st.locked_known ? 'No row on the list can go into your table as it stands' : 'Needs the locked store on this computer') + '"') + '>Accept all (' + can + ')</button> ' +
         '<span class="small muted">Reject the ones you do not want first. <em>Accept all</em> then accepts every row left, each with the sheet and the replacement shown in its row, and asks nothing more.' +
-        (rows.length - can ? ' ' + (rows.length - can) + ' cannot go into your table as ' + (rows.length - can === 1 ? 'it stands' : 'they stand') + ' and will stay on the list: ' + (rows.length - can === 1 ? 'its row says' : 'each row says') + ' why.' : '') + '</span>';
+        (rows.length - can ? ' ' + (rows.length - can) + ' cannot go into your table as ' + (rows.length - can === 1 ? 'it stands' : 'they stand') + ' and will stay on the list: ' + (rows.length - can === 1 ? 'its row says' : 'each row says') + ' why. Of those:' : '') + '</span>' + sugStay(sg);
     }
     function drawSug() {
       var sg = st.suggestions, rows = sg.rows, offS = st.locked_known ? '' : ' disabled title="Needs the locked store on this computer"';
       $('#pg').innerHTML = (sg.problem ? '<div class="error">' + esc(sg.problem) + '</div>' : '') +
-        (rows.length ? '<p id="pg-all">' + sugAll(sg) + '</p>' : '') +
+        (rows.length ? '<div id="pg-all">' + sugAll(sg) + '</div>' : '') +
         (rows.length ? '<table class="sug"><tr><th>Phrase, as it appears</th><th>Sheet</th><th>Replace with</th><th>Where, and why</th><th></th></tr>' + rows.map(function (r) {
           return '<tr data-row="' + r.id + '"><td><b>' + esc(r.term) + '</b><span class="sg-notes">' + sugNotes(r) + '</span>' +
             (r.needs_raw ? '<div><input type="text" data-raw placeholder="The raw wording, as the raw transcript has it"' + offS + '></div>' : '') + '</td>' +

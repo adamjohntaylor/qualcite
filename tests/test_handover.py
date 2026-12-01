@@ -880,6 +880,8 @@ class PeopleAreKeptApart(unittest.TestCase):
                          ("pseudonym", "Julian"))
         self.assertEqual((rows["[suburb A] hall"]["needs_raw"], rows["Juliana"]["needs_raw"]), ("marker", ""))
         self.assertIn("more than one term", rows["Hollis (the younger)"]["block"])
+        self.assertEqual(self.s.get(self.P + "prep/status")["suggestions"]["stay"],
+                         {"pseudonym": 1, "marker": 1, "split": 1})          # the reasons, counted for the page
         e = self.do(rows["Julian Thistlewood"], ok=400)
         self.assertIn("contains a pseudonym from your table", e["error"])
         self.assertIn("square brackets", self.do(rows["[suburb A] hall"], ok=400)["error"])

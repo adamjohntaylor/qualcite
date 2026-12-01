@@ -360,6 +360,10 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None):
         # Accept all comes after the researcher has read the list: it takes every row that can go
         # into the table as it stands, with no further question (Adam, 0.16.1)
         row["bulk"] = not (row["needs_raw"] or row["block"])
+        # why a row stays on the list after Accept all, as one word, so the page can count the reasons
+        row["stay"] = (row["needs_raw"] or ("" if not row["block"] else "general" if "could stand for anybody"
+                       in row["block"] else "shared" if "different person" in row["block"] else "split"))
+    sg["stay"] = dict(Counter(r["stay"] for r in sg["rows"] if r["stay"]))
     return sg
 
 

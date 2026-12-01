@@ -1,5 +1,7 @@
 # Qualcite: changes
 
+- 0.16.2: step 4 says why rows stay on the list, by kind. Asked by Adam on Governance, where *Accept all* offered 4 rows and left 286: the reason was in each row, but nothing added them up. Under the *Accept all* button the page now counts the rows that will stay by reason: a phrase containing a square-bracket replacement; a phrase containing a pseudonym; a person with a general replacement; a replacement shared with a different person; a phrase the table would split. Counts only. Code: `app/handover.py` (`annotate`: `stay`), `app/ui/app.js`. One check added to `tests/test_handover.py` and one to `tests/browser_check.py`.
+
 - 0.16.1: *Accept all* accepts all. Reported by Adam on Governance the day 0.16.0 was built: after he had read the list and rejected what was wrong, *Accept all* still left rows behind for a question each.
   - **The cause** was two choices made in 0.16.0 that he had not asked for: a row whose replacement is in use for another phrase with nothing to say whether they are one person, and a row that is an ordinary or very short word, were both left out of *Accept all*, to be accepted one at a time with a question.
   - **Now** *Accept all* takes every row left on the list and asks nothing after its one "go ahead?". The notes on those rows (the other phrase that shares the replacement; how often the raw transcripts have the word) are still shown in the row, so they can be read, and the row rejected or changed, before the button is clicked. *Accept* on a single row still asks, as before.
