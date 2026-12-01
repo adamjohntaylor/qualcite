@@ -936,6 +936,23 @@ class PeopleAreKeptApart(unittest.TestCase):
         self.assertEqual(r["out"], "")
         self.assertIn("Scones", [x["name in transcripts"] for x in self.table("Roles and descriptions")])
 
+    def test_6_a_pseudonym_in_use_is_not_taken_for_a_real_name(self):
+        """Found on Governance (0.17.2): an earlier round had put a pseudonym into the table as a term, and
+        from then on the table refused that pseudonym as a replacement, calling it a real name."""
+        self.s.post(self.P + "prep/add", {"sheet": "Roles and descriptions", "term": "Julian", "substitution": "[x]"})
+        with open(self.path, "w", encoding="utf-8") as f:      # the second row names a real name, as a slip would
+            json.dump({"reviewed": [], "suggestions": [
+                {"term": "Applegarth", "sheet": "Third parties", "substitution": "Julian"},
+                {"term": "Hawthornden", "sheet": "Third parties", "substitution": "Marguerite"}]}, f)
+        rows = {r["term"]: r for r in self.s.get(self.P + "prep/status")["suggestions"]["rows"]}
+        r = self.do(rows["Applegarth"])
+        self.assertTrue(r["ok"], r.get("out"))
+        got = {x["name in transcripts"]: x["substitution"] for x in self.table("Third parties")}
+        self.assertEqual(got["Applegarth"], "Julian")
+        r = self.do(rows["Hawthornden"])                 # a real name that is nobody's replacement is still refused
+        self.assertFalse(r["ok"])
+        self.assertIn("is a real name in the table", r["out"])
+
     def test_5_the_instructions_tell_the_ai_how_to_mark_people(self):
         self.write([{"term": "Leopold", "sheet": "Third parties", "substitution": "[third party 41]", "same_as": "tp41"}])
         self.assertTrue(self.s.post(self.P + "prep/review-ready")["ok"])

@@ -70,7 +70,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.6.0"
+VERSION = "2.6.1"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -1259,7 +1259,13 @@ def cmd_add(a):
             return
         sys.exit("Not added: '%s' is already in the table with a different substitution (sheet %s). "
                  "Edit the table by hand if it should change." % (a.term, e["sheet"]))
-    if norm_key(a.substitution) in table.all_terms() and not a.substitution.startswith("["):
+    # A replacement must not be somebody's real name. A word that the table already uses as a
+    # replacement (a participant's pseudonym, say) is not one, even if an earlier row also lists
+    # that word as a term: such a row holds anonymised wording that was added by mistake.
+    in_use = {norm_key(e["repl"]) for e in table.entries
+              if e["kind"] != "retained" and norm_key(e["repl"]) != norm_key(e["term"])}
+    if norm_key(a.substitution) in table.all_terms() and norm_key(a.substitution) not in in_use \
+            and not a.substitution.startswith("["):
         sys.exit("Not added: the substitution '%s' is a real name in the table." % a.substitution)
     backup(a.table)
     wb = openpyxl.load_workbook(a.table)
