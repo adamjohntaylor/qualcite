@@ -3,10 +3,11 @@
  *
  * The pages hold anonymised text and, on an interview's page, the interview's id. They hold no
  * recording, no file name and no key. This script asks the program that is showing the page whether
- * it is Qualcite (a request to the page's own address, nothing else). If it is, Qualcite answers with
- * where each recording stands and the interview plays against its recording: click a timestamp to
- * play from there, the turn being spoken is marked, and the page follows it. Opened straight from
- * its folder, or shown by any other program, the page is silent and says why.
+ * it is the site's own program (siteserve.py, started by Open-site in the site's folder): a request
+ * to the page's own address, nothing else. If it is, the answer says where each recording stands and
+ * the interview plays against its recording: click a timestamp to play from there, the turn being
+ * spoken is marked, and the page follows it. Coding is then offered too (code.js). Opened straight
+ * from its folder, or shown by any other program, the page is silent and says why.
  *
  * The player and the following of turns were taken from media_sync.py 1.0.1 (AnonTranscripts kit,
  * qdpx-media-sync skill) and from Qualcite's own source page; see app/pipeline/README.md.
@@ -60,15 +61,9 @@
 
   if (location.protocol === 'file:') {
     /* Opened straight from the folder: readable and searchable, never played. */
-    var a = null;
-    if (box) {
-      a = el('a', '', 'Open Qualcite');
-      a.href = 'http://localhost:8791/';
-      a.title = 'Qualcite must be running. If its window shows another address, use that one.';
-    }
     silent('This recording is silent here',
       'This page was opened straight from its folder, and the recordings are not part of the site. ' +
-      'To play the interview, start Qualcite, go to its Site page and click Open the site.', a);
+      'To play the interview, and to code, double-click Open-site in the site\'s folder.');
     arrive();
     window.addEventListener('hashchange', arrive);
     return;
@@ -79,12 +74,13 @@
     return r.json();
   }).then(function (st) {
     if (!st || st.app !== 'Qualcite') throw new Error('not Qualcite');
-    if (st.stale) note('The project has changed since this site was built. To bring the site up to date, go to the Site page in Qualcite and click Build the site.');
+    window.QualciteSite = st;                          /* code.js takes it from here */
+    document.dispatchEvent(new CustomEvent('qualcite-site', { detail: st }));
     if (box) setup(st);
   }).catch(function () {
     silent('This recording is silent here',
-      'The page is not being shown by Qualcite, and the recordings are not part of the site. ' +
-      'To play the interview, start Qualcite, go to its Site page and click Open the site.');
+      'The page is not being shown by the site\'s own program, and the recordings are not part of the site. ' +
+      'To play the interview, and to code, double-click Open-site in the site\'s folder and use the tab it opens.');
     arrive();
     window.addEventListener('hashchange', arrive);
   });
@@ -126,7 +122,7 @@
     var media = document.createElement(md.kind === 'audio' ? 'audio' : 'video');
     media.controls = true;
     media.preload = 'metadata';
-    media.src = st.media + encodeURIComponent(sid);      /* by id: Qualcite finds the recording in the locked store */
+    media.src = root + st.media + encodeURIComponent(sid);      /* by id: the recording is found in the locked store */
     box.appendChild(media);
     box.appendChild(el('div', 'heard', HEARD));
     document.body.classList.add('qc-plays');
@@ -138,7 +134,7 @@
     media.addEventListener('error', function () {
       if (box.querySelector('.err')) return;
       box.appendChild(el('div', 'err', 'The recording could not be opened. It may not be downloaded from OneDrive to this ' +
-        'computer, or Qualcite may have been restarted: go to the Site page in Qualcite and click Open the site again.'));
+        'computer, or the site may have been stopped and started again: close this tab and double-click Open-site in the site\'s folder.'));
     });
 
     var current = -1;

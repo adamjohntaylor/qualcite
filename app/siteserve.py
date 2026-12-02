@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""siteserve.py - a built site's own program (docs/DESIGN.md section 13).
+
+A Qualcite site is kept in a folder of its own, apart from the project folder
+and apart from Qualcite's own pages. Double-clicking Open-site.cmd in that
+folder starts this program, which shows the site in a browser on this computer
+only (127.0.0.1) and does the three things pages on a disk cannot do:
+
+    shows the project as it is now   each page is made afresh from the project
+    plays the recordings             by interview id, from the locked store
+    takes coding                     a passage selected on an interview's page is
+                                     coded into the project file, and the .qdpx
+                                     follows
+
+    siteserve.py <site folder> [--port 8792] [--open] [--machine FILE]
+
+The site's folder says which project it was built for, by id, and nothing else:
+where the project folder and the locked store are is read from this computer's
+own file (config/projects.json), never from the site. The workflow program
+(qualcite.py) does not have to be running, and does not show these pages.
+
+Who may ask. Requests must be addressed to this computer at this port. A
+browser is let in by a pass (a cookie made at each start): given when this
+program opens the browser, and to a page the reader has opened themselves.
+Recordings, the state of the project and every change need the pass; a change
+also needs a header a form on another website cannot send.
+
+Standard library only; Python 3.8+.
+"""
+import argparse
+import json
+import mimetypes
+import os
+import re
+import secrets
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, quote, unquote, urlparse
+
+sys.dont_write_bytecode = True
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+if APP_DIR not in sys.path:
+    sys.path.insert(0, APP_DIR)
+
+import media                                      # noqa: E402
+import model                                      # noqa: E402
+import qdpx                                       # noqa: E402
+import sitebuild                                  # noqa: E402
+from model import ModelError                      # noqa: E402
+from study import SEP, Study                      # noqa: E402
+
+VERSION = model.VERSION
+DEFAULT_PORT = 8792        # the workflow program uses 8791
+PORT_TRIES = 10
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+         ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
+         ".svg": "image/svg+xml",
+         ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
+         ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
+         ".oga": "audio/ogg", ".aac": "audio/aac", ".flac": "audio/flac"}
+NOT_LET_IN = "Start this site with Open-site in its folder, and use the browser tab it opens."
+
+
+class Desk:
+    """One site, the project it was built for, and that project as it is now."""
+    QDPX_DELAY = 1.5                                # seconds after the last change
+
+    def __init__(self, site_dir, machine_file=None):
+        self.site_dir = os.path.abspath(site_dir)
+        self.machine_file = machine_file
+        self.key = secrets.token_urlsafe(24)        # made afresh at every start
+        self.passkey = secrets.token_urlsafe(24)    # the cookie's value; never in a page or an address
+        pid = model.site_owner(self.site_dir)
+        if pid is None:
+            raise ModelError("This folder is not a site built by Qualcite.")
+        if not pid:
+            raise ModelError("This site was built by an earlier Qualcite and does not say which project it "
+                             "belongs to. Build the site again from Qualcite (step 5).")
+        root = self.machine().root_of(pid)
+        if not root or not os.path.isfile(os.path.join(root, model.PROJECT_FILE)):
+            raise ModelError("This computer does not know the project this site was built from, or its folder "
+                             "is not there. Open the project in Qualcite on this computer, then start the site "
+                             "again.")
+        self.study = Study(root)
+        self.study.backup()
+        self.lock = self.study.lock
+        self._site, self._stamp, self._stale = None, None, False
+        self._timer, self.qdpx_error = None, ""
+
+    def machine(self):
+        return model.Machine(self.machine_file)
+
+    def locked(self):
+        return self.machine().locked_for(self.study.p)
+
+    # -- the project as pages ------------------------------------------
+    def site(self):
+        """The pages of the project as it is now. Made again only when the project
+        file has changed. Take it with the lock held."""
+        st = self.study.fresh()
+        stamp = (st.mtime, tuple(sorted((s["id"], os.path.getmtime(st.text_path(s)))
+                                        for s in st.sources
+                                        if st.text_path(s) and os.path.isfile(st.text_path(s)))))
+        if self._site is None or stamp != self._stamp:
+            pic = sitebuild.picture(st)
+            self._site = sitebuild.Site(pic, VERSION)
+            self._stamp = stamp
+            rec = sitebuild.record(st.p, self.site_dir)
+            self._stale = rec.get("fingerprint") != sitebuild.fingerprint(pic)
+        return self._site
+
+    def page(self, name):
+        with self.lock:
+            make = self.site().routes().get(name)
+            return make() if make else None
+
+    def state(self):
+        with self.lock:
+            site = self.site()
+            st = self.study
+            states = media.states(st.p, self.locked())
+            for v in states.values():
+                v["why"] = media.WHY.get(v["state"], "")
+            codes = [{"id": c["id"], "name": c["name"], "parent": c["up"]["id"] if c["up"] else None,
+                      "path": SEP.join(c["path"]), "depth": len(c["path"]) - 1, "color": c["color"],
+                      "own_color": (st.code(c["id"]) or {}).get("color") or "",
+                      "description": c.get("description") or "", "count": c["direct"], "slug": c["slug"]}
+                     for c in site.codes]
+            return {"app": "Qualcite", "site": True, "version": VERSION, "media": "_qualcite/media/",
+                    "sources": states, "stale": self._stale, "coder": st.coder(), "codes": codes,
+                    "qdpx_error": self.qdpx_error}
+
+    def codings(self, sid):
+        """Every coding on one interview, for the page that codes it."""
+        with self.lock:
+            site = self.site()
+            if sid not in site.source:
+                raise KeyError("No such interview")
+            return {"length": len(site.source[sid]["text"]),
+                    "codings": [{"id": c["id"], "code": c["code"]["id"], "path": SEP.join(c["code"]["path"]),
+                                 "color": c["code"]["color"], "start": c["start"], "end": c["end"],
+                                 "user": c["user"], "note": c["note"]} for c in site.by_source.get(sid, [])]}
+
+    # -- changes ---------------------------------------------------------
+    def change(self, what, d):
+        with self.lock:
+            st = self.study.fresh()
+            if what == "coding":
+                out = {"added": st.add_codings(d["source"], d["start"], d["end"], d["codes"], d.get("note", ""))}
+            elif what == "coding/delete":
+                st.delete_codings(d["ids"])
+                out = {"ok": True}
+            elif what == "coding/update":
+                st.note_coding(d["id"], d.get("note", ""))
+                out = {"ok": True}
+            elif what == "code":
+                out = {"id": st.add_code(d.get("name"), d.get("parent"), d.get("description", ""), d.get("color"))}
+            elif what == "code/update":
+                st.update_code(d)
+                out = {"ok": True}
+            elif what == "code/delete":
+                st.delete_code(d["id"])
+                out = {"ok": True}
+            elif what == "code/merge":
+                st.merge_code(d["from"], d["into"])
+                out = {"ok": True}
+            elif what == "write":                   # bring the pages in the folder up to the project
+                r = sitebuild.build(st, self.site_dir, VERSION, self.machine_file)
+                self._site = None
+                return {"ok": True, "counts": r.get("counts")}
+            else:
+                raise KeyError(what)
+            self.touch()
+            return out
+
+    def touch(self):
+        """The .qdpx file follows a change, a moment after the last one."""
+        if self._timer:
+            self._timer.cancel()
+        self._timer = threading.Timer(self.QDPX_DELAY, self.write_qdpx)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def write_qdpx(self):
+        try:
+            with self.lock:
+                self.study.fresh()
+            r = qdpx.write(self.study, VERSION)
+            self.qdpx_error = r.get("error") or ""
+        except Exception as err:                     # the background must not die; the page is told
+            self.qdpx_error = "The .qdpx file could not be written (%s)." % type(err).__name__
+
+
+DESK = None
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "QualciteSite/" + VERSION
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):
+        pass
+
+    def local_only(self):
+        host = (self.headers.get("Host") or "").strip().lower()
+        port = self.server.server_port
+        return host in ("localhost:%d" % port, "127.0.0.1:%d" % port, "[::1]:%d" % port)
+
+    def cookie_name(self):
+        return "qualcite_site_%d" % self.server.server_port
+
+    def passed(self):
+        want = DESK.passkey.encode("ascii")
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _eq, v = part.strip().partition("=")
+            if k == self.cookie_name() and secrets.compare_digest(v.encode("utf-8", "replace"), want):
+                return True
+        return False
+
+    def pass_header(self):
+        return ("Set-Cookie", "%s=%s; Path=/; HttpOnly; SameSite=Strict" % (self.cookie_name(), DESK.passkey))
+
+    def send_bytes(self, data, ctype, status=200, headers=()):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in headers:
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def send_json(self, obj, status=200):
+        self.send_bytes(json.dumps(obj, ensure_ascii=False).encode("utf-8"), TYPES[".json"], status)
+
+    def fail(self, status, message):
+        self.send_json({"error": message}, status)
+
+    def redirect(self, to, headers=()):
+        self.send_response(302)
+        self.send_header("Location", to)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        for k, v in headers:
+            self.send_header(k, v)
+        self.end_headers()
+
+    def send_file(self, path):
+        if not os.path.isfile(path):
+            return self.fail(404, "Not found")
+        size = os.path.getsize(path)
+        start, end, part = 0, size - 1, False
+        m = re.match(r"bytes=(\d*)-(\d*)$", (self.headers.get("Range") or "").strip())
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1))
+                if m.group(2):
+                    end = min(int(m.group(2)), size - 1)
+            else:
+                start = max(0, size - int(m.group(2)))
+            if start > end or start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", "bytes */%d" % size)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            part = True
+        ctype = TYPES.get(os.path.splitext(path)[1].lower()) or mimetypes.guess_type(path)[0] \
+            or "application/octet-stream"
+        self.send_response(206 if part else 200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Cache-Control", "no-store")
+        if part:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        try:
+            with open(path, "rb") as f:
+                f.seek(start)
+                left = end - start + 1
+                while left > 0:
+                    chunk = f.read(min(262144, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        if not self.local_only():
+            return self.fail(403, "This site answers on this computer only.")
+        url = urlparse(self.path)
+        rel = unquote(url.path).lstrip("/") or "index.html"
+        qs = {k: v[0] for k, v in parse_qs(url.query).items()}
+        try:
+            if rel == "favicon.ico":
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if rel == "_qualcite/ping":              # lets a second start recognise a site already open
+                return self.send_json({"app": "Qualcite site", "version": VERSION,
+                                       "project": DESK.study.p.id})
+            if rel == "_qualcite/enter":             # how this program lets the browser it opens in
+                given = (qs.get("k") or "").encode("utf-8")
+                to = qs.get("to") or "index.html"
+                if not re.match(r"^[\w./-]+$", to) or ".." in to or to.startswith("/"):
+                    to = "index.html"
+                if secrets.compare_digest(given, DESK.key.encode("utf-8")):
+                    return self.redirect("/" + quote(to, safe="/"), [self.pass_header()])
+                return self.redirect("/" + quote(to, safe="/"))
+            if rel.startswith("_qualcite/"):
+                if not self.passed():
+                    return self.fail(403, NOT_LET_IN)
+                what = rel[len("_qualcite/"):]
+                if what == "state":
+                    return self.send_json(DESK.state())
+                m = re.match(r"source/([\w-]+)$", what)
+                if m:
+                    return self.send_json(DESK.codings(m.group(1)))
+                m = re.match(r"media/([\w-]+)$", what)
+                if m:
+                    state, _kind, path = media.find(DESK.study.p, DESK.locked(), m.group(1))
+                    if not path:
+                        return self.fail(409 if state == "online" else 404, media.WHY.get(state, "No recording."))
+                    return self.send_file(path)
+                return self.fail(404, "Not found")
+            # a page of the project as it is now; then the site's own scripts and styles
+            page = DESK.page(rel)
+            if page is not None:
+                headers = []
+                if rel.endswith(".html") and not self.passed() and \
+                        (self.headers.get("Sec-Fetch-Site") or "").lower() in ("none", "same-origin"):
+                    headers.append(self.pass_header())  # a page the reader opened themselves
+                return self.send_bytes(page.encode("utf-8"), TYPES[os.path.splitext(rel)[1].lower()],
+                                       headers=headers)
+            with DESK.lock:
+                kit = sitebuild.kit_files(DESK.site().groups)
+            path = kit.get(rel) or sitebuild.resolve(DESK.site_dir, rel)
+            if not path or rel.endswith(".html"):
+                return self.fail(404, "That page is not in the site.")
+            return self.send_file(path)
+        except KeyError as err:
+            return self.fail(404, str(err).strip("'"))
+        except (ModelError, ValueError) as err:
+            return self.fail(400, str(err))
+        except Exception as err:                     # keep the program alive, tell the page
+            return self.fail(500, "%s: %s" % (type(err).__name__, err))
+
+    def do_POST(self):
+        if not self.local_only():
+            return self.fail(403, "This site answers on this computer only.")
+        if self.headers.get("X-Qualcite-Site") != "1":       # a form on another website cannot send this
+            return self.fail(403, "Missing X-Qualcite-Site header")
+        origin = (self.headers.get("Origin") or "").lower()
+        port = self.server.server_port
+        if origin and origin not in ("http://localhost:%d" % port, "http://127.0.0.1:%d" % port,
+                                     "http://[::1]:%d" % port):
+            return self.fail(403, "This site takes changes from its own pages only.")
+        if not self.passed():
+            return self.fail(403, NOT_LET_IN)
+        rel = unquote(urlparse(self.path).path).lstrip("/")
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            data = json.loads(self.rfile.read(n).decode("utf-8")) if n else {}
+            if not rel.startswith("_qualcite/"):
+                return self.fail(404, "Not found")
+            return self.send_json(DESK.change(rel[len("_qualcite/"):], data))
+        except KeyError as err:
+            return self.fail(400, "Missing or unknown: %s" % str(err).strip("'"))
+        except (ModelError, ValueError, OSError) as err:
+            return self.fail(400, str(err))
+        except Exception as err:
+            return self.fail(500, "%s: %s" % (type(err).__name__, err))
+
+
+class LocalServer(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"
+    daemon_threads = True
+
+
+def same_site_on(port, pid):
+    """True if the program already listening on this port is this project's site."""
+    import http.client
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
+        c.request("GET", "/_qualcite/ping", headers={"Host": "localhost:%d" % port})
+        r = c.getresponse()
+        d = json.loads(r.read(4096).decode("utf-8")) if r.status == 200 else {}
+        c.close()
+        return d.get("app") == "Qualcite site" and d.get("project") == pid
+    except Exception:
+        return False
+
+
+def serve(site_dir, port=DEFAULT_PORT, machine_file=None):
+    """Start the site's program. Returns (server, desk); the caller runs serve_forever."""
+    global DESK
+    DESK = Desk(site_dir, machine_file)
+    last = None
+    for p in range(port, port + PORT_TRIES):
+        try:
+            return LocalServer(("127.0.0.1", p), Handler), DESK
+        except OSError as err:
+            last = err
+            if same_site_on(p, DESK.study.p.id):
+                raise ModelError("already:%d" % p)
+    raise ModelError("The site could not start: ports %d to %d are all in use (%s)." % (port, port + PORT_TRIES - 1, last))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Show a site built by Qualcite, with its recordings and coding.")
+    ap.add_argument("site", help="the site's folder")
+    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
+    ap.add_argument("--open", action="store_true")
+    ap.add_argument("--machine", default=None, help="the machine file (default config/projects.json)")
+    a = ap.parse_args(argv)
+    try:
+        os.chdir(model.PROGRAM)                      # not the site's folder: Qualcite must be able to replace it
+    except OSError:
+        pass
+    try:
+        httpd, desk = serve(a.site, a.port, a.machine)
+    except ModelError as err:
+        m = re.match(r"already:(\d+)$", str(err))
+        if m:
+            url = "http://localhost:%s/" % m.group(1)
+            print("This site is open already. Opening %s" % url)
+            if a.open:
+                import webbrowser
+                webbrowser.open(url)
+            return 0
+        print("The site was not opened. %s" % err)
+        return 1
+    port = httpd.server_port
+    url = "http://localhost:%d/" % port
+    print("Qualcite site %s: %s (this computer only).\n" % (VERSION, desk.study.p.name))
+    print("  Open it at  %s\n" % url)
+    print("The pages show the project as it is now, play the recordings, and take coding.")
+    print("Close this window to stop.")
+    sys.stdout.flush()
+    if a.open:
+        import webbrowser
+        threading.Timer(0.6, webbrowser.open, ["%s_qualcite/enter?k=%s" % (url, desk.key)]).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

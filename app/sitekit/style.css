@@ -171,3 +171,34 @@ body.qc-plays .turn .ts:hover{color:var(--link);text-decoration:underline}
 a.metric{display:block;color:inherit}
 a.metric:hover{text-decoration:none;border-color:var(--link)}
 body.qc-plays .turn.now .ts:hover{color:#fff}
+
+/* ---- Qualcite: coding, offered only when the site's own program is showing the page (code.js) */
+.coding{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:12px 14px;font-size:14px}
+.coding[hidden]{display:none}
+.coding h3{margin:0 0 6px}
+.coding .hint{color:var(--muted);font-size:13px;margin:0 0 8px}
+.coding .quote{background:#eff6ff;border-left:3px solid #2563eb;padding:6px 8px;margin:0 0 8px;font-size:13px;max-height:110px;overflow:auto}
+.coding input[type=text],.coding textarea,.coding select{width:100%;box-sizing:border-box;font:inherit;padding:4px 6px;border:1px solid var(--border);border-radius:4px;background:#fff;margin:0 0 6px}
+.coding textarea{min-height:70px}
+.coding button{font:inherit;padding:3px 10px;border:1px solid var(--border);border-radius:4px;background:#fff;cursor:pointer}
+.coding button:hover{background:#eef2f6}
+.coding button.primary{background:#0b5cad;border-color:#0b5cad;color:#fff}
+.coding button.danger{color:#b42318}
+.coding ul.cd-codes{list-style:none;margin:0 0 8px;padding:0;max-height:230px;overflow:auto;border:1px solid var(--border);border-radius:4px;background:#fff}
+.coding ul.cd-codes li{margin:0}
+.coding ul.cd-codes button{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:3px 8px}
+.coding ul.cd-codes button:hover{background:#eef2f6}
+.coding ul.cd-codes button[disabled]{cursor:default;color:var(--muted)}
+.coding ul.cd-codes .n{margin-left:auto;color:var(--muted);font-size:12px}
+.coding .cd-row{display:flex;gap:6px;align-items:center;margin:0 0 6px}
+.coding .cd-row > *{margin:0}
+.coding .cd-picked{border-top:1px solid var(--border);margin-top:8px;padding-top:8px}
+.coding .cd-one{margin:0 0 8px}
+.coding .cd-one .who{color:var(--muted);font-size:12px}
+.coding .cd-msg{color:#b42318;font-size:13px;min-height:1em}
+.coding .cd-msg.ok{color:#1a7f37}
+.coding label{display:block;font-size:12px;color:var(--muted);margin:0 0 2px}
+body.qc-codes .turn .body mark{cursor:pointer}
+.turn .body mark.picked{outline:2px solid #2563eb}
+#codebook-edit{max-width:560px;margin-top:28px}
+#qc-note button{font:inherit;margin-left:8px;padding:2px 10px;border:1px solid #d6b65a;border-radius:4px;background:#fff;cursor:pointer}

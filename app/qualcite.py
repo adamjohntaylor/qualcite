@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Qualcite - a local qualitative research app: from raw Zoom transcripts to
-anonymised, coded sources that play against their recordings.
+"""Qualcite - the workflow from raw Zoom transcripts to an anonymised, coded
+project, its .qdpx file, and a research site with synced recordings.
+
+Qualcite is the tool that makes these things; it does not present them. Its one
+working page is the six steps of the workflow (docs/DESIGN.md section 13). The
+site it builds is kept in a folder of its own and has a program of its own
+(siteserve.py), which shows the interviews, plays the recordings and takes
+coding.
 
 Runs a small web server on this computer only (127.0.0.1) and opens the
-interface in a browser. Standard library only; Python 3.8+. The Prepare steps
-run the scripts in app/pipeline, which need openpyxl.
+interface in a browser. Standard library only; Python 3.8+. Steps 1 to 3 run
+the scripts in app/pipeline, which need openpyxl.
 
     qualcite.py serve [--port 8791] [--open]
     qualcite.py new <project folder> --name NAME [--group CODE=Label ...] [--onedrive DIR]
@@ -21,6 +27,7 @@ run the scripts in app/pipeline, which need openpyxl.
     qualcite.py export-qdpx <project folder> [<copy to this file>]
     qualcite.py import-qdpx <project folder> <file.qdpx> [--check]
     qualcite.py build-site <project folder>
+    siteserve.py <site folder> [--open]         (the site's own program; see that file)
 
 Every command also takes --machine FILE (default config/projects.json).
 
@@ -42,15 +49,12 @@ work is done by the modules beside it:
     handover.py   what is waiting for an AI; the instructions an AI is given; the second look
     paste.py      the copy-and-paste route to an AI (Spark): tidying and coding
     qdpx.py       the .qdpx file: the one writer, and the narrow reading back
-    sitebuild.py  the site: read-only pages of the project, in <project>/site
+    sitebuild.py  the site: pages of the project, written to the site's own folder
+    siteserve.py  a built site's own program (not used by this file)
 """
 import argparse
-import csv
 import datetime
-import hashlib
-import hmac
 import importlib.util
-import io
 import json
 import mimetypes
 import os
@@ -60,7 +64,7 @@ import shutil
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 sys.dont_write_bytecode = True                    # keep __pycache__ out of the program folder
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
@@ -77,10 +81,9 @@ import qdpx                                       # noqa: E402
 import sitebuild                                  # noqa: E402
 import sources                                    # noqa: E402
 from model import ModelError                      # noqa: E402
-from search import QueryError                     # noqa: E402
 from study import Study                  # noqa: E402
 
-VERSION = "0.18.0"
+VERSION = model.VERSION
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
 KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
@@ -90,9 +93,10 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
          ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
          ".oga": "audio/ogg", ".aac": "audio/aac", ".flac": "audio/flac"}
-NO_STORE = ("Qualcite does not know where this project's locked store is on this computer. Reading, coding, "
-            "searching and AI coding all work without it. Preparing transcripts and playing recordings need "
-            "it: use 'Confirm the locked store' on the Settings page.")
+NO_STORE = ("Qualcite does not know where this project's locked store is on this computer. Steps 4 to 6 work on "
+            "the anonymised material in the project folder, so they are still available. Steps 1 to 3, deciding "
+            "a second-look suggestion, and playing recordings on the site need it: use 'Confirm the locked "
+            "store' on the Settings page.")
 
 
 def have_module(name):
@@ -234,32 +238,34 @@ AUTO = Keeper()
 
 
 # ==========================================================================
-# The site, as Qualcite serves it
+# The site: Qualcite builds it into a folder of its own and does not show it
 # ==========================================================================
-def site_pass(pid):
-    """What lets a browser read one project's built site and play its recordings
-    through this run of Qualcite. It is made from this run's key and is not the key:
-    it opens the site's pages and the recordings of that project, and nothing else
-    (no request that changes anything, and nothing of the app's own). The browser
-    holds it as a cookie for the session; no page ever holds it."""
-    return hmac.new(KEY.encode("utf-8"), ("site:" + pid).encode("utf-8"), hashlib.sha256).hexdigest()[:40]
+def site_dir(st):
+    return DESK.machine().site_for(st.p)
 
 
-def site_cookie(port, pid):
-    return "qualcite_site_%d_%s" % (port, pid)
+def site_status(st):
+    d = sitebuild.status(st, site_dir(st))
+    d["chosen"] = bool((DESK.machine().d["projects"].get(st.p.id) or {}).get("site"))
+    return d
 
 
-def site_state(st):
-    """What a page of the site is told when it asks whether Qualcite is showing it:
-    where each recording stands, and whether the project has changed since the site
-    was built. States and kinds only: no file name and no folder."""
-    locked = DESK.locked(st)
-    states = media.states(st.p, locked)
-    for v in states.values():
-        v["why"] = media.WHY.get(v["state"], "")
-    rec = sitebuild.status(st)
-    return {"app": "Qualcite", "version": VERSION, "media": "/media/%s/" % st.p.id, "sources": states,
-            "stale": bool(rec.get("stale")), "built": rec.get("built")}
+def site_open(st):
+    """Start the site's own program, in a window of its own, from the site's folder.
+    Qualcite hands over and takes no further part."""
+    folder = site_dir(st)
+    if not sitebuild.record(st.p, folder)["exists"]:
+        raise ValueError("The site has not been built yet. Click Build the site first.")
+    launcher = os.path.join(folder, sitebuild.LAUNCHER)
+    if hasattr(os, "startfile") and os.path.isfile(launcher):
+        os.startfile(launcher)                       # Windows: as if it were double-clicked
+        return {"opened": True}
+    import subprocess
+    args = [sys.executable, "-B", os.path.join(APP_DIR, "siteserve.py"), folder, "--open"]
+    if DESK.machine_file:
+        args += ["--machine", DESK.machine_file]
+    subprocess.Popen(args, cwd=model.PROGRAM, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {"opened": True}
 
 
 def summary(st):
@@ -271,13 +277,6 @@ def summary(st):
     s.update(version=VERSION, locked_known=bool(locked), locked_why="" if locked else NO_STORE,
              say={k: handover.say(st, k) for k in ("review", "tidy", "code")})
     return s
-
-
-def source_view(st, sid):
-    v = st.source_view(sid)
-    state, kind, _path = media.find(st.p, DESK.locked(st), sid)
-    v["media"] = {"state": state, "kind": kind, "why": media.WHY.get(state, "")}
-    return v
 
 
 # ==========================================================================
@@ -292,6 +291,7 @@ def prep_status(st):
          "no_group": len([s for s in st.p.ungrouped() if not s.get("missing")]),
          "not_identified": len(st.p.unidentified()),
          "skip": [n for n in st.settings.get("skip") or [] if n in (4, 5)],
+         "route": routes(st),
          "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0, "decisions": 0,
          "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
          "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
@@ -309,6 +309,26 @@ def prep_status(st):
              decisions=model.Prepare(st.p, m).n_decisions())
     d["with_recording"] = len([1 for v in media.states(st.p, locked).values() if v["state"] in ("ok", "online")])
     return d
+
+
+ROUTES = {"review": ("claude", "none"), "tidy": ("claude", "paste", "none"), "code": ("claude", "paste", "none")}
+
+
+def routes(st):
+    """How each of the three jobs an AI can be given is being done in this project:
+    with Claude, by copy and paste, or with no AI. A working choice the researcher
+    makes on the Workflow page; it is not a record of what an ethics approval allows."""
+    kept = st.settings.get("route") or {}
+    skip = st.settings.get("skip") or []
+    out = {}
+    for job, allowed in ROUTES.items():
+        v = kept.get(job)
+        out[job] = v if v in allowed else "claude"
+    if 4 in skip:
+        out["review"] = "none"
+    if 5 in skip:
+        out["tidy"] = "none"
+    return out
 
 
 def raw_without(st):
@@ -546,11 +566,13 @@ def open_here(st, what):
                      "review": model.REVIEW_NAME, "table": model.TABLE_NAME, "check": j("audit", "table_check.md"),
                      "decisions": j("audit", model.DECISIONS_NAME)}
     inside_root = {"project": "", "anonymised": "anonymised", "candidates": j("work", "review", "candidates.md"),
-                   "backups": "backups", "ai_export": "ai_export", "qdpx": "qdpx", "site": "site"}
+                   "backups": "backups", "ai_export": "ai_export", "qdpx": "qdpx"}
     if what in inside_locked:
         if not locked:
             raise ModelError(NO_STORE)
         target = j(locked, inside_locked[what]) if inside_locked[what] else locked
+    elif what == "site":
+        target = site_dir(st)
     elif what in inside_root:
         target = st.p.path(inside_root[what]) if inside_root[what] else st.root
     else:
@@ -566,7 +588,15 @@ def open_here(st, what):
 def prep_do(st, action, d):
     """One step of Prepare. Returns {ok, counts, out}; `out` is for the researcher's screen."""
     if action == "set":
-        st.settings["skip"] = sorted({int(n) for n in d.get("skip") or [] if str(n) in ("4", "5")})
+        if "route" in d:                             # the one switch for each job; "no AI" is what Skip was
+            now = routes(st)
+            for job, v in (d.get("route") or {}).items():
+                if job in ROUTES and v in ROUTES[job]:
+                    now[job] = v
+            st.settings["route"] = now
+            st.settings["skip"] = [n for n, job in ((4, "review"), (5, "tidy")) if now[job] == "none"]
+        else:
+            st.settings["skip"] = sorted({int(n) for n in d.get("skip") or [] if str(n) in ("4", "5")})
         st.save()
         return prep_status(st)
     if action == "open":
@@ -679,16 +709,6 @@ class Handler(BaseHTTPRequestHandler):
         given = self.headers.get("X-Qualcite-Key") or (qs or {}).get("k") or ""
         return secrets.compare_digest(given.encode("utf-8"), KEY.encode("utf-8"))
 
-    def passed(self, pid):
-        """True if the browser holds this run's pass for that project's site."""
-        want = site_pass(pid).encode("ascii")
-        name = site_cookie(self.server.server_port, pid)
-        for part in (self.headers.get("Cookie") or "").split(";"):
-            k, _eq, v = part.strip().partition("=")
-            if k == name and secrets.compare_digest(v.encode("utf-8", "replace"), want):
-                return True
-        return False
-
     def send_json(self, obj, status=200, headers=()):
         data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -793,16 +813,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(os.path.join(APP_DIR, "ui", name))
             if path == "/api/ping":                   # lets a second start recognise a running Qualcite
                 return self.send_json({"app": "Qualcite", "version": VERSION})
-            m = re.match(r"/site/(\w+)(?:/(.*))?$", path)
-            if m:                                     # a project's built site: the key, or the site's own pass
-                return self.site_get(m.group(1), m.group(2) or "index.html", qs)
-            m = re.match(r"/media/(\w+)/([\w-]+)$", path)
-            if m and (self.keyed(qs) or self.passed(m.group(1))):
-                st = DESK.study(m.group(1))
-                state, _kind, mp = media.find(st.p, DESK.locked(st), m.group(2))
-                if not mp:
-                    return self.fail(409 if state == "online" else 404, media.WHY.get(state, "No recording."))
-                return self.send_file(mp)
             if not self.keyed(qs):
                 return self.fail(403, "This page is out of date. Reload it (F5).")
             if path == "/api/projects":
@@ -848,7 +858,7 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 st = DESK.study(m.group(1))
                 with st.lock:
-                    if m.group(2) not in ("qdpx/check", "site/build", "site/enter"):
+                    if m.group(2) not in ("qdpx/check", "site/build", "site/open", "site/folder"):
                         AUTO.touch(st)                 # the .qdpx file follows, a moment after the change
                     return self.project_post(st, m.group(2), data)
             return self.fail(404, "Not found")
@@ -859,68 +869,11 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as err:
             return self.fail(500, "%s: %s" % (type(err).__name__, err))
 
-    def site_get(self, pid, rel, qs):
-        """One file of a project's built site, or what its pages ask of Qualcite. A
-        browser that has neither the key nor the pass is sent to the app, which has
-        the key and lets it in; nothing of the site is given without one of them."""
-        if not (self.keyed(qs) or self.passed(pid)):
-            if rel.startswith("_qualcite/"):
-                return self.fail(403, "Open the site from the Site page in Qualcite.")
-            self.send_response(302)
-            self.send_header("Location", "/#/p/%s/site?open=%s" % (pid, quote(rel, safe="/")))
-            self.send_header("Content-Length", "0")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            return
-        st = DESK.study(pid)
-        with st.lock:
-            if rel == "_qualcite/state":
-                return self.send_json(site_state(st))
-            path = sitebuild.resolve(st.p, rel)
-        if not path:
-            return self.fail(404, "That page is not in the site. Build the site again from the Site page in Qualcite.")
-        return self.send_file(path)
-
     def project_get(self, st, what, qs):
         if what == "summary":
             return self.send_json(summary(st))
         if what == "prep/status":
             return self.send_json(prep_status(st))
-        m = re.match(r"source/([\w-]+)$", what)
-        if m:
-            if not st.source(m.group(1)):
-                return self.fail(404, "No such source")
-            return self.send_json(source_view(st, m.group(1)))
-        m = re.match(r"code/([\w-]+)/extracts$", what)
-        if m:
-            return self.send_json({"extracts": st.extracts(m.group(1), qs.get("children", "1") == "1")})
-        if what in ("search", "search.csv"):
-            try:
-                r = st.search(qs.get("q", ""), qs.get("scope", "all"), qs.get("stem", "1") != "0",
-                              qs.get("name", ""), qs.get("code", ""), qs.get("within[]", []),
-                              qs.get("sort", "relevance"), 20000 if what.endswith(".csv") else 2000)
-            except QueryError as err:
-                return self.fail(400, "Query: %s" % err)
-            if what == "search":
-                states = media.states(st.p, DESK.locked(st))
-                for d in r["docs"]:
-                    d["media"] = states.get(d["source"], {}).get("state") == "ok"
-                return self.send_json(r)
-            out = io.StringIO()
-            w = csv.writer(out, lineterminator="\r\n")
-            w.writerow(["source", "time", "speaker", "role", "text", "query"])
-            for d in r["docs"]:
-                for h in d["hits"]:
-                    w.writerow([d["name"], h["ts"], h["speaker"], "researcher" if h["researcher"] else "participant",
-                                h["text"], qs.get("q", "")])
-            return self.send_text(("\ufeff" + out.getvalue()).encode("utf-8"), "text/csv; charset=utf-8",
-                                  "qualcite-search.csv")
-        if what == "context":
-            c = st.context(qs["source"], int(qs.get("i", 0)))
-            c["media"] = media.find(st.p, DESK.locked(st), qs["source"])[0] == "ok"
-            return self.send_json(c)
-        if what == "matrix":
-            return self.send_json(st.matrix())
         if what == "qdpx/status":
             return self.send_json(AUTO.status(st))
         if what == "handover":
@@ -934,7 +887,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"codings": len(codings), "new": [{"code": c, "description": v}
                                                                     for c, v in codebook.items()]})
         if what == "site/status":
-            return self.send_json(sitebuild.status(st))
+            return self.send_json(site_status(st))
         if what == "export.qdpx":                       # the same file the project keeps, made current first
             AUTO.flush(st)
             d = AUTO.status(st)
@@ -946,27 +899,6 @@ class Handler(BaseHTTPRequestHandler):
     def project_post(self, st, what, d):
         if what.startswith("prep/"):
             return self.send_json(prep_do(st, what[5:], d))
-        if what == "coding":
-            return self.send_json({"added": st.add_codings(d["source"], d["start"], d["end"], d["codes"],
-                                                           d.get("note", ""))})
-        if what == "coding/delete":
-            st.delete_codings(d["ids"])
-            return self.send_json({"ok": True})
-        if what == "coding/update":
-            st.note_coding(d["id"], d.get("note", ""))
-            return self.send_json({"ok": True})
-        if what == "code":
-            return self.send_json({"id": st.add_code(d.get("name"), d.get("parent"), d.get("description", ""),
-                                                     d.get("color"))})
-        if what == "code/update":
-            st.update_code(d)
-            return self.send_json({"ok": True})
-        if what == "code/delete":
-            st.delete_code(d["id"])
-            return self.send_json({"ok": True})
-        if what == "code/merge":
-            st.merge_code(d["from"], d["into"])
-            return self.send_json({"ok": True})
         if what == "settings":
             st.set_settings(d)
             DESK.machine().open(st.p)                    # the list of projects shows the new name
@@ -1013,16 +945,17 @@ class Handler(BaseHTTPRequestHandler):
                     spec = json.load(f)
             return self.send_json(exchange.ai_import(st, spec, " ".join(str(d.get("user") or "").split())[:60] or st.ai_user()))
         if what == "site/build":
-            return self.send_json(sitebuild.build(st, VERSION))
+            sitebuild.build(st, site_dir(st), VERSION, DESK.machine_file)
+            return self.send_json(site_status(st))
         if what == "site/text":
             sitebuild.set_text(st, d)
-            return self.send_json(sitebuild.status(st))
-        if what == "site/enter":                        # the page has the key; the browser is given the site's pass
-            if not sitebuild.record(st.p)["exists"]:
-                raise ValueError("The site has not been built yet. Click Build the site first.")
-            cookie = "%s=%s; Path=/; HttpOnly; SameSite=Strict" % (site_cookie(self.server.server_port, st.p.id),
-                                                                  site_pass(st.p.id))
-            return self.send_json({"url": "/site/%s/index.html" % st.p.id}, headers=[("Set-Cookie", cookie)])
+            return self.send_json(site_status(st))
+        if what == "site/folder":                       # where the site is written, on this computer
+            m = DESK.machine()
+            m.set_site(st.p, d.get("folder") or "")
+            return self.send_json(site_status(st))
+        if what == "site/open":                         # the site's own program, in its own window
+            return self.send_json(site_open(st))
         if what in ("qdpx/check", "qdpx/import"):
             path = (d.get("path") or "").strip().strip('"')
             if not path:
@@ -1261,7 +1194,8 @@ def main(argv=None):
                        ("tidy-check", "check the rows Claude wrote"),
                        ("handover", "counts of what is waiting for an AI"),
                        ("ai-export", "write the anonymised text and codebook for an AI to code"),
-                       ("build-site", "build the site: read-only pages of the project, in its 'site' folder")):
+                       ("build-site", "build the site into its own folder, beside the project folder unless "
+                                      "another was chosen")):
         sub.add_parser(name, help=text).add_argument("project")
     s = sub.add_parser("add", help="add one row to the table")
     s.add_argument("project")
@@ -1345,8 +1279,8 @@ def main(argv=None):
             print("[ok] %s" % json.dumps(handover.ready_code(st, VERSION), sort_keys=True))
             return 0
         if a.cmd == "build-site":
-            r = sitebuild.build(st, VERSION)
-            print("[ok] site built: %s" % json.dumps(r["counts"], sort_keys=True))
+            r = sitebuild.build(st, machine.site_for(st.p), VERSION, a.machine)
+            print("[ok] site built in its own folder: %s" % json.dumps(r["counts"], sort_keys=True))
             return 0
         if a.cmd == "ai-import":
             with open(a.file, encoding="utf-8") as f:

@@ -35,12 +35,15 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
+VERSION = "1.0.0"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
 LOCKED_PARENT = "Qualcite-locked"
 STORE_FILE = "qualcite-store.json"           # in the locked store: which project it belongs to
-ROOT_DIRS = ("anonymised", "work", "qdpx", "ai_export", "site", "records", "backups")
+ROOT_DIRS = ("anonymised", "work", "qdpx", "ai_export", "records", "backups")
+SITE_NAME = "web"                            # the site's folder, beside the project folder unless another is chosen
+SITE_MARKER = "qualcite-site.json"           # in a site's folder: says the folder is Qualcite's to replace, and whose it is
 LOCKED_DIRS = ("raw", "recordings", "audit", "backups")
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
@@ -217,6 +220,50 @@ def clean_groups(groups):
 # --------------------------------------------------------------------------
 # The machine file: where each project's locked store is on this computer
 # --------------------------------------------------------------------------
+def site_owner(folder):
+    """The id of the project a site folder was built for, '' where the marker does not
+    say (a site built before 1.0.0), or None where the folder is not a Qualcite site."""
+    try:
+        d = read_json(os.path.join(folder, SITE_MARKER))
+    except (OSError, ValueError):
+        return None
+    return str(d.get("project") or "") if isinstance(d, dict) else None
+
+
+def _foreign(folder):
+    """True if the folder holds files and is not a site Qualcite built."""
+    try:
+        return bool(os.listdir(folder)) and site_owner(folder) is None
+    except OSError:
+        return False
+
+
+def check_site_place(project, folder, locked="", onedrive_root=""):
+    """A site is written to a place of its own: never the project folder or anything
+    in it, never the locked store, and never a folder that holds either."""
+    root = project.root
+    if canon(folder) == canon(root) or inside(folder, root):
+        raise ModelError("The site cannot be written into the project folder. It is kept in a place of its own: "
+                         "choose a folder beside the project folder, for example one called '%s'." % SITE_NAME)
+    if inside(root, folder):
+        raise ModelError("The site's folder cannot contain the project folder. Choose a folder beside it.")
+    if onedrive_root:
+        all_locked = os.path.join(onedrive_root, LOCKED_PARENT)
+        if canon(folder) == canon(onedrive_root):
+            raise ModelError("The site's folder cannot be the OneDrive folder itself.")
+        if inside(folder, all_locked) or inside(all_locked, folder):
+            raise ModelError("The site cannot be written to '%s', or to a folder that holds it. That place is "
+                             "for identifiable material only." % LOCKED_PARENT)
+    if locked and (inside(folder, locked) or inside(locked, folder)):
+        raise ModelError("The site and the locked store cannot be inside one another.")
+    owner = site_owner(folder)
+    if owner and owner != project.id:
+        raise ModelError("That folder holds the site of another project. Choose a different folder.")
+    if _foreign(folder):
+        raise ModelError("That folder holds files that Qualcite did not put there. Building a site replaces "
+                         "everything in its folder, so choose an empty folder or a new one.")
+
+
 class Machine:
     """config/projects.json: the OneDrive folder and, for each project opened on this
     computer, its root and its locked store. Never shared and never in version control.
@@ -272,8 +319,10 @@ class Machine:
         self.save()
 
     def register(self, project, locked):
+        e = self.d["projects"].get(project.id) or {}
         self.d["projects"][project.id] = {"name": project.name, "root": os.path.abspath(project.root),
-                                          "locked": os.path.abspath(locked) if locked else ""}
+                                          "locked": os.path.abspath(locked) if locked else "",
+                                          "site": e.get("site") or ""}
         self.save()
 
     def open(self, project):
@@ -281,7 +330,7 @@ class Machine:
         locked store is kept; a project that is new here has none until it is confirmed."""
         e = self.d["projects"].get(project.id) or {}
         self.d["projects"][project.id] = {"name": project.name, "root": os.path.abspath(project.root),
-                                          "locked": e.get("locked") or ""}
+                                          "locked": e.get("locked") or "", "site": e.get("site") or ""}
         self.save()
 
     def root_of(self, project_id):
@@ -291,6 +340,30 @@ class Machine:
         """Where this project's locked store would normally be on this computer."""
         od = self.onedrive_root()
         return locked_path(od, project.name) if od else ""
+
+    # -- the site's folder (docs/DESIGN.md section 13) ---------------------
+    def site_for(self, project):
+        """Where this project's site is written on this computer: the folder the
+        researcher chose, else a folder called 'web' beside the project folder."""
+        e = self.d["projects"].get(project.id) or {}
+        return e.get("site") or self.suggested_site(project)
+
+    def suggested_site(self, project):
+        root = os.path.abspath(project.root)
+        beside = os.path.join(os.path.dirname(root), SITE_NAME)
+        if site_owner(beside) in (None, project.id) and not _foreign(beside):
+            return beside
+        return os.path.join(os.path.dirname(root), "%s-%s" % (os.path.basename(root), SITE_NAME))
+
+    def set_site(self, project, folder):
+        folder = os.path.abspath((folder or "").strip().strip('"')) if (folder or "").strip() else ""
+        e = self.d["projects"].setdefault(project.id, {"name": project.name, "root": os.path.abspath(project.root),
+                                                       "locked": ""})
+        if folder:
+            check_site_place(project, folder, e.get("locked") or "", self.onedrive_root())
+        e["site"] = folder
+        self.save()
+        return self.site_for(project)
 
     def forget(self, project_id):
         if self.d["projects"].pop(project_id, None) is not None:

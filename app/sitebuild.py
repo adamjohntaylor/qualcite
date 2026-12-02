@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """sitebuild.py - the site: read-only pages of the anonymised, coded project.
 
-"Build the site" writes static pages into <project>/site: Overview, Sources,
+"Build the site" writes static pages into the site's own folder, which is
+never inside the project folder (docs/DESIGN.md section 13): Overview, Sources,
 Codebook, one page for each interview with its coded passages highlighted, one
 page for each code with every passage coded there, Search, Ethics and About,
 and, where the project has participant groups, group filters and a Groups page
@@ -14,19 +15,18 @@ module needs no package: nothing here parses XML.
 
 NO PATH IN THE SITE (docs/DESIGN.md sections 4 and 11). A page holds
 anonymised text and, on an interview's page, the interview's id. It holds no
-recording, no file name, no folder and no key. Recordings are played by
-Qualcite's own server from the locked store, by that id, when the site is
-opened through Qualcite. Opened straight from its folder the site can be read
-and searched, and is silent.
+recording, no file name, no folder and no key. Recordings are played by the
+site's own launcher (siteserve.py, started by Open-site.cmd in the site's
+folder) from the locked store, by that id. Opened straight from index.html
+the site can be read and searched, and is silent.
 
-REPLACED WHOLE. A build is written to a folder of its own under work/ and
-moved into place, so a half-built site is never seen under the name `site`.
+REPLACED WHOLE. A build is written to a folder of its own beside the site's
+folder and moved into place, so a half-built site is never seen.
 
 The pages, their styles and the search were taken from the group-aware fork of
 qdpx-to-website's build_site.py in the AnonTranscripts kit, and the player
 from media_sync.py 1.0.1; app/pipeline/README.md lists what was taken and what
-was left. Standard library only. Everything written here is in the project
-root.
+was left. Standard library only.
 """
 import datetime
 import hashlib
@@ -47,12 +47,13 @@ import model                                        # noqa: E402
 import qdpx                                         # noqa: E402
 from text import PARA_RX, parse_turns               # noqa: E402
 
-FORMAT = 1                                          # raised when the pages themselves change, so a site built
+FORMAT = 2                                          # raised when the pages themselves change, so a site built
                                                     # by an earlier Qualcite is shown as out of date
 KIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sitekit")
 RECORD = "site.json"                                # in records/: when the site was last built, in numbers
-MARKER = "qualcite-site.json"                       # in site/: says the folder is Qualcite's to replace
-BUILDING, PREVIOUS = "site-building", "site-previous"   # in work/: where a build is written, and the site it replaces
+MARKER = model.SITE_MARKER                       # in site/: says the folder is Qualcite's to replace
+BUILDING, PREVIOUS = ".qualcite-building", ".qualcite-previous"   # added to the site folder's name: where a build is written, and the site it replaces
+LAUNCHER = "Open-site.cmd"                          # in the site: starts the site's own program (siteserve.py)
 SERVED = (".html", ".css", ".js", ".json", ".svg")  # the kinds of file a site holds; nothing else is ever served
 SEP = " > "
 RSEP = " &rsaquo; "
@@ -79,12 +80,12 @@ DEFAULT_TEXT = {
         "Anonymised is not the same as unidentifiable. Occupations, circumstances and stories remain, and in a "
         "small group a participant may still be recognisable to someone who knows the setting.\n\n"
         "## Recordings\n"
-        "The recordings are not anonymised. When this site is opened through Qualcite on the researcher's "
+        "The recordings are not anonymised. When this site is started from its own folder on the researcher's "
         "computer, each interview can be played against its recording, and a real name spoken aloud will be "
         "heard. For that reason this site is for the research team's own use on that computer. It is not to be "
         "published, shared, or shown where the recordings should not be heard.\n\n"
         "The recordings are not part of this site. They stay in a separate, locked folder and are played from "
-        "there by Qualcite. The pages hold no recording and nothing that says where one is kept, so a copy of the "
+        "there on the researcher's computer. The pages hold no recording and nothing that says where one is kept, so a copy of the "
         "pages alone is silent.\n\n"
         "## Ethics approval\n"
         "[Name the committee that approved the study, the approval number, and what participants consented to. "
@@ -94,9 +95,11 @@ DEFAULT_TEXT = {
         "raw transcript, a recording or the Anonymisation Table. " + PLACEHOLDER + "]\n"),
     "about": (
         "## What this site is\n"
-        "A read-only view of the project: every interview as anonymised text, the codebook, and every coded "
-        "passage, linked to one another. It was built by Qualcite from the project as it stood on the date at the "
-        "foot of each page. Work done in Qualcite since then appears once the site is built again.\n\n"
+        "The project as a site: every interview as anonymised text, the codebook, and every coded passage, linked "
+        "to one another. It was built by Qualcite, and is kept in a folder of its own, apart from the project "
+        "folder. Started on the researcher's computer it shows the project as it is now, plays the recordings, "
+        "and passages can be coded on it. Opened straight from its folder it shows the project as it stood on "
+        "the date at the foot of each page.\n\n"
         "## Finding your way\n"
         "- Sources lists the interviews. Open one to read it with its coded passages highlighted. Hold the pointer "
         "over a highlight to see its codes.\n"
@@ -105,8 +108,8 @@ DEFAULT_TEXT = {
         "- Groups, where the project has participant groups, sets each code against each group.\n"
         "- Search finds words, phrases, and words near one another, across all the interviews.\n\n"
         "## Recordings\n"
-        "Opened through Qualcite, each interview plays against its recording: click a timestamp to play from "
-        "there. Opened straight from its folder, the site can be read and searched but is silent. The Ethics page "
+        "Started with Open-site in its folder, each interview plays against its recording: click a timestamp to "
+        "play from there. Opened straight from index.html, the site can be read and searched but is silent. The Ethics page "
         "says why.\n"),
 }
 TEXT_LIMIT = 40000                                  # characters, for any one of the four
@@ -360,11 +363,12 @@ class Site:
     def close(self, depth=0, scripts=""):
         root = "../" * depth
         return ('</main>\n<footer class="site-footer">\n  <p>%s &middot; anonymised text &middot; built by Qualcite '
-                'on %s. Recordings are not part of this site: they play only when it is opened through Qualcite on '
+                'on %s. Recordings are not part of this site: they play only when it is started from its folder on '
                 'the researcher\'s computer.</p>\n  <p class="credit">By ajt, developed with Claude Code.%s</p>\n'
-                '</footer>\n%s<script src="%sassets/site.js"></script>\n</body>\n</html>\n'
+                '</footer>\n%s<script src="%sassets/site.js"></script>\n<script src="%sassets/code.js"></script>\n'
+                '</body>\n</html>\n'
                 % (esc(self.title), esc(self.when), (" Version " + esc(self.version)) if self.version else "",
-                   scripts, root))
+                   scripts, root, root))
 
     def group_script(self, depth=0):
         return '<script src="%sassets/group.js"></script>\n' % ("../" * depth)
@@ -453,9 +457,9 @@ class Site:
 
     # ---- Codebook ------------------------------------------------------
     def tree_node(self, code):
-        out = ('<li id="code-%s"><div class="code-row"><span class="code-name"><span class="swatch" '
+        out = ('<li id="code-%s" data-code="%s"><div class="code-row"><span class="code-name"><span class="swatch" '
                'style="background:%s"></span> <a href="codes/%s.html">%s</a></span><span class="code-count">%s</span>'
-               '</div>' % (esc(code["slug"]), code["color"], code["slug"], esc(code["name"]),
+               '</div>' % (esc(code["slug"]), esc(code["id"]), code["color"], code["slug"], esc(code["name"]),
                            fmt(code["direct"] + code["below"])))
         if (code.get("description") or "").strip():
             out += '<div class="code-desc">%s</div>' % esc(code["description"].strip())
@@ -471,6 +475,8 @@ class Site:
             p.append('<ul class="tree">\n%s</ul>\n' % "".join(self.tree_node(t) for t in self.tops))
         else:
             p.append('<p class="empty">No codes yet.</p>\n')
+        # The codebook is edited here only when the site's own program is showing the page (assets/code.js).
+        p.append('<div class="coding" id="codebook-edit" hidden></div>\n')
         p.append(self.close())
         return "".join(p)
 
@@ -541,8 +547,8 @@ class Site:
             if s["transcript"]:
                 head = ('<div class="head"><a class="ts" href="#t=%s" data-t="%s">%s</a><span class="spk">%s</span></div>'
                         % (b["t"], b["t"], esc(b["ts"]), esc(b["speaker"])))
-            p.append('<div class="%s" id="%s"%s>%s<div class="body">%s</div></div>\n'
-                     % (cls, ident, ' data-t="%s"' % b["t"] if s["transcript"] else "", head,
+            p.append('<div class="%s" id="%s"%s>%s<div class="body" data-o="%d">%s</div></div>\n'
+                     % (cls, ident, ' data-t="%s"' % b["t"] if s["transcript"] else "", head, b["o"],
                         self.body_html(b, codings, anchored)))
         if not s["blocks"]:
             p.append('<p class="empty">This interview has no text.</p>\n')
@@ -550,8 +556,10 @@ class Site:
         if s["transcript"]:
             # The interview's id and nothing else: Qualcite finds the recording by it. No file name, no folder.
             p.append('    <div class="player" id="player" data-source="%s"><div class="silent"><b>Recording</b>'
-                     'The recording is not part of this site. It plays here when the site is opened through '
-                     'Qualcite.</div></div>\n' % esc(s["id"]))
+                     'The recording is not part of this site. It plays here when the site is started with Open-site '
+                     'in its folder.</div></div>\n' % esc(s["id"]))
+        # Coding is offered here only when the site's own program is showing the page (assets/code.js).
+        p.append('    <div class="coding" id="coding" data-source="%s" hidden></div>\n' % esc(s["id"]))
         p.append('    <div class="sidebar"><h3>Codes in this interview</h3><ul>')
         used = Counter(c["code"]["id"] for c in codings)
         for cid, n in sorted(used.items(), key=lambda kv: (-kv[1], self.code[kv[0]]["name"].lower())):
@@ -969,21 +977,27 @@ class Site:
         return "".join(out)
 
     # ---- every file of the site ----------------------------------------
+    def routes(self):
+        """{name in the site: a function that writes that page}. One page can be made
+        without making the rest, which is how the site's own program shows the project
+        as it is now (siteserve.py)."""
+        out = {"index.html": self.page_index, "sources.html": self.page_sources,
+               "codebook.html": self.page_codebook, "search.html": self.page_search,
+               "ethics.html": lambda: self.page_words("Ethics", "Ethics", "ethics"),
+               "about.html": lambda: self.page_words("About", "About this site", "about"),
+               "search/corpus.js": self.search_data}
+        if self.groups:
+            out["groups.html"] = self.page_groups
+        for s in self.sources:
+            out["sources/%s.html" % s["slug"]] = (lambda s=s: self.page_source(s))
+        for c in self.codes:
+            out["codes/%s.html" % c["slug"]] = (lambda c=c: self.page_code(c))
+        return out
+
     def files(self):
         """{name in the site: text} for the pages and the search data. The scripts and
         styles are copied from app/sitekit by write()."""
-        out = {"index.html": self.page_index(), "sources.html": self.page_sources(),
-               "codebook.html": self.page_codebook(), "search.html": self.page_search(),
-               "ethics.html": self.page_words("Ethics", "Ethics", "ethics"),
-               "about.html": self.page_words("About", "About this site", "about"),
-               "search/corpus.js": self.search_data()}
-        if self.groups:
-            out["groups.html"] = self.page_groups()
-        for s in self.sources:
-            out["sources/%s.html" % s["slug"]] = self.page_source(s)
-        for c in self.codes:
-            out["codes/%s.html" % c["slug"]] = self.page_code(c)
-        return out
+        return {name: make() for name, make in self.routes().items()}
 
     def counts(self):
         return {"pages": 6 + (1 if self.groups else 0) + len(self.sources) + len(self.codes),
@@ -1019,27 +1033,28 @@ yet you your yours yourself yourselves
 # --------------------------------------------------------------------------
 def kit_files(groups):
     """The scripts and styles every site carries, from app/sitekit."""
-    names = ["style.css", "site.js"] + (["group.js"] if groups else [])
+    names = ["style.css", "site.js", "code.js"] + (["group.js"] if groups else [])
     out = {"assets/" + n: os.path.join(KIT, n) for n in names}
     for n in ("engine.js", "ui.js", "search.css"):
         out["search/" + n] = os.path.join(KIT, "search", n)
     return out
 
 
-def record(project):
+def record(project, site_dir):
     """What is known of the last build, from records/site.json. Counts only."""
     try:
         d = model.read_json(project.path("records", RECORD))
     except (OSError, ValueError):
         d = {}
-    d["exists"] = os.path.isfile(project.path("site", MARKER)) and os.path.isfile(project.path("site", "index.html"))
+    d["exists"] = (model.site_owner(site_dir) in ("", project.id)
+                   and os.path.isfile(os.path.join(site_dir, "index.html")))
     return d
 
 
-def status(study):
-    """For the Site page: when the site was built, what is in it, and whether the
-    project has changed since. Take it with the study's lock held."""
-    d = record(study.p)
+def status(study, site_dir):
+    """For step 5 of the Workflow page: when the site was built, what is in it, and
+    whether the project has changed since. Take it with the study's lock held."""
+    d = record(study.p, site_dir)
     mark = d.pop("fingerprint", None)
     text = site_text(study.p)
     d["stale"] = bool(d["exists"]) and mark != fingerprint(picture(study))
@@ -1047,7 +1062,36 @@ def status(study):
     d["text"] = {k: text[k] for k in DEFAULT_TEXT}
     d["text"]["title"] = text["title"] or study.p.name
     d["edited"], d["placeholders"] = text["edited"], text["placeholders"]
+    d["folder"] = site_dir
+    d["launcher"] = os.path.isfile(os.path.join(site_dir, LAUNCHER))
+    d["old_site"] = os.path.isfile(study.p.path("site", MARKER))     # a site built inside the project by 0.18 or earlier
     return d
+
+
+def launcher_text(program, machine_file=None):
+    """Open-site.cmd: starts the site's own program, which is kept with Qualcite. It
+    names the Qualcite folder and nothing of the project: no project folder, no
+    locked store, no recording."""
+    script = os.path.join(program, "app", "siteserve.py")
+    extra = ' --machine "%s"' % machine_file if machine_file else ""
+    lines = ["@echo off",
+             "rem Opens this Qualcite site in your browser, with its recordings and with coding.",
+             "rem Double-click to start. Close the window it opens to stop.",
+             "title Qualcite site",
+             "color 2F",
+             'set "QC=%s"' % script,
+             'if not exist "%QC%" (',
+             "  echo The Qualcite program was not found where this site was built from:",
+             '  echo   "%QC%"',
+             "  echo Build the site again from Qualcite on this computer.",
+             "  pause",
+             "  exit /b 1",
+             ")",
+             "where py >nul 2>nul",
+             'if %%errorlevel%%==0 (py -3 -B "%%QC%%" "%%~dp0." --open%s) else (python -B "%%QC%%" "%%~dp0." --open%s)'
+             % (extra, extra),
+             "if errorlevel 1 pause", ""]
+    return "\r\n".join(lines)
 
 
 def _lock_for(path):
@@ -1079,23 +1123,20 @@ def _move(src, dst):
             time.sleep(0.4)
 
 
-def build(study, version=""):
+def build(study, site_dir, version="", machine_file=None):
     """Build the site from the project as it is now and put it in place of the last
-    one. Returns the record of the build: counts, never text."""
+    one, in the site's own folder. Returns the record of the build: counts, never text."""
     with study.lock:
         pic = picture(study)
         project = study.p
-    return write(project, pic, version)
+    return write(project, pic, site_dir, version, machine_file)
 
 
-def write(project, pic, version=""):
-    site_dir, work = project.path("site"), project.path("work")
-    new, old = os.path.join(work, BUILDING), os.path.join(work, PREVIOUS)
+def write(project, pic, site_dir, version="", machine_file=None):
+    site_dir = os.path.abspath(site_dir)
+    model.check_site_place(project, site_dir)
+    new, old = site_dir + BUILDING, site_dir + PREVIOUS
     with _lock_for(site_dir):
-        if os.path.isdir(site_dir) and os.listdir(site_dir) and not os.path.isfile(os.path.join(site_dir, MARKER)):
-            raise ValueError("The project's 'site' folder holds files that Qualcite did not put there. Building "
-                             "replaces everything in that folder, so nothing has been changed. Move those files "
-                             "somewhere else, then build again.")
         site = Site(pic, version)
         pages, counts = site.files(), site.counts()
         when = model.now()
@@ -1111,10 +1152,13 @@ def write(project, pic, version=""):
             path = os.path.join(new, *name.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             shutil.copyfile(src, path)
+        with open(os.path.join(new, LAUNCHER), "w", encoding="utf-8", newline="") as f:
+            f.write(launcher_text(model.PROGRAM, machine_file))
         model.write_json(os.path.join(new, MARKER),
                          {"_about": "A site built by Qualcite: anonymised text only. Qualcite replaces this whole "
-                                    "folder each time the site is built, so keep nothing of your own in it.",
-                          "built": when, "version": version, "counts": counts})
+                                    "folder each time the site is built, so keep nothing of your own in it. "
+                                    "To open the site with its recordings, double-click Open-site.cmd.",
+                          "project": project.id, "built": when, "version": version, "counts": counts})
         had = os.path.isdir(site_dir)
         try:
             if had:
@@ -1128,24 +1172,24 @@ def write(project, pic, version=""):
         except OSError:
             _gone(new)
             raise ValueError("The site folder could not be replaced. Another program may have one of its files "
-                             "open, or OneDrive may be busy with it. Close it and build again. The earlier site is "
-                             "left as it was.")
+                             "open, or OneDrive may be busy with it. If the site is open in its own window, close "
+                             "that window, then build again. The earlier site is left as it was.")
         _gone(old)
         rec = {"built": when, "version": version, "counts": counts, "fingerprint": fingerprint(pic)}
         model.write_json(project.path("records", RECORD), rec)
-        return dict(rec, exists=True, stale=False)
+        return dict(rec, exists=True, stale=False, folder=site_dir)
 
 
-def resolve(project, rel):
+def resolve(site_dir, rel):
     """The file of the built site that an address names, or None. Only a file inside
-    the site folder, of a kind a site holds; never anything else in the project."""
+    the site folder, of a kind a site holds; never anything else."""
     rel = (rel or "index.html").replace("\\", "/")
     parts = [p for p in rel.split("/")]
     if not parts or any(p in ("", ".", "..") or p.startswith(".") or ":" in p for p in parts):
         return None
     if os.path.splitext(parts[-1])[1].lower() not in SERVED or parts[-1] == MARKER:
         return None
-    base = os.path.realpath(project.path("site"))
+    base = os.path.realpath(site_dir)
     path = os.path.realpath(os.path.join(base, *parts))
     if not path.startswith(base + os.sep) or not os.path.isfile(path):
         return None
