@@ -29,15 +29,20 @@ import make_synthetic_study as syn      # noqa: E402
 import model                            # noqa: E402
 import qdpx                             # noqa: E402
 import sitebuild                        # noqa: E402
-from test_app import Server, leaks_in   # noqa: E402
+from test_app import Server, Site, leaks_in   # noqa: E402
 from test_qdpx import code_passage, make, sid     # noqa: E402
 
 TAG = re.compile(r"<[^>]+>")
 MARK = re.compile(r'<mark style="background:([^"]+)" data-ids="([^"]*)" title="([^"]*)">(.*?)</mark>', re.S)
 
 
+def site_of(st):
+    """The site's own folder: beside the project folder, never inside it."""
+    return os.path.join(os.path.dirname(os.path.abspath(st.root)), "web")
+
+
 def read(st, *parts):
-    with open(st.p.path("site", *parts), encoding="utf-8") as f:
+    with open(os.path.join(site_of(st), *parts), encoding="utf-8") as f:
         return f.read()
 
 
@@ -87,14 +92,14 @@ class Built(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_every_page_that_should_exist_does(self):
-        r = sitebuild.build(self.st, "9.9.9")
+        r = sitebuild.build(self.st, site_of(self.st), "9.9.9")
         self.assertEqual(r["counts"], {"pages": 13, "interviews": 3, "codes": 3, "coded passages": 4, "groups": 2})
-        have = set(pages(self.st.p.path("site")))
+        have = set(pages(site_of(self.st)))
         self.assertEqual(have, {
             "index.html", "sources.html", "codebook.html", "groups.html", "search.html", "ethics.html", "about.html",
             "sources/COORD-Zoe.html", "sources/VOL-Omar.html", "sources/Petra.html",
             "codes/Consultation.html", "codes/Council.html", "codes/Weather-soil.html",
-            "assets/style.css", "assets/site.js", "assets/group.js",
+            "assets/style.css", "assets/site.js", "assets/code.js", "assets/group.js", sitebuild.LAUNCHER,
             "search/corpus.js", "search/engine.js", "search/ui.js", "search/search.css", sitebuild.MARKER})
         nav = read(self.st, "index.html")
         for href in ("sources.html", "codebook.html", "groups.html", "search.html", "ethics.html", "about.html"):
@@ -102,8 +107,8 @@ class Built(unittest.TestCase):
         self.assertIn("By ajt, developed with Claude Code. Version 9.9.9</p>", nav)
 
     def test_every_link_between_pages_leads_to_a_page(self):
-        sitebuild.build(self.st)
-        all_pages = pages(self.st.p.path("site"))
+        sitebuild.build(self.st, site_of(self.st))
+        all_pages = pages(site_of(self.st))
         for name, text in all_pages.items():
             if not name.endswith(".html"):
                 continue
@@ -115,7 +120,7 @@ class Built(unittest.TestCase):
                               "%s links to %s" % (name, target))
 
     def test_highlighted_passages_are_the_passages_in_the_project(self):
-        sitebuild.build(self.st)
+        sitebuild.build(self.st, site_of(self.st))
         for name, slug in (("COORD_Zoe", "COORD-Zoe"), ("VOL_Omar", "VOL-Omar")):
             src = self.st.source(sid(self.st, name))
             text = self.st.text(src)
@@ -135,13 +140,13 @@ class Built(unittest.TestCase):
         text = self.st.text(src)
         a, b = text.index("I stayed"), text.index("Do you feel") + len("Do you feel")
         self.st.add_codings(src["id"], a, b, [self.alone])
-        sitebuild.build(self.st)
+        sitebuild.build(self.st, site_of(self.st))
         new = next(c for c in self.st.codings if c["code"] == self.alone)
         self.assertEqual(highlighted(read(self.st, "sources", "VOL-Omar.html"))[new["id"]],
                          ["I stayed for the tomatoes.", "Do you feel"])
 
     def test_a_code_page_lists_its_passages_with_a_way_back(self):
-        sitebuild.build(self.st)
+        sitebuild.build(self.st, site_of(self.st))
         page = read(self.st, "codes", "Council.html")
         hits = [html.unescape(h) for h in re.findall(r'<span class="hit"[^>]*>(.*?)</span>', page, re.S)]
         self.assertEqual(sorted(hits), ["They never replied.", "every week. Nobody"])
@@ -156,7 +161,7 @@ class Built(unittest.TestCase):
         self.assertIn("Weather &amp; &lt;soil&gt;", read(self.st, "codebook.html"))
 
     def test_group_filters_match_the_groups(self):
-        sitebuild.build(self.st)
+        sitebuild.build(self.st, site_of(self.st))
         listing = read(self.st, "sources.html")
         self.assertEqual(re.findall(r'data-group="([^"]*)"', listing), ["", "COORD", "VOL"])
         self.assertEqual(re.findall(r'data-group-of="([^"]*)"', listing), ["COORD", "VOL", "-"])
@@ -182,9 +187,9 @@ class Built(unittest.TestCase):
         try:
             st = make(other, groups=[])
             coded(st)
-            r = sitebuild.build(st)
+            r = sitebuild.build(st, site_of(st))
             self.assertEqual(r["counts"]["groups"], 0)
-            have = pages(st.p.path("site"))
+            have = pages(site_of(st))
             self.assertNotIn("groups.html", have)
             self.assertNotIn("assets/group.js", have)
             for name, text in have.items():
@@ -201,7 +206,7 @@ class Built(unittest.TestCase):
     def test_search_data_is_cut_where_a_browser_counts(self):
         """Positions in the search data are the browser's (UTF-16): an emoji in one
         interview must not shift where the next begins."""
-        sitebuild.build(self.st)
+        sitebuild.build(self.st, site_of(self.st))
         data = json.loads(read(self.st, "search", "corpus.js")[len("window.SEARCH_DATA = "):].rstrip().rstrip(";"))
         blob = data["text"].encode("utf-16-le")
         for d in data["manifest"]["docs"]:
@@ -210,15 +215,15 @@ class Built(unittest.TestCase):
             self.assertEqual(piece, self.st.text(self.st.source(sid(self.st, name))))
 
     def test_the_words_are_the_researchers_and_only_words(self):
-        self.assertEqual(sitebuild.status(self.st)["placeholders"], 2)
+        self.assertEqual(sitebuild.status(self.st, site_of(self.st))["placeholders"], 2)
         sitebuild.set_text(self.st, {"title": "The   Plot  Study site", "lede": "A short introduction.",
                                      "ethics": "## Approval\nApproved by the committee, number 123.\n\n"
                                                "- one\n- two\n\n<script>alert(1)</script> & more",
                                      "about": ""})
-        d = sitebuild.status(self.st)
+        d = sitebuild.status(self.st, site_of(self.st))
         self.assertEqual((d["edited"], d["placeholders"]), (["ethics", "lede", "title"], 0))
         self.assertEqual(d["text"]["about"], sitebuild.DEFAULT_TEXT["about"])   # an empty box is the template
-        sitebuild.build(self.st)
+        sitebuild.build(self.st, site_of(self.st))
         ethics = read(self.st, "ethics.html")
         self.assertIn("<h2>Approval</h2>", ethics)
         self.assertIn("<li>one</li>", ethics)
@@ -230,7 +235,7 @@ class Built(unittest.TestCase):
         self.assertEqual(sitebuild.set_text(self.st, {"reset": True})["edited"], [])
 
     def test_the_template_says_the_text_is_anonymised_and_the_recordings_are_not(self):
-        sitebuild.build(self.st)
+        sitebuild.build(self.st, site_of(self.st))
         ethics = TAG.sub("", read(self.st, "ethics.html"))
         for words in ("The transcripts on this site are anonymised", "The recordings are not anonymised",
                       "a real name spoken aloud will be heard", "It is not to be published, shared",
@@ -239,63 +244,64 @@ class Built(unittest.TestCase):
         self.assertIn("recordings are not", TAG.sub("", read(self.st, "index.html")))
 
     def test_built_only_when_asked_and_said_to_be_out_of_date(self):
-        self.assertFalse(sitebuild.status(self.st)["exists"])
-        sitebuild.build(self.st)
-        d = sitebuild.status(self.st)
+        self.assertFalse(sitebuild.status(self.st, site_of(self.st))["exists"])
+        sitebuild.build(self.st, site_of(self.st))
+        d = sitebuild.status(self.st, site_of(self.st))
         self.assertEqual((d["exists"], d["stale"]), (True, False))
         before = read(self.st, "codes", "Consultation.html")
         code_passage(self.st, "Petra", "the shed leaks", self.top)
         self.assertEqual(read(self.st, "codes", "Consultation.html"), before)      # nothing rebuilt by itself
-        self.assertTrue(sitebuild.status(self.st)["stale"])
-        sitebuild.build(self.st)
-        self.assertFalse(sitebuild.status(self.st)["stale"])
+        self.assertTrue(sitebuild.status(self.st, site_of(self.st))["stale"])
+        sitebuild.build(self.st, site_of(self.st))
+        self.assertFalse(sitebuild.status(self.st, site_of(self.st))["stale"])
         self.assertIn("the shed leaks", read(self.st, "codes", "Consultation.html"))
         sitebuild.set_text(self.st, {"lede": "New words."})
-        self.assertTrue(sitebuild.status(self.st)["stale"])                        # the words are part of the site
+        self.assertTrue(sitebuild.status(self.st, site_of(self.st))["stale"])                        # the words are part of the site
 
     def test_a_rebuilt_site_replaces_the_old_one_whole(self):
-        sitebuild.build(self.st)
-        site = self.st.p.path("site")
+        sitebuild.build(self.st, site_of(self.st))
+        site = site_of(self.st)
         with open(os.path.join(site, "left-behind.html"), "w") as f:
             f.write("old")
         os.makedirs(os.path.join(site, "old-folder"))
         self.st.delete_code(self.alone)
-        sitebuild.build(self.st)
+        sitebuild.build(self.st, site_of(self.st))
         have = pages(site)
         self.assertNotIn("left-behind.html", have)
         self.assertNotIn("codes/Weather-soil.html", have)
         self.assertFalse(os.path.exists(os.path.join(site, "old-folder")))
         self.assertEqual(sorted(os.listdir(self.st.p.path("work"))), ["text"])     # nothing of the build is left over
+        self.assertEqual(sorted(os.listdir(os.path.dirname(site))), ["Plot", "web"])
 
     def test_a_folder_of_someone_elses_files_is_never_replaced(self):
-        site = self.st.p.path("site")
+        site = site_of(self.st)
         os.makedirs(site, exist_ok=True)
         with open(os.path.join(site, "notes.txt"), "w") as f:
             f.write("mine")
-        with self.assertRaises(ValueError) as e:
-            sitebuild.build(self.st)
+        with self.assertRaises(model.ModelError) as e:
+            sitebuild.build(self.st, site_of(self.st))
         self.assertIn("did not put there", str(e.exception))
         self.assertEqual(os.listdir(site), ["notes.txt"])
 
     def test_two_names_that_would_be_one_file_get_two(self):
         self.st.add_code("council")                                        # Council.html, on Windows the same file
         self.st.add_code("Council?")
-        sitebuild.build(self.st)
-        names = sorted(n for n in pages(self.st.p.path("site")) if n.startswith("codes/"))
+        sitebuild.build(self.st, site_of(self.st))
+        names = sorted(n for n in pages(site_of(self.st)) if n.startswith("codes/"))
         self.assertEqual(len(names), 5)
         self.assertEqual(len({n.lower() for n in names}), 5)
 
     def test_the_record_holds_counts_only(self):
-        sitebuild.build(self.st)
-        for path in (self.st.p.path("records", sitebuild.RECORD), self.st.p.path("site", sitebuild.MARKER)):
+        sitebuild.build(self.st, site_of(self.st))
+        for path in (self.st.p.path("records", sitebuild.RECORD), os.path.join(site_of(self.st), sitebuild.MARKER)):
             with open(path, encoding="utf-8") as f:
                 text = f.read()
             for word in ("Zoe", "Omar", "Petra", "Consultation", self.tmp):
                 self.assertNotIn(word, text)
 
     def test_the_pages_ask_for_nothing_outside_this_computer(self):
-        sitebuild.build(self.st)
-        for name, text in pages(self.st.p.path("site")).items():
+        sitebuild.build(self.st, site_of(self.st))
+        for name, text in pages(site_of(self.st)).items():
             if name == "search/corpus.js":
                 continue                                   # the interviews' own words, as data
             for found in re.findall(r"(?:https?:)?//[A-Za-z0-9.-]+", text):
@@ -306,11 +312,14 @@ class Built(unittest.TestCase):
                 self.assertNotIn(ask, text, name)
         site_js = read(self.st, "assets", "site.js")
         self.assertEqual(re.findall(r"fetch\(([^,)]+)", site_js), ["root + '_qualcite/state'"])
+        code_js = read(self.st, "assets", "code.js")                # coding asks only the page's own address
+        self.assertEqual(set(re.findall(r"fetch\(([^,)]+)", code_js)), {"root + '_qualcite/' + what", "location.pathname"})
         self.assertNotIn("fetch(", read(self.st, "search", "ui.js"))
 
 
 class NoPathInTheSite(unittest.TestCase):
-    """The site of the synthetic study, built and served by Qualcite itself."""
+    """The site of the synthetic study, built by Qualcite into a folder of its own and
+    shown by the site's own program."""
     longMessage = False
 
     @classmethod
@@ -331,18 +340,13 @@ class NoPathInTheSite(unittest.TestCase):
         at = block["o"] + block["text"].index("The roster")
         cls.s.post(cls.P + "coding", {"source": srcs["VOL_Julian"], "start": at, "end": at + 41, "codes": [code]})
         cls.built = cls.s.post(cls.P + "site/build", {})
-        cls.site = os.path.join(cls.p["root"], "site")
+        cls.site = cls.built["folder"]
+        cls.w = cls.s.site(cls.pid)                          # the site's own program
 
     @classmethod
     def tearDownClass(cls):
         cls.s.stop()
         shutil.rmtree(cls.tmp, ignore_errors=True)
-
-    def enter(self):
-        status, head, _body = self.s.raw("POST", self.P + "site/enter", {},
-                                         {"X-Qualcite": "1", "X-Qualcite-Key": self.s.key})
-        self.assertEqual(status, 200)
-        return head["Set-Cookie"]
 
     def test_the_site_is_built_from_the_synthetic_study(self):
         self.assertEqual(self.built["counts"], {"pages": 12, "interviews": 4, "codes": 1, "coded passages": 1,
@@ -361,10 +365,11 @@ class NoPathInTheSite(unittest.TestCase):
         never = recordings + raws + [os.path.splitext(r)[0] for r in recordings] + [
             self.p["locked"], self.p["onedrive"], self.p["root"], self.tmp, model.LOCKED_PARENT, "_Recording", "GMT2026",
             ".m4a", ".wav", ".mp4", ".vtt", ".xlsx", self.s.key, self.s.key[:12], "?k=", "&k=", "X-Qualcite", "file://"]
-        cookie = self.enter().split(";")[0]
-        never += [cookie.split("=")[1], "qualcite_site_"]
+        never += [self.w.cookie.split("=")[1], self.w.desk.key, "qualcite_site_"]
         for name, text in pages(self.site).items():
             for word in never:
+                if name == sitebuild.LAUNCHER and word == self.tmp:
+                    continue          # here Qualcite was started with --machine, so the launcher names that file
                 self.assertNotIn(word, text, "%s holds %r" % (name, word))
         page = pages(self.site)["sources/COORD-Helena.html"]
         self.assertIn('data-source="%s"' % self.helena, page)                 # the interview's id, and nothing more
@@ -375,72 +380,130 @@ class NoPathInTheSite(unittest.TestCase):
         self.assertEqual(leaks_in(self.p["root"], self.key["leaks"]), [])
         self.assertFalse(model.find_identifiable(self.p["root"]))
 
-    def test_qualcite_serves_the_site_only_to_a_browser_it_has_let_in(self):
-        url = "/site/%s/" % self.pid
-        status, head, body = self.s.raw("GET", url + "sources/COORD-Helena.html")
-        self.assertEqual((status, head["Location"], body), (302, "/#/p/%s/site?open=sources/COORD-Helena.html" % self.pid, b""))
-        self.assertEqual(self.s.raw("GET", url + "_qualcite/state")[0], 403)
-        self.assertEqual(self.s.raw("GET", url + "index.html", headers={"Cookie": "qualcite_site_1_x=wrong"})[0], 302)
-        self.assertEqual(self.s.raw("GET", url + "index.html", host="example.com:%d" % self.s.port)[0], 403)
-        cookie = self.enter()
-        self.assertIn("HttpOnly", cookie)
-        self.assertIn("SameSite=Strict", cookie)
-        self.assertNotIn(self.s.key, cookie)                                  # the pass is not the key
-        jar = {"Cookie": cookie.split(";")[0]}
+    def test_the_site_is_beside_the_project_folder_and_never_in_it(self):
+        self.assertEqual(self.site, os.path.join(os.path.dirname(self.p["root"]), "web"))
+        self.assertFalse(os.path.exists(os.path.join(self.p["root"], "site")))
+        with open(os.path.join(self.site, sitebuild.MARKER), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["project"], self.pid)
+        for inside in (self.p["root"], os.path.join(self.p["root"], "site"), self.p["locked"],
+                       os.path.dirname(self.p["root"]), self.p["onedrive"]):
+            r = self.s.post(self.P + "site/folder", {"folder": inside}, ok=400)
+            self.assertTrue(r["error"])
+        self.assertEqual(self.s.get(self.P + "site/status")["folder"], self.site)       # nothing was changed
+
+    def test_qualcite_itself_does_not_show_the_site(self):
+        for url in ("/site/%s/index.html" % self.pid, "/site/%s/index.html?k=%s" % (self.pid, self.s.key),
+                    "/media/%s/%s?k=%s" % (self.pid, self.helena, self.s.key)):
+            self.assertEqual(self.s.raw("GET", url)[0], 404 if "k=" in url else 403, url)
+        self.assertEqual(self.s.raw("POST", self.P + "site/enter", {},
+                                    {"X-Qualcite": "1", "X-Qualcite-Key": self.s.key})[0], 404)
+
+    def test_the_launcher_names_the_program_and_nothing_of_the_project(self):
+        with open(os.path.join(self.site, sitebuild.LAUNCHER), "rb") as f:
+            raw = f.read()
+        text = raw.decode("ascii")                                            # pure ASCII
+        self.assertEqual(raw.count(b"\r\n"), raw.count(b"\n"))                # CRLF throughout
+        self.assertIn(os.path.join(ROOT, "app", "siteserve.py"), text)
+        for word in (self.p["root"], self.p["locked"], self.p["onedrive"], self.pid, model.LOCKED_PARENT):
+            self.assertNotIn(word, text)
+
+    def test_the_sites_program_lets_in_only_its_own_browser(self):
+        w = self.w
+        self.assertEqual(w.raw("GET", "/_qualcite/state")[0], 403)
+        self.assertEqual(w.raw("GET", "/_qualcite/state", headers={"Cookie": "qualcite_site_%d=wrong" % w.port})[0], 403)
+        self.assertEqual(w.raw("GET", "/index.html", host="example.com:%d" % w.port)[0], 403)
+        status, head, _b = w.raw("GET", "/_qualcite/enter?k=wrong")
+        self.assertEqual(status, 302)
+        self.assertNotIn("Set-Cookie", head)
+        status, head, _b = w.raw("GET", "/_qualcite/enter?k=" + w.desk.key + "&to=sources.html")
+        self.assertEqual((status, head["Location"]), (302, "/sources.html"))
+        self.assertIn("HttpOnly", head["Set-Cookie"])
+        self.assertIn("SameSite=Strict", head["Set-Cookie"])
+        self.assertNotIn(w.desk.key, head["Set-Cookie"])                      # the pass is not the key
+        # a page is readable without the pass (anonymised text); a reader's own visit is given it, another site's is not
+        status, head, _b = w.raw("GET", "/index.html", headers={"Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(status, 200)
+        self.assertNotIn("Set-Cookie", head)
+        self.assertIn("Set-Cookie", w.raw("GET", "/index.html", headers={"Sec-Fetch-Site": "none"})[1])
         for rel, kind in (("index.html", "text/html"), ("", "text/html"), ("sources/COORD-Helena.html", "text/html"),
-                          ("assets/site.js", "text/javascript"), ("search/corpus.js", "text/javascript")):
-            status, head, body = self.s.raw("GET", url + rel, headers=jar)
+                          ("assets/site.js", "text/javascript"), ("assets/code.js", "text/javascript"),
+                          ("search/corpus.js", "text/javascript")):
+            status, head, body = w.raw("GET", "/" + rel)
             self.assertEqual(status, 200, rel)
             self.assertTrue(head["Content-Type"].startswith(kind), rel)
-        self.assertEqual(self.s.raw("GET", url + "index.html?k=" + self.s.key)[0], 200)      # the key opens it too
-        with open(os.path.join(self.site, "index.html"), "rb") as f:
-            self.assertEqual(self.s.raw("GET", url + "index.html", headers=jar)[2], f.read())
 
-    def test_only_the_site_is_served_from_the_site_address(self):
-        jar = {"Cookie": self.enter().split(";")[0]}
-        url = "/site/%s/" % self.pid
+    def test_only_the_site_is_served(self):
+        jar = {"Cookie": self.w.cookie}
         for rel in ("../qualcite-project.json", "%2e%2e/qualcite-project.json", "sources/../../records/site.json",
                     "..%5Cqualcite-project.json", sitebuild.MARKER, "nothing.html", "assets/", ".hidden.html",
-                    "sources/COORD-Helena.html/", "C:/Windows/win.ini"):
-            self.assertEqual(self.s.raw("GET", url + rel, headers=jar)[0], 404, rel)
-        self.assertEqual(self.s.raw("GET", "/site/nosuchproject/index.html?k=" + self.s.key)[0], 404)
+                    "sources/COORD-Helena.html/", "C:/Windows/win.ini", sitebuild.LAUNCHER):
+            self.assertEqual(self.w.raw("GET", "/" + rel, headers=jar)[0], 404, rel)
 
-    def test_the_pass_opens_the_site_and_its_recordings_and_nothing_else(self):
-        jar = {"Cookie": self.enter().split(";")[0]}
-        self.assertEqual(self.s.raw("GET", self.P + "summary", headers=jar)[0], 403)
-        self.assertEqual(self.s.raw("GET", "/api/projects", headers=jar)[0], 403)
-        self.assertEqual(self.s.raw("POST", self.P + "site/build", {}, dict(jar, **{"X-Qualcite": "1"}))[0], 403)
-        self.assertEqual(self.s.raw("POST", self.P + "coding/delete", {"ids": []}, dict(jar, **{"X-Qualcite": "1"}))[0], 403)
+    def test_a_change_needs_the_pass_and_the_header_and_comes_from_the_sites_own_pages(self):
+        w, body = self.w, {"name": "Never made"}
+        ok = {"Cookie": w.cookie, "X-From-Site": "1"}
+        self.assertEqual(w.raw("POST", "/_qualcite/code", body, {"X-From-Site": "1"})[0], 403)
+        self.assertEqual(w.raw("POST", "/_qualcite/code", body, {"Cookie": w.cookie})[0], 403)
+        self.assertEqual(w.raw("POST", "/_qualcite/code", body, dict(ok, Origin="http://example.com"))[0], 403)
+        self.assertEqual(w.raw("POST", "/_qualcite/code", body, ok, host="example.com:%d" % w.port)[0], 403)
+        self.assertEqual(w.raw("POST", "/_qualcite/nothing", {}, ok)[0], 400)
+        self.assertNotIn("Never made", [c["name"] for c in self.s.get(self.P + "summary")["codes"]])
+        # the site's pass opens nothing of Qualcite's own
+        self.assertEqual(self.s.raw("GET", self.P + "summary", headers={"Cookie": w.cookie})[0], 403)
 
     def test_a_page_is_told_where_each_recording_stands_and_plays_it_by_id(self):
-        jar = {"Cookie": self.enter().split(";")[0]}
-        status, _h, body = self.s.raw("GET", "/site/%s/_qualcite/state" % self.pid, headers=jar)
+        jar = {"Cookie": self.w.cookie}
+        status, _h, body = self.w.raw("GET", "/_qualcite/state", headers=jar)
         state = json.loads(body.decode("utf-8"))
-        self.assertEqual(sorted(state), ["app", "built", "media", "sources", "stale", "version"])
-        self.assertEqual((state["app"], state["stale"], state["media"]), ("Qualcite", False, "/media/%s/" % self.pid))
+        self.assertEqual((state["app"], state["media"]), ("Qualcite", "_qualcite/media/"))
         self.assertEqual(sorted(state["sources"][self.helena]), ["kind", "state", "why"])
         self.assertEqual(state["sources"][self.helena]["state"], "ok")
-        for word in [i["recording"] for i in self.key["interviews"]] + [self.p["locked"], "recordings", self.s.key]:
+        for word in [i["recording"] for i in self.key["interviews"]] + [self.p["locked"], "recordings", self.w.desk.key,
+                                                                         self.p["root"]]:
             self.assertNotIn(word, body.decode("utf-8"))
-        media = state["media"] + self.helena
-        self.assertEqual(self.s.raw("GET", media)[0], 403)                    # not without the pass or the key
-        status, head, part = self.s.raw("GET", media, headers=dict(jar, Range="bytes=100-299"))
+        media = "/" + state["media"] + self.helena
+        self.assertEqual(self.w.raw("GET", media)[0], 403)                    # not without the pass
+        status, head, part = self.w.raw("GET", media, headers=dict(jar, Range="bytes=100-299"))
         self.assertEqual((status, len(part)), (206, 200))
         rec = next(i["recording"] for i in self.key["interviews"] if i["pseudonym"] == "Helena")
         with open(os.path.join(self.p["recordings"], rec), "rb") as f:
             f.seek(100)
             self.assertEqual(part, f.read(200))                               # the recording in the locked store
 
-    def test_the_site_tells_its_pages_when_the_project_has_changed(self):
-        jar = {"Cookie": self.enter().split(";")[0]}
-        made = self.s.post(self.P + "code", {"name": "Passing"})["id"]
+    def test_the_site_shows_the_project_as_it_is_now_and_takes_coding(self):
+        w = self.w
+        julian = next(x["id"] for x in self.s.get(self.P + "summary")["sources"] if x["name"] == "VOL_Julian")
+        on_disk = pages(self.site)["sources/VOL-Julian.html"]
+        self.assertEqual(w.raw("GET", "/sources/VOL-Julian.html")[2].decode("utf-8").count("<mark"), on_disk.count("<mark"))
+        made = w.post("code", {"name": "Passing", "description": "made on the site"})["id"]
         try:
-            state = json.loads(self.s.raw("GET", "/site/%s/_qualcite/state" % self.pid, headers=jar)[2].decode("utf-8"))
+            view = self.s.get(self.P + "source/" + julian)
+            block = next(b for b in view["blocks"] if "nobody asked us" in b["text"])
+            at = block["o"] + block["text"].index("nobody asked us")
+            self.assertEqual(w.post("coding", {"source": julian, "start": at, "end": at + 15, "codes": [made],
+                                               "note": "from the site"})["added"], 1)
+            live = w.raw("GET", "/sources/VOL-Julian.html")[2].decode("utf-8")
+            new = next(c for c in w.get("source/" + julian)["codings"] if c["code"] == made)
+            self.assertEqual((new["note"], new["path"], new["user"]), ("from the site", "Passing", "Researcher"))
+            self.assertIn("nobody asked us", "".join(highlighted(live)[new["id"]]))
+            self.assertIn('data-o="%d"' % block["o"], live)                   # how a selection is placed in the text
+            self.assertEqual(pages(self.site)["sources/VOL-Julian.html"], on_disk)       # the folder's pages wait
+            state = w.get("state")
             self.assertTrue(state["stale"])
-            self.assertTrue(self.s.get(self.P + "site/status")["stale"])
+            self.assertIn("Passing", [c["name"] for c in state["codes"]])
+            self.assertTrue(self.s.get(self.P + "site/status")["stale"])                 # Qualcite says so in step 5
+            # the project file has it, and the .qdpx follows
+            self.assertIn("Passing", [c["name"] for c in self.s.get(self.P + "summary")["codes"]])
+            w.post("coding/update", {"id": new["id"], "note": "changed"})
+            self.assertEqual(next(c for c in w.get("source/" + julian)["codings"] if c["id"] == new["id"])["note"], "changed")
+            self.assertEqual(w.post("write")["counts"]["codes"], 2)                      # the pages are written to the folder
+            self.assertIn("nobody asked us", "".join(highlighted(pages(self.site)["sources/VOL-Julian.html"])[new["id"]]))
+            self.assertFalse(w.get("state")["stale"])
         finally:
-            self.s.post(self.P + "code/delete", {"id": made})
+            w.post("code/delete", {"id": made})
+            w.post("write")
         self.assertFalse(self.s.get(self.P + "site/status")["stale"])
+        self.assertNotIn("Passing", w.raw("GET", "/codebook.html")[2].decode("utf-8"))
 
     def test_the_words_are_saved_through_the_app(self):
         d = self.s.post(self.P + "site/text", {"lede": "Four interviews about two gardens."})
@@ -452,7 +515,7 @@ class NoPathInTheSite(unittest.TestCase):
         r = subprocess.run([sys.executable, "-B", APP, "--machine", self.p["machine"], "build-site", self.p["root"]],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertRegex(r.stdout.strip(), r'^\[ok\] site built: \{"coded passages": 1, "codes": 1, "groups": 2, '
+        self.assertRegex(r.stdout.strip(), r'^\[ok\] site built in its own folder: \{"coded passages": 1, "codes": 1, "groups": 2, '
                                            r'"interviews": 4, "pages": 12\}$')
         for word in ("Helena", "Julian", self.p["root"], "Not consulted"):
             self.assertNotIn(word, r.stdout)
@@ -478,12 +541,12 @@ class WithoutTheLockedStore(unittest.TestCase):
                 pid = other.post("/api/projects/open", {"folder": p["root"]})["id"]
                 P = "/api/p/%s/" % pid
                 self.assertEqual(other.post(P + "site/build", {})["counts"]["interviews"], 4)
-                _s, head, _b = other.raw("POST", P + "site/enter", {}, {"X-Qualcite": "1", "X-Qualcite-Key": other.key})
-                jar = {"Cookie": head["Set-Cookie"].split(";")[0]}
-                state = json.loads(other.raw("GET", "/site/%s/_qualcite/state" % pid, headers=jar)[2].decode("utf-8"))
+                w = other.site(pid)
+                state = w.get("state")
                 self.assertEqual({v["state"] for v in state["sources"].values()}, {"nostore"})
                 self.assertIn("locked store", next(iter(state["sources"].values()))["why"])
-                self.assertEqual(other.raw("GET", state["media"] + next(iter(state["sources"])), headers=jar)[0], 404)
+                self.assertEqual(w.raw("GET", "/" + state["media"] + next(iter(state["sources"])),
+                                       headers={"Cookie": w.cookie})[0], 404)
             finally:
                 other.stop()
         finally:
@@ -514,7 +577,7 @@ class OneBuilderAndNoBorrowedWords(unittest.TestCase):
             for word in ("gate.php", ".htaccess", "bcrypt", "password", "rewrite_base", "public_url"):
                 self.assertNotIn(word, text, "%s in %s" % (word, rel))
         self.assertEqual(sorted(os.listdir(os.path.join(ROOT, "app", "sitekit"))),
-                         ["group.js", "search", "site.js", "style.css"])
+                         ["code.js", "group.js", "search", "site.js", "style.css"])
 
     def test_the_site_is_built_from_the_picture_the_qdpx_is_written_from(self):
         with open(os.path.join(ROOT, "app", "sitebuild.py"), encoding="utf-8") as f:
@@ -524,15 +587,21 @@ class OneBuilderAndNoBorrowedWords(unittest.TestCase):
             self.assertNotIn(word, code)                   # no second reader of the project, and no .qdpx read
         self.assertTrue(callable(qdpx.picture))
 
-    def test_one_server_and_no_second_way_to_start_a_site(self):
+    def test_two_programs_and_no_third(self):
+        """The workflow (qualcite.py) and a site's own program (siteserve.py) are the only
+        servers, and the workflow serves no page of a site and no recording."""
         for d, _dirs, files in os.walk(os.path.join(ROOT, "app")):
             for name in files:
                 if name.endswith((".py", ".js", ".cmd")):
                     with open(os.path.join(d, name), encoding="utf-8") as f:
                         text = f.read()
-                    if name != "qualcite.py":
+                    if name not in ("qualcite.py", "siteserve.py"):
                         self.assertNotIn("HTTPServer", text, name)
                     self.assertNotIn("SimpleHTTPRequestHandler", text, name)
+        with open(APP, encoding="utf-8") as f:
+            app = f.read()
+        for word in ('"/site/', "/media/", "site_pass", "sitebuild.resolve", "media.find", "import siteserve"):
+            self.assertNotIn(word, app, word)
 
 
 if __name__ == "__main__":

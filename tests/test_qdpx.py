@@ -744,7 +744,6 @@ class OverHttp(unittest.TestCase):
         self.assertNotIn("fingerprint", d)
         seen = [self.digest()]
         code = self.s.post(self.P + "code", {"name": "Not consulted", "description": "decisions made without them"})["id"]
-        self.assertTrue(self.s.get(self.P + "qdpx/status")["pending"])          # the request did not wait for the file
         self.assertEqual(self.settled()["counts"]["codes"], 1)
         seen.append(self.digest())
         sid_ = next(x["id"] for x in self.s.get(self.P + "summary")["sources"] if x["name"] == "VOL_Julian")

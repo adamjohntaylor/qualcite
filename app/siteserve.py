@@ -193,8 +193,6 @@ class Desk:
             self.qdpx_error = "The .qdpx file could not be written (%s)." % type(err).__name__
 
 
-DESK = None
-
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "QualciteSite/" + VERSION
@@ -212,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
         return "qualcite_site_%d" % self.server.server_port
 
     def passed(self):
-        want = DESK.passkey.encode("ascii")
+        want = self.server.desk.passkey.encode("ascii")
         for part in (self.headers.get("Cookie") or "").split(";"):
             k, _eq, v = part.strip().partition("=")
             if k == self.cookie_name() and secrets.compare_digest(v.encode("utf-8", "replace"), want):
@@ -220,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def pass_header(self):
-        return ("Set-Cookie", "%s=%s; Path=/; HttpOnly; SameSite=Strict" % (self.cookie_name(), DESK.passkey))
+        return ("Set-Cookie", "%s=%s; Path=/; HttpOnly; SameSite=Strict" % (self.cookie_name(), self.server.desk.passkey))
 
     def send_bytes(self, data, ctype, status=200, headers=()):
         self.send_response(status)
@@ -310,13 +308,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if rel == "_qualcite/ping":              # lets a second start recognise a site already open
                 return self.send_json({"app": "Qualcite site", "version": VERSION,
-                                       "project": DESK.study.p.id})
+                                       "project": self.server.desk.study.p.id})
             if rel == "_qualcite/enter":             # how this program lets the browser it opens in
                 given = (qs.get("k") or "").encode("utf-8")
                 to = qs.get("to") or "index.html"
                 if not re.match(r"^[\w./-]+$", to) or ".." in to or to.startswith("/"):
                     to = "index.html"
-                if secrets.compare_digest(given, DESK.key.encode("utf-8")):
+                if secrets.compare_digest(given, self.server.desk.key.encode("utf-8")):
                     return self.redirect("/" + quote(to, safe="/"), [self.pass_header()])
                 return self.redirect("/" + quote(to, safe="/"))
             if rel.startswith("_qualcite/"):
@@ -324,19 +322,19 @@ class Handler(BaseHTTPRequestHandler):
                     return self.fail(403, NOT_LET_IN)
                 what = rel[len("_qualcite/"):]
                 if what == "state":
-                    return self.send_json(DESK.state())
+                    return self.send_json(self.server.desk.state())
                 m = re.match(r"source/([\w-]+)$", what)
                 if m:
-                    return self.send_json(DESK.codings(m.group(1)))
+                    return self.send_json(self.server.desk.codings(m.group(1)))
                 m = re.match(r"media/([\w-]+)$", what)
                 if m:
-                    state, _kind, path = media.find(DESK.study.p, DESK.locked(), m.group(1))
+                    state, _kind, path = media.find(self.server.desk.study.p, self.server.desk.locked(), m.group(1))
                     if not path:
                         return self.fail(409 if state == "online" else 404, media.WHY.get(state, "No recording."))
                     return self.send_file(path)
                 return self.fail(404, "Not found")
             # a page of the project as it is now; then the site's own scripts and styles
-            page = DESK.page(rel)
+            page = self.server.desk.page(rel)
             if page is not None:
                 headers = []
                 if rel.endswith(".html") and not self.passed() and \
@@ -344,9 +342,9 @@ class Handler(BaseHTTPRequestHandler):
                     headers.append(self.pass_header())  # a page the reader opened themselves
                 return self.send_bytes(page.encode("utf-8"), TYPES[os.path.splitext(rel)[1].lower()],
                                        headers=headers)
-            with DESK.lock:
-                kit = sitebuild.kit_files(DESK.site().groups)
-            path = kit.get(rel) or sitebuild.resolve(DESK.site_dir, rel)
+            with self.server.desk.lock:
+                kit = sitebuild.kit_files(self.server.desk.site().groups)
+            path = kit.get(rel) or sitebuild.resolve(self.server.desk.site_dir, rel)
             if not path or rel.endswith(".html"):
                 return self.fail(404, "That page is not in the site.")
             return self.send_file(path)
@@ -358,10 +356,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(500, "%s: %s" % (type(err).__name__, err))
 
     def do_POST(self):
+        try:                                         # the body is read before anything is refused
+            n = int(self.headers.get("Content-Length") or 0)
+            sent = self.rfile.read(n) if n else b""
+        except (ValueError, OSError):
+            sent = None
         if not self.local_only():
             return self.fail(403, "This site answers on this computer only.")
-        if self.headers.get("X-Qualcite-Site") != "1":       # a form on another website cannot send this
-            return self.fail(403, "Missing X-Qualcite-Site header")
+        if self.headers.get("X-From-Site") != "1":       # a form on another website cannot send this
+            return self.fail(403, "Missing X-From-Site header")
         origin = (self.headers.get("Origin") or "").lower()
         port = self.server.server_port
         if origin and origin not in ("http://localhost:%d" % port, "http://127.0.0.1:%d" % port,
@@ -371,11 +374,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(403, NOT_LET_IN)
         rel = unquote(urlparse(self.path).path).lstrip("/")
         try:
-            n = int(self.headers.get("Content-Length") or 0)
-            data = json.loads(self.rfile.read(n).decode("utf-8")) if n else {}
+            data = json.loads(sent.decode("utf-8")) if sent else {}
             if not rel.startswith("_qualcite/"):
                 return self.fail(404, "Not found")
-            return self.send_json(DESK.change(rel[len("_qualcite/"):], data))
+            return self.send_json(self.server.desk.change(rel[len("_qualcite/"):], data))
         except KeyError as err:
             return self.fail(400, "Missing or unknown: %s" % str(err).strip("'"))
         except (ModelError, ValueError, OSError) as err:
@@ -387,6 +389,7 @@ class Handler(BaseHTTPRequestHandler):
 class LocalServer(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"
     daemon_threads = True
+    desk = None                                      # the one site this server shows
 
 
 def same_site_on(port, pid):
@@ -405,15 +408,16 @@ def same_site_on(port, pid):
 
 def serve(site_dir, port=DEFAULT_PORT, machine_file=None):
     """Start the site's program. Returns (server, desk); the caller runs serve_forever."""
-    global DESK
-    DESK = Desk(site_dir, machine_file)
+    desk = Desk(site_dir, machine_file)
     last = None
     for p in range(port, port + PORT_TRIES):
         try:
-            return LocalServer(("127.0.0.1", p), Handler), DESK
+            httpd = LocalServer(("127.0.0.1", p), Handler)
+            httpd.desk = desk
+            return httpd, desk
         except OSError as err:
             last = err
-            if same_site_on(p, DESK.study.p.id):
+            if same_site_on(p, desk.study.p.id):
                 raise ModelError("already:%d" % p)
     raise ModelError("The site could not start: ports %d to %d are all in use (%s)." % (port, port + PORT_TRIES - 1, last))
 

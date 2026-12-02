@@ -1,0 +1,199 @@
+/*
+ * A Qualcite site's own script, on every page.
+ *
+ * The pages hold anonymised text and, on an interview's page, the interview's id. They hold no
+ * recording, no file name and no key. This script asks the program that is showing the page whether
+ * it is the site's own program (siteserve.py, started by Open-site in the site's folder): a request
+ * to the page's own address, nothing else. If it is, the answer says where each recording stands and
+ * the interview plays against its recording: click a timestamp to play from there, the turn being
+ * spoken is marked, and the page follows it. Coding is then offered too (code.js). Opened straight
+ * from its folder, or shown by any other program, the page is silent and says why.
+ *
+ * The player and the following of turns were taken from media_sync.py 1.0.1 (AnonTranscripts kit,
+ * qdpx-media-sync skill) and from Qualcite's own source page; see app/pipeline/README.md.
+ */
+(function () {
+  'use strict';
+  var root = document.documentElement.getAttribute('data-root') || '';
+  var box = document.getElementById('player');
+  var tx = document.getElementById('tx');
+  var turns = tx ? Array.prototype.slice.call(tx.querySelectorAll('.turn[data-t]')) : [];
+  var times = turns.map(function (el) { return parseFloat(el.getAttribute('data-t')); });
+  var HEARD = 'The text is anonymised; the recording is not. A real name spoken aloud will be heard.';
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+  function silent(title, why, link) {
+    if (!box) return;
+    box.textContent = '';
+    var d = el('div', 'silent');
+    d.appendChild(el('b', '', title));
+    d.appendChild(document.createTextNode(why));
+    if (link) { d.appendChild(document.createTextNode(' ')); d.appendChild(link); }
+    box.appendChild(d);
+  }
+  function note(text) {
+    var n = document.getElementById('qc-note');
+    if (n) { n.textContent = text; n.hidden = false; }
+  }
+  function flash(target) {
+    if (!target) return;
+    target.scrollIntoView({ block: 'center' });
+    target.classList.remove('flash');
+    void target.offsetWidth;
+    target.classList.add('flash');
+  }
+  function turnOf(node) { return node && node.closest ? node.closest('.turn') : null; }
+  /* Arriving at a turn (#ts-...) or a coded passage (#sel-...) shows where it is, with or without a recording. */
+  function arrive() {
+    var h = decodeURIComponent(location.hash.slice(1));
+    if (!h || /^t=/.test(h)) return null;
+    var target = document.getElementById(h);
+    if (!target || !tx || !tx.contains(target)) return null;
+    var turn = turnOf(target);
+    flash(turn);
+    return turn;
+  }
+
+  if (location.protocol === 'file:') {
+    /* Opened straight from the folder: readable and searchable, never played. */
+    silent('This recording is silent here',
+      'This page was opened straight from its folder, and the recordings are not part of the site. ' +
+      'To play the interview, and to code, double-click Open-site in the site\'s folder.');
+    arrive();
+    window.addEventListener('hashchange', arrive);
+    return;
+  }
+
+  fetch(root + '_qualcite/state', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('not Qualcite');
+    return r.json();
+  }).then(function (st) {
+    if (!st || st.app !== 'Qualcite') throw new Error('not Qualcite');
+    window.QualciteSite = st;                          /* code.js takes it from here */
+    document.dispatchEvent(new CustomEvent('qualcite-site', { detail: st }));
+    if (box) setup(st);
+  }).catch(function () {
+    silent('This recording is silent here',
+      'The page is not being shown by the site\'s own program, and the recordings are not part of the site. ' +
+      'To play the interview, and to code, double-click Open-site in the site\'s folder and use the tab it opens.');
+    arrive();
+    window.addEventListener('hashchange', arrive);
+  });
+
+  function setup(st) {
+    var sid = box.getAttribute('data-source');
+    var md = (st.sources || {})[sid] || { state: 'none' };
+    if (md.state !== 'ok' || !turns.length) {
+      silent({ nostore: 'No locked store on this computer', online: 'Recording not downloaded to this computer',
+        none: 'No recording for this interview', gone: 'Recording not found' }[md.state] || 'No recording', md.why || '');
+      arrive();
+      window.addEventListener('hashchange', arrive);
+      return;
+    }
+    function store(k, v) {
+      try {
+        if (v === undefined) return localStorage.getItem('qc-site-' + k);
+        localStorage.setItem('qc-site-' + k, v);
+      } catch (e) { return null; }
+    }
+    function clock(t) {
+      t = Math.max(0, Math.floor(t));
+      function z(n) { return (n < 10 ? '0' : '') + n; }
+      return z(Math.floor(t / 3600)) + ':' + z(Math.floor(t / 60) % 60) + ':' + z(t % 60);
+    }
+    box.textContent = '';
+    var bar = el('div', 'bar'), clockEl = el('span', 'clock', '00:00:00');
+    var lab = el('label'), follow = el('input'), rate = el('select');
+    follow.type = 'checkbox';
+    lab.title = 'Keep the turn being spoken in view';
+    lab.appendChild(follow);
+    lab.appendChild(document.createTextNode(' follow'));
+    rate.title = 'Playback speed';
+    ['0.75', '1', '1.25', '1.5', '2'].forEach(function (v) { var o = el('option', '', v); rate.appendChild(o); });
+    rate.value = store('rate') || '1';
+    follow.checked = store('follow') !== '0';
+    bar.appendChild(clockEl); bar.appendChild(lab); bar.appendChild(rate);
+    box.appendChild(bar);
+    var media = document.createElement(md.kind === 'audio' ? 'audio' : 'video');
+    media.controls = true;
+    media.preload = 'metadata';
+    media.src = root + st.media + encodeURIComponent(sid);      /* by id: the recording is found in the locked store */
+    box.appendChild(media);
+    box.appendChild(el('div', 'heard', HEARD));
+    document.body.classList.add('qc-plays');
+    turns.forEach(function (t) { var a = t.querySelector('.ts'); if (a) a.title = 'Play the recording from here'; });
+    media.playbackRate = parseFloat(rate.value) || 1;
+    media.addEventListener('loadedmetadata', function () { media.playbackRate = parseFloat(rate.value) || 1; });
+    follow.onchange = function () { store('follow', follow.checked ? '1' : '0'); };
+    rate.onchange = function () { media.playbackRate = parseFloat(rate.value); store('rate', rate.value); };
+    media.addEventListener('error', function () {
+      if (box.querySelector('.err')) return;
+      box.appendChild(el('div', 'err', 'The recording could not be opened. It may not be downloaded from OneDrive to this ' +
+        'computer, or the site may have been stopped and started again: close this tab and double-click Open-site in the site\'s folder.'));
+    });
+
+    var current = -1;
+    function indexAt(t) {
+      var lo = 0, hi = times.length - 1, at = -1;
+      while (lo <= hi) {
+        var mid = (lo + hi) >> 1;
+        if (times[mid] <= t + 0.05) { at = mid; lo = mid + 1; } else { hi = mid - 1; }
+      }
+      return at;
+    }
+    function show(i, scroll) {
+      if (i === current) return;
+      if (turns[current]) turns[current].classList.remove('now');
+      current = i;
+      var t = turns[i];
+      if (!t) return;
+      t.classList.add('now');
+      if (scroll && follow.checked) {
+        var r = t.getBoundingClientRect();
+        if (r.top < 90 || r.bottom > window.innerHeight * 0.7) t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }
+    media.addEventListener('timeupdate', function () {
+      clockEl.textContent = clock(media.currentTime);
+      show(indexAt(media.currentTime), !media.paused);
+    });
+    function seek(t, play) {
+      function go() {
+        media.currentTime = t;
+        show(indexAt(t), false);
+        clockEl.textContent = clock(t);
+        if (play) { var p = media.play(); if (p && p.catch) p.catch(function () {}); }
+      }
+      if (media.readyState >= 1) go(); else media.addEventListener('loadedmetadata', go, { once: true });
+    }
+    tx.addEventListener('click', function (ev) {
+      var a = ev.target.closest ? ev.target.closest('a.ts') : null;
+      if (!a) return;
+      ev.preventDefault();
+      seek(parseFloat(a.getAttribute('data-t')), true);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === ' ' && e.ctrlKey) { e.preventDefault(); if (media.paused) media.play(); else media.pause(); }
+    });
+    /* Arriving with #t=75 or #t=00:01:15 cues the recording there; a turn or a coded passage cues its turn. */
+    function fromHash() {
+      var h = decodeURIComponent(location.hash.slice(1));
+      var m = /^t=([\d:.]+)$/.exec(h);
+      if (m) {
+        var p = m[1].split(':'), t = p.length === 3 ? (+p[0]) * 3600 + (+p[1]) * 60 + parseFloat(p[2]) : parseFloat(m[1]);
+        seek(t, false);
+        flash(turns[indexAt(t)]);
+        return;
+      }
+      var turn = arrive();
+      if (turn && turn.hasAttribute('data-t')) seek(parseFloat(turn.getAttribute('data-t')), false);
+    }
+    fromHash();
+    window.addEventListener('hashchange', fromHash);
+  }
+})();

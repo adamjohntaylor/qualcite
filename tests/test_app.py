@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import xml.etree.ElementTree as ET
@@ -28,6 +29,7 @@ sys.path.insert(0, os.path.join(ROOT, "app"))
 import make_synthetic_study as syn      # noqa: E402
 import media                            # noqa: E402
 import model                            # noqa: E402
+from study import Study                 # noqa: E402
 
 PSEUDONYMS = ["Helena", "Sylvia", "Agnes", "Julian"]
 
@@ -40,10 +42,53 @@ def free_port():
     return port
 
 
+class Site:
+    """A built site's own program (app/siteserve.py), running in this process on a
+    spare port. This is where recordings are played and coding is done."""
+
+    def __init__(self, folder, machine):
+        import siteserve
+        self.httpd, self.desk = siteserve.serve(folder, free_port(), machine)
+        self.port = self.httpd.server_port
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        status, head, _b = self.raw("GET", "/_qualcite/enter?k=" + self.desk.key)
+        assert status == 302, "the site did not let its own browser in"
+        self.cookie = head["Set-Cookie"].split(";")[0]
+
+    def stop(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+    def raw(self, method, path, body=None, headers=None, host=None):
+        return Server.raw(self, method, path, body, headers, host)
+
+    def get(self, what, ok=200):
+        status, _h, body = self.raw("GET", "/_qualcite/" + what, headers={"Cookie": self.cookie})
+        d = json.loads(body.decode("utf-8"))
+        assert status == ok, "%s -> %d %s" % (what, status, d)
+        return d
+
+    def post(self, what, body=None, ok=200):
+        status, _h, out = self.raw("POST", "/_qualcite/" + what, body or {},
+                                   {"Cookie": self.cookie, "X-From-Site": "1"})
+        d = json.loads(out.decode("utf-8"))
+        assert status == ok, "%s -> %d %s" % (what, status, d)
+        return d
+
+
 class Server:
-    """Qualcite running on a spare port against one machine file."""
+    """Qualcite running on a spare port against one machine file.
+
+    Since 1.0.0 Qualcite is the workflow only: interviews are read and coded on the
+    site, which has a program of its own. So that a test can still be written as one
+    story, a request here for the codebook or a coding (`code`, `coding`, and what
+    follows them) is sent to the project's site, built and started on first use, over
+    HTTP as its own pages send it; and a request to read an interview (`source/<id>`,
+    a code's passages, the table of codes by interview) is answered from the project
+    file by the same Study the site reads it with."""
 
     def __init__(self, machine):
+        self.machine, self.sites = machine, {}
         self.port = free_port()
         self.proc = subprocess.Popen([sys.executable, "-B", APP, "--machine", machine, "serve", "--port",
                                       str(self.port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -59,9 +104,21 @@ class Server:
         self.key = m.group(1)
 
     def stop(self):
+        for site in self.sites.values():
+            site.stop()
         self.proc.kill()
         self.proc.communicate()
         self.proc.stdout.close()
+
+    def site(self, pid):
+        """The project's site, built into its own folder and started, once."""
+        if pid not in self.sites:
+            d = self.post("/api/p/%s/site/build" % pid)
+            self.sites[pid] = Site(d["folder"], self.machine)
+        return self.sites[pid]
+
+    def study(self, pid):
+        return Study(model.Machine(self.machine).root_of(pid))
 
     def raw(self, method, path, body=None, headers=None, host=None):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=120)
@@ -79,12 +136,26 @@ class Server:
         return out
 
     def get(self, path, ok=200):
+        m = re.match(r"/api/p/(\w+)/(?:source/([\w-]+)|code/([\w-]+)/extracts|(matrix))$", path)
+        if m:                                        # reading an interview: the project file, as the site reads it
+            st = self.study(m.group(1))
+            if m.group(2):
+                return st.source_view(m.group(2))
+            return {"extracts": st.extracts(m.group(3), True)} if m.group(3) else st.matrix()
         status, _h, body = self.raw("GET", path, headers={"X-Qualcite-Key": self.key})
         d = json.loads(body.decode("utf-8"))
         assert status == ok, "%s -> %d %s" % (path, status, d)
         return d
 
     def post(self, path, body=None, ok=200):
+        m = re.match(r"/api/p/(\w+)/((?:code|coding)(?:/\w+)?)$", path)
+        if m:                                        # the codebook and coding: the site's own program
+            site = self.site(m.group(1))
+            out = site.post(m.group(2), body, ok)
+            timer = site.desk._timer                 # the .qdpx file follows a moment later: wait for it
+            if timer is not None:
+                timer.join(30)
+            return out
         status, _h, out = self.raw("POST", path, body or {}, {"X-Qualcite": "1", "X-Qualcite-Key": self.key})
         d = json.loads(out.decode("utf-8"))
         assert status == ok, "%s -> %d %s" % (path, status, d)
@@ -237,7 +308,7 @@ class Projects(unittest.TestCase):
         self.assertIn("Confirm the locked store", s["locked_why"])
         st = self.s.get("/api/p/%s/prep/status" % pid)
         self.assertFalse(st["locked_known"])
-        self.assertIn("Reading, coding", st["why"])
+        self.assertIn("Steps 4 to 6", st["why"])
         r = self.s.post("/api/p/%s/prep/scan" % pid, ok=400)            # Prepare says plainly why not
         self.assertIn("locked store", r["error"])
         self.assertTrue(self.s.post("/api/p/%s/code" % pid, {"name": "Works without the store"})["id"])
@@ -245,6 +316,45 @@ class Projects(unittest.TestCase):
         self.assertIn("not found", r["error"])
         self.s.post("/api/p/%s/locked/confirm" % pid, {"folder": locked})
         self.assertTrue(self.s.get("/api/p/%s/summary" % pid)["locked_known"])
+
+    def test_each_job_is_done_one_way_and_a_0_18_project_keeps_its_skips(self):
+        pid = self.new()["id"]
+        P = "/api/p/%s/" % pid
+        self.assertEqual(self.s.get(P + "prep/status")["route"], {"review": "claude", "tidy": "claude", "code": "claude"})
+        st = self.s.post(P + "prep/set", {"route": {"tidy": "none", "code": "paste", "review": "anything"}})
+        self.assertEqual((st["route"], st["skip"]), ({"review": "claude", "tidy": "none", "code": "paste"}, [5]))
+        st = self.s.post(P + "prep/set", {"route": {"tidy": "paste", "review": "none"}})
+        self.assertEqual((st["route"]["tidy"], st["route"]["review"], st["skip"]), ("paste", "none", [4]))
+        # a project last used in 0.18.0 has only its Skip boxes: they are read as "no AI"
+        root = os.path.join(self.tmp, "research", "Study")
+        with open(os.path.join(root, model.PROJECT_FILE), encoding="utf-8") as f:
+            d = json.load(f)
+        d["settings"].pop("route")
+        d["settings"]["skip"] = [4, 5]
+        model.write_json(os.path.join(root, model.PROJECT_FILE), d)
+        self.assertEqual(self.s.get(P + "prep/status")["route"], {"review": "none", "tidy": "none", "code": "claude"})
+
+    def test_the_site_has_a_folder_of_its_own_beside_the_project(self):
+        pid = self.new()["id"]
+        P = "/api/p/%s/" % pid
+        root = os.path.join(self.tmp, "research", "Study")
+        d = self.s.get(P + "site/status")
+        self.assertEqual((d["folder"], d["exists"], d["chosen"]), (os.path.join(self.tmp, "research", "web"), False, False))
+        self.assertFalse(os.path.exists(os.path.join(root, "site")))            # a new project has no site folder in it
+        other = os.path.join(self.tmp, "sites", "Study site")
+        d = self.s.post(P + "site/folder", {"folder": other})
+        self.assertEqual((d["folder"], d["chosen"]), (other, True))
+        self.assertEqual(self.s.post(P + "site/build")["folder"], other)
+        self.assertTrue(os.path.isfile(os.path.join(other, "index.html")))
+        self.assertTrue(os.path.isfile(os.path.join(other, "Open-site.cmd")))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "research", "web")))
+        self.assertEqual(self.s.post(P + "site/folder", {"folder": ""})["folder"], os.path.join(self.tmp, "research", "web"))
+        # a second project beside the first does not take the first one's site
+        self.s.post(P + "site/build")
+        pid2 = self.s.post("/api/projects/new", {"name": "Second", "folder": os.path.join(self.tmp, "research", "Second"),
+                                                 "onedrive": self.od})["id"]
+        self.assertEqual(self.s.get("/api/p/%s/site/status" % pid2)["folder"],
+                         os.path.join(self.tmp, "research", "Second-web"))
 
     def test_groups_can_be_edited_but_not_removed_while_in_use(self):
         pid = self.new(groups=[{"code": "A", "label": "As"}])["id"]
@@ -385,8 +495,11 @@ class PrepareAndCode(unittest.TestCase):
             text = json.dumps(answer)
             for leak in [x for x in syn.LEAKS if x != "Qualcite-locked"]:
                 self.assertNotIn(leak, text)
-        self.assertEqual(self.s.raw("GET", self.P + "source/%s?track=ident&k=%s" % (v["id"], self.s.key))[2],
-                         self.s.raw("GET", self.P + "source/%s?k=%s" % (v["id"], self.s.key))[2])
+        # Qualcite itself shows no interview: reading is done on the site
+        for gone in ("source/" + v["id"], "search?q=roster", "matrix", "context?source=" + v["id"]):
+            self.assertEqual(self.s.raw("GET", self.P + gone, headers={"X-Qualcite-Key": self.s.key})[0], 404, gone)
+        self.assertEqual(self.s.raw("POST", self.P + "coding", {"source": v["id"], "start": 1, "end": 9, "codes": []},
+                                    {"X-Qualcite": "1", "X-Qualcite-Key": self.s.key})[0], 404)
 
     def test_2_code_a_passage_and_remove_it(self):
         sid = self.sid("VOL_Julian")
@@ -404,20 +517,12 @@ class PrepareAndCode(unittest.TestCase):
         r = self.s.post(self.P + "coding", {"source": sid, "start": 5, "end": 10 ** 9, "codes": [code]}, ok=400)
         self.assertIn("not inside the text", r["error"])
 
-    def test_3_search_keeps_its_query_language(self):
-        r = self.s.get(self.P + "search?q=" + "roster%20w%2F5%20appeared")
-        self.assertEqual([d["name"] for d in r["docs"]], ["VOL_Agnes"])
-        r = self.s.get(self.P + "search?q=" + "%22tool%20budget%22%20NOT%20letter")
-        self.assertEqual(sorted(d["name"] for d in r["docs"]), ["COORD_Sylvia"])
-        r = self.s.get(self.P + "search?q=volunteer*&scope=researchers")
+    def test_3_the_project_can_still_be_searched_as_it_is_kept(self):
+        st = self.s.study(self.pid)                 # the query language, kept in study.py; the site has its own search
+        self.assertEqual([d["name"] for d in st.search("roster w/5 appeared")["docs"]], ["VOL_Agnes"])
+        self.assertEqual(sorted(d["name"] for d in st.search('"tool budget" NOT letter')["docs"]), ["COORD_Sylvia"])
+        r = st.search("volunteer*", "researchers")
         self.assertTrue(r["docs"] and all(h["researcher"] for d in r["docs"] for h in d["hits"]))
-        r = self.s.get(self.P + "search?q=coordinat&stem=1&name=VOL")
-        self.assertTrue(all(d["name"].startswith("VOL") for d in r["docs"]))
-        self.assertEqual(self.s.get(self.P + "search?q=" + "roster%20AND", ok=400)["error"][:6], "Query:")
-        status, head, body = self.s.raw("GET", self.P + "search.csv?q=roster&k=" + self.s.key)
-        self.assertEqual(status, 200)
-        self.assertIn("qualcite-search.csv", head.get("Content-Disposition", ""))
-        self.assertIn("VOL_Agnes", body.decode("utf-8-sig"))
 
     def test_4_ai_export_and_import(self):
         r = self.s.post(self.P + "ai/export")
@@ -443,15 +548,18 @@ class PrepareAndCode(unittest.TestCase):
         self.assertIn("Claude (auto)", s["users"])
         self.assertIn("Uncertainty", [c["name"] for c in s["codes"]])
 
-    def test_5_recordings_are_played_by_id_from_the_locked_store(self):
+    def test_5_recordings_are_played_by_id_by_the_site_from_the_locked_store(self):
         sid = self.sid("COORD_Helena")
-        v = self.s.get(self.P + "source/" + sid)
-        self.assertEqual(v["media"]["state"], "ok")
-        self.assertIn(v["media"]["kind"], ("audio", "video"))
-        self.assertEqual(sorted(v["media"]), ["kind", "state", "why"])        # no path and no file name
-        url = "/media/%s/%s" % (self.pid, sid)
-        self.assertEqual(self.s.raw("GET", url)[0], 403)                      # not without the key
-        status, head, body = self.s.raw("GET", url + "?k=" + self.s.key, headers={"Range": "bytes=100-299"})
+        site = self.s.site(self.pid)
+        state = site.get("state")
+        self.assertEqual(state["sources"][sid]["state"], "ok")
+        self.assertIn(state["sources"][sid]["kind"], ("audio", "video"))
+        self.assertEqual(sorted(state["sources"][sid]), ["kind", "state", "why"])     # no path and no file name
+        url = "/" + state["media"] + sid
+        self.assertEqual(site.raw("GET", url)[0], 403)                        # not without the site's pass
+        self.assertEqual(self.s.raw("GET", "/media/%s/%s?k=%s" % (self.pid, sid, self.s.key))[0], 404)   # not from Qualcite
+        jar = {"Cookie": site.cookie}
+        status, head, body = site.raw("GET", url, headers=dict(jar, Range="bytes=100-299"))
         self.assertEqual((status, len(body)), (206, 200))
         rec = next(i["recording"] for i in json.load(open(self.p["key"]))["interviews"] if i["pseudonym"] == "Helena")
         full = os.path.join(self.p["recordings"], rec)
@@ -459,10 +567,10 @@ class PrepareAndCode(unittest.TestCase):
         with open(full, "rb") as f:
             f.seek(100)
             self.assertEqual(body, f.read(200))
-        status, head, body = self.s.raw("GET", url + "?k=" + self.s.key, headers={"Range": "bytes=-50"})
+        status, head, body = site.raw("GET", url, headers=dict(jar, Range="bytes=-50"))
         self.assertEqual((status, len(body)), (206, 50))
-        self.assertEqual(self.s.raw("GET", url + "?k=" + self.s.key, headers={"Range": "bytes=999999999-"})[0], 416)
-        self.assertEqual(self.s.raw("GET", "/media/%s/%s?k=%s" % (self.pid, "nosuchsource", self.s.key))[0], 404)
+        self.assertEqual(site.raw("GET", url, headers=dict(jar, Range="bytes=999999999-"))[0], 416)
+        self.assertEqual(site.raw("GET", "/_qualcite/media/nosuchsource", headers=jar)[0], 404)
 
     def test_5_the_media_record_is_kept_in_the_locked_store_only(self):
         self.assertTrue(os.path.isfile(os.path.join(self.p["audit"], "media.json")))
@@ -626,21 +734,21 @@ class NoStore(unittest.TestCase):
         cls.s.stop()
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def test_reading_coding_search_and_ai_export_work(self):
+    def test_coding_on_the_site_and_the_ai_export_work(self):
         s = self.s.get(self.P + "summary")
         sid = s["sources"][0]["id"]
         self.assertTrue(self.s.get(self.P + "source/" + sid)["blocks"])
         code = self.s.post(self.P + "code", {"name": "A"})["id"]
         self.assertEqual(self.s.post(self.P + "coding", {"source": sid, "start": 30, "end": 60, "codes": [code]})["added"], 1)
-        self.assertTrue(self.s.get(self.P + "search?q=garden")["docs"])
         self.assertEqual(self.s.post(self.P + "ai/export")["sources"], 4)
 
-    def test_media_is_refused_and_the_player_is_told_why(self):
+    def test_the_site_is_silent_and_says_why(self):
         sid = self.s.get(self.P + "summary")["sources"][0]["id"]
-        v = self.s.get(self.P + "source/" + sid)
-        self.assertEqual(v["media"]["state"], "nostore")
-        self.assertIn("locked store", v["media"]["why"])
-        status, _h, body = self.s.raw("GET", "/media/%s/%s?k=%s" % (self.pid, sid, self.s.key))
+        site = self.s.site(self.pid)
+        v = site.get("state")["sources"][sid]
+        self.assertEqual(v["state"], "nostore")
+        self.assertIn("locked store", v["why"])
+        status, _h, body = site.raw("GET", "/_qualcite/media/" + sid, headers={"Cookie": site.cookie})
         self.assertEqual(status, 404)
         self.assertIn("locked store", json.loads(body.decode("utf-8"))["error"])
 

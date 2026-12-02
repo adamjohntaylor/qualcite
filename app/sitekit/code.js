@@ -31,7 +31,7 @@
   }
   function send(what, body) {
     return fetch(root + '_qualcite/' + what, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'X-Qualcite-Site': '1' }, body: JSON.stringify(body || {}) }).then(function (r) {
+      headers: { 'Content-Type': 'application/json', 'X-From-Site': '1' }, body: JSON.stringify(body || {}) }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Not done.'); return j; });
     });
   }
@@ -138,9 +138,12 @@
       var s = window.getSelection();
       if (!m || (s && !s.isCollapsed)) return;
       var ids = m.getAttribute('data-ids').split(' ');
-      picked = codings.filter(function (c) { return ids.indexOf(c.id) >= 0; });
-      sel = null;
-      draw();
+      ask('source/' + encodeURIComponent(sid)).then(function (r) {      /* as the project has them now */
+        codings = r.codings;
+        picked = codings.filter(function (c) { return ids.indexOf(c.id) >= 0; });
+        sel = null;
+        draw();
+      }).catch(failed);
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { sel = null; picked = []; var s = window.getSelection(); if (s) s.removeAllRanges(); draw(); }

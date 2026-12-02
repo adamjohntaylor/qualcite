@@ -1,16 +1,16 @@
 <div class="help">
 <h1>Help</h1>
-<p class="lede">How to use Qualcite, in plain language. Every page of the app is covered below.</p>
+<p class="lede">How to use Qualcite, in plain language: the six steps of its workflow, and the site it builds.</p>
 <nav class="toc" id="help-toc"></nav>
 
 <h2 id="what">What Qualcite is</h2>
-<p>Qualcite is a program for working with interview transcripts on your own computer. It takes the transcript files Zoom gives you, replaces the names in them, and gives you anonymised transcripts to read, play against their recordings, mark with codes, search, and hand to an AI for a first pass at coding.</p>
+<p>Qualcite takes the transcript files Zoom gives you and turns them, step by step, into an anonymised, coded project, an NVivo file, and a research site on which each interview plays against its recording. It is the tool that makes these things. It does not present them: reading, playing, searching and coding are done on the site, which is kept apart from Qualcite, in a folder of its own.</p>
 <ul>
-<li>Qualcite shows <strong>anonymised text only</strong>. There is no view with real names.</li>
-<li>The <strong>Hand-over</strong> page shows what is waiting for an AI and the two ways of handing it over: to Claude, or by copy and paste. See <a href="#/help/handover">Handing over to an AI</a>.</li>
-<li>It can also build a <strong>site</strong>: read-only pages of the project for reading and presenting, on which each interview plays against its recording. See <a href="#/help/site">The site</a>.</li>
+<li><strong>One page, six steps.</strong> The Workflow page is the whole of the work: 1 Scan, 2 Build, 3 Apply, then the lock, then 4 Hand over, 5 Site, 6 NVivo file. Each thing is done in one place. The line at the top of the page says what most needs doing now. See <a href="#/help/workflow">The workflow</a>.</li>
+<li><strong>The lock.</strong> Steps 1 to 3 are done on your computer with real names and no AI. From step 4 on, everything is anonymised text. An AI, if you use one, is given the project folder and nothing else. See <a href="#/help/handover">The ways of handing work to an AI</a>.</li>
+<li><strong>The site</strong> is written to a folder of its own and has a program of its own. See <a href="#/help/site">The site</a>.</li>
 <li>Everything stays on this computer. Qualcite never connects to the internet.</li>
-<li><strong>Folding.</strong> On any page set out in sections, this one included, click a section's heading to fold it away, and again to open it. <em>Fold all</em> and <em>Unfold all</em> are at the top of the page. Folding changes nothing; it only clears the screen. Qualcite remembers what you folded, page by page, on this computer.</li>
+<li><strong>Folding.</strong> Click a step's or a section's heading to fold it away, and again to open it. <em>Fold all</em> and <em>Unfold all</em> are at the top of the page. Folding changes nothing; it only clears the screen.</li>
 <li>The line at the foot of every page gives the version of Qualcite you are running.</li>
 <li>Anonymised is not the same as unidentifiable. Occupations, circumstances and stories remain, and in a small group a participant may still be recognisable. Treat the anonymised material as research data.</li>
 </ul>
@@ -27,7 +27,7 @@
 <h2 id="places">Where things are kept</h2>
 <p>Every project has two places, and neither is inside the other.</p>
 <table class="plain">
-<tr><td><strong>The project folder</strong></td><td>Anonymised material only: the anonymised transcripts, the text you read and code, your codebook and coding, the exports, the site's pages, and backups of these. It is a folder you choose, kept with the study. One file in it, <code>qualcite-project.json</code>, holds the codebook and every coding.</td></tr>
+<tr><td><strong>The project folder</strong></td><td>Anonymised material only: the anonymised transcripts, the text that is coded, your codebook and coding, the exports, and backups of these. It is a folder you choose, kept with the study. One file in it, <code>qualcite-project.json</code>, holds the codebook and every coding.</td></tr>
 <tr><td><strong>The locked store</strong></td><td>Everything identifiable: the raw Zoom transcripts (<code>raw</code>), the recordings (<code>recordings</code>), the Anonymisation Table and the review workbook, and the audit records. Qualcite makes it for you in your OneDrive folder, at <code>Qualcite-locked</code>, in a folder named after the project. A local disk is not accepted.</td></tr>
 </table>
 <ul>
@@ -49,10 +49,10 @@
 <li><strong>New project</strong> asks for a name, the project folder, the participant groups if the study has any, and shows where the locked store will be made. If Qualcite refuses the folder, the message says why: for example, the project folder cannot be the OneDrive folder itself, or anything inside <code>Qualcite-locked</code>.</li>
 <li><strong>Open an existing project</strong> takes the folder of a project that is not in the list, such as one made on another computer.</li>
 <li>"Remove from list" only takes the project off the list. It deletes nothing.</li>
-<li><strong>Projects from Qualcite 0.6.2 or earlier are not opened</strong>, and nothing in them is changed. To bring such a study forward, start a new project, put its raw Zoom transcripts and recordings in the new locked store, and prepare them afresh. An Anonymisation Table you already have can be reused: put it in the new locked store before step 2.</li>
+<li><strong>Projects from Qualcite 0.6.2 or earlier are not opened</strong>, and nothing in them is changed. To bring such a study forward, start a new project, put its raw Zoom transcripts and recordings in the new locked store, and prepare them afresh. An Anonymisation Table you already have can be reused: put it in the new locked store before step 1.</li>
 </ul>
 <h3>On a second computer</h3>
-<p>A project opened on a computer that has not used it before works for reading, coding, searching and AI coding straight away. Preparing transcripts and playing recordings need the locked store, and Qualcite says so. Once OneDrive has brought <code>Qualcite-locked</code> down to that computer, go to <strong>Settings</strong> and click <strong>Confirm the locked store</strong>. Qualcite checks the folder belongs to this project before accepting it.</p>
+<p>A project opened on a computer that has not used it before can use steps 4 to 6 straight away. Steps 1 to 3, deciding a second-look suggestion, and playing recordings on the site need the locked store, and Qualcite says so. Once OneDrive has brought <code>Qualcite-locked</code> down to that computer, go to <strong>Settings</strong> and click <strong>Confirm the locked store</strong>. Qualcite checks the folder belongs to this project before accepting it.</p>
 
 <h2 id="groups">Participant groups</h2>
 <p>Groups are yours to define, and a project may have none. Examples: principals and board chairs; coordinators and volunteers.</p>
@@ -64,121 +64,30 @@
 <li>Groups are edited on the <strong>Settings</strong> page. A group that still has interviews cannot be removed.</li>
 </ul>
 
-<h2 id="prepare">Preparing transcripts: from Zoom to sources</h2>
-<p>The <strong>Prepare</strong> page takes Zoom's transcript files and turns them into anonymised sources you can read, play and code. It has six steps. Real names are replaced before any AI sees the text. Transcripts come in this way only, as raw Zoom files.</p>
-<ol>
-<li><strong>Where the identifiable files are.</strong> The page shows where this project's locked store is on this computer, and how many Zoom transcripts and recordings are in it. Use the buttons to open its folders in File Explorer, and put the <code>.vtt</code> files in <code>raw</code> and the recordings in <code>recordings</code>. Leave the recordings with the names Zoom gave them.</li>
-<li><strong>Decide what to replace.</strong> Click <em>Find the names</em>. Qualcite writes an Excel workbook listing every speaker and every likely name. Open it, give each speaker a pseudonym (and a group, if the project has groups), and mark each name replace, keep or ignore. Save it, then click <em>Build the table</em>.</li>
-<li><strong>Anonymise.</strong> Qualcite applies your table to every transcript and writes the anonymised copies into the project folder.</li>
-<li><strong>A second look by Claude (optional).</strong> Claude reads the anonymised copies and points out anything that could still point to someone. Click <em>Make it ready for Claude</em> first: Qualcite writes Claude's instructions into the project folder, and the sentence to give Claude then appears. Its suggestions are listed in this step: accept or reject each, add anything of your own, then run step 3 again. An accepted phrase goes into your table word for word as the transcript has it. Qualcite will not let different people be turned into one: see <a href="#handover">Handing over to an AI</a>.</li>
-<li><strong>Tidy the wording (optional).</strong> Claude joins Zoom's fragments into readable turns without changing what was said.</li>
-<li><strong>Build into the project.</strong> Qualcite builds the turns of each interview and makes them the text you read, code and search.</li>
-</ol>
-<ul>
-<li>Each step shows a label on the right saying whether it is done, the numbers it counted when you ran it, and an <span class="i">i</span> button with more detail.</li>
-<li><strong>Folding.</strong> Click a step's heading to fold it away, and again to open it. Folding changes nothing; it only clears the screen.</li>
-<li><strong>Skipping.</strong> Steps 4 and 5 each have a <em>Skip</em> box. Skipping step 5 makes step 6 use Zoom's own turns. The other steps cannot be skipped: every transcript is anonymised by Qualcite, from its raw Zoom file.</li>
-<li>You can do the whole thing with no AI at all: skip steps 4 and 5.</li>
-<li>Steps 4 and 5 each have a button that makes the job ready for Claude (<em>Make it ready for Claude</em>; <em>Get the transcripts ready for Claude</em>). Once it has been clicked, the step shows the sentence to give Claude, with a button that copies it. The sentence is not shown before, because the instructions it names would not yet be in the project folder. Nothing on this page needs a visit to the Hand-over page first. What is waiting for an AI, and the other way of handing it over (copy and paste), are on the Hand-over page: see <a href="#/help/handover">Handing over to an AI</a>.</li>
-<li><strong>Interviews with no group.</strong> Step 3 says how many there are, and which of two reasons applies. Where the group is blank: open the table, go to the Participants sheet, choose each participant's group in the Group column, save, and run step 3 again. Where the interview is <em>not matched to a participant</em>, the Group column is not the cause: no speaker label in that transcript is one of the names on a row of the Participants sheet, so Qualcite cannot tell whose interview it is, and names it <code>Interview</code>. Open the audit folder, find the speaker's label in that transcript's audit file, add it to the participant's row in the Real-name variants column, save, and run step 3 again. A label that holds a participant's name with something added, such as a title or pronouns, is matched without this.</li>
-<li><strong>Going back is safe.</strong> If you spot a missed name later, add it in step 4, run step 3, then step 6. Your coding is moved onto the new wording. The earlier text is kept in the project's <code>backups</code> folder, and any coding that could not be placed is listed there.</li>
-<li><strong>After fixing a missed name</strong>, remember that the earlier text in <code>backups</code>, and any earlier AI export, still contain it. Delete those yourself once you are satisfied with the new text. Tidied wording made before the fix is set aside automatically; tidy that transcript again.</li>
-</ul>
-<p>Steps 2 and 3 need a small add-on for Python. If the page says so, close Qualcite, double-click <code>Install-pipeline-requirements.cmd</code> in the <code>tools</code> folder inside the Qualcite folder, and start Qualcite again.</p>
-
-<h2 id="reading">Reading a transcript and playing the recording</h2>
-<ul>
-<li>On the <strong>Sources</strong> page, click an interview to open it. An interview that says "not built into the project yet" needs step 6 of Prepare.</li>
-<li>Click any timestamp to play the recording from that point.</li>
-<li>While it plays, the turn being spoken is highlighted. With <strong>follow</strong> ticked, the page scrolls to keep up.</li>
-<li>The speed menu sits beside follow. <kbd>Ctrl</kbd>+<kbd>Space</kbd> plays or pauses.</li>
-<li>Researchers' turns are shown in grey so participants' words stand out.</li>
-</ul>
-<p><strong>The text is anonymised; the recording is not.</strong> A real name spoken aloud will be heard. Play recordings only where that is acceptable.</p>
-<p>When there is nothing to play, the player says why:</p>
+<h2 id="workflow">The workflow: six steps</h2>
+<p>The Workflow page (click <strong>Workflow</strong> at the top) takes Zoom's transcript files to a finished project. Work down the page. Each step shows a label on the right saying where it stands, the numbers it counted when you ran it, and an <span class="i">i</span> button with more detail.</p>
 <table class="plain">
-<tr><td>Recording not downloaded to this computer</td><td>OneDrive is holding the file online. In File Explorer, right-click <code>Qualcite-locked</code>, choose <em>Always keep on this device</em>, wait for the green tick, and reload the page.</td></tr>
-<tr><td>No locked store on this computer</td><td>This computer does not know where the project's locked store is. Confirm it on the Settings page.</td></tr>
-<tr><td>No recording for this interview</td><td>Nothing in the <code>recordings</code> folder has a name that begins as this interview's Zoom transcript does. Put the recording there under the name Zoom gave it.</td></tr>
-</table>
-
-<h2 id="coding">Coding by hand</h2>
-<ol>
-<li>Open a source and select some text with the mouse.</li>
-<li>A blue box appears on the right showing what you selected. Add a note if you wish.</li>
-<li>Click a code in the Codebook list to apply it. To use a code that does not exist yet, type its name in <strong>New code</strong>, choose what it sits under, and click Add.</li>
-</ol>
-<ul>
-<li>A passage can carry several codes. Select it again, or apply another code straight away.</li>
-<li>Click any highlighted passage to see its codes, who applied them and their notes. From there you can edit the note or remove a code.</li>
-<li>With nothing selected, clicking a code hides every other highlight so you see only that code. Click it again to show everything.</li>
-<li>Hover over a code to outline its passages in the transcript.</li>
-<li><kbd>Esc</kbd> clears the selection.</li>
-</ul>
-
-<h2 id="codebook">The codebook</h2>
-<p>The <strong>Codebook</strong> page shows every code as a tree, with the number of passages beside each. A number in brackets includes the sub-codes.</p>
-<ul>
-<li>Click a code to edit its name, its description, what it sits under and its colour. Sub-codes take the colour of the code above them unless given their own.</li>
-<li><strong>Merge</strong> moves every passage from one code into another and then deletes the first.</li>
-<li><strong>Delete</strong> removes the code, its sub-codes and their codings. This cannot be undone, so Qualcite asks first.</li>
-<li><strong>Passages</strong> opens every passage for that code, grouped by interview, each with a link back to its place in the transcript.</li>
-<li><strong>Codes by source</strong>, lower on the page, is a table of how many times each code was used in each interview.</li>
-</ul>
-<p>A good description says what belongs in the code. It is what you, a colleague or the AI will rely on later.</p>
-
-<h2 id="search">Searching</h2>
-<p>Search works the same way as PDFSearch. A hit is one turn: everything you ask for must be in the same turn.</p>
-<table class="plain">
-<tr><td><code>classroom management</code></td><td>both words in the same turn</td></tr>
-<tr><td><code>"classroom management"</code></td><td>the exact phrase</td></tr>
-<tr><td><code>classroom w/5 management</code></td><td>within 5 words of each other, either order</td></tr>
-<tr><td><code>classroom pre/5 management</code></td><td>"classroom" first, then "management" within 5 words</td></tr>
-<tr><td><code>mentor OR supervisor</code></td><td>either word</td></tr>
-<tr><td><code>placement NOT theory</code></td><td>turns with the first word but not the second</td></tr>
-<tr><td><code>prepar*</code></td><td>any word starting that way: prepare, prepared, preparation</td></tr>
-<tr><td><code>(mentor OR teacher) w/10 feedback</code></td><td>brackets group alternatives</td></tr>
+<tr><td><strong>Where the identifiable files are</strong></td><td>Above the steps: where this project's locked store is on this computer, and how many Zoom transcripts and recordings are in it. Use the buttons to open its folders in File Explorer, and put the <code>.vtt</code> files in <code>raw</code> and the recordings in <code>recordings</code>. Leave the recordings with the names Zoom gave them.</td></tr>
+<tr><td><strong>1 Scan</strong></td><td>Click <strong>Find the names</strong>. Qualcite writes an Excel workbook listing every speaker and every likely name. Open it, give each speaker a pseudonym (and a group, if the project has groups), and mark each name replace, keep or ignore. Save it.</td></tr>
+<tr><td><strong>2 Build</strong></td><td>Click <strong>Build the table from my decisions</strong>. Your decisions go into the Anonymisation Table. Everything that adds a row to the table is in this step: the workbook's decisions, <em>A row of your own</em> for anything you find yourself, and the suggestions of a second look (4a), which are listed here for you to accept or reject.</td></tr>
+<tr><td><strong>3 Apply</strong></td><td>Click <strong>Anonymise the transcripts</strong>. Qualcite applies your table to every transcript and writes the anonymised copies into the project folder. Then read them yourself, with the list of phrases worth a look beside you. Anything you find: add it in step 2 and run step 3 again. Stop when a read finds nothing new.</td></tr>
+<tr><td><strong>The lock</strong></td><td>From here on, anonymised text only. Nothing in step 4 should start until you have read the anonymised transcripts yourself: whatever the table missed is still in them.</td></tr>
+<tr><td><strong>4 Hand over</strong></td><td>Four jobs, in order. For each of the three an AI can do, you choose how it is done: with Claude, by copy and paste, or with no AI.<br><strong>4a A second look</strong> at the anonymised text, by Claude, for anything that could still point to someone. Its suggestions are decided in step 2.<br><strong>4b Tidy the wording</strong>: Zoom's fragments joined into readable turns without changing what was said. With no AI, Zoom's own turns are used.<br><strong>4c Build into the project</strong>: makes the text of each interview that is coded and shown on the site. No AI takes part. Run it again after any change above; your coding is carried across.<br><strong>4d A first pass at coding</strong> by an AI, as a draft. Coding by hand is done on the site.</td></tr>
+<tr><td><strong>5 Site</strong></td><td>Click <strong>Build the site</strong>, then <strong>Open the site</strong>. The site is where the interviews are read, played, searched and coded. See <a href="#/help/site">The site</a>.</td></tr>
+<tr><td><strong>6 NVivo file</strong></td><td>The project as one <code>.qdpx</code> file, which Qualcite keeps up to date by itself, and the way to bring codes and codings back from NVivo. See <a href="#/help/exchange">Working with NVivo and other programs</a>.</td></tr>
 </table>
 <ul>
-<li><strong>Matching:</strong> Stemming finds other forms of a word (mentor also finds mentoring). Exact finds only what you typed.</li>
-<li><strong>Speakers:</strong> search everyone, participants only, or researchers only.</li>
-<li><strong>Source name contains:</strong> limit the search to interviews whose name contains some text. Names start with the group code, so a group code here searches that group.</li>
-<li><strong>Coded as:</strong> limit the search to turns you have coded with a particular code.</li>
-<li><strong>Results</strong> are folded up by interview. Click an interview name to unfold it, or use "expand all".</li>
-<li>Click a snippet to see the turn in context at the bottom of the window. From there, "open in source" goes to the transcript and "play from here" starts the recording.</li>
-<li><strong>Search within these results</strong> runs a second search over only the interviews found by the first.</li>
-<li><strong>Export CSV</strong> saves the hits as a spreadsheet. Recent searches are kept in the menu on the right.</li>
-<li>Arrow keys: Down and Up move between hits, Right unfolds an interview, Left folds it.</li>
+<li><strong>Now.</strong> The line at the top of the page names the one thing that most needs doing, with a button that takes you to its step.</li>
+<li><strong>With no AI at all.</strong> Set 4a, 4b and 4d to <em>no AI</em>. Steps 1 to 3, 4c, 5 and 6 are the whole process.</li>
+<li><strong>Going back is safe.</strong> If you spot a missed name later, add it in step 2, run step 3, then 4c. Your coding is moved onto the new wording. The earlier text is kept in the project's <code>backups</code> folder, and any coding that could not be placed is listed there.</li>
+<li>After fixing a missed name, remember that the earlier text in <code>backups</code>, and any earlier AI export, still contain it. Delete those yourself once you are satisfied with the new text. Tidied wording made before the fix is set aside automatically; tidy that transcript again.</li>
+<li><strong>Interviews with no group.</strong> Step 3 says how many there are, and which of two reasons applies. Where the group is blank: open the table (step 2), go to the <strong>Participants</strong> sheet, choose each participant's group in the <strong>Group</strong> column, save, and run step 3 again. Where the interview is <em>not matched to a participant</em>: no speaker label in that transcript is one of the names on a row of the Participants sheet. Open the audit folder, find the speaker's label in that transcript's audit file, add it to the participant's row in the <strong>Real-name variants</strong> column, save, and run step 3 again.</li>
 </ul>
-<p>Capital letters and accents make no difference. Punctuation separates words, so search for <code>"pre service"</code> as a phrase.</p>
+<p class="note">Steps 1 to 3 need a small add-on for Python. If the page says so, close Qualcite, double-click <code>Install-pipeline-requirements.cmd</code> in the <code>tools</code> folder inside the Qualcite folder, and start Qualcite again.</p>
 
-<h2 id="handover">Handing over to an AI</h2>
-<p>Three jobs in Qualcite can be given to an AI, and all three are optional: a second look at the anonymised text, tidying the wording, and a first pass at coding. The <strong>Hand-over</strong> page shows what in the project is waiting for each, and what to do about it. An AI reads anonymised text and nothing else. <strong>Qualcite itself never contacts an AI</strong>: handing over is something you do, in one of the two ways below.</p>
-<h3>What the page shows</h3>
-<table class="plain">
-<tr><td>The numbers at the top</td><td>How many transcripts have been anonymised, how many are waiting for an AI, and how many for each job. Everything is given as counts and anonymised names.</td></tr>
-<tr><td>First, on your side</td><td>Shown only when something of yours comes first: a raw transcript in the locked store that has no anonymised transcript yet (a number only; Qualcite never names the file); an interview with no group; a transcript not yet built into the project, or changed since it was.</td></tr>
-<tr><td>The folder an AI is given</td><td>The project folder, with a button that copies its path. Connect that folder to Claude and nothing else.</td></tr>
-<tr><td>1. A second look</td><td>Transcripts whose present wording has not been looked at by Claude. A transcript you anonymise again goes back on the list, because its wording has changed.</td></tr>
-<tr><td>2. Tidying</td><td>Transcripts not yet made ready (not cut into pieces), ready but not tidied, tidied in part, or anonymised again since they were made ready.</td></tr>
-<tr><td>3. Coding</td><td>Interviews that are built into the project and have no coding at all.</td></tr>
-</table>
-<p>If step 4 or step 5 is ticked <em>Skip</em> on the Prepare page, that job lists nothing.</p>
-<h3>With Claude</h3>
-<p>Claude, in the Claude desktop app, is given the project folder and one sentence. Each job on the page sets out the same steps:</p>
-<ol>
-<li><strong>Make it ready.</strong> Qualcite writes, into the project folder, a plain set of instructions for the job and whatever goes with it: the list of transcripts to read and its guidance on identifiers (second look); the numbered pieces of each transcript (tidying); every interview as numbered turns, with your codebook (coding). Click it again when the project has changed. For the second look and for tidying, the button in step 4 or step 5 of the Prepare page does the same thing, and the instructions for the second look are written again by themselves each time step 3 is run.</li>
-<li><strong>Connect the project folder</strong> to Claude, and nothing else.</li>
-<li><strong>Say the sentence.</strong> Click <em>Copy the sentence</em> and paste it to Claude. It names the folder and the instructions to follow, so Claude does not have to guess where anything is.</li>
-<li><strong>Come back to Qualcite.</strong> Claude writes its work into the project folder, and each job says what you do with it.</li>
-</ol>
-<table class="plain">
-<tr><td>Second look</td><td>Claude writes a file of suggestions. Step 4 of the Prepare page lists them: the phrase, the sheet of your table it belongs on, what to replace it with, and where Claude saw it. <strong>Accept</strong> adds the row to your table (change the sheet or the replacement first if you wish). <strong>Reject</strong> removes it, and it is not offered again. For a long list, reject the rows you do not want and then click <strong>Accept all</strong>, above the list: every row still there is added, each as Accept would add it. Qualcite asks once whether to go ahead and then asks nothing more. Only a row that cannot go into your table as it stands (see below), or that your table refuses because the phrase is already in it with a different replacement, stays on the list, and Qualcite says why. Then run step 3 again. Each decision is recorded in the locked store: see below.</td></tr>
-<tr><td>Tidying</td><td>Claude writes tidied turns beside each piece. Click <em>Check Claude's work</em> (Prepare, step 5), then <em>Build into the project</em> (step 6).</td></tr>
-<tr><td>Coding</td><td>Claude writes a file of codings. Click <em>Import codings</em> on the AI coding page.</td></tr>
-</table>
+<h3>The suggestions of a second look (in step 2)</h3>
 <ul>
-<li>A suggested phrase that contains a replacement in square brackets is not the wording of the raw transcript, so it cannot be accepted. Find the raw wording yourself and add it with the four boxes under <em>A row of your own</em>.</li>
+<li>A suggested phrase that contains a replacement in square brackets is not the wording of the raw transcript, so it cannot be accepted. Find the raw wording yourself and add it with the four boxes with <em>A row of your own</em>.</li>
 <li>The file of suggestions shrinks as you decide: a row you accept or reject is taken out of it, so a phrase that has been dealt with is not left lying in the project folder.</li>
 <li><strong>The original wording is kept.</strong> An accepted phrase goes into your table word for word as the transcript has it, even where that wording is a mishearing by Zoom ("Macilroy" for "Mackelroy"). The mishearing is what the raw transcript says, so it is what the table has to record and replace. The row in the table says <em>AI second look: the transcript's wording (may be a mishearing)</em> in its Form column, and Claude's reason is kept in a <em>Notes</em> column beside it.</li>
 <li><strong>People are kept apart.</strong> Claude never sees your table, so it cannot know the pseudonym you gave anyone. For a person it is told to write a marker, a different one for each person where it can tell who is who: [third party 1], [third party 2] and so on, with every form of one person's name (a misspelling, a mishearing, the first name alone, the surname alone) under the same marker. On the <em>Third parties</em> sheet Qualcite then checks each row before it can be accepted, singly or with <em>Accept all</em>:
@@ -192,16 +101,26 @@ Each row says why, in its first column.</li>
 <li><strong>A phrase that holds a replacement or a pseudonym</strong> is not the wording of the raw transcript: "[suburb A] hall", or a participant's pseudonym followed by a real surname. It cannot go into your table as it stands, and <em>Accept all</em> leaves it out. The row has a box for the raw wording. Open the raw transcript yourself, type the words as it has them, and click <em>Accept</em>; Qualcite checks that what you typed is in the raw transcripts. Or reject the row.</li>
 <li><strong>Ordinary and very short words.</strong> A phrase such as "act", "Star", "is more" or "Bill" may be a name in one place and an ordinary word in many others, and your table replaces every one. Qualcite marks such a row and says how many times your table would replace the phrase, and in how many of the raw transcripts. <em>Accept</em> asks you to confirm; <em>Accept all</em> does not ask, and takes the row with the rest, so reject any such row you do not want before you click it. The counting is done on your computer: nothing from the raw transcripts is shown, and nothing is sent anywhere.</li>
 <li><strong>Already in your table.</strong> A suggested phrase that your table already holds with a different replacement adds nothing: the table keeps the row it has. Such a row says so, and <em>Accept all</em> leaves it on the list without trying it. Beside <em>Accept all</em> a button, <em>Reject the n already in the table</em>, rejects all of them at once after you confirm; each is recorded as <em>rejected (already in the table)</em>. Your table is not changed. If the table's replacement is the one that should change, edit the table by hand.</li>
-<li><strong>The record of decisions.</strong> Every suggestion you accept or reject is written to <code>second_look.csv</code> in the <code>audit</code> folder of the locked store: the phrase, the sheet, the replacement, where Claude saw it and why, what you decided, when, and your name as coder. A row taken by <em>Accept all</em> is recorded as <em>accepted with the rest</em>, and a change to a replacement as <em>replacement changed</em>, with what it was before. <em>Open the record of decisions</em> in step 4 opens it in Excel. It is kept in the locked store, not the project folder, because a suggested phrase may be a name your table missed. Close it in Excel before deciding more rows: while it is open Qualcite cannot add to it, and it will not decide a row it cannot record.</li>
+<li><strong>The record of decisions.</strong> Every suggestion you accept or reject is written to <code>second_look.csv</code> in the <code>audit</code> folder of the locked store: the phrase, the sheet, the replacement, where Claude saw it and why, what you decided, when, and your name as coder. A row taken by <em>Accept all</em> is recorded as <em>accepted with the rest</em>, and a change to a replacement as <em>replacement changed</em>, with what it was before. <em>Open the record of decisions</em> in step 2 opens it in Excel. It is kept in the locked store, not the project folder, because a suggested phrase may be a name your table missed. Close it in Excel before deciding more rows: while it is open Qualcite cannot add to it, and it will not decide a row it cannot record.</li>
 <li>A suggestion can be decided only on a computer that has the locked store, for the same reason.</li>
 </ul>
+
+<h2 id="handover">The ways of handing work to an AI</h2>
+<p>Three jobs in step 4 can be given to an AI, and all three are optional. An AI reads anonymised text and nothing else. Qualcite itself never contacts an AI: handing over is something you do, in one of two ways, chosen beside each job.</p>
+<h3>With Claude</h3>
+<ol>
+<li><strong>Make it ready.</strong> The first button of the job writes, into the project folder, a plain set of instructions and whatever goes with it: the list of transcripts to read (second look); the numbered pieces of each transcript (tidying); every interview as numbered turns, with your codebook (coding).</li>
+<li><strong>Connect the project folder</strong> to Claude, and nothing else. Step 4 shows its path, with a button that copies it.</li>
+<li><strong>Say the sentence.</strong> It appears once the job is ready. Click <em>Copy the sentence</em> and paste it to Claude. It names the folder and the instructions to follow.</li>
+<li><strong>Come back to Qualcite.</strong> Second look: decide the suggestions in step 2, then run step 3 again. Tidying: <em>Check the tidied wording</em>, then 4c. Coding: <em>Import codings</em>.</li>
+</ol>
 <h3>By copy and paste</h3>
 <p>For an AI that cannot be given a folder, such as the University's Spark. It is offered for tidying and for coding. You carry the text across yourself, one interview at a time, one piece at a time.</p>
 <ol>
-<li>On the Hand-over page, under <em>By copy and paste</em>, choose the interview. (For tidying, click <em>Get the transcripts ready</em> first. For coding, the interview must be built into the project.)</li>
+<li>In step 4, set the job to <em>by copy and paste</em> and choose the interview in the box that appears. (For tidying, click <em>Get the transcripts ready</em> first. For coding, the interview must be built into the project.)</li>
 <li>Click <strong>Copy</strong>. The instructions and one piece of anonymised text are now on the clipboard. Paste them into the AI and send. Keep one conversation for one interview.</li>
 <li>When the AI has finished, copy its <em>whole</em> reply, paste it into the box, and click <strong>Check and save</strong>. Qualcite finds the answer inside the reply, checks it, and moves to the next piece.</li>
-<li>When every piece of a transcript is tidied: <em>Check the tidied wording</em>, then step 6 of Prepare. When every section of an interview is coded: untick any new code you do not want, and click <strong>Import</strong>.</li>
+<li>When every piece of a transcript is tidied: <em>Check the tidied wording</em>, then 4c. When every section of an interview is coded: untick any new code you do not want, and click <strong>Import</strong>.</li>
 </ol>
 <table class="plain">
 <tr><td>Not saved</td><td>The reply did not pass, and nothing was kept. The page lists what is wrong. <em>Copy the correction request</em> puts a message on the clipboard that tells the AI exactly that; paste it into the same conversation, and paste the new reply here.</td></tr>
@@ -214,26 +133,10 @@ Each row says why, in its first column.</li>
 <li><strong>The same checks either way.</strong> Tidied turns that arrive by paste are saved where Claude's would be and pass the same check: nothing dropped, added or reordered, and every replacement in square brackets kept. A coding is kept only if its words are found in the turn it names, in a participant's turn, with a code that is in your codebook or proposed with it; the import is the same one.</li>
 <li><strong>Qualcite sends nothing.</strong> The text leaves this computer only when you paste it, and what is copied is anonymised text.</li>
 <li>Codings that come back this way are recorded under the AI's name with <em>(auto)</em> after it, such as <span class="pill ai">Spark (auto)</span>. The name is set on the Settings page.</li>
-<li>If you give the AI's web address on the Settings page, each copy-and-paste job shows a link, <em>Open Spark</em>, that opens it in a new tab. It is only a link for you to click. Qualcite asks that address for nothing.</li>
-<li>The AI's own notes on each piece (a possible missed name, a word it was unsure of) are shown under the piece. A missed name is fixed in your table, not in the tidied text: add it in step 4 and run step 3 again.</li>
+<li>If you give the AI's web address on the Settings page, each copy-and-paste job in step 4 shows a link, <em>Open Spark</em>, that opens it in a new tab. It is only a link for you to click. Qualcite asks that address for nothing.</li>
+<li>The AI's own notes on each piece (a possible missed name, a word it was unsure of) are shown under the piece. A missed name is fixed in your table, not in the tidied text: add it in step 2 and run step 3 again.</li>
 <li>Use one way or the other for an interview, not both.</li>
 <li>Anonymised is not the same as unidentifiable. Check that your ethics approval allows anonymised text to go to the AI you use.</li>
-</ul>
-<p>From the command line, <code>qualcite.py handover &lt;project folder&gt;</code> prints the same counts, and nothing else.</p>
-
-<h2 id="ai">AI coding</h2>
-<p>Claude can make a first pass at coding. It reads anonymised text and nothing else. This page is the Claude route; to code by copy and paste with another AI, and to see which interviews are waiting, use the Hand-over page (<a href="#/help/handover">Handing over to an AI</a>).</p>
-<ol>
-<li>On the <strong>AI coding</strong> page, click <strong>Write AI export</strong>. Qualcite writes the anonymised transcripts and your codebook to a folder called <code>ai_export</code> inside the project folder.</li>
-<li>In Claude, with the project folder and nothing else connected, paste the sentence the page shows (<em>Copy the sentence</em>). Claude reads that folder, follows the instructions Qualcite wrote in it, and writes a file of codings back into it.</li>
-<li>Back on the AI coding page, click <strong>Import codings</strong>. Qualcite lists each code with how many passages it received, and anything it could not place.</li>
-</ol>
-<ul>
-<li>Claude's codings are recorded under a name of their own, <span class="pill ai">Claude (auto)</span> unless you change it on the Settings page, so you can tell them from your own. The box above <em>Import codings</em> starts with that name and can be changed for one import.</li>
-<li>If you already have codes, Claude uses them and only adds new ones where the data does not fit.</li>
-<li>A coding may use a code that is already in your codebook, or one that the AI's file itself declares. Any other is listed as not placed, so a misspelt code is not quietly made into a new one. Codes the file declares but never uses are listed too.</li>
-<li>Treat the result as a draft. Check it, remove what is wrong, and merge or rename codes on the Codebook page.</li>
-<li>Check that your ethics approval allows anonymised text to go to an AI before using this page.</li>
 </ul>
 
 <h2 id="exchange">Working with NVivo and other programs</h2>
@@ -244,7 +147,7 @@ Each row says why, in its first column.</li>
 <tr><td>Never included</td><td>Recordings, raw transcripts and the Anonymisation Table.</td></tr>
 </table>
 <p>Everything in the file keeps the same identity each time it is written, so another program recognises the same interviews, codes and passages when it sees the file again.</p>
-<h3>The Export page</h3>
+<h3>Step 6 of the workflow</h3>
 <ul>
 <li><strong>Last written</strong> says when the file was last rewritten. If nothing of substance has changed since, Qualcite leaves it alone.</li>
 <li><strong>Checked against the REFI-QDA standard</strong> says whether the file passed the check Qualcite runs on every file it writes.
@@ -277,52 +180,69 @@ Each row says why, in its first column.</li>
 </ol>
 <table class="plain">
 <tr><td>Interviews</td><td>Each interview in the file is matched to the same interview in the project, by its identity or, for a file from NVivo (which gives everything a new identity), by its text. Its words in the file must be exactly the project's words. If they differ at all, that interview is left out and counted as refused. This happens when the text was edited in the other program, or when the interview has been anonymised or tidied again in Qualcite since the file was made. An interview that is not in the project is never added.</td></tr>
-<tr><td>Codes</td><td>A code the project does not have is added, in its place in the tree. A code the project already has stays exactly as it is in Qualcite: its name, description, colour and place. Where the file shows a difference, it is listed so you can make the change in Qualcite if you want it. <strong>Rename codes in Qualcite, not in NVivo:</strong> NVivo does not keep a code's identity, so a code renamed there comes back as a new code beside the old one. The check shows it under New codes before anything is imported.</td></tr>
+<tr><td>Codes</td><td>A code the project does not have is added, in its place in the tree. A code the project already has stays exactly as it is in Qualcite: its name, description, colour and place. Where the file shows a difference, it is listed so you can make the change on the site if you want it. <strong>Rename codes on the site's Codebook page, not in NVivo:</strong> NVivo does not keep a code's identity, so a code renamed there comes back as a new code beside the old one. The check shows it under New codes before anything is imported.</td></tr>
 <tr><td>Codings</td><td>A coding the project does not have is added under its coder's name, which for work done in NVivo is your name as NVivo has it. One already there is skipped, so importing the same file twice adds nothing the second time.</td></tr>
-<tr><td>Nothing is removed</td><td>A coding you removed in the other program stays in Qualcite. The check counts these ("in the project but not in the file"); remove them in Qualcite if you wish.</td></tr>
-<tr><td>No text comes in</td><td>Qualcite reads the file's codebook and codings and nothing else. No interview, and no interview text, is ever taken from a <code>.qdpx</code>. Every transcript comes in as a raw Zoom file through the Prepare page, so that every one has been anonymised by your table and can be audited back to its source.</td></tr>
+<tr><td>Nothing is removed</td><td>A coding you removed in the other program stays in Qualcite. The check counts these ("in the project but not in the file"); remove them on the site if you wish.</td></tr>
+<tr><td>No text comes in</td><td>Qualcite reads the file's codebook and codings and nothing else. No interview, and no interview text, is ever taken from a <code>.qdpx</code>. Every transcript comes in as a raw Zoom file through steps 1 to 3, so that every one has been anonymised by your table and can be audited back to its source.</td></tr>
 </table>
 <p>From the command line the same two steps are <code>qualcite.py import-qdpx &lt;project folder&gt; &lt;file&gt; --check</code> and the same without <code>--check</code>.</p>
 
 <h2 id="site">The site</h2>
-<p>The <strong>Site</strong> page makes a set of read-only pages of the project: something to read from and to present from. Nothing on the site can change the project; you go on working in Qualcite itself.</p>
-<h3>What is on the site</h3>
+<p>The site is the project as pages: where the interviews are read, played against their recordings, searched, and coded. Qualcite builds it; it is not part of Qualcite. It is kept in a folder of its own and has a program of its own.</p>
+<h3>Where it is</h3>
+<ul>
+<li>A folder called <code>web</code> beside the project folder, unless you choose another under <em>Where the site is written</em> in step 5. Qualcite refuses the project folder or anything in it, the locked store, and a folder that holds files Qualcite did not put there.</li>
+<li>Everything in that folder is replaced each time the site is built: keep nothing of your own there. The pages hold anonymised text and nothing else: no recording, no file name, and nothing that says where a recording is kept.</li>
+</ul>
+<h3>What is on it</h3>
 <table class="plain">
-<tr><td>Overview</td><td>The title, a short introduction, and the top-level codes.</td></tr>
-<tr><td>Sources</td><td>Every interview that has been built into the project. Each has a page of its own: the anonymised text as turns, with every coded passage highlighted. Hold the pointer over a highlight to see its codes.</td></tr>
-<tr><td>Codebook</td><td>The codes as a tree with their descriptions. Each code has a page listing every passage coded with it, with its note and coder, and a link back to its place in the interview.</td></tr>
-<tr><td>Groups</td><td>Only where the project has participant groups: each code against each group, counted by interviews or by codings. The Sources page and each code's page also have a row of buttons that shows one group at a time. A project without groups has none of this.</td></tr>
-<tr><td>Search</td><td>The same query language as the Search page here, run over all the interviews.</td></tr>
-<tr><td>Ethics and About</td><td>Your own words. See below.</td></tr>
+<tr><td><strong>Overview</strong></td><td>The title, a short introduction, and the top-level codes.</td></tr>
+<tr><td><strong>Sources</strong></td><td>Every interview that has been built into the project (4c). Each has a page of its own: the anonymised text as turns, with every coded passage highlighted.</td></tr>
+<tr><td><strong>Codebook</strong></td><td>The codes as a tree with their descriptions. Each code has a page listing every passage coded with it, with its note and coder, and a link back to its place in the interview.</td></tr>
+<tr><td><strong>Groups</strong></td><td>Only where the project has participant groups: each code against each group.</td></tr>
+<tr><td><strong>Search</strong></td><td>Words, exact phrases in quotation marks, <code>w/5</code> and <code>pre/5</code> for words near one another, <code>OR</code>, <code>NOT</code>, <code>prepar*</code>, and brackets, across all the interviews.</td></tr>
+<tr><td><strong>Ethics</strong> and <strong>About</strong></td><td>Your own words, edited under <em>The words on the site</em> in step 5.</td></tr>
 </table>
-<h3>Building it</h3>
-<ul>
-<li>Click <strong>Build the site</strong>. Qualcite makes the whole site afresh from the project as it is now and puts it in the <code>site</code> folder inside the project folder, in place of the last one.</li>
-<li>The new site is written elsewhere first and then moved into place, so a half-built site is never seen. <strong>Everything in the <code>site</code> folder is replaced each time: keep nothing of your own there.</strong> If Qualcite finds files there that it did not make, it stops and changes nothing.</li>
-<li><strong>The site is built only when you ask.</strong> Unlike the <code>.qdpx</code> file, it does not follow every change, so it does not shift under you while you read or present from it. When the project has changed since the last build, the Site page says <em>out of date</em>, and so does a line at the top of every page of the site when it is opened through Qualcite.</li>
-<li>An interview that has not been built into the project yet (Prepare, step 6) has no page; the Site page counts these.</li>
-</ul>
-<h3>Opening it, and the recordings</h3>
+<h3>Two ways of opening it</h3>
 <table class="plain">
-<tr><td>Open the site</td><td>Opens the site in a new tab, through Qualcite. Each interview then has a player: click a timestamp to play from there, the turn being spoken is marked, and with <em>follow</em> ticked the page keeps up. <kbd>Ctrl</kbd>+<kbd>Space</kbd> plays or pauses.</td></tr>
-<tr><td>From its folder</td><td>Double-clicking <code>index.html</code> in the <code>site</code> folder opens the same pages without Qualcite. They can be read and searched, but they are silent, and each interview says why.</td></tr>
+<tr><td><strong>Open the site</strong> (step 5), or double-click <code>Open-site.cmd</code> in the site's folder</td><td>Starts the site's own program in a green window, and opens the site in your browser. Qualcite does not have to be running. Opened this way the site shows the project <strong>as it is now</strong>, <strong>plays</strong> each interview against its recording, and <strong>takes coding</strong>. Close the green window to stop.</td></tr>
+<tr><td>Double-click <code>index.html</code> in the site's folder</td><td>Opens the pages as they were last built. They can be read and searched, but they are silent and cannot be coded, and each interview says why.</td></tr>
 </table>
+<h3>Playing a recording</h3>
 <ul>
-<li><strong>The recordings are not in the site.</strong> The pages hold anonymised text and nothing else: no recording, no file name, and nothing that says where a recording is kept. Qualcite finds each recording in the locked store and plays it, which is why playing needs Qualcite running on a computer that has the locked store.</li>
-<li><strong>The text is anonymised; the recordings are not.</strong> A real name spoken aloud will be heard. The site is for this computer. Do not publish it, and do not show it where the recordings should not be heard.</li>
-<li>If Qualcite has been stopped and started again, a site tab left open goes back to Qualcite for a moment and then returns to its page.</li>
-<li>When a recording cannot be played, the player says why, in the same words as on the Sources pages here. See <a href="#/help/reading">Reading a transcript and playing the recording</a>.</li>
+<li>On an interview's page, click any timestamp to play the recording from that point. While it plays, the turn being spoken is highlighted; with <em>follow</em> ticked, the page keeps up. <kbd>Ctrl</kbd>+<kbd>Space</kbd> plays or pauses.</li>
+<li>The recordings are not in the site. The site's program finds each one in the locked store, which is why playing needs a computer that has the locked store.</li>
 </ul>
-<h3>The words on the site</h3>
-<p>The title, the introduction on the Overview page, and the Ethics and About pages are yours to write, on the Site page. Qualcite starts each project with a neutral text. It says that the text is anonymised, that the recordings are not and are played only through Qualcite on this computer, and that the site is not to be shared.</p>
+<p class="note">The text is anonymised; the recording is not. A real name spoken aloud will be heard. The site is for this computer. Do not publish it, and do not show it where the recordings should not be heard.</p>
+<table class="plain">
+<tr><td><strong>Recording not downloaded to this computer</strong></td><td>OneDrive is holding the file online. In File Explorer, right-click <code>Qualcite-locked</code>, choose <em>Always keep on this device</em>, wait for the green tick, and reload the page.</td></tr>
+<tr><td><strong>No locked store on this computer</strong></td><td>This computer does not know where the project's locked store is. Confirm it on Qualcite's Settings page.</td></tr>
+<tr><td><strong>No recording for this interview</strong></td><td>Nothing in the <code>recordings</code> folder has a name that begins as this interview's Zoom transcript does. Put the recording there under the name Zoom gave it, and run step 3 or 4c again.</td></tr>
+</table>
+<h3 id="coding">Coding by hand</h3>
 <ul>
-<li><strong>Replace the two paragraphs in square brackets on the Ethics page</strong>: the ethics approval for the study, and whether and how an AI was used. Until you do, the Site page reminds you.</li>
-<li>Type plain text. A blank line starts a new paragraph, a line beginning with <code>##</code> is a heading, and lines beginning with a hyphen and a space are a list. Anything else appears exactly as typed.</li>
-<li>A box left empty goes back to the template. <strong>Put the template back</strong> does so for all four.</li>
-<li>Write nothing there that names a participant: these pages are part of the site.</li>
-<li>Build the site again to see new wording on its pages.</li>
+<li>Open the site with <strong>Open the site</strong>, and open an interview. A <em>Coding</em> box is beside the transcript.</li>
+<li>Select some words with the mouse. The box shows what you selected; add a note if you wish.</li>
+<li>Click a code to apply it. To use a code that does not exist yet, type its name in <em>New code</em>, choose what it sits under, and click <em>Add and apply</em>.</li>
+<li>Click a highlighted passage to see its codes, who applied them and their notes. From there you can save a note or remove a code.</li>
+<li><kbd>Esc</kbd> clears the selection.</li>
+<li>Each change is written into the project straight away, under your name as coder (Qualcite's Settings page), and the <code>.qdpx</code> file follows.</li>
 </ul>
-<p>From the command line: <code>qualcite.py build-site &lt;project folder&gt;</code>.</p>
+<h3 id="codebook">Keeping the codebook</h3>
+<ul>
+<li>On the site's Codebook page, opened the same way, <em>Edit the codebook</em> is under the tree: add a code; or choose a code to change its name, its description, what it sits under and its colour.</li>
+<li><strong>Merge</strong> moves every passage from one code into another and then deletes the first. <strong>Delete</strong> removes the code, its sub-codes and their codings. Neither can be undone, so each is clicked twice.</li>
+</ul>
+<p class="note">A good description says what belongs in the code. It is what you, a colleague or the AI will rely on later.</p>
+<h3>The pages in the folder, and the project</h3>
+<ul>
+<li>The pages in the site's folder are written only when you click <strong>Build the site</strong>. When the project has changed since, step 5 says <em>out of date</em>.</li>
+<li>Opened with its own program, the site shows the project as it is now all the same, and a line at the top of each page offers <em>Write the pages to the folder</em>, which does what Build the site does.</li>
+<li>An interview that has not been built into the project yet (4c) has no page; step 5 counts these.</li>
+<li>The title, the introduction, and the Ethics and About pages are yours to write, in step 5. Replace the two paragraphs in square brackets on the Ethics page: the ethics approval for the study, and whether and how an AI was used. Type plain text: a blank line starts a new paragraph, a line beginning with <code>##</code> is a heading, and lines beginning with a hyphen and a space are a list. Write nothing there that names a participant.</li>
+<li>A site built inside the project folder by an earlier Qualcite (its <code>site</code> folder) is no longer used. Delete that folder yourself when you are ready.</li>
+</ul>
+<p class="small muted">From the command line: <code>qualcite.py build-site &lt;project folder&gt;</code> builds the site, and <code>siteserve.py &lt;site folder&gt; --open</code> opens it.</p>
 
 <h2 id="settings">Settings</h2>
 <ul>
@@ -330,8 +250,8 @@ Each row says why, in its first column.</li>
 <li><strong>Your name as coder</strong> is recorded on every passage you code from then on.</li>
 <li><strong>Researcher speaker labels</strong> tells Qualcite which speakers are researchers, beyond the usual labels such as [Researcher 1] or Interviewer.</li>
 <li><strong>Name Claude's codings are recorded under</strong> starts as <em>Claude (auto)</em>; an empty box goes back to that. Any name is accepted. If it is exactly your own name as coder, the page warns you: a passage Claude coded could then not be told from one you coded by hand, in Qualcite or in NVivo. Codings already imported keep the name they came in under.</li>
-<li><strong>Name of the AI you use by copy and paste</strong> is the name the Hand-over page uses for it, and the name its codings are recorded under. It starts as Spark. It is a name only: Qualcite never contacts the AI.</li>
-<li><strong>Its web address</strong> is optional. Give it, beginning <code>https:</code> and two slashes, and the Hand-over page shows a link that opens the AI in a new tab. Leave it empty for no link.</li>
+<li><strong>Name of the AI you use by copy and paste</strong> is the name step 4 uses for it, and the name its codings are recorded under. It starts as Spark. It is a name only: Qualcite never contacts the AI.</li>
+<li><strong>Its web address</strong> is optional. Give it, beginning <code>https:</code> and two slashes, and step 4 shows a link that opens the AI in a new tab. Leave it empty for no link.</li>
 <li><strong>Participant groups</strong> adds, renames and removes the project's groups. See <a href="#/help/groups">Participant groups</a>.</li>
 <li><strong>The locked store on this computer</strong> shows where it is, or offers <em>Confirm the locked store</em> when this computer does not know.</li>
 </ul>
@@ -354,30 +274,31 @@ Each row says why, in its first column.</li>
 <tr><td>"No OneDrive folder was found on this computer"</td><td>Sign in to OneDrive, or choose the OneDrive folder in the New project dialog.</td></tr>
 <tr><td>A step stops because the project folder "holds files that belong in the locked store"</td><td>A raw <code>.vtt</code>, a recording or an anonymisation workbook is in the project folder. Move it to the locked store and run the step again.</td></tr>
 <tr><td>"This folder is a project made by Qualcite 0.6.2 or earlier"</td><td>That project is left as it is. Start a new project from its raw Zoom transcripts.</td></tr>
-<tr><td>The Export page says the <code>.qdpx</code> file is "not validated"</td><td>The add-on that checks the file is not installed. The file itself is fine to use. Close Qualcite, double-click <code>Install-pipeline-requirements.cmd</code> in the <code>tools</code> folder, and start Qualcite again.</td></tr>
+<tr><td>Step 6 says the <code>.qdpx</code> file is "not validated"</td><td>The add-on that checks the file is not installed. The file itself is fine to use. Close Qualcite, double-click <code>Install-pipeline-requirements.cmd</code> in the <code>tools</code> folder, and start Qualcite again.</td></tr>
 <tr><td>"The file could not be replaced. Another program may have it open."</td><td>Close the <code>.qdpx</code> file in the other program. Qualcite writes it again at the next change, or when you click Download.</td></tr>
 <tr><td>An import leaves an interview out because its "text differs"</td><td>The text in the file is not exactly the text in the project. Export a fresh <code>.qdpx</code> from Qualcite, open that in the other program, and code there.</td></tr>
-<tr><td>The recording will not play</td><td>See <a href="#/help/reading">Reading a transcript and playing the recording</a>.</td></tr>
-<tr><td>A page of the site says the recording "is silent here"</td><td>The page was opened from its folder, not through Qualcite. Start Qualcite, go to the Site page and click <strong>Open the site</strong>.</td></tr>
-<tr><td>"The project's 'site' folder holds files that Qualcite did not put there"</td><td>Something of yours is in the <code>site</code> folder, and building would replace it. Move it somewhere else and build again.</td></tr>
-<tr><td>"The site folder could not be replaced"</td><td>Another program has one of the site's files open, or OneDrive is busy with the folder. Close it, wait a moment, and build again. The earlier site is left as it was.</td></tr>
-<tr><td>A page of the site says the project has changed since it was built</td><td>Go to the Site page and click <strong>Build the site</strong>.</td></tr>
-<tr><td>On the Hand-over page, "No complete list of rows was found" or "No complete set of codings was found"</td><td>What was pasted did not hold a whole answer. The AI may have stopped part-way: ask it to give the piece again, copy the whole reply, and paste that.</td></tr>
+<tr><td>The recording will not play</td><td>See <a href="#/help/site">The site</a>, under Playing a recording.</td></tr>
+<tr><td>A page of the site says the recording "is silent here"</td><td>The page was opened from <code>index.html</code>. Double-click <code>Open-site.cmd</code> in the site's folder instead, or click <strong>Open the site</strong> in step 5.</td></tr>
+<tr><td>"That folder holds files that Qualcite did not put there"</td><td>Something of yours is in the folder chosen for the site, and building would replace it. Move it somewhere else, or choose another folder in step 5, and build again.</td></tr>
+<tr><td>"The site folder could not be replaced"</td><td>Another program has one of the site's files open, or OneDrive is busy with the folder. If the site is open, close its green window. Wait a moment, and build again. The earlier site is left as it was.</td></tr>
+<tr><td>A page of the site says the pages in its folder are older</td><td>Click <em>Write the pages to the folder</em> there, or <strong>Build the site</strong> in step 5.</td></tr>
+<tr><td>In step 4, "No complete list of rows was found" or "No complete set of codings was found"</td><td>What was pasted did not hold a whole answer. The AI may have stopped part-way: ask it to give the piece again, copy the whole reply, and paste that.</td></tr>
 <tr><td>"The pieces of a transcript are done in order"</td><td>An earlier piece of that transcript has not been saved yet. Go back to it with <em>previous</em>.</td></tr>
 <tr><td>A transcript says "anonymised again: make ready first"</td><td>It was anonymised after it was cut into pieces. Click <em>Get the transcripts ready</em>; its earlier tidied turns are not used.</td></tr>
 <tr><td>"The record of the second look ... could not be written"</td><td>The record (<code>second_look.csv</code>, in the <code>audit</code> folder of the locked store) is open in Excel, or OneDrive is busy with it. Close it and click Accept or Reject again. Nothing was changed.</td></tr>
 <tr><td>"...which the AI marked as a different person"</td><td>Two rows for different people have the same replacement. Change one of them in its <em>Replace with</em> box.</td></tr>
 <tr><td>"The raw wording you typed is not in the raw transcripts as typed"</td><td>Check it against the raw transcript letter for letter, including capitals. Nothing was changed.</td></tr>
-<tr><td>Accept and Reject are greyed out in step 4</td><td>This computer does not know where the locked store is, and each decision is recorded there. Confirm the locked store on the Settings page.</td></tr>
+<tr><td>Accept and Reject are greyed out in step 2</td><td>This computer does not know where the locked store is, and each decision is recorded there. Confirm the locked store on the Settings page.</td></tr>
 <tr><td>"The file of suggestions could not be read"</td><td>Claude's file (<code>work/review/suggestions.json</code> in the project folder) is damaged. Ask Claude to write it again.</td></tr>
 <tr><td>A red message appears at the bottom of the window</td><td>It says what went wrong. Nothing has been changed.</td></tr>
+<tr><td>Double-clicking <code>Open-site.cmd</code> says the Qualcite program was not found</td><td>The site was built from a Qualcite folder that has moved, or on another computer. Build the site again from Qualcite on this computer.</td></tr>
+<tr><td>The site says this computer does not know the project it was built from</td><td>Open the project in Qualcite on this computer, then start the site again.</td></tr>
 </table>
+
 
 <h2 id="keys">Keyboard</h2>
 <table class="plain">
-<tr><td><kbd>Esc</kbd></td><td>clear the selection, or close a pop-up or the search pane</td></tr>
-<tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>play or pause the recording</td></tr>
-<tr><td><kbd>Enter</kbd> in the search box</td><td>search</td></tr>
-<tr><td>Arrow keys on search results</td><td>move between hits, unfold and fold interviews</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>close a pop-up; on the site, clear the selection</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>on the site, play or pause the recording</td></tr>
 </table>
 </div>
