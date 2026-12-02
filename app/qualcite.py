@@ -244,6 +244,15 @@ def site_dir(st):
     return DESK.machine().site_for(st.p)
 
 
+def site_build(st):
+    """Build the site into its own folder, which is checked against both of the
+    project's places first: it is never in the project folder or the locked store."""
+    m = DESK.machine()
+    folder = m.site_for(st.p)
+    model.check_site_place(st.p, folder, m.locked_for(st.p), m.onedrive_root())
+    return sitebuild.build(st, folder, VERSION, DESK.machine_file)
+
+
 def site_status(st):
     d = sitebuild.status(st, site_dir(st))
     d["chosen"] = bool((DESK.machine().d["projects"].get(st.p.id) or {}).get("site"))
@@ -945,7 +954,7 @@ class Handler(BaseHTTPRequestHandler):
                     spec = json.load(f)
             return self.send_json(exchange.ai_import(st, spec, " ".join(str(d.get("user") or "").split())[:60] or st.ai_user()))
         if what == "site/build":
-            sitebuild.build(st, site_dir(st), VERSION, DESK.machine_file)
+            site_build(st)
             return self.send_json(site_status(st))
         if what == "site/text":
             sitebuild.set_text(st, d)
@@ -1279,7 +1288,7 @@ def main(argv=None):
             print("[ok] %s" % json.dumps(handover.ready_code(st, VERSION), sort_keys=True))
             return 0
         if a.cmd == "build-site":
-            r = sitebuild.build(st, machine.site_for(st.p), VERSION, a.machine)
+            r = site_build(st)
             print("[ok] site built in its own folder: %s" % json.dumps(r["counts"], sort_keys=True))
             return 0
         if a.cmd == "ai-import":

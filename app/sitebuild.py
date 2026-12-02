@@ -1080,6 +1080,8 @@ def launcher_text(program, machine_file=None):
              "title Qualcite site",
              "color 2F",
              'set "QC=%s"' % script,
+             'set "SITE=%~dp0."',
+             'cd /d "%~dp0.."',                      # not inside the site's folder, so that it can be replaced
              'if not exist "%QC%" (',
              "  echo The Qualcite program was not found where this site was built from:",
              '  echo   "%QC%"',
@@ -1088,7 +1090,7 @@ def launcher_text(program, machine_file=None):
              "  exit /b 1",
              ")",
              "where py >nul 2>nul",
-             'if %%errorlevel%%==0 (py -3 -B "%%QC%%" "%%~dp0." --open%s) else (python -B "%%QC%%" "%%~dp0." --open%s)'
+             'if %%errorlevel%%==0 (py -3 -B "%%QC%%" "%%SITE%%" --open%s) else (python -B "%%QC%%" "%%SITE%%" --open%s)'
              % (extra, extra),
              "if errorlevel 1 pause", ""]
     return "\r\n".join(lines)
