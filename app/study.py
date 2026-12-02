@@ -311,8 +311,8 @@ class Study:
         src = self.source(sid)
         text = self.text(src)
         if text is None:
-            raise ValueError("This source has not been built into the project yet. Run the last step on "
-                             "the Prepare page.")
+            raise ValueError("This interview has not been built into the project yet. Build it in (step 4 of "
+                             "the workflow, 4c).")
         blocks, is_transcript = blocks_of(text, self.researchers())
         codings = [{"id": c["id"], "start": c["start"], "end": c["end"], "code": c["code"], "user": c["user"],
                     "note": c.get("note", ""), "created": c.get("created")}

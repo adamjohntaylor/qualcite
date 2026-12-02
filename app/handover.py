@@ -65,9 +65,9 @@ WRITES = {
             "It changes nothing else.",
 }
 THEN = {
-    "review": "Then, on the Prepare page, step 4: accept or reject each suggestion, and run step 3 again.",
-    "tidy": "Then, on the Prepare page: Check Claude's work (step 5), and Build into the project (step 6).",
-    "code": "Then, on the AI coding page: Import codings.",
+    "review": "Then, in step 2 of the workflow: accept or reject each suggestion, and run step 3 again.",
+    "tidy": "Then, in step 4 of the workflow: Check the tidied wording (4b), and Build into the project (4c).",
+    "code": "Then, in step 4 of the workflow (4d): Import codings.",
 }
 
 RULES = """## Rules that do not bend
@@ -244,7 +244,7 @@ def next_marker(study):
 
 
 def suggestions(study):
-    """What step 4 of Prepare shows: the rows waiting for a decision. All of it is
+    """What step 2 of the workflow shows: the rows waiting for a decision. All of it is
     anonymised text from the project root."""
     rec = take_in(study)
     d, problem = _read_suggestions(study)
@@ -679,7 +679,7 @@ marker [a name]: it means "a person, not said which". Do not write "[name]", "[p
 ## When you have finished
 
 Tell the researcher: how many transcripts you read, how many suggestions you wrote, and which are
-judgement calls. Then say that the next step is theirs: on Qualcite's Prepare page, step 4 lists the
+judgement calls. Then say that the next step is theirs: in Qualcite, step 2 of the workflow lists the
 suggestions for them to accept or reject, and step 3 is run again afterwards.
 """ % (version, study.p.name, RULES, _listing(names, "(none: every transcript has had its second look)"),
        _listing(all_names), nxt, nxt, nxt, nxt, ", ".join(SHEETS), nxt, nxt + 1, nxt, nxt, nxt)
@@ -744,8 +744,8 @@ Finish every piece of every transcript listed; do not stop to ask whether to con
 ## When you have finished
 
 Tell the researcher: the transcripts tidied, rows written for each, words left or marked unclear, and
-anything that looked like a missed identifier. Then say that the next step is theirs: on Qualcite's
-Prepare page, "Check Claude's work" (step 5) and then "Build into the project" (step 6). The check
+anything that looked like a missed identifier. Then say that the next step is theirs: in step 4 of
+Qualcite's workflow, "Check the tidied wording" (4b) and then "Build into the project" (4c). The check
 reports errors (a missing or out-of-order cue, a row across a change of speaker, an empty row, a
 dropped replacement in square brackets), which must be fixed in the rows, and warnings to be judged.
 """ % (version, study.p.name, RULES, _listing(todo, "(none are waiting)"))
@@ -830,8 +830,8 @@ Write one file, ai_export/codings.json, and nothing else (codings.template.json 
 
 Tell the researcher: the codebook as a table (code, description, codings, interviews); what is common
 and what rests on one or two interviews; contrasting cases; codes that follow an interviewer's prompt;
-what you were unsure of. Do not call codes themes. Then say that the next step is theirs: on
-Qualcite's AI coding page, "Import codings". The codings are recorded under the name the researcher
+what you were unsure of. Do not call codes themes. Then say that the next step is theirs: in
+step 4 of Qualcite's workflow (4d), "Import codings". The codings are recorded under the name the researcher
 has set for an AI's codings in Qualcite.
 """ % (version, study.p.name, RULES, _listing(todo, "(none: every interview has some coding)"), _listing(done))
     _write(study.p.path(*CODE_BRIEF), text)

@@ -344,7 +344,7 @@ def _code_wd(study, src):
 def _text(study, src):
     text = study.text(src)
     if text is None:
-        raise ValueError("This interview has not been built into the project yet (Prepare, step 6), so there is "
+        raise ValueError("This interview has not been built into the project yet (step 4 of the workflow, 4c), so there is "
                          "nothing to code.")
     return text
 

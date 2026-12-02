@@ -135,7 +135,7 @@ def tidy_state(study, src):
 
 
 def files_status(study):
-    """One line for each source, for the Prepare page. Anonymised names and counts."""
+    """One line for each source, for the Workflow page. Anonymised names and counts."""
     out = []
     for s in study.sources:
         if s.get("missing"):
