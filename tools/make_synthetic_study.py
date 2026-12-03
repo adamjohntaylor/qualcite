@@ -20,7 +20,7 @@ folder, which git ignores), laid out as docs/DESIGN.md sections 1 to 5:
         work/, records/, ...                 as docs/DESIGN.md section 5
     <out>/OneDrive/Qualcite-locked/Shared-Ground/     LOCKED STORE
         raw/*.vtt                            Zoom transcripts as downloaded
-        recordings/*.m4a or *.wav            one per interview (a tone, with a
+        audio/*.m4a or *.wav                 one per interview (a tone, with a
                                              click at the start of every cue)
         Anonymisation_Review.xlsx            (stage: table) filled from the key
         Anonymisation_Table.xlsx             (stage: table)
@@ -288,7 +288,10 @@ def paths(out):
     return {"out": out, "root": root, "locked": locked, "onedrive": os.path.join(out, "OneDrive"),
             "machine": os.path.join(out, "projects.json"), "sources": os.path.join(root, "records", "sources.json"),
             "candidates": os.path.join(root, "work", "review", "candidates.md"),
-            "raw": os.path.join(locked, "raw"), "recordings": os.path.join(locked, "recordings"),
+            "raw": os.path.join(locked, "raw"),
+            "recordings": os.path.join(locked, "audio"),      # the invented recordings are audio only
+            "inbox": os.path.join(locked, "inbox"), "chat": os.path.join(locked, "chat"),
+            "video": os.path.join(locked, "recordings"),
             "table": os.path.join(locked, "Anonymisation_Table.xlsx"),
             "review": os.path.join(locked, "Anonymisation_Review.xlsx"),
             "audit": os.path.join(locked, "audit"), "anonymised": os.path.join(root, "anonymised"),

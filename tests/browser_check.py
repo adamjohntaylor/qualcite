@@ -103,6 +103,23 @@ def main():
             check("the line at the top says what to do first", "Find the names" in text("#now") and "Go to step 1" in text("#now"), text("#now"))
             shot(page, "01-workflow-new")
 
+            # ---- the inbox: new downloads, sorted by kind --------------------------------
+            check("the locked store shows a folder for each kind", (text("#n-raw"), text("#n-audio"), text("#n-chat"), text("#n-inbox")) == ("4", "4", "0", "0"))
+            for name in ("zz-GMT20270101-010101_RecordingnewChat.vtt", "zz-GMT20270101-010101_Recording.mp4", "notes.docx"):
+                with open(os.path.join(p["inbox"], name), "w", encoding="utf-8") as f:
+                    f.write("x")
+            page.click("[data-reload]")
+            page.wait_for_function("document.querySelector('#n-inbox').textContent === '3'", timeout=60000)
+            check("new downloads in the inbox come first", "3 new downloads wait in the inbox" in text("#now") and "Go to the inbox" in text("#now"), text("#now"))
+            page.click('[data-act="sort"]')
+            said = done(0)
+            check("Sort the inbox files each by its kind", "chat to chat: 1" in said and "video to recordings: 1" in said and "transcripts to raw: 0" in said, said)
+            check("a chat is filed as chat, not as a transcript", (text("#n-raw"), text("#n-chat"), text("#n-rec"), text("#n-inbox")) == ("4", "1", "1", "1"))
+            os.remove(os.path.join(p["inbox"], "notes.docx"))
+            os.remove(os.path.join(p["video"], "zz-GMT20270101-010101_Recording.mp4"))
+            page.click("[data-reload]")
+            page.wait_for_function("document.querySelector('#n-inbox').textContent === '0'", timeout=60000)
+
             # ---- 1 Scan, 2 Build, 3 Apply -------------------------------------------
             page.click("#now button.go")
             page.click('[data-act="scan"]')
@@ -131,7 +148,7 @@ def main():
             # ---- 4 Hand over: each job in one place, done one way --------------------
             check("after step 3 the line points across the lock, to 4a", "second look" in text("#now") and "Go to 4a" in text("#now"), text("#now"))
             check("the folder an AI is given is the project folder", text("#ho-path") == p["root"], text("#ho-path"))
-            once = page.evaluate("""() => ['review-ready','tidy-prepare','tidy-check','finish','ai-export','scan','build','apply']
+            once = page.evaluate("""() => ['review-ready','tidy-prepare','tidy-check','finish','ai-export','sort','scan','build','apply']
                 .map(a => a + ':' + document.querySelectorAll('[data-act="' + a + '"]').length).join(' ')""")
             check("every button of the workflow is there once", all(x.endswith(":1") for x in once.split()), once)
             check("no sentence is offered before its instructions exist", page.locator("#nosay-review").count() == 1 and page.locator("#say-review").count() == 0)

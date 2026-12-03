@@ -286,7 +286,7 @@
       'Work down the page. Each thing is done in one place, and the line below says what most needs doing now.</p>' +
       '<div id="wf-now"></div><div id="wf-need"></div>' +
       zone('yours', 'Your computer &middot; real names &middot; no AI') +
-      '<div class="card" id="wf-store"><h2 style="margin-top:0">Where the identifiable files are' + info('p-0', 'About the locked store') + '</h2><div id="b0"></div></div>' +
+      '<div class="card" id="wf-store"><h2 style="margin-top:0">Where the identifiable files are' + info('p-0', 'About the locked store') + '</h2><div id="b0"></div>' + outs(0) + '</div>' +
       card(1, 'Scan', 'Find the names', 'p-1', '<div id="b1"></div>' + outs(1)) +
       card(2, 'Build', 'Put your decisions into the table', 'p-2', '<div id="b2"></div>' + outs(2) +
         '<h3>A row of your own' + info('p-2row', 'About a row of your own') + '</h3><p class="small muted">For anything you have found yourself while reading. Then run step 3 again.</p>' +
@@ -323,12 +323,15 @@
     /* ----- what each i button says ----- */
     function DIALOGS() {
       var g = S.sum.groups.length;
-      return infoDialog('p-0', 'Where the identifiable files are', '<p class="lead">Raw Zoom transcripts and recordings are identifiable, so they never go in the project folder. They live in this project\'s <strong>locked store</strong> in OneDrive.</p>' +
-          '<table><tr><td><code>raw</code></td><td>the transcript files as downloaded from Zoom. They end in <code>.vtt</code>.</td></tr>' +
-          '<tr><td><code>recordings</code></td><td>the <code>.mp4</code> or <code>.m4a</code> files. Leave each with the name Zoom gave it: a recording is matched to its interview because its name begins as the transcript\'s does.</td></tr>' +
-          '<tr><td>Open&hellip;</td><td>opens the folder in File Explorer on this computer so you can put the files there</td></tr>' +
+      return infoDialog('p-0', 'Where the identifiable files are', '<p class="lead">Everything Zoom gives you is identifiable, so none of it goes in the project folder. It lives in this project\'s <strong>locked store</strong> in OneDrive, sorted by kind.</p>' +
+          '<table><tr><td><code>inbox</code></td><td>where you drop new Zoom downloads, just as they come: transcripts, video, audio and chat together.</td></tr>' +
+          '<tr><td>Sort the inbox</td><td>moves each file to the folder for its kind. A file is moved, never copied, and never put in place of another: where one of the same name is already stored, the newcomer stays in the inbox. Anything that is not a Zoom transcript, recording or chat stays there too.</td></tr>' +
+          '<tr><td><code>raw</code></td><td>the transcripts: files ending in <code>.vtt</code> (Zoom\'s <code>_Recording.transcript.vtt</code>). Steps 1 and 3 read these.</td></tr>' +
+          '<tr><td><code>recordings</code></td><td>the video (<code>.mp4</code>). The site plays an interview against this.</td></tr>' +
+          '<tr><td><code>audio</code></td><td>Zoom\'s audio-only files (<code>.m4a</code>). Kept for later use; the site plays one only where an interview has no video.</td></tr>' +
+          '<tr><td><code>chat</code></td><td>Zoom\'s chat files (<code>_RecordingnewChat.vtt</code> or <code>.txt</code>). Kept for later use. Qualcite never reads them. A chat ends in <code>.vtt</code> as a transcript does, so it is told apart by its name, and steps 1 and 3 stop if one is found among the transcripts.</td></tr>' +
           '<tr><td>Count again</td><td>after adding files</td></tr></table>' +
-          '<p>Qualcite does not copy these files anywhere and never shows what is in them. If a raw transcript or a recording is found inside the project folder, every step stops and tells you to move it out.</p>' +
+          '<p>Leave every file with the name Zoom gave it: a recording is matched to its interview because its name begins as the transcript\'s does. Qualcite never shows what is in these files.</p>' +
           '<p>To play a recording on the site it must be downloaded: in File Explorer, right-click <code>Qualcite-locked</code> and choose <em>Always keep on this device</em>.</p>') +
         infoDialog('p-1', 'Step 1: Scan', '<p class="lead">Reads the raw transcripts and writes a review workbook listing each speaker and each likely identifier: names, places, organisations, emails, phone numbers, dates. No AI is involved, and Qualcite never shows what is in the workbook.</p>' +
           '<table><tr><td>Find the names</td><td>writes the workbook. Running it again never loses a decision.</td></tr>' +
@@ -442,7 +445,8 @@
     function now() {
       var fs = st.files, nAnon = fs.length, w = R.waiting, sg = st.suggestions.rows.length, msg, n;
       if (!st.locked_known) { msg = 'This computer does not know where the project\'s locked store is, so steps 1 to 3 are not available here. <a href="' + link('settings') + '">Confirm it on the Settings page</a>.'; n = 0; }
-      else if (!st.raw) { msg = 'Put the Zoom transcripts (<code>.vtt</code>) in the <code>raw</code> folder of the locked store, and the recordings in <code>recordings</code>.'; n = 0; }
+      else if (st.inbox || st.misplaced) { msg = (st.inbox ? plural(st.inbox, 'new download waits', 'new downloads wait') + ' in the inbox' : plural(st.misplaced, 'file is', 'files are') + ' in the wrong folder of the locked store') + '. Sort the inbox.'; n = 'store'; }
+      else if (!st.raw) { msg = 'Put your Zoom downloads (transcripts, recordings, chat) in the <code>inbox</code> of the locked store, and sort it.'; n = 'store'; }
       else if (!st.review && !st.table) { msg = 'Find the names in the Zoom transcripts.'; n = 1; }
       else if (!st.table) { msg = 'Fill in the review workbook in Excel, then build the table.'; n = 2; }
       else if (!nAnon) { msg = 'Anonymise the transcripts.'; n = 3; }
@@ -457,7 +461,7 @@
       else if (SI && SI.stale) { msg = 'The pages in the site\'s folder are older than the project.'; n = 5; }
       else { msg = 'Nothing is waiting. The project, its NVivo file and its site are up to date.'; n = null; }
       $('#wf-now').innerHTML = '<div class="now' + (n === null ? ' done' : '') + '" id="now"><b>Now:</b> <span id="now-text">' + msg + '</span>' +
-        (n ? ' <button type="button" class="go" data-goto="' + n + '">Go to ' + (String(n).length > 1 ? n : 'step ' + n) + '</button>' : '') + '</div>';
+        (n ? ' <button type="button" class="go" data-goto="' + n + '">Go to ' + (n === 'store' ? 'the inbox' : String(n).length > 1 ? n : 'step ' + n) + '</button>' : '') + '</div>';
     }
 
     function draw() {
@@ -471,9 +475,14 @@
       now();
       /* the locked store */
       $('#b0').innerHTML = st.locked_known ? '<div class="locked-line"><code>' + esc(st.locked) + '</code></div>' +
-        '<div class="grid"><div class="stat"><b id="n-raw">' + st.raw + '</b>Zoom transcripts in <code>raw</code></div><div class="stat"><b>' + st.recordings + '</b>recordings in <code>recordings</code></div>' +
+        '<p class="small muted">Drop new Zoom downloads into the <code>inbox</code>, then sort it: each file is moved to the folder for its kind.</p>' +
+        '<div class="grid"><div class="stat' + (st.inbox ? ' hot' : '') + '"><b id="n-inbox">' + st.inbox + '</b>waiting in <code>inbox</code></div>' +
+        '<div class="stat"><b id="n-raw">' + st.raw + '</b>transcripts in <code>raw</code></div><div class="stat"><b id="n-rec">' + st.recordings + '</b>video in <code>recordings</code></div>' +
+        '<div class="stat"><b id="n-audio">' + st.audio + '</b>audio in <code>audio</code></div><div class="stat"><b id="n-chat">' + st.chat + '</b>chat files in <code>chat</code></div>' +
         '<div class="stat"><b>' + st.with_recording + '</b>interviews matched to a recording</div></div>' +
-        '<p style="margin-bottom:0"><button data-open="locked">Open the locked store</button> <button data-open="raw">Open the raw folder</button> <button data-open="recordings">Open the recordings folder</button> <button class="link" data-reload>Count again</button></p>'
+        (st.misplaced ? '<div class="notice" id="misplaced">' + plural(st.misplaced, 'file is', 'files are') + ' in the wrong folder (a chat file among the transcripts, or an audio file among the video). <em>Sort the inbox</em> moves ' + (st.misplaced === 1 ? 'it' : 'them') + '.</div>' : '') +
+        '<p style="margin-bottom:0"><button class="' + (st.inbox || st.misplaced ? 'primary' : '') + '" data-act="sort">Sort the inbox</button> <button data-open="inbox">Open the inbox</button> ' +
+        '<button data-open="locked">Open the locked store</button> <button class="link" data-reload>Count again</button></p>'
         : '<p class="small muted" style="margin:0">' + esc(st.why) + '</p>';
       /* 1 to 3 */
       $('#b1').innerHTML = '<p class="small muted">Qualcite lists every speaker and every likely name in an Excel workbook. You decide what each becomes' + (st.groups.length ? ', and which group each participant belongs to' : '') + '.</p>' +
@@ -864,13 +873,13 @@
       if (pre) { pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim(); }
     }
     function goTo(n) {
-      var id = String(n).length > 1 ? 'job-' + String(n).slice(1) : 'st-' + n, e = document.getElementById(id);
+      var id = n === 'store' ? 'wf-store' : String(n).length > 1 ? 'job-' + String(n).slice(1) : 'st-' + n, e = document.getElementById(id);
       if (!e) return;
       foldOpen(e);
       e.scrollIntoView({ block: 'start', behavior: 'smooth' });
       e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash');
     }
-    var stepOf = { scan: 1, build: 2, check: 2, add: 2, apply: 3, 'review-ready': '4a', 'tidy-prepare': '4b', 'tidy-check': '4b', finish: '4c', 'ai-export': '4d' };
+    var stepOf = { sort: 0, scan: 1, build: 2, check: 2, add: 2, apply: 3, 'review-ready': '4a', 'tidy-prepare': '4b', 'tidy-check': '4b', finish: '4c', 'ai-export': '4d' };
     main.onchange = function (e) {
       var sb = e.target.closest('#pg input[data-sub]');
       if (sb && st) {

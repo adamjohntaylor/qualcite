@@ -26,9 +26,9 @@ ONLINE_ONLY = 0x1000 | 0x40000 | 0x400000      # Windows: offline, recall on ope
 WHY = {
     "nostore": "Qualcite does not know where this project's locked store is on this computer, so the "
                "recording cannot be played here. Confirm the locked store on the Settings page.",
-    "none": "No recording was found for this interview in the locked store's 'recordings' folder. A "
+    "none": "No recording was found for this interview in the locked store's 'recordings' or 'audio' folder. A "
             "recording is matched by its file name, which must begin as its Zoom transcript's does.",
-    "gone": "The recording for this interview is no longer in the locked store's 'recordings' folder.",
+    "gone": "The recording for this interview is no longer in the locked store.",
     "online": "The recording is in OneDrive but not downloaded to this computer. In File Explorer, "
               "right-click the 'Qualcite-locked' folder and choose 'Always keep on this device', wait for "
               "the green tick, then try again.",
@@ -47,11 +47,23 @@ def kind_of(name):
     return "video" if name.lower().endswith(VIDEO_EXT) else "audio"
 
 
+FOLDERS = ("recordings", "audio")               # video first; Zoom's audio-only files are in a folder of their own
+
+
 def recordings_in(locked):
-    folder = os.path.join(locked, "recordings")
-    if not os.path.isdir(folder):
-        return []
-    return sorted(f for f in os.listdir(folder) if f.lower().endswith(model.RECORDING_EXT))
+    """Every recording in the locked store, as 'folder/name'."""
+    out = []
+    for sub in FOLDERS:
+        folder = os.path.join(locked, sub)
+        if os.path.isdir(folder):
+            out += [sub + "/" + f for f in sorted(os.listdir(folder)) if f.lower().endswith(model.RECORDING_EXT)]
+    return out
+
+
+def path_of(locked, kept):
+    """The file a record names. A record written before 1.0.0 holds a bare name, in 'recordings'."""
+    sub, _slash, name = kept.rpartition("/")
+    return os.path.join(locked, sub if sub in FOLDERS else "recordings", name)
 
 
 def build_record(project, locked):
@@ -61,7 +73,7 @@ def build_record(project, locked):
         manifest = model.read_json(os.path.join(locked, "audit", "manifest.json"))
     except (OSError, ValueError):
         manifest = {}
-    recs = [(name_key(f), f) for f in recordings_in(locked)]
+    recs = [(name_key(f.split("/", 1)[1]), f) for f in recordings_in(locked)]
     out = {}
     for s in project.sources:
         raw = (manifest.get(s.get("file")) or {}).get("raw")
@@ -70,7 +82,7 @@ def build_record(project, locked):
         key = name_key(os.path.basename(raw.replace("\\", "/")))
         hits = [f for k, f in recs if key and k and (k == key or k.startswith(key) or key.startswith(k))]
         if hits:
-            hits.sort(key=lambda f: (kind_of(f) != "video", -len(f)))
+            hits.sort(key=lambda f: (kind_of(f) != "video", -len(f)))     # the video where there is one, else the audio
             out[s["id"]] = hits[0]
     path = os.path.join(locked, "audit", RECORD)
     model.write_json(path, {"_about": "Which recording belongs to which source. Kept in the locked store only.",
@@ -83,7 +95,8 @@ def record(project, locked):
     """{source id: recording file name}, rebuilt when the manifest or the recordings have changed."""
     path = os.path.join(locked, "audit", RECORD)
     newest = 0
-    for p in (os.path.join(locked, "audit", "manifest.json"), os.path.join(locked, "recordings")):
+    for p in (os.path.join(locked, "audit", "manifest.json"), os.path.join(locked, "recordings"),
+              os.path.join(locked, "audio")):
         if os.path.exists(p):
             newest = max(newest, os.path.getmtime(p))
     try:
@@ -119,7 +132,7 @@ def states(project, locked):
         if not name:
             out[s["id"]] = {"state": "none", "kind": None}
             continue
-        path = os.path.join(locked, "recordings", name)
+        path = path_of(locked, name)
         if not os.path.isfile(path):
             state = "gone"
         elif online_only(path):
@@ -135,5 +148,5 @@ def find(project, locked, sid):
     st = states(project, locked).get(sid) or {"state": "none", "kind": None}
     path = None
     if st["state"] == "ok":
-        path = os.path.join(locked, "recordings", record(project, locked)[sid])
+        path = path_of(locked, record(project, locked)[sid])
     return st["state"], st["kind"], path

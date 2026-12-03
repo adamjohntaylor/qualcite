@@ -302,6 +302,7 @@ def prep_status(st):
          "skip": [n for n in st.settings.get("skip") or [] if n in (4, 5)],
          "route": routes(st),
          "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0, "decisions": 0,
+         "inbox": 0, "audio": 0, "chat": 0, "misplaced": 0,
          "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
          "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
                    "tidy": os.path.isfile(st.p.path(*handover.TIDY_BRIEF))},
@@ -315,6 +316,7 @@ def prep_status(st):
         d.update(locked_known=False, why=str(err))
         return d
     d.update(raw=s["raw transcripts"], recordings=s["recordings"], review=s["review workbook"], table=s["table"],
+             inbox=s["inbox"], audio=s["audio"], chat=s["chat"], misplaced=s["misplaced"],
              decisions=model.Prepare(st.p, m).n_decisions())
     d["with_recording"] = len([1 for v in media.states(st.p, locked).values() if v["state"] in ("ok", "online")])
     return d
@@ -571,7 +573,8 @@ def open_here(st, what):
     researcher. Qualcite itself never shows what is in the locked store."""
     locked = DESK.locked(st)
     j = os.path.join
-    inside_locked = {"locked": "", "raw": "raw", "recordings": "recordings", "audit": "audit",
+    inside_locked = {"locked": "", "inbox": "inbox", "raw": "raw", "recordings": "recordings", "audio": "audio",
+                     "chat": "chat", "audit": "audit",
                      "review": model.REVIEW_NAME, "table": model.TABLE_NAME, "check": j("audit", "table_check.md"),
                      "decisions": j("audit", model.DECISIONS_NAME)}
     inside_root = {"project": "", "anonymised": "anonymised", "candidates": j("work", "review", "candidates.md"),
@@ -624,7 +627,7 @@ def prep_do(st, action, d):
         if locked:
             r["recordings"] = media.build_record(st.p, locked)
         return r
-    if action not in ("scan", "build", "check", "apply", "add"):
+    if action not in ("sort", "scan", "build", "check", "apply", "add"):
         raise KeyError(action)
     if not have_module("openpyxl"):
         raise ValueError("This step needs the Python package openpyxl. Double-click "
@@ -640,6 +643,8 @@ def prep_do(st, action, d):
     else:
         r = getattr(prep, action)()
     st.mtime = st.stamp()            # the step may have saved the project file
+    if action == "sort":
+        media.build_record(st.p, prep.locked)        # an audio file moved to its own folder is found there
     if action == "apply" and r.get("ok"):
         r["recordings"] = media.build_record(st.p, prep.locked)
         if os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)):

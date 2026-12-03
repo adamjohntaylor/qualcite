@@ -476,7 +476,7 @@ class PrepareAndCode(unittest.TestCase):
     def test_1_status_shows_the_store_and_counts(self):
         st = self.s.get(self.P + "prep/status")
         self.assertTrue(st["locked_known"])
-        self.assertEqual((st["raw"], st["recordings"], st["with_recording"]), (4, 4, 4))
+        self.assertEqual((st["raw"], st["audio"], st["recordings"], st["with_recording"]), (4, 4, 0, 4))    # the invented recordings are audio only
         self.assertTrue(st["table"] and st["review"])
         self.assertEqual(sorted(f["name"] for f in st["files"]),
                          ["COORD_Helena", "COORD_Sylvia", "VOL_Agnes", "VOL_Julian"])
@@ -755,6 +755,83 @@ class NoStore(unittest.TestCase):
     def test_opening_what_is_in_the_locked_store_is_refused(self):
         r = self.s.post(self.P + "prep/open", {"what": "table"}, ok=400)
         self.assertIn("locked store", r["error"])
+
+
+class Inbox(unittest.TestCase):
+    """New Zoom downloads are dropped in the locked store's inbox and sorted by kind."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-inbox-")
+        self.p = syn.build(os.path.join(self.tmp, "study"), "raw", quiet=True)
+        self.prep = model.Prepare(model.Project(self.p["root"]), model.Machine(self.p["machine"]))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def drop(self, folder, name, text="x"):
+        with open(os.path.join(self.p["locked"], folder, name), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def has(self, folder):
+        return sorted(f for f in os.listdir(os.path.join(self.p["locked"], folder)) if f != "desktop.ini")
+
+    def test_a_chat_is_told_from_a_transcript_by_its_name(self):
+        kind = model.kind_of_download
+        self.assertEqual(kind("ab-GMT20261117-232948_Recording.transcript.vtt"), "raw")
+        self.assertEqual(kind("ab-GMT20261117-232948_RecordingnewChat.vtt"), "chat")
+        self.assertEqual(kind("GMT20261117-232948_RecordingnewChat.txt"), "chat")
+        self.assertEqual(kind("chat.txt"), "chat")
+        self.assertEqual(kind("GMT20261117-232948_Recording_1920x1080.mp4"), "recordings")
+        self.assertEqual(kind("GMT20261117-232948_Recording.m4a"), "audio")
+        self.assertIsNone(kind("notes.docx"))
+        self.assertEqual(kind("A chatty interview.transcript.vtt"), "raw")
+
+    def test_the_store_has_a_folder_for_each_kind(self):
+        for d in ("inbox", "raw", "recordings", "audio", "chat", "audit", "backups"):
+            self.assertTrue(os.path.isdir(os.path.join(self.p["locked"], d)), d)
+        shutil.rmtree(os.path.join(self.p["locked"], "chat"))               # a store made before 1.0.0 gains them
+        model.Prepare(model.Project(self.p["root"]), model.Machine(self.p["machine"]))
+        self.assertTrue(os.path.isdir(os.path.join(self.p["locked"], "chat")))
+
+    def test_sorting_moves_each_download_to_its_folder_and_replaces_nothing(self):
+        was = self.has("raw")
+        stored = was[0]
+        for name in ("zz-GMT20270101-010101_Recording.transcript.vtt", "zz-GMT20270101-010101_RecordingnewChat.vtt",
+                     "zz-GMT20270101-010101_Recording.m4a", "zz-GMT20270101-010101_Recording_1920x1080.mp4",
+                     "notes.docx", stored):
+            self.drop("inbox", name, "newcomer")
+        self.assertEqual(self.prep.status()["inbox"], 6)
+        r = self.prep.sort()
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["counts"], {"transcripts to raw": 1, "video to recordings": 1, "audio to audio": 1,
+                                       "chat to chat": 1,
+                                       "left in the inbox: not a Zoom transcript, recording or chat": 1,
+                                       "left in the inbox: one of that name is already stored": 1})
+        self.assertEqual(self.has("inbox"), sorted(["notes.docx", stored]))
+        self.assertEqual(self.has("raw"), sorted(was + ["zz-GMT20270101-010101_Recording.transcript.vtt"]))
+        self.assertEqual(self.has("chat"), ["zz-GMT20270101-010101_RecordingnewChat.vtt"])
+        self.assertEqual(self.has("recordings"), ["zz-GMT20270101-010101_Recording_1920x1080.mp4"])
+        self.assertIn("zz-GMT20270101-010101_Recording.m4a", self.has("audio"))
+        with open(os.path.join(self.p["raw"], stored), encoding="utf-8") as f:
+            self.assertNotEqual(f.read(), "newcomer")                       # the stored transcript was not replaced
+        st = self.prep.status()
+        self.assertEqual((st["raw transcripts"], st["chat"], st["recordings"], st["misplaced"]), (5, 1, 1, 0))
+
+    def test_a_chat_among_the_transcripts_stops_the_scan_until_it_is_sorted(self):
+        self.drop("raw", "zz-GMT20270101-010101_RecordingnewChat.vtt", "WEBVTT\n")
+        self.drop("recordings", "zz-GMT20270101-010101_Recording.m4a")
+        self.assertEqual(self.prep.n_raw(), 4)                              # a chat is not counted as a transcript
+        self.assertEqual(self.prep.status()["misplaced"], 2)
+        for step in (self.prep.scan, self.prep.apply):
+            with self.assertRaises(model.ModelError) as e:
+                step()
+            self.assertIn("chat file", str(e.exception))
+            self.assertIn("Sort the inbox", str(e.exception))
+        r = self.prep.sort()
+        self.assertEqual((r["counts"]["chat to chat"], r["counts"]["audio to audio"]), (1, 1))
+        self.assertEqual(self.prep.status()["misplaced"], 0)
+        self.assertEqual(self.has("recordings"), [])
+        self.assertTrue(self.prep.scan()["ok"])
 
 
 class Recordings(unittest.TestCase):

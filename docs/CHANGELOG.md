@@ -1,5 +1,12 @@
 # Qualcite: changes
 
+- 1.1.0: an inbox for new Zoom downloads, and a folder each for audio and chat. Asked for by Adam (2026-12-03). `docs/DESIGN.md` section 14.
+  - **The locked store has three new folders:** `inbox`, `audio` and `chat`. They appear in your existing store the first time you open the Workflow page.
+  - **Sort the inbox.** Drop new downloads into `inbox` just as Zoom gives them and click *Sort the inbox*, above step 1. Transcripts go to `raw`, video to `recordings`, audio-only files (`.m4a`) to `audio`, chat files to `chat`. Files are moved, never copied and never put in place of another; what cannot be placed stays in the inbox and is counted.
+  - **Chat is told from a transcript by its name** (`_RecordingnewChat.vtt` against `_Recording.transcript.vtt`). A chat found among the transcripts is no longer counted as one, steps 1 and 3 stop until it is sorted, and the sort moves it.
+  - **Audio already in `recordings` is moved to `audio`** by the same click. The site plays the video where an interview has one, and the audio otherwise.
+  - Code: `app/model.py` (`LOCKED_DIRS`, `kind_of_download`, `Prepare.sort`), `app/media.py` (two folders), `app/qualcite.py` (`prep/sort`), `app/ui/app.js`, Help. Checks: four new in `tests/test_app.py` (`Inbox`).
+
 - 1.0.0: one workflow of six steps, and the site apart from Qualcite. After Adam's review of 0.18.0 (2026-12-02): Qualcite had drifted from the simple steps of AnonTranscripts, let the same job be done from different pages, and had become a second site itself instead of the tool that writes one. `docs/DESIGN.md` section 13 is the design.
   - **One page.** A project now has one working page, *Workflow*: 1 Scan, 2 Build, 3 Apply, the lock, 4 Hand over (4a a second look, 4b tidy, 4c build into the project, 4d a first pass at coding), 5 Site, 6 NVivo file. The Prepare, Hand-over, AI coding, Sources, Codebook, Search, Site and Export pages are gone. Settings and Help remain.
   - **Each thing in one place.** Every button exists once. Everything that adds a row to your table is in step 2, including *A row of your own* (which used to vanish when the second look was skipped) and the second look's suggestions.

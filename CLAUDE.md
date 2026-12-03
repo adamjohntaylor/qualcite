@@ -6,7 +6,7 @@
 
 **Home:** `D:\Projects\Qualcite` on Hannah. Claude.ai Project: "Qualcite".
 
-**Phase:** Version 1.0.0 (2026-12-02), on `main` since 2026-12-03 at Adam's word (no branch is kept); not yet run on Windows: after his review of 0.18.0, Qualcite is one Workflow page of six steps (1 Scan, 2 Build, 3 Apply, the lock, 4 Hand over, 5 Site, 6 NVivo file) with each thing done in one place, and the site is apart from Qualcite: its own folder (`web` beside the project folder), its own program (`app/siteserve.py`, started by `Open-site.cmd`), where interviews are read, played and coded by hand. `docs/DESIGN.md` section 13 is the design and prevails over sections 9, 11 and 12 where they differ. Phase 8 (Governance, run by Adam) continues on this version; Phases 1 to 7 are in `docs/ROADMAP.md` and the log.
+**Phase:** Version 1.1.0 (2026-12-03: the inbox, and stores for audio and chat, `docs/DESIGN.md` section 14) on top of 1.0.0 (2026-12-02), on `main` since 2026-12-03 at Adam's word (no branch is kept); not yet run on Windows: after his review of 0.18.0, Qualcite is one Workflow page of six steps (1 Scan, 2 Build, 3 Apply, the lock, 4 Hand over, 5 Site, 6 NVivo file) with each thing done in one place, and the site is apart from Qualcite: its own folder (`web` beside the project folder), its own program (`app/siteserve.py`, started by `Open-site.cmd`), where interviews are read, played and coded by hand. `docs/DESIGN.md` section 13 is the design and prevails over sections 9, 11 and 12 where they differ. Phase 8 (Governance, run by Adam) continues on this version; Phases 1 to 7 are in `docs/ROADMAP.md` and the log.
 
 ## Read order for any session
 
@@ -42,6 +42,8 @@
 16. **Decided on review of 0.18.0 (2026-12-02).** Version 1.0.0. The six steps of AnonTranscripts are the workflow, and every action has one place. Qualcite writes the site to a separate location and does not present it: no Sources, Codebook, Search or Site page, no serving of the site, no playback in Qualcite. Plain coding by hand is done on the built site. The site has its own launcher, which plays recordings from the locked store found through this computer's `config/projects.json`; the site's folder defaults to `web` beside the project folder. This replaces "the hand-over report has a page of its own" (14), "playback through the app only" and "Qualcite serves the site" (13), and the app as the place where coding is done (4, 13).
 
 ## Hard constraints
+
+- **No forks or branches** (Adam, 2026-12-03). Work goes onto `main`: a session's clone stays on `main` and returns its commits to `main`.
 
 - **The AI reads anonymised text only.** Never open raw `.vtt` files, recordings, an Anonymisation Table, a review workbook, audit logs or any identifiable transcript. Command-line work on a real project prints counts only.
 - **Develop against synthetic data** (`python -B tools/make_synthetic_study.py` builds it in `scratch/synthetic`; `python -B -m unittest discover -s tests` checks it). Never run or test Qualcite against a real study folder from an AI session. Sessions for this project connect `D:\Projects\Qualcite` only, and never the OneDrive root, `O:\` or `Qualcite-locked`; everything needed from AnonTranscripts and the skills is snapshotted in `upstream/`.

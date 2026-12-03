@@ -2,7 +2,7 @@
 
 A local qualitative research app. It takes the transcript files Zoom gives you, replaces the names in them, and gives you anonymised transcripts to read, play against their recordings, code by hand, search, and hand to an AI for a first pass at coding. It runs on this computer only, makes no network connections, and shows anonymised text only.
 
-Version 1.0.0. Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, which steps 1 to 3 need, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated).
+Version 1.1.0. Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, which steps 1 to 3 need, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated).
 
 ## Start
 
@@ -13,7 +13,7 @@ Double-click `Qualcite.cmd`. A blue window opens and stays open while Qualcite r
 Every project has two places, and neither is inside the other.
 
 - **The project folder** holds anonymised material only: the anonymised transcripts (`anonymised/`), the text that is read and coded and the tidying work (`work/`), the project's `.qdpx` file (`qdpx/`), the AI export (`ai_export/`), the site's pages (`site/`), numbers-only records of each run (`records/`), backups (`backups/`), and one project file, `qualcite-project.json`, with the groups, sources, codebook and codings. Keep it with the study, not in this program folder.
-- **The locked store** holds everything identifiable: the raw Zoom `.vtt` files (`raw/`), the recordings (`recordings/`), `Anonymisation_Table.xlsx` (the audit key), the review workbook, and the audit records (`audit/`, including the record of each second-look suggestion and what was decided). Qualcite makes it in the OneDrive folder at `Qualcite-locked\<project>`. A local disk is not accepted.
+- **The locked store** holds everything identifiable: new Zoom downloads waiting to be sorted (`inbox/`; *Sort the inbox* files each by its kind), the raw Zoom `.vtt` transcripts (`raw/`), the video recordings (`recordings/`), Zoom's audio-only files (`audio/`) and chat files (`chat/`), both kept for later use, `Anonymisation_Table.xlsx` (the audit key), the review workbook, and the audit records (`audit/`, including the record of each second-look suggestion and what was decided). Qualcite makes it in the OneDrive folder at `Qualcite-locked\<project>`. A local disk is not accepted.
 - Qualcite refuses any arrangement in which one place is inside the other, and stops if a raw transcript, a recording or an anonymisation workbook is found in the project folder.
 - Where a project's locked store is on this computer is recorded in `config/projects.json` here, never in the project. On a second computer steps 4 to 6 work at once; steps 1 to 3, deciding a second-look suggestion, and playback on the site wait until the locked store is confirmed on the Settings page.
 

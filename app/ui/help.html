@@ -28,7 +28,7 @@
 <p>Every project has two places, and neither is inside the other.</p>
 <table class="plain">
 <tr><td><strong>The project folder</strong></td><td>Anonymised material only: the anonymised transcripts, the text that is coded, your codebook and coding, the exports, and backups of these. It is a folder you choose, kept with the study. One file in it, <code>qualcite-project.json</code>, holds the codebook and every coding.</td></tr>
-<tr><td><strong>The locked store</strong></td><td>Everything identifiable: the raw Zoom transcripts (<code>raw</code>), the recordings (<code>recordings</code>), the Anonymisation Table and the review workbook, and the audit records. Qualcite makes it for you in your OneDrive folder, at <code>Qualcite-locked</code>, in a folder named after the project. A local disk is not accepted.</td></tr>
+<tr><td><strong>The locked store</strong></td><td>Everything identifiable: new downloads waiting to be sorted (<code>inbox</code>), the raw Zoom transcripts (<code>raw</code>), the video recordings (<code>recordings</code>), the audio-only files (<code>audio</code>), the chat files (<code>chat</code>), the Anonymisation Table and the review workbook, and the audit records. Qualcite makes it for you in your OneDrive folder, at <code>Qualcite-locked</code>, in a folder named after the project. A local disk is not accepted.</td></tr>
 </table>
 <ul>
 <li>Nothing identifiable is ever written into the project folder. If a raw transcript, a recording or an anonymisation workbook turns up there, Qualcite stops and tells you to move it to the locked store.</li>
@@ -67,7 +67,7 @@
 <h2 id="workflow">The workflow: six steps</h2>
 <p>The Workflow page (click <strong>Workflow</strong> at the top) takes Zoom's transcript files to a finished project. Work down the page. Each step shows a label on the right saying where it stands, the numbers it counted when you ran it, and an <span class="i">i</span> button with more detail.</p>
 <table class="plain">
-<tr><td><strong>Where the identifiable files are</strong></td><td>Above the steps: where this project's locked store is on this computer, and how many Zoom transcripts and recordings are in it. Use the buttons to open its folders in File Explorer, and put the <code>.vtt</code> files in <code>raw</code> and the recordings in <code>recordings</code>. Leave the recordings with the names Zoom gave them.</td></tr>
+<tr><td><strong>Where the identifiable files are</strong></td><td>Above the steps: where this project's locked store is on this computer, and what is in it. Drop new Zoom downloads, just as they come, into its <code>inbox</code> (<em>Open the inbox</em>), then click <strong>Sort the inbox</strong>. Each file is moved to the folder for its kind: transcripts to <code>raw</code>, video to <code>recordings</code>, Zoom's audio-only files to <code>audio</code>, and chat files to <code>chat</code>. Leave every file with the name Zoom gave it. See <a href="#/help/inbox">The inbox</a>.</td></tr>
 <tr><td><strong>1 Scan</strong></td><td>Click <strong>Find the names</strong>. Qualcite writes an Excel workbook listing every speaker and every likely name. Open it, give each speaker a pseudonym (and a group, if the project has groups), and mark each name replace, keep or ignore. Save it.</td></tr>
 <tr><td><strong>2 Build</strong></td><td>Click <strong>Build the table from my decisions</strong>. Your decisions go into the Anonymisation Table. Everything that adds a row to the table is in this step: the workbook's decisions, <em>A row of your own</em> for anything you find yourself, and the suggestions of a second look (4a), which are listed here for you to accept or reject.</td></tr>
 <tr><td><strong>3 Apply</strong></td><td>Click <strong>Anonymise the transcripts</strong>. Qualcite applies your table to every transcript and writes the anonymised copies into the project folder. Then read them yourself, with the list of phrases worth a look beside you. Anything you find: add it in step 2 and run step 3 again. Stop when a read finds nothing new.</td></tr>
@@ -84,6 +84,15 @@
 <li><strong>Interviews with no group.</strong> Step 3 says how many there are, and which of two reasons applies. Where the group is blank: open the table (step 2), go to the <strong>Participants</strong> sheet, choose each participant's group in the <strong>Group</strong> column, save, and run step 3 again. Where the interview is <em>not matched to a participant</em>: no speaker label in that transcript is one of the names on a row of the Participants sheet. Open the audit folder, find the speaker's label in that transcript's audit file, add it to the participant's row in the <strong>Real-name variants</strong> column, save, and run step 3 again.</li>
 </ul>
 <p class="note">Steps 1 to 3 need a small add-on for Python. If the page says so, close Qualcite, double-click <code>Install-pipeline-requirements.cmd</code> in the <code>tools</code> folder inside the Qualcite folder, and start Qualcite again.</p>
+
+<h3 id="inbox">The inbox</h3>
+<ul>
+<li><strong>What goes where.</strong> A file ending <code>.vtt</code> is a transcript and goes to <code>raw</code>, unless its name marks it as a chat. Zoom's chat files (<code>_RecordingnewChat.vtt</code> or <code>.txt</code>) go to <code>chat</code>. Video (<code>.mp4</code>) goes to <code>recordings</code>. Audio-only files (<code>.m4a</code>) go to <code>audio</code>.</li>
+<li><strong>Moved, never replaced.</strong> A file is moved, not copied. Where a file of the same name is already stored, the newcomer stays in the inbox, and so does anything that is not a Zoom transcript, recording or chat. The step says how many of each.</li>
+<li><strong>Chat and audio are kept for later use.</strong> Qualcite never reads a chat file. The site plays an audio file only where an interview has no video.</li>
+<li><strong>A chat is never read as an interview.</strong> A chat ends in <code>.vtt</code> as a transcript does. If one is found among the transcripts, steps 1 and 3 stop and say so; <em>Sort the inbox</em> moves it to <code>chat</code>. It likewise moves an audio file found among the video.</li>
+<li>All of these folders are in the locked store. None of them is ever connected to an AI.</li>
+</ul>
 
 <h3>The suggestions of a second look (in step 2)</h3>
 <ul>
@@ -217,7 +226,7 @@ Each row says why, in its first column.</li>
 <table class="plain">
 <tr><td><strong>Recording not downloaded to this computer</strong></td><td>OneDrive is holding the file online. In File Explorer, right-click <code>Qualcite-locked</code>, choose <em>Always keep on this device</em>, wait for the green tick, and reload the page.</td></tr>
 <tr><td><strong>No locked store on this computer</strong></td><td>This computer does not know where the project's locked store is. Confirm it on Qualcite's Settings page.</td></tr>
-<tr><td><strong>No recording for this interview</strong></td><td>Nothing in the <code>recordings</code> folder has a name that begins as this interview's Zoom transcript does. Put the recording there under the name Zoom gave it, and run step 3 or 4c again.</td></tr>
+<tr><td><strong>No recording for this interview</strong></td><td>Nothing in the <code>recordings</code> or <code>audio</code> folder has a name that begins as this interview's Zoom transcript does. Put the recording in the inbox under the name Zoom gave it, sort the inbox, and reload the page.</td></tr>
 </table>
 <h3 id="coding">Coding by hand</h3>
 <ul>

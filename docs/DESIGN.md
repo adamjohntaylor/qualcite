@@ -290,3 +290,19 @@ Adam's review of 0.18.0 (2026-12-02) found two faults, and 1.0.0 answers both. W
 
 **Choices by Claude, for Adam to overrule.** (a) Step 4 keeps "build into the project" as 4c, between tidying and coding, although no AI takes part in it, because that is its place in the order of work. (b) The suggestions of a second look are decided in step 2, not in 4a. (c) The second look is still not offered by copy and paste. (d) The site's port is 8792. (e) A change to the codebook reloads the Codebook page; a coding redraws the turns in place. (f) Coding on the site is recorded under the project's "your name as coder". (g) The words of the site and its folder are under folding headings in step 5.
 
+## 14. The inbox, and a folder for each kind of download (built 1.1.0)
+
+Asked for by Adam (2026-12-03): Zoom gives two artefacts Qualcite had no place for, the audio-only `.m4a` and the chat file; each is to have a store of its own, kept for possible later use; and new downloads are to be dropped in one place from which Qualcite, as an initial step, sorts them into their folders. He gave the rule that tells a chat from a transcript: the second half of the name, `_RecordingnewChat.vtt` against `_Recording.transcript.vtt`.
+
+**The locked store** (`model.LOCKED_DIRS`) is now `inbox`, `raw`, `recordings`, `audio`, `chat`, `audit`, `backups`. A store made before 1.1.0 gains the new folders the first time the Workflow page reads it. All are identifiable; none is ever in the project folder or connected to an AI.
+
+**The rule** (`model.kind_of_download`), applied to the file's name alone, in this order: a name containing `newChat`, or a file called `chat.txt` or `chat.vtt`, is a chat; any other `.vtt` is a transcript; a video ending (`.mp4`, `.m4v`, `.mov`, `.webm`) is a recording; any other recording ending (`.m4a` and the rest) is audio; anything else is not Zoom's and is left alone. No file is opened to decide.
+
+**Sort the inbox** (`Prepare.sort`, the button above step 1; not a numbered step, so the six numbers stand). Each file in `inbox` is moved to its folder. It is moved, never copied, and never put in place of another: where one of that name is already stored the newcomer stays in the inbox, as does anything the rule does not place. The same click puts right a file in the wrong folder: a chat among the transcripts, an audio file among the video. It reports counts only. The line at the top of the page asks for it whenever the inbox holds anything.
+
+**A chat is never read as an interview.** It ends in `.vtt`, and the scripts of steps 1 and 3 read every `.vtt` in `raw`. So a chat is not counted as a transcript, and Scan and Apply stop with a plain message while one is in `raw` (`Prepare.no_chat_in_raw`), until it is sorted.
+
+**Recordings.** `media.py` looks in `recordings` and then `audio`: the video where an interview has one, else the audio. The record in the locked store now holds `folder/name`; a bare name from before is read as being in `recordings`. Qualcite does nothing with a chat file but keep it.
+
+**Choices by Claude.** The name is `inbox` (Adam's word was "clearinghouse", and he asked for a better one). Audio files already in `recordings` are moved to `audio` by the sort, since that is now their place. A duplicate is left in the inbox, not compared and not deleted. The synthetic study's recordings, which are audio, are now made in `audio`.
+

@@ -35,7 +35,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "1.0.0"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "1.1.0"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -44,7 +44,10 @@ STORE_FILE = "qualcite-store.json"           # in the locked store: which projec
 ROOT_DIRS = ("anonymised", "work", "qdpx", "ai_export", "records", "backups")
 SITE_NAME = "web"                            # the site's folder, beside the project folder unless another is chosen
 SITE_MARKER = "qualcite-site.json"           # in a site's folder: says the folder is Qualcite's to replace, and whose it is
-LOCKED_DIRS = ("raw", "recordings", "audit", "backups")
+LOCKED_DIRS = ("inbox", "raw", "recordings", "audio", "chat", "audit", "backups")
+# inbox: where new Zoom downloads are dropped; "Sort the inbox" files each by its kind.
+# raw: transcripts (.vtt). recordings: video. audio: Zoom's audio-only files, played where
+# an interview has no video. chat: Zoom's chat files, kept and not read by Qualcite.
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 DECISIONS_NAME = "second_look.csv"           # in the locked store's audit folder: each suggestion, and what was decided
@@ -220,6 +223,30 @@ def clean_groups(groups):
 # --------------------------------------------------------------------------
 # The machine file: where each project's locked store is on this computer
 # --------------------------------------------------------------------------
+VIDEO_EXT = (".mp4", ".m4v", ".mov", ".webm")
+
+
+def is_chat(name):
+    """True for a Zoom chat file, whatever its ending: ..._RecordingnewChat.vtt (or .txt),
+    or a file called chat.txt. A chat ends in .vtt as a transcript does, so the name decides."""
+    low = name.lower()
+    return "newchat" in low or bool(re.search(r"(^|[^a-z])chat\.(txt|vtt)$", low))
+
+
+def kind_of_download(name):
+    """Which folder of the locked store a Zoom download belongs in, or None."""
+    low = name.lower()
+    if is_chat(name):
+        return "chat"
+    if low.endswith(".vtt"):
+        return "raw"
+    if low.endswith(VIDEO_EXT):
+        return "recordings"
+    if low.endswith(RECORDING_EXT):
+        return "audio"
+    return None
+
+
 def site_owner(folder):
     """The id of the project a site folder was built for, '' where the marker does not
     say (a site built before 1.0.0), or None where the folder is not a Qualcite site."""
@@ -577,6 +604,8 @@ class Prepare:
         check_places(project.root, self.locked, os.path.dirname(os.path.dirname(self.locked)))
         check_store(self.locked, project, claim=False)
         j = os.path.join
+        for d in LOCKED_DIRS:                        # a store made before 1.0.0 gains inbox, audio and chat
+            os.makedirs(j(self.locked, d), exist_ok=True)
         self.raw, self.audit = j(self.locked, "raw"), j(self.locked, "audit")
         self.table, self.review = j(self.locked, TABLE_NAME), j(self.locked, REVIEW_NAME)
         self.anon = project.path("anonymised")
@@ -592,7 +621,58 @@ class Prepare:
 
     def n_raw(self):
         return len([f for f in os.listdir(self.raw) if f.lower().endswith(".vtt")
-                    and not f.lower().endswith("_anon.vtt")]) if os.path.isdir(self.raw) else 0
+                    and not f.lower().endswith("_anon.vtt") and not is_chat(f)]) if os.path.isdir(self.raw) else 0
+
+    # -- the inbox: new downloads, filed by kind (docs/DESIGN.md section 14) ----
+    def _files(self, sub):
+        d = os.path.join(self.locked, sub)
+        return sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f))) if os.path.isdir(d) else []
+
+    def misplaced(self):
+        """[(folder it is in, file, folder it belongs in)]: a chat among the transcripts,
+        an audio-only file among the video recordings."""
+        out = [("raw", f, "chat") for f in self._files("raw") if is_chat(f)]
+        out += [("recordings", f, "audio") for f in self._files("recordings")
+                if kind_of_download(f) == "audio"]
+        return out
+
+    def no_chat_in_raw(self):
+        n = len([1 for f in self._files("raw") if is_chat(f)])
+        if n:
+            raise ModelError("Stopped: %d Zoom chat file%s in the raw folder. A chat ends in .vtt as a transcript "
+                             "does, and would be read as an interview. Click Sort the inbox, which moves chat "
+                             "files to the chat folder, and try again." % (n, " is" if n == 1 else "s are"))
+
+    def sort(self):
+        """File what is in the inbox by kind, and put right anything in the wrong folder.
+        A file is moved, never copied and never replaced: where one of the same name is
+        already stored, the newcomer stays in the inbox. Counts only."""
+        import shutil
+        counts = {"transcripts to raw": 0, "video to recordings": 0, "audio to audio": 0, "chat to chat": 0,
+                  "left in the inbox: not a Zoom transcript, recording or chat": 0,
+                  "left in the inbox: one of that name is already stored": 0, "could not be moved": 0}
+        label = {"raw": "transcripts to raw", "recordings": "video to recordings", "audio": "audio to audio",
+                 "chat": "chat to chat"}
+        moves = [("inbox", f, kind_of_download(f)) for f in self._files("inbox")] + self.misplaced()
+        for src, name, dest in moves:
+            if name.lower() == "desktop.ini" or name.startswith("~$"):
+                continue
+            if not dest:
+                counts["left in the inbox: not a Zoom transcript, recording or chat"] += 1
+                continue
+            target = os.path.join(self.locked, dest, name)
+            if os.path.exists(target):
+                counts["left in the inbox: one of that name is already stored"] += 1
+                continue
+            try:
+                shutil.move(os.path.join(self.locked, src, name), target)
+                counts[label[dest]] += 1
+            except OSError:
+                counts["could not be moved"] += 1
+        ok = not counts["could not be moved"]
+        out = "" if ok else ("Some files could not be moved. Another program may have them open, or OneDrive may "
+                             "be busy with them. Try again in a moment.")
+        return {"ok": ok, "counts": {k: v for k, v in counts.items() if v or k in label.values()}, "out": out}
 
     def n_not_anonymised(self):
         """How many raw transcripts in the locked store have no anonymised transcript in
@@ -652,6 +732,7 @@ class Prepare:
         return counts
 
     def scan(self):
+        self.no_chat_in_raw()
         if not self.n_raw():
             raise ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")
         return self.run("scan", "anon_table.py", ["scan", self.raw, "--table", self.table, "--review", self.review]
@@ -809,6 +890,7 @@ class Prepare:
             return 0
 
     def apply(self):
+        self.no_chat_in_raw()
         if not self.n_raw():
             raise ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")
         r = self.run("apply", "anonymise_vtt.py",
@@ -834,4 +916,8 @@ class Prepare:
         recs = len([f for f in os.listdir(os.path.join(self.locked, "recordings"))
                     if f.lower().endswith(RECORDING_EXT)]) if os.path.isdir(os.path.join(self.locked, "recordings")) else 0
         return {"raw transcripts": self.n_raw(), "recordings": recs,
+                "inbox": len([f for f in self._files("inbox") if f.lower() != "desktop.ini"]),
+                "audio": len([f for f in self._files("audio") if f.lower().endswith(RECORDING_EXT)]),
+                "chat": len([f for f in self._files("chat") if f.lower() != "desktop.ini"]),
+                "misplaced": len(self.misplaced()),
                 "review workbook": os.path.isfile(self.review), "table": os.path.isfile(self.table)}

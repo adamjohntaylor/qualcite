@@ -289,3 +289,4 @@ table.sug input[data-raw]{margin-top:6px;min-width:260px}
 .wf details{margin-top:10px;border-top:1px solid var(--border);padding-top:8px}
 .wf details summary{cursor:pointer;font-weight:600}
 .wf details label{display:block;margin-top:8px}
+#wf-store .stat.hot{border-color:#fde68a;background:#fffbeb}
