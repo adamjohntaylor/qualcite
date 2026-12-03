@@ -6,7 +6,7 @@
 
 **Home:** `D:\Projects\Qualcite` on Hannah. Claude.ai Project: "Qualcite".
 
-**Phase:** Version 1.0.0 (2026-12-02), on the branch `redesign-1.0` until Adam has tried it on Hannah: after his review of 0.18.0, Qualcite is one Workflow page of six steps (1 Scan, 2 Build, 3 Apply, the lock, 4 Hand over, 5 Site, 6 NVivo file) with each thing done in one place, and the site is apart from Qualcite: its own folder (`web` beside the project folder), its own program (`app/siteserve.py`, started by `Open-site.cmd`), where interviews are read, played and coded by hand. `docs/DESIGN.md` section 13 is the design and prevails over sections 9, 11 and 12 where they differ. Phase 8 (Governance, run by Adam) continues on this version; Phases 1 to 7 are in `docs/ROADMAP.md` and the log.
+**Phase:** Version 1.0.0 (2026-12-02), on `main` since 2026-12-03 at Adam's word (no branch is kept); not yet run on Windows: after his review of 0.18.0, Qualcite is one Workflow page of six steps (1 Scan, 2 Build, 3 Apply, the lock, 4 Hand over, 5 Site, 6 NVivo file) with each thing done in one place, and the site is apart from Qualcite: its own folder (`web` beside the project folder), its own program (`app/siteserve.py`, started by `Open-site.cmd`), where interviews are read, played and coded by hand. `docs/DESIGN.md` section 13 is the design and prevails over sections 9, 11 and 12 where they differ. Phase 8 (Governance, run by Adam) continues on this version; Phases 1 to 7 are in `docs/ROADMAP.md` and the log.
 
 ## Read order for any session
 
