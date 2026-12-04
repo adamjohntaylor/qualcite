@@ -24,7 +24,9 @@ passage is selected in restored text and stored in the project in anonymised
 positions, so no restored text is ever written to the project folder.
 
 A turn the researcher has corrected on the site (edits.py) is shown as typed;
-its map comes from anonymising it again, which is exact in the same way.
+its map comes from anonymising it by step 3's own function, which is exact in
+the same way. A correction that is held, waiting for a decision, has not
+reached the project: there the whole turn stands for the whole turn.
 
 Nothing here prints or returns text to a caller on the anonymised side: the
 counts are numbers. Standard library only.
@@ -267,7 +269,7 @@ def source(text, anon_cues, record_cues, rows=None, edited=None):
         mine = (edited or {}).get(t["tsf"])
         if mine is not None:
             new, part = mine["text"], mine["pieces"]
-            shown[t["tsf"]] = True
+            shown[t["tsf"]] = mine.get("state") or True
         else:
             new, part, n, m = rec.body(body, first, last) if last >= first else (body, [(0, len(body), 0, len(body), True)], 0, 0)
             restored += n
@@ -284,32 +286,41 @@ def source(text, anon_cues, record_cues, rows=None, edited=None):
             "restored": restored, "left": left, "edited": shown}
 
 
+def parts(study, src, text, locked):
+    """What one interview is restored from: (the cues of its anonymised transcript, the
+    cues of step 3's record or None, the rows its text was made from or None)."""
+    import sources as _sources                       # here, not above: sources.py reads model.py
+    from text import as_text
+    cues, rows, rec = [], None, None
+    path = _sources.vtt_of(study, src) if src.get("file") else ""
+    if path and os.path.isfile(path):
+        cues = _sources.nb().read_vtt(path)
+        rec = load(locked, src["file"])
+        try:
+            got, _how, _notes = _sources.rows_for(study, src, "zoom" if (src.get("built") or {}).get("mode") == "zoom"
+                                                  else "auto")
+            # a turn corrected on the site differs from its row; the rows still say which cues made it
+            if got and _sources.with_corrections(study, src, as_text(got))[0] == text:
+                rows = got
+        except (OSError, ValueError, KeyError):
+            rows = None
+    return cues, rec, rows
+
+
 def picture(study, pic, locked, edits_of=None):
     """The picture a site is built from (sitebuild.picture), with every interview's
     wording restored and every coding moved to its place in the restored text.
     Returns (picture, {source id: Map}, counts). Take it with the study's lock
     held. The picture it returns is IDENTIFIABLE: it goes to pages in the locked
     store and to this computer's own browser, and nowhere else."""
-    import sources as _sources                       # here, not above: sources.py reads model.py
-    from text import RESEARCHER_RX, as_text
+    from text import RESEARCHER_RX
     out = dict(pic, sources=[], codings=[])
     maps, counts = {}, {"restored": 0, "not restored": 0, "interviews without a record": 0, "turns edited": 0}
     names = {r.strip().lower() for r in pic.get("researchers") or []}
     more = set()
     for s in pic["sources"]:
         src = study.source(s["id"]) or {}
-        cues, rows, rec = [], None, None
-        path = _sources.vtt_of(study, src) if src.get("file") else ""
-        if path and os.path.isfile(path):
-            cues = _sources.nb().read_vtt(path)
-            rec = load(locked, src["file"])
-            try:
-                got, _how, _notes = _sources.rows_for(study, src, "zoom" if (src.get("built") or {}).get("mode") == "zoom"
-                                                      else "auto")
-                if got and as_text(got) == s["text"]:
-                    rows = got
-            except (OSError, ValueError, KeyError):
-                rows = None
+        cues, rec, rows = parts(study, src, s["text"], locked)
         if rec is None:
             counts["interviews without a record"] += 1
         r = source(s["text"], cues, rec, rows, edits_of(s["id"], s["text"]) if edits_of else None)
@@ -320,7 +331,7 @@ def picture(study, pic, locked, edits_of=None):
         for label, reals in r["speakers"].items():
             if RESEARCHER_RX.match(label) or label.lower() in names:
                 more.update(reals)
-        out["sources"].append(dict(s, text=r["text"]))
+        out["sources"].append(dict(s, text=r["text"], edited=r["edited"]))
     for c in pic["codings"]:
         m = maps.get(c["source"])
         try:

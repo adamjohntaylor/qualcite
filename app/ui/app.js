@@ -296,7 +296,8 @@
         '<div><label>Replace with</label><input type="text" id="pa-sub" placeholder="[community network A]"></div>' +
         '<div><label>Note (optional)</label><input type="text" id="pa-form"></div><button data-act="add" id="pa-add">Add to the table</button></div>' +
         '<div id="sugwrap"><h3>Suggestions from the second look (4a)' + info('p-2sug', 'About the suggestions') + '</h3><div id="pg"></div>' +
-        '<p class="small muted" id="pg-rec">Each decision is recorded in the locked store, with the phrase: <span id="pg-recn"></span> <button type="button" data-open="decisions" id="pg-open">Open the record of decisions</button></p></div>') +
+        '<p class="small muted" id="pg-rec">Each decision is recorded in the locked store, with the phrase: <span id="pg-recn"></span> <button type="button" data-open="decisions" id="pg-open">Open the record of decisions</button></p></div>' +
+        '<div id="heldwrap" hidden><h3>Corrections from the site, held for a decision' + info('p-2held', 'About held corrections') + '</h3><div id="ph"></div></div>') +
       card(3, 'Apply', 'Anonymise the transcripts', 'p-3', '<div id="b3"></div>' + outs(3)) +
       zone('lock', '<span class="padlock" aria-hidden="true">&#128274;</span> The lock. From here on, anonymised text only. An AI is given the project folder and nothing else.') +
       card(4, 'Hand over', 'A second look, tidying, building in, and a first pass at coding', 'p-4',
@@ -343,6 +344,12 @@
           '<tr><td>Suggestions from the second look</td><td>if you have Claude take a second look (4a), what it suggests is listed here for you to accept or reject.</td></tr></table>' +
           '<p>An Anonymisation Table from an earlier study can be reused: put it in the locked store before this step, and decisions already made are not asked again.</p>') +
         infoDialog('p-2row', 'A row of your own', '<p class="lead">Adds one row to your table: the sheet it belongs on, the term exactly as the raw transcript has it, and what replaces it.</p><p>Then run step 3 again, and 4c if the interviews are already in the project.</p>') +
+        infoDialog('p-2held', 'Corrections from the site, held for a decision', '<p class="lead">On the site (step 5) you can correct a turn against its recording. A correction reaches the anonymised project only through your table. When one brings in a capitalised word, or an e-mail address, web address or phone number, that your table does not hold and that is not already in that interview\'s anonymised text, nothing crosses: the correction stays in the locked store and on the site, and the word is listed here.</p>' +
+          '<table><tr><td>Replace</td><td>it is a name or another identifier. Choose the sheet and say what replaces it. A row goes into your table, and the correction then crosses with the word replaced. Run step 3 again afterwards, as after any new row, so that the other interviews are checked for it too.</td></tr>' +
+          '<tr><td>Keep</td><td>it is an ordinary word (a month, the start of a sentence, a general term). It may cross as it is, here and in later corrections.</td></tr>' +
+          '<tr><td>Ignore the correction</td><td>the correction stays on the site only. The anonymised project keeps the turn as it was.</td></tr>' +
+          '<tr><td>What is shown here</td><td>the word itself, the interview and the time of the turn. It is read from the locked store for this screen and is not written to the project folder. Never paste it into an AI.</td></tr>' +
+          '<tr><td>What is not caught</td><td>a name typed without its capital letter. Read your corrections as you read the anonymised transcripts.</td></tr></table>') +
         infoDialog('p-2sug', 'Suggestions from the second look', '<p class="lead">Claude writes its suggestions to a file in the project folder, and they are listed here. For each: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where Claude saw it.</p>' +
           '<table><tr><td>Accept</td><td>adds the row to your table. The phrase goes in word for word as the transcript has it, even where that wording is a mishearing by Zoom: it is the original your table has to record. You can change the sheet and the replacement first. The row then leaves the list.</td></tr>' +
           '<tr><td>Changing the replacement</td><td>type in the row\'s <em>Replace with</em> box, for instance to swap a marker such as [third party 4] for a pseudonym of your choosing. Qualcite keeps the change when you leave the box. Where Claude marked other rows as the same person, Qualcite offers to give them the same replacement. Each change is recorded.</td></tr>' +
@@ -453,6 +460,7 @@
       else if (R.raw_without) { msg = plural(R.raw_without, 'raw transcript has', 'raw transcripts have') + ' no anonymised transcript yet. The usual cause is a speaker who is not in your table: find the names again, fill in the new speaker, build, and anonymise.'; n = 1; }
       else if (st.no_group) { msg = plural(st.no_group, 'interview has', 'interviews have') + ' no group. Step 3 says why and what to do.'; n = 3; }
       else if (sg) { msg = plural(sg, 'suggestion from the second look waits', 'suggestions from the second look wait') + ' for your decision.'; n = 2; }
+      else if ((st.held || []).length) { msg = plural(st.held.length, 'word in a correction you made on the site waits', 'words in corrections you made on the site wait') + ' for your decision. Until then the correction is not in the anonymised project.'; n = 2; }
       else if (st.route.review !== 'none' && R.review.n) { msg = plural(R.review.n, 'anonymised transcript has', 'anonymised transcripts have') + ' not had a second look in ' + (R.review.n === 1 ? 'its' : 'their') + ' present wording. Read them yourself first.'; n = '4a'; }
       else if (st.route.tidy !== 'none' && R.tidy.n) { msg = plural(R.tidy.n, 'transcript waits', 'transcripts wait') + ' to be tidied.'; n = '4b'; }
       else if (w.not_built.n || w.changed.n) { msg = plural(w.not_built.n + w.changed.n, 'transcript is', 'transcripts are') + ' not built into the project in ' + (w.not_built.n + w.changed.n === 1 ? 'its' : 'their') + ' present wording.'; n = '4c'; }
@@ -495,6 +503,7 @@
       $('#pg-open').disabled = !st.locked_known;
       $('#sugwrap').hidden = rt.review === 'none' && !st.suggestions.rows.length && !st.suggestions.exists;
       drawSug();
+      drawHeld();
       $('#pg-recn').textContent = !st.locked_known ? 'not available on this computer.' : st.decisions ? st.decisions + (st.decisions === 1 ? ' decision so far.' : ' decisions so far.') : 'none yet.';
       var unid = st.groups.length ? Math.min(st.not_identified || 0, st.no_group) : 0, blank = st.no_group - unid;
       $('#b3').innerHTML = '<p class="small muted">Applies your table to every transcript and writes the anonymised copies into the project folder. Then read them yourself, before anything goes to an AI.</p>' +
@@ -622,6 +631,21 @@
           : '<p class="small muted" id="pg-none">' + (sg.exists ? 'No suggestions are waiting for a decision.' : 'Claude has not written any suggestions yet.') +
             (sg.accepted ? ' ' + sg.accepted + ' accepted so far.' : '') + '</p>') +
         (sg.rejected_before ? '<p class="small muted">' + sg.rejected_before + ' suggestion' + (sg.rejected_before === 1 ? '' : 's') + ' you rejected before ' + (sg.rejected_before === 1 ? 'is' : 'are') + ' not shown again.</p>' : '');
+    }
+    /* Step 2: a correction made on the site that brings in a word the table does not know. The word
+       comes from the locked store for this screen; nothing of it is written to the project folder. */
+    var HELD_SHEETS = ['Third parties', 'Organisations', 'Places', 'Roles and descriptions', 'Dates', 'Contacts'];
+    function drawHeld() {
+      var rows = st.held || [];
+      $('#heldwrap').hidden = !rows.length;
+      $('#ph').innerHTML = rows.length ? '<p class="small muted">Each of these corrections is on the site and in the locked store, and has not reached the anonymised project. Decide each word.</p>' +
+        '<table class="sug held"><tr><th>Word, as you typed it</th><th>Interview, and the turn</th><th>Sheet</th><th>Replace with</th><th></th></tr>' + rows.map(function (r) {
+          return '<tr data-heldrow="' + esc(r.id) + '"><td><b>' + esc(r.word) + '</b></td><td class="small muted">' + esc(r.source) + ', ' + esc(r.time) + '</td>' +
+            '<td><select>' + HELD_SHEETS.map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></td>' +
+            '<td><input type="text" data-heldsub placeholder="[place A]"></td>' +
+            '<td class="acts"><button type="button" data-held="replace">Replace</button> <button type="button" data-held="keep">Keep</button> ' +
+            '<button type="button" data-held="ignore">Ignore the correction</button></td></tr>';
+        }).join('') + '</table>' : '';
     }
     /* After a replacement is changed: bring the notes and the boxes up to date without replacing
        the buttons, so a click already on its way to Accept is not lost. */
@@ -809,7 +833,9 @@
         html += '<p id="si-built"><b>Last built:</b> ' + esc(when(d.built)) + ' ' + (d.stale ? '<span class="pill warn" id="si-stale">out of date</span>' : '<span class="pill ok" id="si-fresh">up to date</span>') +
           '<br><span class="small muted">' + (c.pages || 0) + ' pages &middot; ' + (c.interviews || 0) + ' interviews, ' + (c.codes || 0) + ' codes, ' + (c['coded passages'] || 0) + ' coded passages' +
           (c.groups ? ', ' + c.groups + ' groups' : '') + '<br><span id="si-restored">Real wording put back in ' + plural(rs.restored || 0, 'place') +
-          (rs['not restored'] ? '; <b>' + plural(rs['not restored'], 'marker') + ' left as ' + (rs['not restored'] === 1 ? 'it is' : 'they are') + '</b>, to check against the recording' : '') + '</span></span></p>' +
+          (rs['not restored'] ? '; <b>' + plural(rs['not restored'], 'marker') + ' left as ' + (rs['not restored'] === 1 ? 'it is' : 'they are') + '</b>, to check against the recording' : '') +
+          (rs['turns edited'] ? '; ' + plural(rs['turns edited'], 'turn') + ' corrected by you' + (rs['corrections held'] ? ' (' + rs['corrections held'] + ' held: step 2)' : '') : '') +
+          (rs['corrections set aside'] ? '; <b>' + plural(rs['corrections set aside'], 'correction') + ' set aside</b>: the site marks each' : '') + '</span></span></p>' +
           (d.stale ? '<div class="notice">The project has changed since these pages were written. Opened with <b>Open the site</b>, the site shows the project as it is now all the same; build it again to bring the pages in its folder up to date.</div>' : '');
       }
       if (d.not_built) html += '<p class="small muted">' + plural(d.not_built, 'interview has', 'interviews have') + ' not been built into the project yet (4c), so ' + (d.not_built === 1 ? 'it has' : 'they have') + ' no page.</p>';
@@ -948,6 +974,24 @@
         api(P('prep/suggest'), { action: 'reject-in-table', rows: $$('#pg tr[data-row]').map(function (tr) { return { id: tr.dataset.row, sheet: $('select', tr).value, substitution: $('input[data-sub]', tr).value }; }) }).then(function (r) {
           return load(true).then(function () { sugSay(counts(r.counts)); });
         }).catch(function () { sgt.disabled = false; });
+        return;
+      }
+      var hb = e.target.closest('[data-held]');
+      if (hb) {
+        var htr = hb.closest('tr');
+        hb.disabled = true;
+        api(P('prep/held'), { id: htr.dataset.heldrow, action: hb.dataset.held, sheet: $('select', htr).value, substitution: $('input[data-heldsub]', htr).value }).then(function (r) {
+          return load(true).then(function () {
+            var pc = $('#sc-2'), pre = $('#so-2'), c = r.counts || {};
+            pc.hidden = false; pc.className = 'counts' + (r.ok === false ? ' bad' : '');
+            pc.textContent = r.ok === false ? 'Not added. The message below says why.'
+              : hb.dataset.held === 'ignore' ? 'The correction stays on the site only.'
+              : (hb.dataset.held === 'replace' ? 'Added to the table. Run step 3 again when you have decided the rest. ' : 'Kept as an ordinary word. ') +
+                (c['corrections now in the project'] ? plural(c['corrections now in the project'], 'correction is', 'corrections are') + ' now in the anonymised project.' : 'The correction is still held: another word in it waits.');
+            pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim();
+            toast(r.ok === false ? 'Not added' : 'Done', r.ok === false);
+          });
+        }).catch(function () { hb.disabled = false; });
         return;
       }
       var sgb = e.target.closest('[data-sug]');

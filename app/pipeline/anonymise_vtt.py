@@ -128,10 +128,16 @@ def resolve_file(table, kept, shared, cues, code, regex=None):
 
 
 def anonymise_file(path, table, kept, shared, regex, terms_any):
-    cues = read_vtt(path)
-    code = participant_code_from_filename(path)
+    return anonymise_cues(read_vtt(path), participant_code_from_filename(path), table, kept, shared, regex,
+                          terms_any)
+
+
+def anonymise_cues(cues, code, table, kept, shared, regex, terms_any):
+    """The cues of one transcript anonymised. Step 3 gives it a whole transcript; a turn
+    corrected on the site (Qualcite 2, app/edits.py) is given to this same function as
+    one more cue of its transcript, so that it is anonymised by the same rules."""
     interviewee, lookup = resolve_file(table, kept, shared, cues, code, regex)
-    log, ambiguous = [], []
+    log, ambiguous, passed = [], [], []
     counts = Counter()
 
     def speaker_entry(label):
@@ -148,6 +154,8 @@ def anonymise_file(path, table, kept, shared, regex, terms_any):
             at += m.start() - last
             if len(log) > before:
                 spans.append([at, m.group(0), new])
+            else:
+                passed.append(m.group(0))        # a term of the table that is kept as it is
             out.append(new)
             at += len(new)
             last = m.end()
@@ -220,7 +228,33 @@ def anonymise_file(path, table, kept, shared, regex, terms_any):
                 leftovers.append((c["start"], m.group(0), e["term"], e["sheet"]))
     return {"skipped": False, "cues": out, "n": len(cues), "log": log, "ambiguous": ambiguous,
             "counts": counts, "speaker_map": speaker_map, "generic": generic,
-            "leftovers": leftovers, "interviewee": interviewee, "code": code, "restore": restore}
+            "leftovers": leftovers, "interviewee": interviewee, "code": code, "restore": restore,
+            "passed": passed}
+
+
+class Turns:
+    """The table, held ready to anonymise one turn at a time exactly as step 3 does
+    (Qualcite 2: a turn corrected on the site). IDENTIFIABLE in what it is given;
+    what it returns for the project folder is the anonymised wording."""
+
+    def __init__(self, table_path, groups=()):
+        self.table = Table(table_path, list(groups))
+        self.kept, _conflicts, self.shared = self.table.conflicts()
+        self.terms_any = [(e["term"], e["any_case"]) for e in self.table.entries]
+        self.regex = compile_terms(self.terms_any)
+
+    def turn(self, labels, code, speaker, start, text):
+        """One turn of a transcript whose speaker labels (as Zoom gave them) are `labels`
+        and whose raw file gave the participant code `code`. Returns None where a label
+        is not covered by the table (step 3 would not write that transcript), else
+        {"text": anonymised, "subs": [[position in it, what was found, what was written]],
+        "passed": [terms of the table found and kept as they are]}."""
+        cues = [{"start": "", "end": "", "speaker": l, "text": ""} for l in sorted(set(labels) | {speaker}) if l]
+        cues.append({"start": start, "end": start, "speaker": speaker, "text": text})
+        r = anonymise_cues(cues, code, self.table, self.kept, self.shared, self.regex, self.terms_any)
+        if r["skipped"]:
+            return None
+        return {"text": r["cues"][-1]["text"], "subs": r["restore"][-1]["subs"], "passed": r["passed"]}
 
 
 def write_audit(path, raw, outname, r, conflicts):

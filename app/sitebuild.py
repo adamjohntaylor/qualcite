@@ -50,7 +50,7 @@ import qdpx                                         # noqa: E402
 import restore                                      # noqa: E402
 from text import PARA_RX, parse_turns               # noqa: E402
 
-FORMAT = 3                                          # raised when the pages themselves change, so a site built
+FORMAT = 4                                          # raised when the pages themselves change, so a site built
                                                     # by an earlier Qualcite is shown as out of date
 KIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sitekit")
 RECORD = "site.json"                                # in records/: when the site was last built, in numbers
@@ -58,6 +58,16 @@ MARKER = model.SITE_MARKER                       # in site/: says the folder is 
 BUILDING, PREVIOUS = ".qualcite-building", ".qualcite-previous"   # added to the site folder's name: where a build is written, and the site it replaces
 LAUNCHER = "Open-site.cmd"                          # in the site: starts the site's own program (siteserve.py)
 SERVED = (".html", ".css", ".js", ".json", ".svg")  # the kinds of file a site holds; nothing else is ever served
+# What a turn's page says of a correction made to it (edits.py)
+EDIT_TAG = {"crossed": ("corrected", "You corrected this turn against the recording."),
+            "held": ("corrected: held", "Your correction is shown here and kept in the locked store. It has not "
+                     "reached the anonymised project: it brings in a word your table does not know. Decide it in "
+                     "step 2 of Qualcite."),
+            "ignored": ("corrected: on this site only", "Your correction is shown here and kept in the locked "
+                        "store. You chose not to take it to the anonymised project."),
+            "aside": ("a correction was set aside", "You corrected this turn, and it has been anonymised or tidied "
+                      "again since. The turn is shown as the project has it now; click Correct to see your earlier "
+                      "wording and use it again.")}
 SEP = " > "
 RSEP = " &rsaquo; "
 RGB_RX = re.compile(r"^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$")
@@ -282,10 +292,13 @@ class Site:
             if s["group"]:
                 self.group[s["group"]]["sources"].append(s)
             turns = parse_turns(s["text"], self.researchers)
+            edited, aside = s.get("edited") or {}, s.get("aside") or ()
             if len(turns) >= 3:                      # the same rule as text.blocks_of
                 s["transcript"] = True
                 s["blocks"] = [{"o": t["body"], "text": s["text"][t["body"]:t["end"]], "ts": t["ts"], "tsf": t["tsf"],
-                                "t": t["t"], "speaker": t["speaker"], "researcher": t["researcher"]} for t in turns]
+                                "t": t["t"], "speaker": t["speaker"], "researcher": t["researcher"],
+                                "edit": (edited.get(t["tsf"]) if edited.get(t["tsf"]) in EDIT_TAG else
+                                         "aside" if t["tsf"] in aside else "")} for t in turns]
             else:
                 s["transcript"] = False
                 s["blocks"] = [{"o": m.start(), "text": m.group(0).rstrip(), "ts": "", "tsf": "", "t": None,
@@ -553,12 +566,15 @@ class Site:
             if ident in ids:                         # two turns with one time: the first keeps the id
                 ident = "u-%d" % (i + 1)
             ids.add(ident)
-            head = ""
+            head, tag = "", EDIT_TAG.get(b.get("edit") or "")
             if s["transcript"]:
-                head = ('<div class="head"><a class="ts" href="#t=%s" data-t="%s">%s</a><span class="spk">%s</span></div>'
-                        % (b["t"], b["t"], esc(b["ts"]), esc(b["speaker"])))
-            p.append('<div class="%s" id="%s"%s>%s<div class="body" data-o="%d">%s</div></div>\n'
-                     % (cls, ident, ' data-t="%s"' % b["t"] if s["transcript"] else "", head, b["o"],
+                head = ('<div class="head"><a class="ts" href="#t=%s" data-t="%s">%s</a><span class="spk">%s</span>'
+                        '<span class="edtag%s" title="%s">%s</span></div>'
+                        % (b["t"], b["t"], esc(b["ts"]), esc(b["speaker"]),
+                           (" " + esc(b["edit"])) if tag else "", esc(tag[1]) if tag else "", esc(tag[0]) if tag else ""))
+            p.append('<div class="%s" id="%s"%s%s>%s<div class="body" data-o="%d">%s</div></div>\n'
+                     % (cls, ident, ' data-t="%s"' % b["t"] if s["transcript"] else "",
+                        ' data-tsf="%s"' % esc(b["tsf"]) if b["tsf"] and ident.startswith("ts-") else "", head, b["o"],
                         self.body_html(b, codings, anchored)))
         if not s["blocks"]:
             p.append('<p class="empty">This interview has no text.</p>\n')
@@ -1068,7 +1084,14 @@ def restored(study, locked):
     with the study's lock held."""
     import edits
     pic = picture(study)
-    rpic, maps, counts = restore.picture(study, pic, locked, edits.reader(study, locked))
+    asked = edits.reader(study, locked)
+    rpic, maps, counts = restore.picture(study, pic, locked, asked)
+    held = 0
+    for s in rpic["sources"]:                        # a correction made to a wording the project no longer has
+        s["aside"] = sorted(asked.aside.get(s["id"]) or {})
+        held += len([1 for v in (s.get("edited") or {}).values() if v == "held"])
+    counts["corrections held"] = held
+    counts["corrections set aside"] = sum(len(s["aside"]) for s in rpic["sources"])
     return rpic, maps, counts, mark_of(study, pic, locked)
 
 

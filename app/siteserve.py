@@ -13,6 +13,9 @@ only (127.0.0.1) and does the three things pages on a disk cannot do:
                                      coded into the project file, in the positions
                                      of the anonymised text (restore.Map), and the
                                      .qdpx follows
+    takes corrections                a turn corrected against its recording is kept
+                                     as typed in the locked store, and reaches the
+                                     project only through the table (edits.py)
 
     siteserve.py <site folder> [--port 8792] [--open] [--machine FILE]
 
@@ -46,6 +49,7 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
+import edits                                      # noqa: E402
 import media                                      # noqa: E402
 import model                                      # noqa: E402
 import qdpx                                       # noqa: E402
@@ -147,7 +151,30 @@ class Desk:
                      for c in site.codes]
             return {"app": "Qualcite", "site": True, "version": VERSION, "media": "_qualcite/media/",
                     "sources": states, "stale": self._stale, "coder": st.coder(), "codes": codes,
-                    "qdpx_error": self.qdpx_error}
+                    "qdpx_error": self.qdpx_error, "edit_why": edits.ready(st, self.locked())}
+
+    def turn(self, sid, time):
+        """Where one turn's correction stands, for the page's editor."""
+        with self.lock:
+            site = self.site()
+            if sid not in site.source:
+                raise KeyError("No such interview")
+            block = next((b for b in site.source[sid]["blocks"] if b["tsf"] == time), None)
+            if block is None:
+                raise ValueError("That turn is not in the interview as the project has it now. Reload the page.")
+            return dict(edits.info(self.study, self.locked(), sid, time), text=block["text"])
+
+    def _lost(self, sid, r):
+        """The codings a correction could not place again, in the words the page showed."""
+        site, m, out = self._site, self._maps.get(sid), []
+        for c in r.pop("lost", []):
+            words = ""
+            if site is not None and m is not None and sid in site.source:
+                a, b = m.span_to_rest(c["start"], c["end"])
+                words = site.source[sid]["text"][a:b]
+            out.append({"code": c["code"], "text": words})
+        r["lost"] = out
+        return r
 
     def codings(self, sid):
         """Every coding on one interview, for the page that codes it."""
@@ -176,6 +203,15 @@ class Desk:
                     raise ValueError("That selection is not inside the text.")
                 start, end = m.span_to_anon(start, end)
                 out = {"added": st.add_codings(d["source"], start, end, d["codes"], d.get("note", ""))}
+            elif what in ("turn", "turn/undo"):
+                # A turn corrected against its recording. What was typed stays in the locked
+                # store; the project is given only what step 3's own function makes of it.
+                if what == "turn":
+                    r = edits.correct(st, self.locked(), d["source"], d["time"], d.get("text"), st.coder())
+                else:
+                    r = edits.undo(st, self.locked(), d["source"], d["time"])
+                out = self._lost(d["source"], r)
+                self._site = None
             elif what == "coding/delete":
                 st.delete_codings(d["ids"])
                 out = {"ok": True}
@@ -353,6 +389,9 @@ class Handler(BaseHTTPRequestHandler):
                 m = re.match(r"source/([\w-]+)$", what)
                 if m:
                     return self.send_json(self.server.desk.codings(m.group(1)))
+                m = re.match(r"turn/([\w-]+)$", what)
+                if m:
+                    return self.send_json(self.server.desk.turn(m.group(1), qs.get("t") or ""))
                 m = re.match(r"media/([\w-]+)$", what)
                 if m:
                     state, _kind, path = media.find(self.server.desk.study.p, self.server.desk.locked(), m.group(1))
@@ -477,7 +516,7 @@ def main(argv=None):
     url = "http://localhost:%d/" % port
     print("Qualcite site %s: %s (this computer only).\n" % (VERSION, desk.study.p.name))
     print("  Open it at  %s\n" % url)
-    print("The pages show the project as it is now, play the recordings, and take coding.")
+    print("The pages show the project as it is now, play the recordings, and take coding and corrections.")
     print("Close this window to stop.")
     sys.stdout.flush()
     if a.open:

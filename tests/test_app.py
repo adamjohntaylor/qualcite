@@ -197,7 +197,9 @@ def leaks_in(root, leaks):
         for leak in leaks:
             if re.search(r"(?<![A-Za-z])%s(?![a-z])" % re.escape(leak), text, re.I):
                 found.append("%s in %s" % (leak, os.path.relpath(path, root)))
-            if leak.lower() in os.path.basename(path).lower():
+            # the date and time Qualcite stamps a file with are left out: at 49 minutes and 10 to 19
+            # seconds past any hour they hold "0491", the start of a phone number in the key
+            if leak.lower() in re.sub(r"\d{8}-\d{6}", "", os.path.basename(path)).lower():
                 found.append("%s in a file name" % leak)
     return found
 

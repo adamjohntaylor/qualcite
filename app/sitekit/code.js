@@ -8,6 +8,11 @@
  * Every change goes to that program at the page's own address, which writes it into the project
  * file; the .qdpx file follows. Nothing is asked of any other address, and from a disk this script
  * does nothing at all.
+ *
+ * Correcting a turn (Qualcite 2). On an interview's page each turn has a Correct button: the turn's
+ * words open in a box, to be put right from what is seen and heard in the recording beside it. What
+ * is typed goes to the site's program and nowhere else. That program keeps it in the locked store
+ * and shows it at once; the anonymised project is given only what the table makes of it (edits.py).
  */
 (function () {
   'use strict';
@@ -119,6 +124,7 @@
     function taken() {
       var s = window.getSelection();
       if (!s || s.isCollapsed || !s.rangeCount) return;
+      if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return;   /* correcting, not coding */
       var r = s.getRangeAt(0);
       if (!tx.contains(r.startContainer) && !tx.contains(r.endContainer)) return;
       var a = place(r.startContainer, r.startOffset, false), z = place(r.endContainer, r.endOffset, true);
@@ -157,7 +163,13 @@
         var doc = new DOMParser().parseFromString(html, 'text/html');
         Array.prototype.forEach.call(doc.querySelectorAll('#tx .turn'), function (t) {
           var mine = t.id ? document.getElementById(t.id) : null, nb = t.querySelector('.body');
-          if (mine && nb && mine.querySelector('.body')) mine.querySelector('.body').innerHTML = nb.innerHTML;
+          var ob = mine ? mine.querySelector('.body') : null;
+          if (ob && nb) {                              /* a corrected turn moves every turn after it */
+            ob.innerHTML = nb.innerHTML;
+            ob.setAttribute('data-o', nb.getAttribute('data-o'));
+          }
+          var nt = t.querySelector('.edtag'), ot = mine ? mine.querySelector('.edtag') : null;
+          if (nt && ot) { ot.className = nt.className; ot.textContent = nt.textContent; ot.title = nt.title; }
         });
         ['.side .sidebar', '.legend', 'p.lede'].forEach(function (q) {
           var a = document.querySelector(q), b = doc.querySelector(q);
@@ -256,6 +268,97 @@
     }
     draw();
     ask('source/' + encodeURIComponent(sid)).then(function (r) { codings = r.codings; }).catch(failed);
+
+    /* ---------- correct a turn, beside its recording ---------- */
+    var STATE = { crossed: 'This turn is shown as you corrected it. The anonymised project has the same correction, with names replaced by your table.',
+      held: 'This turn is shown as you corrected it, and the correction is kept in the locked store. It has not reached the anonymised project, because it brings in a word your table does not know. Decide it in step 2 of Qualcite. Until then, coding a passage in this turn takes in the whole turn.',
+      ignored: 'This turn is shown as you corrected it. You chose to keep the correction on this site only: the anonymised project has the turn as it was. Coding a passage in this turn takes in the whole turn.',
+      aside: 'You corrected this turn, and the transcript has been anonymised or tidied again since, so the correction was set aside. The turn is shown as the project has it now.' };
+    function closeEditor(turn) {
+      var ed = turn.querySelector('.editor'), body = turn.querySelector('.body');
+      if (ed) ed.parentNode.removeChild(ed);
+      if (body) body.hidden = false;
+      turn.classList.remove('editing');
+    }
+    function noteOn(turn, lines, bad) {
+      var old = turn.querySelector('.ednote');
+      if (old) old.parentNode.removeChild(old);
+      if (!lines || !lines.length) return;
+      var n = el('div', 'ednote' + (bad ? ' bad' : ''));
+      lines.forEach(function (x) { n.appendChild(el('div', '', x)); });
+      turn.querySelector('.body').parentNode.appendChild(n);
+    }
+    function result(turn, r, undone) {
+      var lines = [];
+      if (undone) lines.push('Back to the wording before any correction, here and in the anonymised project.');
+      else if (r.state === 'crossed') lines.push('Saved. The anonymised project has the corrected turn, with names replaced by your table.');
+      else if (r.state === 'held' || r.state === 'ignored') {
+        lines.push('Saved here, and kept in the locked store. It has not reached the anonymised project: your table does not know ' +
+          r.words.map(function (w) { return '\u201c' + w + '\u201d'; }).join(', ') + '.');
+        lines.push(r.state === 'held' ? 'Decide it in step 2 of Qualcite: replace it, keep it as an ordinary word, or leave the correction on this site only.'
+          : 'You chose before to keep this turn\'s correction on this site only, and that still stands.');
+      }
+      if (r.kept) lines.push(r.kept + (r.kept === 1 ? ' coding in this turn was' : ' codings in this turn were') + ' placed again by ' + (r.kept === 1 ? 'its' : 'their') + ' words. Check ' + (r.kept === 1 ? 'it' : 'them') + '.');
+      (r.lost || []).forEach(function (c) {
+        lines.push('A coding could not be placed on the new wording and was removed: ' + c.code + (c.text ? ' (\u201c' + (c.text.length > 120 ? c.text.slice(0, 120) + '\u2026' : c.text) + '\u201d)' : '') + '. Code the passage again if it still belongs.');
+      });
+      return refresh('').then(function () { noteOn(turn, lines, (r.lost || []).length > 0); });
+    }
+    function openEditor(turn) {
+      var tsf = turn.getAttribute('data-tsf'), body = turn.querySelector('.body');
+      if (turn.querySelector('.editor')) return;
+      ask('turn/' + encodeURIComponent(sid) + '?t=' + encodeURIComponent(tsf)).then(function (r) {
+        noteOn(turn, null);
+        var ed = el('div', 'editor'), box = el('textarea'), row = el('div', 'ed-row');
+        var save = el('button', 'primary', 'Save the correction'), cancel = el('button', '', 'Cancel'), msg = el('div', 'ed-msg');
+        box.value = r.text; box.spellcheck = true; box.setAttribute('aria-label', 'The words of this turn');
+        save.type = 'button'; cancel.type = 'button'; save.className = 'primary ed-save'; cancel.className = 'ed-cancel';
+        ed.appendChild(el('div', 'ed-hint', 'Put the words right from what you see and hear. The time and the speaker stay as they are. Ctrl+Space plays and pauses the recording.'));
+        ed.appendChild(box);
+        if (STATE[r.state]) ed.appendChild(el('div', 'ed-state', STATE[r.state] + (r.state === 'held' && r.words.length ? ' The word: ' + r.words.join(', ') + '.' : '')));
+        if (r.state === 'aside' && r.earlier) {
+          var use = el('button', 'ed-use', 'Use my earlier wording');
+          use.type = 'button';
+          use.onclick = function () { box.value = r.earlier; box.focus(); };
+          ed.appendChild(el('div', 'ed-earlier', r.earlier));
+          ed.appendChild(use);
+        }
+        row.appendChild(save); row.appendChild(cancel);
+        if (r.state === 'crossed' || r.state === 'held' || r.state === 'ignored') {
+          var back = el('button', 'ed-undo', 'Back to the wording before any correction');
+          back.type = 'button';
+          twice(back, 'Click again: your correction of this turn is taken back', function () {
+            send('turn/undo', { source: sid, time: tsf }).then(function (u) { closeEditor(turn); return result(turn, u, true); })
+              .catch(function (e) { msg.textContent = e.message; });
+          });
+          row.appendChild(back);
+        }
+        ed.appendChild(row); ed.appendChild(msg);
+        cancel.onclick = function () { closeEditor(turn); };
+        save.onclick = function () {
+          if (box.value.replace(/\s+/g, ' ').trim() === r.text) { closeEditor(turn); return; }
+          save.disabled = true; msg.textContent = '';
+          send('turn', { source: sid, time: tsf, text: box.value }).then(function (u) { closeEditor(turn); return result(turn, u, !u.state); })
+            .catch(function (e) { save.disabled = false; msg.textContent = e.message; });
+        };
+        box.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); closeEditor(turn); } });
+        body.hidden = true;
+        body.parentNode.insertBefore(ed, body.nextSibling);
+        turn.classList.add('editing');
+        box.style.height = Math.max(90, body.scrollHeight + 40) + 'px';
+        box.focus();
+      }).catch(failed);
+    }
+    Array.prototype.forEach.call(tx.querySelectorAll('.turn[data-tsf]'), function (turn) {
+      var head = turn.querySelector('.head');
+      if (!head) return;
+      var b = el('button', 'edbtn', 'Correct');
+      b.type = 'button';
+      if (S.edit_why) { b.disabled = true; b.title = S.edit_why; }
+      else b.title = 'Correct the words of this turn against the recording';
+      b.onclick = function () { openEditor(turn); };
+      head.appendChild(b);
+    });
   }
 
   /* ---------- the Codebook page: keep the codebook ---------- */

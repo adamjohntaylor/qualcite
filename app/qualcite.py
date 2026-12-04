@@ -72,6 +72,7 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))   # <Qualcite>/app: this fi
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
+import edits                                      # noqa: E402
 import exchange                                   # noqa: E402
 import handover                                   # noqa: E402
 import media                                      # noqa: E402
@@ -308,10 +309,11 @@ def prep_status(st):
          "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
          "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
                    "tidy": os.path.isfile(st.p.path(*handover.TIDY_BRIEF))},
-         "suggestions": suggestions_view(st)}
+         "suggestions": suggestions_view(st), "held": []}
     if not locked:
         d["why"] = NO_STORE
         return d
+    d["held"] = edits.held(st, locked)               # for this screen only: the words are never written here
     try:
         s = model.Prepare(st.p, m).status()
     except ModelError as err:
@@ -570,6 +572,34 @@ def suggest_reject_in_table(st, d):
             "out": "", "suggestions": sg}
 
 
+def held_do(st, d):
+    """One word of a correction made on the site and held back, decided in step 2:
+    replace it (a row goes into the table, and the correction crosses with the word
+    replaced), keep it (an ordinary word: it may cross as it is), or ignore the
+    correction (it stays on the site only). docs/DESIGN.md section 15."""
+    locked = DESK.locked(st)
+    if not locked:
+        raise ModelError(NEEDS_STORE)
+    action = d.get("action")
+    if action not in ("replace", "keep", "ignore"):
+        raise KeyError("action")
+
+    def add(word):
+        sheet = " ".join(str(d.get("sheet") or "").split())
+        sub = " ".join(str(d.get("substitution") or "").split())[:200]
+        if not sheet:
+            raise ValueError("Choose the sheet of the table this belongs on.")
+        if not sub:
+            raise ValueError("Say what it is to be replaced with.")
+        if not have_module("openpyxl"):
+            raise ValueError(NEEDS_OPENPYXL)
+        return model.Prepare(st.p, DESK.machine()).add(sheet, word, sub, edits.FORM)
+    with st.lock:
+        st.fresh()
+        r = edits.decide(st, locked, d.get("id") or "", action, add)
+    return dict(r, held=edits.held(st, locked))
+
+
 def open_here(st, what):
     """Open a folder or workbook on this computer, in File Explorer or Excel, for the
     researcher. Qualcite itself never shows what is in the locked store."""
@@ -617,6 +647,8 @@ def prep_do(st, action, d):
         return open_here(st, d.get("what"))
     if action == "suggest":
         return suggest_do(st, d)
+    if action == "held":
+        return held_do(st, d)
     if action == "review-ready":
         return handover.ready_review(st, VERSION)
     if action == "tidy-prepare":
@@ -649,6 +681,14 @@ def prep_do(st, action, d):
         media.build_record(st.p, prep.locked)        # an audio file moved to its own folder is found there
     if action == "apply" and r.get("ok"):
         r["recordings"] = media.build_record(st.p, prep.locked)
+        try:                                         # corrections made on the site go through the table again
+            with st.lock:
+                st.fresh()
+                again = edits.recross(st, prep.locked)
+            if any(again.values()):
+                r["counts"].update({k: v for k, v in again.items() if v})
+        except (ModelError, OSError, ValueError):
+            pass
         if os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)):
             handover.ready_review(st, VERSION)       # its list of transcripts to read is now out of date
     return r

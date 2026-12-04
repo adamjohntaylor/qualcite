@@ -26,7 +26,7 @@ import sys
 sys.dont_write_bytecode = True
 
 import model                               # noqa: E402
-from text import Carry, as_text            # noqa: E402
+from text import Carry, as_text, parse_turns   # noqa: E402
 
 PIPE = model.PIPE
 _NB = []
@@ -178,6 +178,89 @@ def rows_for(study, src, mode):
     return built, "zoom", note
 
 
+# --------------------------------------------------------------------------
+# Turns corrected on the site (docs/DESIGN.md section 15). The corrected wording
+# reaches the project already anonymised (edits.py, on the researcher's computer).
+# It is kept here as well, because "build into the project" makes each text again
+# from its rows and would otherwise undo it.
+# --------------------------------------------------------------------------
+def corrections_path(study, src):
+    return study.p.path("work", "edits", src["id"] + ".json")
+
+
+def corrections(study, src):
+    """{"turns": {time: {"was", "now", "vtt", "when"}}, "aside": [...]}: anonymised text."""
+    try:
+        d = model.read_json(corrections_path(study, src))
+    except (OSError, ValueError):
+        d = {}
+    if not isinstance(d, dict):
+        d = {}
+    d["turns"] = d.get("turns") if isinstance(d.get("turns"), dict) else {}
+    d["aside"] = d.get("aside") if isinstance(d.get("aside"), list) else []
+    return d
+
+
+def save_corrections(study, src, d):
+    path = corrections_path(study, src)
+    if not d["turns"] and not d["aside"]:
+        if os.path.isfile(path):
+            os.remove(path)
+        return
+    model.write_json(path, {"_about": "Turns of this transcript corrected by the researcher on the site, in their "
+                                      "anonymised form: the turn as it was built ('was') and as corrected ('now'). "
+                                      "'Build into the project' puts each back where the turn it replaced is "
+                                      "unchanged; 'aside' lists the times of those it could not put back (their wording is not kept "
+                                      "here; what was typed is in the locked store, and the site offers it again).",
+                            "source": src["name"], "turns": d["turns"], "aside": d["aside"]})
+
+
+def set_correction(study, src, time, was, now):
+    """Record that the turn at `time`, built as `was`, now reads `now`. The same wording
+    for both means there is no correction to keep."""
+    d = corrections(study, src)
+    if was == now:
+        d["turns"].pop(time, None)
+    else:
+        path = vtt_of(study, src)
+        d["turns"][time] = {"was": was, "now": now, "vtt": file_sha(path) if os.path.isfile(path) else "",
+                            "when": model.now()}
+    save_corrections(study, src, d)
+
+
+def with_corrections(study, src, text, vtt_sha=None, set_aside=False):
+    """A text just made from its rows, with each corrected turn put back. A correction
+    is put back only where the turn it replaced is word for word what it was and the
+    transcript has not been anonymised again since the correction went through the
+    table; otherwise it is left out, and with `set_aside` moved to the 'aside' list.
+    Returns (text, put back, set aside)."""
+    d = corrections(study, src)
+    if not d["turns"]:
+        return text, 0, 0
+    if vtt_sha is None:
+        path = vtt_of(study, src)
+        vtt_sha = file_sha(path) if os.path.isfile(path) else ""
+    at = {}
+    for t in parse_turns(text):
+        at.setdefault(t["tsf"], []).append(t)
+    swaps, aside = [], []
+    for time, c in d["turns"].items():
+        ts = at.get(time) or []
+        body = text[ts[0]["body"]:ts[0]["end"]] if len(ts) == 1 else None
+        if body is not None and body == c.get("was") and c.get("vtt") == vtt_sha:
+            swaps.append((ts[0]["body"], ts[0]["end"], c["now"]))
+        else:
+            aside.append(time)
+    for a, b, now in sorted(swaps, reverse=True):
+        text = text[:a] + now + text[b:]
+    if aside and set_aside:
+        for time in aside:
+            c = d["turns"].pop(time)                 # its wording is not kept here: the transcript has been
+            d["aside"].append({"time": time, "corrected": c.get("when"), "set_aside": model.now()})   # anonymised since
+        save_corrections(study, src, d)
+    return text, len(swaps), len(aside)
+
+
 def carry_codings(study, src, old, new, when):
     """Move a source's codings from the old wording to the new. Returns (carried, lost)."""
     cm = Carry(old, new)
@@ -226,7 +309,13 @@ def bring_in(study, mode="auto"):
             lines.append("%s: left as it is. %s" % (src["name"], notes[0] if notes else ""))
             lines.extend(notes[1:])
             continue
-        new = as_text(rows)
+        new, put_back, aside = with_corrections(study, src, as_text(rows), file_sha(path), set_aside=True)
+        if put_back:
+            counts["corrections kept"] = counts.get("corrections kept", 0) + put_back
+        if aside:
+            counts["corrections set aside"] = counts.get("corrections set aside", 0) + aside
+            notes = ["%d correction(s) you made on the site were set aside, because the transcript has been "
+                     "anonymised or tidied again since: the site marks each one" % aside] + notes
         label = "tidied wording" if how == "tidied" else "Zoom's turns"
         if old == new:
             counts["unchanged"] += 1

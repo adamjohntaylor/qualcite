@@ -370,7 +370,7 @@ class NoPathInTheSite(unittest.TestCase):
         self.assertEqual(highlighted(have["sources/VOL-Julian.html"]).popitem()[1],
                          ["The roster comes out and nobody asked us."])
         self.assertEqual(self.built["restoring"], {"restored": 52, "not restored": 0, "interviews without a record": 0,
-                                                   "turns edited": 0})
+                                                   "turns edited": 0, "corrections held": 0, "corrections set aside": 0})
 
     def test_the_site_shows_the_words_as_they_were_spoken(self):
         """Version 2: the real wording is put back at the site step, from step 3's record."""
