@@ -306,3 +306,51 @@ Asked for by Adam (2026-12-03): Zoom gives two artefacts Qualcite had no place f
 
 **Choices by Claude.** The name is `inbox` (Adam's word was "clearinghouse", and he asked for a better one). Audio files already in `recordings` are moved to `audio` by the sort, since that is now their place. A duplicate is left in the inbox, not compared and not deleted. The synthetic study's recordings, which are audio, are now made in `audio`.
 
+## 15. Version 2: the site shows the words as spoken, restored on this computer (design; not yet built)
+
+Adam, 2026-12-04: "I've changed my mind about the web site appearance. It should be like what AnonTranscripts builds, with the anon transcripts mapped back to non-anon transcripts in the web build stage (maintaining non AI exposure). This is a major change, so we are going to version 2." Where this section differs from sections 1, 2, 4, 11 and 13 and from fixed decisions 3, 6, 7 and 16 in `CLAUDE.md`, this section is the design. Nothing here is built yet; the build order is at the end.
+
+**Adam's decisions (2026-12-04).**
+
+1. The version is 2.0.0.
+2. The site looks like the one AnonTranscripts step 5 builds (the `qdpx-to-website` pages in `upstream/`).
+3. The site shows identifiable text. It is made at the site step, on the researcher's computer, with no AI.
+4. The text is the **tidied** wording with the real wording put back from the table ("reverse the table"), not twins rewritten from the raw `.vtt`.
+5. The site has an **edit transcript** feature: on an interview's page, beside the recording, the researcher corrects a turn from what is seen and heard.
+6. The site is written **in the locked store**.
+7. Coding by hand stays on the site and is **carried back** to the anonymised project.
+8. Step 6 writes an **identifiable NVivo file with synchronised recordings**, as AnonTranscripts step 6 does.
+
+**What does not change.** Steps 1 to 4, the lock, the inbox, the one switch for each AI job. The project folder holds anonymised material only, and the project file remains the record of the text an AI reads, the codebook and every coding. An AI session is given what it was given before. The anonymised `.qdpx` is still written at every change of substance and is still the only file read back.
+
+**What is reversed.** "Every Qualcite site shows anonymised transcripts" (fixed decision 3). "No identifiable outputs" (6) and "no identifiable view" (7), for the site and the NVivo file; Qualcite's own Workflow page still shows no transcript. Rule 2.5 (the table is the only identifiable thing Qualcite makes) and rule 2.6 (no identifiable text anywhere). The site's folder beside the project folder (16, section 13). Rule 2.2 is restated below, since there are now three crossings, not one.
+
+**Two zones, as before; the site changes sides.**
+
+| | Project folder | Locked store |
+|---|---|---|
+| Gains | nothing | `restore` (what step 3 replaced, occurrence by occurrence), `edits` (the researcher's corrections as typed), `web` (the site), `nvivo` (the identifiable NVivo file) |
+| Loses | the site's default place, `web` beside it | |
+
+`model.check_site_place` is turned round: a site must be inside its project's locked store. A site that 1.x wrote beside the project folder holds anonymised text; it is left alone and reported in step 5, as a site inside the project was in 1.0.0.
+
+**Restoring (step 5, no AI).** The table alone cannot be run backwards: several spoken forms share one pseudonym, and `[a name]` stands for whoever it replaced. So step 3 keeps, in `restore/`, a record for each transcript of every substitution it makes: the cue, its time, the order within the cue, what was written and what it replaced. The audit already lists these for reading; this is the same list for a program. The anonymised output of step 3 is unchanged by it, so a transcript already tidied and coded is not sent back for anything. At step 5 each tidied turn (which knows the cues it was made from) has its pseudonyms and markers matched, in order, against the record for those cues, and the original wording put back. Where tidying has dropped, moved or joined them so that the count does not agree, the builder restores what is unambiguous from the table and leaves the rest as the marker, shown as not restored; the build reports how many, and the researcher puts them right with the edit feature. Restoring yields, for every turn, an exact map between positions in the anonymised text and positions in the restored text, because each difference is a known replacement. Everything below rests on that map.
+
+**The look.** The pages and their names are the upstream builder's: Overview, Corpus, Codebook, the code-by-group page (upstream's Cohorts, for the project's own groups, and absent where it has none), Search, About, Ethics; the recording plays in the floating panel. The coding controls of 1.0.0 and the new edit control are added in that style. Every page says at its top that it holds real names and is not to be shared, published, pasted or shown to an AI.
+
+**The site's program.** `siteserve.py` stays, started by `Open-site.cmd` in the site's folder, because coding, editing and playback need a program. Pages opened from disk are read-only and silent, as now.
+
+**Coding carried back.** A selection on a page is in restored text. The program maps its ends to the anonymised text through the turn's map and stores the coding there, in the project file, exactly as 1.0.0 does. An end that falls inside a restored name is moved out to the whole name. Shown codings are mapped the other way. Because the map is exact there is no "not placed" remainder of the kind AnonTranscripts step 3 reports. Only positions and a code cross; no text.
+
+**Editing a turn.** The corrected wording, as typed, is kept in `edits/` in the locked store and shown on the site at once. It reaches the anonymised project only through the table: the edited turn is anonymised by the same function step 3 uses, and the result replaces that turn's text in the project. If the edit brings in a capitalised word that is neither in the table nor already in the turn, nothing crosses: the edit is held on the identifiable side, the page says so, and step 2 lists it for a decision (replace, keep, ignore), after which it crosses or does not. Codings in an edited turn are placed again by their words; any that cannot be are listed, never dropped silently. *Proposal by Claude, awaiting Adam's word*, because it is a new crossing of the lock made from the site and not from step 3.
+
+**Rule 2.2, restated.** Three things cross from the identifiable side to the project folder, and nothing else: anonymised transcripts (step 3); positions and codes (coding on the site); an edited turn after it has passed through the table. What crosses back for an AI to read remains numbers only.
+
+**Step 6.** Two files. The anonymised `.qdpx` in the project folder, as now. The identifiable NVivo file in `nvivo/` in the locked store: restored text, one row per turn split where a coded passage begins or ends, the recording linked and not copied, a Case for each participant with the group as an attribute, a Set for each group. The NVivo limits found on 2026-11-22 (parts of at most 30,000 characters) are kept.
+
+**For an AI session.** Unchanged, and more important: the site is now identifiable in every page. Never connect the locked store; never accept a screenshot or a paste from the site. Development is on the synthetic study, whose "real" names are invented, so restoring, the map, editing and the NVivo file can all be tested in a session.
+
+**Build order.** (1) Step 3 writes the restore record; tests that the anonymised output is byte for byte what it was. (2) `restore`: the restored text and its map; the site built from it, in the locked store, in the upstream look. (3) Coding through the map. (4) Editing a turn. (5) The identifiable NVivo file. (6) Help, README, changelog, the Windows check; the version becomes 2.0.0 when (1) to (5) pass.
+
+**Choices by Claude, for Adam to overrule.** (a) Restoring goes by the record of each substitution, not by the table read backwards. (b) A marker that cannot be restored is left as the marker and counted, not guessed. (c) The anonymised `.qdpx` is kept beside the identifiable NVivo file, and only the anonymised one is read back. (d) An edit made by the researcher from the recording does not send the transcript back for a second look. (e) The folders are named `restore`, `edits`, `web` and `nvivo`. (f) Upstream's "schedule-specific" marking of codes is still not taken.
+
