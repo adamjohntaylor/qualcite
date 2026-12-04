@@ -44,7 +44,7 @@ STORE_FILE = "qualcite-store.json"           # in the locked store: which projec
 ROOT_DIRS = ("anonymised", "work", "qdpx", "ai_export", "records", "backups")
 SITE_NAME = "web"                            # the site's folder, beside the project folder unless another is chosen
 SITE_MARKER = "qualcite-site.json"           # in a site's folder: says the folder is Qualcite's to replace, and whose it is
-LOCKED_DIRS = ("inbox", "raw", "recordings", "audio", "chat", "audit", "backups")
+LOCKED_DIRS = ("inbox", "raw", "recordings", "audio", "chat", "audit", "backups", "restore", "edits", "nvivo")
 # inbox: where new Zoom downloads are dropped; "Sort the inbox" files each by its kind.
 # raw: transcripts (.vtt). recordings: video. audio: Zoom's audio-only files, played where
 # an interview has no video. chat: Zoom's chat files, kept and not read by Qualcite.
@@ -895,7 +895,8 @@ class Prepare:
             raise ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")
         r = self.run("apply", "anonymise_vtt.py",
                      [self.raw, "--table", self.table, "--out", self.anon, "--audit", self.audit,
-                      "--name-by-pseudonym", "--sources-out", self.sources_file, "--candidates", self.candidates]
+                      "--name-by-pseudonym", "--sources-out", self.sources_file, "--candidates", self.candidates,
+                      "--restore", os.path.join(self.locked, "restore")]
                      + self.groups_arg(), self._numbers([
                          ("transcripts written", r"^Written: (\d+) file"),
                          ("transcripts not written", r"^NOT written: (\d+) file"),

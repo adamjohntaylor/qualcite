@@ -4,6 +4,7 @@ Anonymisation_Table.xlsx to raw Zoom .vtt transcripts.
 
     anonymise_vtt.py <vtt_folder> [--table T] [--out DIR] [--audit DIR] [--pattern GLOB]
                      [--groups A,B] [--name-by-pseudonym] [--sources-out FILE] [--candidates FILE]
+                     [--restore DIR]
 
 For every .vtt in <vtt_folder> (not recursive; *_anon.vtt skipped) it writes
 <out>/<name>_anon.vtt: the same cues with the same times, speaker labels and
@@ -38,7 +39,14 @@ Written alongside:
 - <out>/_review/candidates.md (from the ANONYMISED text only: capitalised
   words that are not replacements, for the review in step 2b)
 
-Qualcite runs it with four more options:
+Qualcite runs it with five more options:
+--restore DIR        (since Qualcite 2.0.0) IDENTIFIABLE: for each output, a record
+                     <DIR>/<output name>.json of every substitution made, cue by cue:
+                     the cue's start, its speaker label as Zoom gave it, and for each
+                     substitution where it sits in the anonymised cue, what was found
+                     and what was written. It is what the site step reads to put the
+                     spoken wording back, on the researcher's computer and with no AI.
+                     It changes nothing in the anonymised output.
 --name-by-pseudonym  names each output from the table, not from the raw file:
                      <Group>_<Pseudonym>_anon.vtt, or <Pseudonym>_anon.vtt when
                      the participant has no group, or Interview_anon.vtt when
@@ -129,6 +137,23 @@ def anonymise_file(path, table, kept, shared, regex, terms_any):
     def speaker_entry(label):
         return lookup.get(norm_key(label)) if label else None
 
+    def tracked(fn, text):
+        """regex.sub(fn, text), and where each substitution it made sits in the result:
+        [position in the new text, what was found, what was written]."""
+        out, spans, last, at = [], [], 0, 0
+        for m in regex.finditer(text):
+            before = len(log)
+            new = fn(m)
+            out.append(text[last:m.start()])
+            at += m.start() - last
+            if len(log) > before:
+                spans.append([at, m.group(0), new])
+            out.append(new)
+            at += len(new)
+            last = m.end()
+        out.append(text[last:])
+        return "".join(out), spans
+
     def make_sub(cue_speaker_is_researcher, ts, speaker):
         def sub(m):
             found = m.group(0)
@@ -173,12 +198,13 @@ def anonymise_file(path, table, kept, shared, regex, terms_any):
     if unresolved:
         return {"skipped": True, "unresolved": unresolved, "cues": len(cues), "interviewee": interviewee}
 
-    out = []
+    out, restore = [], []
     for c in cues:
         sp_new, kind = speaker_map.get(c["speaker"], (c["speaker"], ""))
         is_res = kind == "researcher"
-        text = regex.sub(make_sub(is_res, c["start"], c["speaker"]), c["text"]) if regex else c["text"]
+        text, spans = tracked(make_sub(is_res, c["start"], c["speaker"]), c["text"]) if regex else (c["text"], [])
         out.append(dict(c, speaker=sp_new, text=text))
+        restore.append({"start": c["start"], "speaker": c["speaker"], "subs": spans})
 
     # possible leftovers: any table term, in any case, still in the output
     leftovers = []
@@ -194,7 +220,7 @@ def anonymise_file(path, table, kept, shared, regex, terms_any):
                 leftovers.append((c["start"], m.group(0), e["term"], e["sheet"]))
     return {"skipped": False, "cues": out, "n": len(cues), "log": log, "ambiguous": ambiguous,
             "counts": counts, "speaker_map": speaker_map, "generic": generic,
-            "leftovers": leftovers, "interviewee": interviewee, "code": code}
+            "leftovers": leftovers, "interviewee": interviewee, "code": code, "restore": restore}
 
 
 def write_audit(path, raw, outname, r, conflicts):
@@ -305,6 +331,8 @@ def main(argv=None):
                    help="name outputs Group_Pseudonym_anon.vtt, not after the raw file")
     p.add_argument("--sources-out", default=None, help="write the group and pseudonym of each output here")
     p.add_argument("--candidates", default=None, help="default: _review/candidates.md in --out")
+    p.add_argument("--restore", default=None, help="IDENTIFIABLE: write a record of every substitution, "
+                                                   "cue by cue, for each output here")
     a = p.parse_args(argv)
     folder = os.path.abspath(a.folder)
     parent = os.path.dirname(folder)
@@ -323,6 +351,11 @@ def main(argv=None):
     aud = os.path.abspath(a.audit) if a.audit else audit_dir(a.table)
     os.makedirs(out, exist_ok=True)
     os.makedirs(aud, exist_ok=True)
+    res = os.path.abspath(a.restore) if a.restore else None
+    if res:
+        if res == out or res.startswith(out + os.sep):
+            sys.exit("--restore must not be the folder of anonymised transcripts, or inside it.")
+        os.makedirs(res, exist_ok=True)
 
     table = Table(a.table, parse_groups(a.groups))
     kept, conflicts, shared = table.conflicts()
@@ -377,10 +410,18 @@ def main(argv=None):
         if old and old != outname:               # its group or pseudonym changed: one file, one name
             if os.path.exists(os.path.join(out, old)):
                 os.remove(os.path.join(out, old))
+            if res and os.path.exists(os.path.join(res, old + ".json")):
+                os.remove(os.path.join(res, old + ".json"))
             manifest.pop(old, None)
             sources.pop(old, None)
             totals["renamed"] += 1
         write_vtt(os.path.join(out, outname), r["cues"])
+        if res:
+            with open(os.path.join(res, outname + ".json"), "w", encoding="utf-8", newline="\n") as f:
+                json.dump({"_about": "IDENTIFIABLE: real names. What anonymise_vtt.py replaced in this transcript, "
+                                     "cue by cue. Keep in the locked store; never share; never open with an AI.",
+                           "output": outname, "cues": r["restore"]}, f, ensure_ascii=False)
+                f.write("\n")
         outputs.append((outname, r["cues"]))
         sources[outname] = {"group": (who or {}).get("group") or None, "pseudonym": (who or {}).get("pseudonym") or None,
                             "cues": r["n"]}
