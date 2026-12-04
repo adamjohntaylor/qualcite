@@ -162,7 +162,7 @@
           '<tr><td>Locked store</td><td>holds everything identifiable: the raw Zoom transcripts, the recordings and the Anonymisation Table. Qualcite makes it for you in OneDrive, in a folder called <code>Qualcite-locked</code>.</td></tr></table>' +
           '<p>Qualcite refuses any arrangement in which identifiable files could end up inside the project folder. <a href="#/help/places" data-close>More in Help</a>.</p>') +
         infoDialog('h-open', 'Open an existing project', '<p class="lead">Use this for a project folder that Qualcite on this computer has not seen before.</p>' +
-          '<p>Steps 4 to 6 of the workflow work straight away, on the anonymised material in the project folder. Steps 1 to 3, and playing recordings on the site, also need the project\'s locked store; if this computer does not know where it is, Qualcite says so and offers <strong>Confirm the locked store</strong> on the Settings page.</p>' +
+          '<p>Steps 4 and 6 of the workflow work straight away, on the anonymised material in the project folder. Steps 1 to 3, and the site (step 5), also need the project\'s locked store; if this computer does not know where it is, Qualcite says so and offers <strong>Confirm the locked store</strong> on the Settings page.</p>' +
           '<p>A project made by Qualcite 0.6.2 or earlier is not opened, and nothing in it is changed. Start a new project from its raw Zoom transcripts instead.</p>') +
         infoDialog('np-i-name', 'Name of the project', '<p class="lead">A short name for the study, such as <code>Governance</code>.</p><p>It is shown at the top of every page, and the locked store takes the same name. Use letters, numbers, spaces and hyphens.</p>') +
         infoDialog('np-i-folder', 'Project folder', '<p class="lead">Where the anonymised material will live. Keep it with the study, for example <code>O:\\Research\\MyStudy\\Qualcite</code>. A folder that does not exist yet is created.</p>' +
@@ -1036,7 +1036,7 @@
         '<tr><td>Removing a group</td><td>refused while any interview is still in it. Move those interviews to another group in Excel and anonymise again first.</td></tr></table>') +
       infoDialog('se-i-locked', 'The locked store on this computer', '<p class="lead">Where this project\'s raw transcripts, recordings and Anonymisation Table are. The place is remembered on each computer separately and is never written into the project folder.</p>' +
         '<p>On a computer that has not used this project before, Qualcite does not know where the locked store is. Wait for OneDrive to bring <code>Qualcite-locked</code> down, then click <strong>Confirm the locked store</strong>. Qualcite checks that the folder is this project\'s own before accepting it.</p>' +
-        '<p>Until then steps 4 to 6 still work, on the anonymised material in the project folder. Steps 1 to 3, deciding a second-look suggestion, and playing recordings on the site wait for the locked store.</p>');
+        '<p>Until then steps 4 and 6 still work, on the anonymised material in the project folder. Steps 1 to 3, deciding a second-look suggestion, and the site (step 5) wait for the locked store.</p>');
     $('#st-go').onclick = function () {
       $('#st-err').hidden = true;
       api(P('settings'), { name: $('#st-name').value, coder: $('#st-coder').value, researchers: $('#st-res').value.split(','), paste_ai: $('#st-paste').value,

@@ -15,7 +15,7 @@ Every project has two places, and neither is inside the other.
 - **The project folder** holds anonymised material only: the anonymised transcripts (`anonymised/`), the text that is read and coded and the tidying work (`work/`), the project's `.qdpx` file (`qdpx/`), the AI export (`ai_export/`), the site's pages (`site/`), numbers-only records of each run (`records/`), backups (`backups/`), and one project file, `qualcite-project.json`, with the groups, sources, codebook and codings. Keep it with the study, not in this program folder.
 - **The locked store** holds everything identifiable: new Zoom downloads waiting to be sorted (`inbox/`; *Sort the inbox* files each by its kind), the raw Zoom `.vtt` transcripts (`raw/`), the video recordings (`recordings/`), Zoom's audio-only files (`audio/`) and chat files (`chat/`), both kept for later use, `Anonymisation_Table.xlsx` (the audit key), the review workbook, and the audit records (`audit/`, including the record of each second-look suggestion and what was decided). Qualcite makes it in the OneDrive folder at `Qualcite-locked\<project>`. A local disk is not accepted.
 - Qualcite refuses any arrangement in which one place is inside the other, and stops if a raw transcript, a recording or an anonymisation workbook is found in the project folder.
-- Where a project's locked store is on this computer is recorded in `config/projects.json` here, never in the project. On a second computer steps 4 to 6 work at once; steps 1 to 3, deciding a second-look suggestion, and playback on the site wait until the locked store is confirmed on the Settings page.
+- Where a project's locked store is on this computer is recorded in `config/projects.json` here, never in the project. On a second computer steps 4 and 6 work at once (the site, step 5, needs the locked store); steps 1 to 3, deciding a second-look suggestion, and playback on the site wait until the locked store is confirmed on the Settings page.
 
 **What must never be connected to an AI:** the OneDrive folder, a drive letter that stands for it (such as `O:`), or `Qualcite-locked`. An AI is given the project folder and nothing else.
 
@@ -37,20 +37,21 @@ Qualcite is the tool that makes an anonymised, coded project, its `.qdpx` file a
 
 *Your computer: what the project gives you*
 
-5. **Site.** Builds the site into a folder of its own and opens it.
+5. **Site.** Builds the site, with the real wording put back, into the locked store, and opens it.
 6. **NVivo file.** One `.qdpx` (REFI-QDA) file in the project's `qdpx` folder, rewritten a moment after any change of substance and checked against the schema; and the narrow way back for codes and codings made in NVivo, onto interviews whose text is unchanged.
 
 Step by step this follows the AnonTranscripts routines it replaces (1 Scan, 2 Build, 3 Apply, 4 Hand-over, 5 the site, 6 the NVivo file).
 
 ## The site
 
-The site is separate from Qualcite: a folder of its own (`web` beside the project folder, unless another is chosen in step 5; never inside the project folder or the locked store) and a program of its own, `app/siteserve.py`.
+The site is separate from Qualcite, with a program of its own. **Since version 2 (1.9.0 on the way to 2.0.0; `docs/DESIGN.md` section 15) it shows the interviews as they were spoken, with real names,** in the look of the site AnonTranscripts built, and is written in one place only: the folder `web` in the project's locked store. The real wording is put back at step 5, on the researcher's computer, from a record step 3 keeps in the locked store (`restore`); no AI takes part, and the project folder still holds anonymised text only. On a computer that does not know the locked store there is no site.
 
 - **Built when asked,** from the project as it is at that moment, and replaced whole. Everything in its folder is Qualcite's to replace.
 - **Opened with `Open-site.cmd`** in its folder (or *Open the site* in step 5, which does the same), the site's own program starts in a window of its own, on `localhost:8792`. Qualcite need not be running. The pages then show the project as it is now, each interview plays against its recording, and passages are coded by hand: select words, click a code. The codebook is kept on its Codebook page. Each change is written into the project file, and the `.qdpx` follows.
 - **Opened from `index.html`,** the pages are as last built: readable and searchable, silent, and not codable.
-- **No path in the site.** The pages hold anonymised text and, on an interview's page, the interview's id: no recording, no file name, no folder, no key. The folder says which project it was built for by id only; where the project folder and the locked store are is read from `config/projects.json` on this computer.
-- **The text is anonymised; the recordings are not.** The site is for the researcher's computer and is not to be published.
+- **No path in the site.** An interview's page holds the interview's id: no recording, no file name, no folder, no key. The folder says which project it was built for, by id; where the project folder and the locked store are is read from this computer's `config/projects.json`.
+- **Coding is kept anonymised.** A passage is selected in the real wording and stored in the project as positions in the anonymised text (`app/restore.py`, `Map`); only the positions and the code cross to the project folder.
+- **Real names, in the text and in the recordings.** The site is for the research team on the researcher's computer. It is not to be published or shared, and nothing from it is to be pasted into, or shown to, an AI.
 - The words of the Ethics and About pages are the researcher's, edited in step 5 from a neutral template and kept in the project file.
 
 ## Command line
@@ -61,7 +62,8 @@ One entry point: `python app\qualcite.py --help`. Commands: `serve`, `new`, `ope
 
 - `Qualcite.cmd`: the launcher. The only thing here you need to double-click.
 - `app/qualcite.py`: the workflow's entry point, its web server and the command line.
-- `app/siteserve.py`: a built site's own program: shows the project as it is now, plays the recordings, takes coding. Started by `Open-site.cmd` in a site's folder.
+- `app/siteserve.py`: a built site's own program: shows the project as it is now in its real wording, plays the recordings, takes coding. Started by `Open-site.cmd` in a site's folder.
+- `app/restore.py`: puts back what step 3 replaced, from the locked store's record, and maps positions between the anonymised and the restored wording. `app/edits.py`: a placeholder for correcting a turn on the site (not built yet).
 - `app/model.py`: the two places and the checks that keep them apart, the project file, the machine file, and steps 1 to 3 run between the two places. Also where a project's site is written on this computer.
 - `app/text.py` (turns; carrying positions to a newer wording), `app/search.py` (the query language; kept, and no longer used by a page: the site has its own search), `app/study.py` (codebook, codings and the views the pages show), `app/sources.py` (each source's text; tidying; carrying codings across), `app/media.py` (recordings by source id), `app/exchange.py` (AI coding: export and import), `app/handover.py` (what is waiting for an AI; the instructions an AI is given; the second look as a file), `app/paste.py` (the copy-and-paste route: tidying and coding), `app/qdpx.py` (the `.qdpx` file: the one writer, and the narrow reading back), `app/sitebuild.py` (the site: its pages, built from the same picture of the project the `.qdpx` is written from).
 - `app/sitekit/`: what every built site carries: its styles (`style.css`), its own script with the player (`site.js`), coding (`code.js`), the group filter (`group.js`) and the search (`search/`).

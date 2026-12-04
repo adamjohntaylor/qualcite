@@ -306,9 +306,9 @@ Asked for by Adam (2026-12-03): Zoom gives two artefacts Qualcite had no place f
 
 **Choices by Claude.** The name is `inbox` (Adam's word was "clearinghouse", and he asked for a better one). Audio files already in `recordings` are moved to `audio` by the sort, since that is now their place. A duplicate is left in the inbox, not compared and not deleted. The synthetic study's recordings, which are audio, are now made in `audio`.
 
-## 15. Version 2: the site shows the words as spoken, restored on this computer (design; not yet built)
+## 15. Version 2: the site shows the words as spoken, restored on this computer (stages 1 to 3 built in 1.9.0; 4 and 5 to come)
 
-Adam, 2026-12-04: "I've changed my mind about the web site appearance. It should be like what AnonTranscripts builds, with the anon transcripts mapped back to non-anon transcripts in the web build stage (maintaining non AI exposure). This is a major change, so we are going to version 2." Where this section differs from sections 1, 2, 4, 11 and 13 and from fixed decisions 3, 6, 7 and 16 in `CLAUDE.md`, this section is the design. Nothing here is built yet; the build order is at the end.
+Adam, 2026-12-04: "I've changed my mind about the web site appearance. It should be like what AnonTranscripts builds, with the anon transcripts mapped back to non-anon transcripts in the web build stage (maintaining non AI exposure). This is a major change, so we are going to version 2." Where this section differs from sections 1, 2, 4, 11 and 13 and from fixed decisions 3, 6, 7 and 16 in `CLAUDE.md`, this section is the design. The build order is at the end, with what is built so far.
 
 **Adam's decisions (2026-12-04).**
 
@@ -354,3 +354,14 @@ Adam, 2026-12-04: "I've changed my mind about the web site appearance. It should
 
 **Choices by Claude, for Adam to overrule.** (a) Restoring goes by the record of each substitution, not by the table read backwards. (b) A marker that cannot be restored is left as the marker and counted, not guessed. (c) The anonymised `.qdpx` is kept beside the identifiable NVivo file, and only the anonymised one is read back. (d) An edit made by the researcher from the recording does not send the transcript back for a second look. (e) The folders are named `restore`, `edits`, `web` and `nvivo`. (f) Upstream's "schedule-specific" marking of codes is still not taken.
 
+**Built so far (1.9.0, 2026-12-04).** Stages 1 to 3: `anonymise_vtt.py --restore` and `Prepare.apply`; `app/restore.py`; the site in `<locked>/web` (`model.site_place`, `check_site_place`), built from `sitebuild.restored`; `siteserve.Desk.change` takes a selection through `restore.Map`. `app/edits.py` is a placeholder that says no turn is corrected. Step 6 is as it was in 1.1.0.
+
+**Found in the building.**
+
+- *Without the locked store there is no hand coding.* The site is the only place interviews are read and coded, and it now needs the store. A project opened on a second computer before OneDrive has brought the store down can use steps 4 and 6 and nothing of step 5. This follows from decisions 6 and 7 together.
+- *The restored wording is the raw wording.* On the synthetic study, each interview restored from Zoom's own turns is, word for word, the text those turns give when made straight from the raw transcript (`tests/test_restore.py`). With tidied wording it is the tidied text with the names back.
+- *The mark kept in the project folder* (`records/site.json`, to tell whether the site is out of date) is one SHA-1 over the project's own fingerprint and the hashes of the records in the locked store. It is a number; no text can be read from it.
+- *Speaker labels* come back from the record's own cue, so two labels that step 3 gave one name are told apart again; a restored label is known as a researcher where its anonymised label was.
+- *A marker spoken as itself* (a pseudonym that is also an ordinary word in the transcript) is recognised from where step 3 made its replacements in the cue, and left alone.
+
+**Still Claude's proposals for the two stages to come.** For stage 4, one thing more than the section above says: "build into the project" (4c) rebuilds each text from its rows, which would undo a correction. So a corrected turn also has to be kept, in its anonymised form, in the project folder (`work/edits`), and 4c has to put it back wherever the turn it replaced is unchanged, and set it aside (counted) where the transcript has since been anonymised or tidied again.

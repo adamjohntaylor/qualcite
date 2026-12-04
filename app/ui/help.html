@@ -8,7 +8,7 @@
 <ul>
 <li><strong>One page, six steps.</strong> The Workflow page is the whole of the work: 1 Scan, 2 Build, 3 Apply, then the lock, then 4 Hand over, 5 Site, 6 NVivo file. Each thing is done in one place. The line at the top of the page says what most needs doing now. See <a href="#/help/workflow">The workflow</a>.</li>
 <li><strong>The lock.</strong> Steps 1 to 3 are done on your computer with real names and no AI. From step 4 on, everything is anonymised text. An AI, if you use one, is given the project folder and nothing else. See <a href="#/help/handover">The ways of handing work to an AI</a>.</li>
-<li><strong>The site</strong> is written to a folder of its own and has a program of its own. See <a href="#/help/site">The site</a>.</li>
+<li><strong>The site</strong> shows the interviews as they were spoken, with real names, and is written in the locked store. It has a program of its own. See <a href="#/help/site">The site</a>.</li>
 <li>Everything stays on this computer. Qualcite never connects to the internet.</li>
 <li><strong>Folding.</strong> Click a step's or a section's heading to fold it away, and again to open it. <em>Fold all</em> and <em>Unfold all</em> are at the top of the page. Folding changes nothing; it only clears the screen.</li>
 <li>The line at the foot of every page gives the version of Qualcite you are running.</li>
@@ -33,13 +33,14 @@
 <ul>
 <li>Nothing identifiable is ever written into the project folder. If a raw transcript, a recording or an anonymisation workbook turns up there, Qualcite stops and tells you to move it to the locked store.</li>
 <li>The project folder says nothing about where the locked store is. Each computer remembers that for itself.</li>
-<li>The <strong>Anonymisation Table</strong> is the only identifiable thing Qualcite makes. It is the audit key for the study: it lets anonymised data be traced back to the raw data. Qualcite never shows what is in it; you open it in Excel.</li>
+<li>Qualcite makes three identifiable things, all in the locked store and nowhere else: the <strong>Anonymisation Table</strong>, which is the audit key for the study (it lets anonymised data be traced back to the raw data; you open it in Excel); a <strong>record of what step 3 replaced</strong>, cue by cue (<code>restore</code>); and <strong>the site</strong> (<code>web</code>), which is made from the anonymised project with that record. Qualcite's own Workflow page never shows a transcript.</li>
 <li>Recordings are never copied. Qualcite plays them from the locked store.</li>
 </ul>
 <h3>What must never be connected to an AI</h3>
 <ul>
 <li><strong>Connect the project folder, and only that.</strong> It holds anonymised material and nothing else, so connecting it whole is safe.</li>
-<li><strong>Never connect</strong> your OneDrive folder, a drive letter that stands for it (such as <code>O:</code>), or <code>Qualcite-locked</code>. Any of these would hand over the raw transcripts, the recordings and the table.</li>
+<li><strong>Never connect</strong> your OneDrive folder, a drive letter that stands for it (such as <code>O:</code>), or <code>Qualcite-locked</code>. Any of these would hand over the raw transcripts, the recordings, the table and the site.</li>
+<li><strong>Never paste anything from the site into an AI, and never show it a picture of the site.</strong> Since version 2 every page of the site holds real names.</li>
 <li>Qualcite cannot check what you connect to an AI. This rule is yours to keep.</li>
 </ul>
 
@@ -52,7 +53,7 @@
 <li><strong>Projects from Qualcite 0.6.2 or earlier are not opened</strong>, and nothing in them is changed. To bring such a study forward, start a new project, put its raw Zoom transcripts and recordings in the new locked store, and prepare them afresh. An Anonymisation Table you already have can be reused: put it in the new locked store before step 1.</li>
 </ul>
 <h3>On a second computer</h3>
-<p>A project opened on a computer that has not used it before can use steps 4 to 6 straight away. Steps 1 to 3, deciding a second-look suggestion, and playing recordings on the site need the locked store, and Qualcite says so. Once OneDrive has brought <code>Qualcite-locked</code> down to that computer, go to <strong>Settings</strong> and click <strong>Confirm the locked store</strong>. Qualcite checks the folder belongs to this project before accepting it.</p>
+<p>A project opened on a computer that has not used it before can use steps 4 and 6 straight away. Steps 1 to 3, deciding a second-look suggestion, and the site (step 5: building it, reading it, coding by hand, playing recordings) need the locked store, and Qualcite says so. Once OneDrive has brought <code>Qualcite-locked</code> down to that computer, go to <strong>Settings</strong> and click <strong>Confirm the locked store</strong>. Qualcite checks the folder belongs to this project before accepting it.</p>
 
 <h2 id="groups">Participant groups</h2>
 <p>Groups are yours to define, and a project may have none. Examples: principals and board chairs; coordinators and volunteers.</p>
@@ -197,16 +198,27 @@ Each row says why, in its first column.</li>
 <p>From the command line the same two steps are <code>qualcite.py import-qdpx &lt;project folder&gt; &lt;file&gt; --check</code> and the same without <code>--check</code>.</p>
 
 <h2 id="site">The site</h2>
-<p>The site is the project as pages: where the interviews are read, played against their recordings, searched, and coded. Qualcite builds it; it is not part of Qualcite. It is kept in a folder of its own and has a program of its own.</p>
+<p>The site is the project as pages: where the interviews are read, played against their recordings, searched, and coded. Qualcite builds it; it is not part of Qualcite. It has a folder of its own and a program of its own. It looks like the site AnonTranscripts built: Overview, Corpus, Codebook, Groups, Search, Ethics and About, with the recording in a panel that floats at the bottom right.</p>
+<h3 id="real">Real names, put back on your computer</h3>
+<ul>
+<li>Since version 2 the site shows each interview <strong>as it was spoken</strong>: the names of people, organisations and places are the real ones.</li>
+<li>The project folder does not change. It still holds anonymised text only, and that is all an AI is ever given. Tidying and coding by an AI are done on that text.</li>
+<li>When the site is built, Qualcite itself puts back what step 3 replaced, using a record that step 3 keeps in the locked store (<code>restore</code>). No AI takes part. Nothing that is put back is written to the project folder; what Qualcite records there about a build is numbers.</li>
+<li>Where a marker cannot be traced with certainty (tidying dropped, moved or doubled it, and it stood for more than one thing in that interview), it is <strong>left in square brackets</strong>, and step 5 counts how many. Check those against the recording.</li>
+<li>An interview anonymised before version 2 has no record yet, and is shown as it is in the project until step 3 (Apply) has been run once. That run writes the same anonymised transcripts as before, so nothing already tidied or coded is disturbed.</li>
+<li>Every page says at its top that it holds real names.</li>
+</ul>
 <h3>Where it is</h3>
 <ul>
-<li>A folder called <code>web</code> beside the project folder, unless you choose another under <em>Where the site is written</em> in step 5. Qualcite refuses the project folder or anything in it, the locked store, and a folder that holds files Qualcite did not put there.</li>
-<li>Everything in that folder is replaced each time the site is built: keep nothing of your own there. The pages hold anonymised text and nothing else: no recording, no file name, and nothing that says where a recording is kept.</li>
+<li>The folder <code>web</code> in the project's locked store, and nowhere else. There is no choice of folder: the site is identifiable, so it lives with the other identifiable material.</li>
+<li>It follows that a computer which does not know the locked store has no site: there it can be neither built nor opened, and so there is no reading or coding by hand on that computer. Steps 4 and 6 still work there.</li>
+<li>Everything in that folder is replaced each time the site is built: keep nothing of your own there. The pages hold no recording, no file name, and nothing that says where a recording is kept.</li>
+<li>A site that Qualcite 1 wrote beside the project folder holds anonymised text. It is no longer used or kept up to date; step 5 names it, and you delete it when you are ready.</li>
 </ul>
 <h3>What is on it</h3>
 <table class="plain">
 <tr><td><strong>Overview</strong></td><td>The title, a short introduction, and the top-level codes.</td></tr>
-<tr><td><strong>Sources</strong></td><td>Every interview that has been built into the project (4c). Each has a page of its own: the anonymised text as turns, with every coded passage highlighted.</td></tr>
+<tr><td><strong>Corpus</strong></td><td>Every interview that has been built into the project (4c). Each has a page of its own: the interview as turns, in its real wording, with every coded passage highlighted.</td></tr>
 <tr><td><strong>Codebook</strong></td><td>The codes as a tree with their descriptions. Each code has a page listing every passage coded with it, with its note and coder, and a link back to its place in the interview.</td></tr>
 <tr><td><strong>Groups</strong></td><td>Only where the project has participant groups: each code against each group.</td></tr>
 <tr><td><strong>Search</strong></td><td>Words, exact phrases in quotation marks, <code>w/5</code> and <code>pre/5</code> for words near one another, <code>OR</code>, <code>NOT</code>, <code>prepar*</code>, and brackets, across all the interviews.</td></tr>
@@ -222,10 +234,10 @@ Each row says why, in its first column.</li>
 <li>On an interview's page, click any timestamp to play the recording from that point. While it plays, the turn being spoken is highlighted; with <em>follow</em> ticked, the page keeps up. <kbd>Ctrl</kbd>+<kbd>Space</kbd> plays or pauses.</li>
 <li>The recordings are not in the site. The site's program finds each one in the locked store, which is why playing needs a computer that has the locked store.</li>
 </ul>
-<p class="note">The text is anonymised; the recording is not. A real name spoken aloud will be heard. The site is for this computer. Do not publish it, and do not show it where the recordings should not be heard.</p>
+<p class="note">Real names, in the text and in the recording. The site is for the research team, on this computer. Do not publish or share it, and never paste from it or show it to an AI. The recording is the authority: check a passage against it before you quote it.</p>
 <table class="plain">
 <tr><td><strong>Recording not downloaded to this computer</strong></td><td>OneDrive is holding the file online. In File Explorer, right-click <code>Qualcite-locked</code>, choose <em>Always keep on this device</em>, wait for the green tick, and reload the page.</td></tr>
-<tr><td><strong>No locked store on this computer</strong></td><td>This computer does not know where the project's locked store is. Confirm it on Qualcite's Settings page.</td></tr>
+<tr><td><strong>No locked store on this computer</strong></td><td>This computer does not know where the project's locked store is, so it has no site. Confirm the store on Qualcite's Settings page, then build the site.</td></tr>
 <tr><td><strong>No recording for this interview</strong></td><td>Nothing in the <code>recordings</code> or <code>audio</code> folder has a name that begins as this interview's Zoom transcript does. Put the recording in the inbox under the name Zoom gave it, sort the inbox, and reload the page.</td></tr>
 </table>
 <h3 id="coding">Coding by hand</h3>
@@ -236,6 +248,7 @@ Each row says why, in its first column.</li>
 <li>Click a highlighted passage to see its codes, who applied them and their notes. From there you can save a note or remove a code.</li>
 <li><kbd>Esc</kbd> clears the selection.</li>
 <li>Each change is written into the project straight away, under your name as coder (Qualcite's Settings page), and the <code>.qdpx</code> file follows.</li>
+<li>You select in the real wording; the project keeps the passage as a place in the <strong>anonymised</strong> text. Only the two positions and the code cross to the project folder, never the words. Where a selection begins or ends inside a name, it is widened to take in the whole name, because in the anonymised text that name is one marker.</li>
 </ul>
 <h3 id="codebook">Keeping the codebook</h3>
 <ul>

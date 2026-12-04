@@ -99,3 +99,10 @@ Phase 7 (0.13.0) was to bring `handover.py`, `spark.py` and `rows_tool.py` here.
 - What these scripts print holds counts, file paths and anonymised file names only: never transcript text or a name from a transcript.
 - Pure ASCII. Two packages: `openpyxl` (the table) and `lxml` (`qdpx_validate.py` only). `tools\Install-pipeline-requirements.cmd` installs both.
 - After any change: bump `VERSION` in `anon_table.py`, note it in the table above and in `docs/CHANGELOG.md`, and run `python -B -m unittest discover -s tests`.
+
+## Since 1.9.0: the record step 3 keeps (version 2, `docs/DESIGN.md` section 15)
+
+`anonymise_vtt.py --restore DIR` writes, for each anonymised transcript, `<DIR>/<name>_anon.vtt.json`: every cue's start, its speaker label as Zoom gave it, and each substitution made in it (where it sits in the anonymised cue, what was found, what was written). `model.Prepare.apply` passes the locked store's `restore` folder. The record is identifiable. It is what `app/restore.py` reads to put the spoken wording back for the site. The anonymised output is byte for byte what it was without the option (`tests/test_restore.py`), and the option refuses a folder that is, or is inside, the folder of anonymised transcripts.
+
+The site builder now takes the names of its pages from upstream as well (Corpus, `corpus.html`), and the player is upstream's floating panel.
+

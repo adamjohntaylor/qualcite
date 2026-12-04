@@ -216,20 +216,18 @@ def main():
             check("and is counted", "4 interviews, 1 codes, 1 codings, 2 Sets" in text("#qx-status"), text("#qx-status"))
 
             # ---- 5 the site: built into a folder of its own, not shown by Qualcite -----
-            web = os.path.join(os.path.dirname(p["root"]), "web")
-            check("5: the site's folder is beside the project folder", text("#si-path") == web and state(5) == "not built", text("#si-path"))
+            web = os.path.join(p["locked"], "web")
+            check("5: the site's folder is in the locked store", text("#si-path") == web and state(5) == "not built", text("#si-path"))
             check("the site cannot be opened before it is built", page.locator("#si-open").is_disabled())
-            page.locator("#si-where summary").click()
-            page.fill("#si-dir", p["root"])
-            page.click("#si-dirsave")
-            page.wait_for_selector("#toast.err:not([hidden])", timeout=60000)
-            check("the project folder is refused as the place for the site", "project folder" in text("#toast"), text("#toast"))
-            page.fill("#si-dir", "")
+            check("step 5 says the site holds real names and where it is kept",
+                  "real names" in text("#si-where") and "locked store" in text("#si-where") and page.locator("#si-dir").count() == 0)
             page.click("#si-build")
             page.wait_for_selector("#si-fresh", timeout=120000)
             check("the site is built there, with its launcher",
                   os.path.isfile(os.path.join(web, "index.html")) and os.path.isfile(os.path.join(web, "Open-site.cmd"))
-                  and not os.path.exists(os.path.join(p["root"], "site")), str(os.listdir(os.path.dirname(p["root"]))))
+                  and not os.path.exists(os.path.join(p["root"], "site"))
+                  and not os.path.exists(os.path.join(os.path.dirname(p["root"]), "web")), str(os.listdir(os.path.dirname(p["root"]))))
+            check("and step 5 counts the real wording put back", text("#si-restored").startswith("Real wording put back in 5") and "left" not in text("#si-restored"), text("#b5"))
             check("and the line at the top has nothing left to ask", "Nothing is waiting" in text("#now"), text("#now"))
             other = browser.new_page()
             answer = other.goto(base + "site/%s/index.html" % pid)
@@ -261,6 +259,13 @@ def main():
             sp.wait_for_selector("#coding:not([hidden])")
             sp.wait_for_selector("#player audio, #player video", timeout=60000)
             check("the site's program plays the recording", sp.locator("#player audio, #player video").count() == 1)
+            words = sp.locator("#tx").inner_text()
+            check("the interview is shown as it was spoken, with real names",
+                  "[Researcher" not in words and "Miriam Halloran" in words, words[:160])
+            check("every page says it holds real names", "Real names." in sp.locator(".qc-real").inner_text())
+            check("the player is a floating panel that folds away",
+                  sp.evaluate("getComputedStyle(document.getElementById('player')).position") == "fixed"
+                  and sp.locator("#player .fold").count() == 1)
             sp.locator("#tx a.ts").nth(1).click()
             sp.wait_for_function("document.querySelector('#player audio, #player video').currentTime > 0", timeout=60000)
             check("a clicked timestamp plays from there", True)
@@ -290,6 +295,10 @@ def main():
             time.sleep(2.2)                                    # the .qdpx file follows a moment later
             d = json.load(open(os.path.join(p["root"], model.PROJECT_FILE), encoding="utf-8"))
             check("the coding is in the project file", "Belonging" in [c["name"] for c in d["codebook"]] and len(d["codings"]) == 2)
+            with open(p["key"], encoding="utf-8") as f:
+                leaks = json.load(f)["leaks"]
+            from test_app import leaks_in
+            check("and nothing with a real name reached the project folder", leaks_in(p["root"], leaks) == [], str(leaks_in(p["root"], leaks)[:3]))
             check("and the .qdpx file followed", server.get(P + "qdpx/status")["counts"]["codings"] == 2 or site.desk.qdpx_error == "",
                   site.desk.qdpx_error)
             note = sp.locator("#qc-note")

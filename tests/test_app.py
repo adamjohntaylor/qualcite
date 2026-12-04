@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.join(ROOT, "app"))
 import make_synthetic_study as syn      # noqa: E402
 import media                            # noqa: E402
 import model                            # noqa: E402
+import sitebuild                        # noqa: E402
 from study import Study                 # noqa: E402
 
 PSEUDONYMS = ["Helena", "Sylvia", "Agnes", "Julian"]
@@ -159,9 +160,12 @@ class Server:
                 st = self.study(m.group(1))
                 maps = sitebuild.restored(st, model.Machine(self.machine).locked_for(st.p))[1]
                 if body.get("source") in maps:
+                    m2 = maps[body["source"]]
                     try:
-                        a, b = maps[body["source"]].span_to_rest(int(body["start"]), int(body["end"]))
-                        body = dict(body, start=a, end=b)
+                        a, b = int(body["start"]), int(body["end"])
+                        if 0 <= a < b <= m2.a_len:           # anything else goes as it is, to be refused
+                            a, b = m2.span_to_rest(a, b)
+                            body = dict(body, start=a, end=b)
                     except (TypeError, ValueError):
                         pass
             out = site.post(m.group(2), body, ok)
@@ -321,10 +325,14 @@ class Projects(unittest.TestCase):
         self.assertIn("Confirm the locked store", s["locked_why"])
         st = self.s.get("/api/p/%s/prep/status" % pid)
         self.assertFalse(st["locked_known"])
-        self.assertIn("Steps 4 to 6", st["why"])
+        self.assertIn("Steps 4 and 6", st["why"])
         r = self.s.post("/api/p/%s/prep/scan" % pid, ok=400)            # Prepare says plainly why not
         self.assertIn("locked store", r["error"])
-        self.assertTrue(self.s.post("/api/p/%s/code" % pid, {"name": "Works without the store"})["id"])
+        # Since 2.0.0 the site holds real names and lives in the locked store, so without
+        # the store there is no site here, and no coding by hand: step 5 says so.
+        site = self.s.get("/api/p/%s/site/status" % pid)
+        self.assertEqual((site["store"], site["folder"]), (False, ""))
+        self.assertIn("locked store", self.s.post("/api/p/%s/site/build" % pid, ok=400)["error"])
         r = self.s.post("/api/p/%s/locked/confirm" % pid, {"folder": os.path.join(self.od, "Qualcite-locked", "Other")}, ok=400)
         self.assertIn("not found", r["error"])
         self.s.post("/api/p/%s/locked/confirm" % pid, {"folder": locked})
@@ -347,27 +355,34 @@ class Projects(unittest.TestCase):
         model.write_json(os.path.join(root, model.PROJECT_FILE), d)
         self.assertEqual(self.s.get(P + "prep/status")["route"], {"review": "none", "tidy": "none", "code": "claude"})
 
-    def test_the_site_has_a_folder_of_its_own_beside_the_project(self):
+    def test_the_site_is_written_in_the_locked_store(self):
         pid = self.new()["id"]
         P = "/api/p/%s/" % pid
         root = os.path.join(self.tmp, "research", "Study")
+        locked = os.path.join(self.od, "Qualcite-locked", "Study")
         d = self.s.get(P + "site/status")
-        self.assertEqual((d["folder"], d["exists"], d["chosen"]), (os.path.join(self.tmp, "research", "web"), False, False))
+        self.assertEqual((d["folder"], d["exists"], d["store"], d["earlier"]), (os.path.join(locked, "web"), False, True, []))
         self.assertFalse(os.path.exists(os.path.join(root, "site")))            # a new project has no site folder in it
-        other = os.path.join(self.tmp, "sites", "Study site")
-        d = self.s.post(P + "site/folder", {"folder": other})
-        self.assertEqual((d["folder"], d["chosen"]), (other, True))
-        self.assertEqual(self.s.post(P + "site/build")["folder"], other)
-        self.assertTrue(os.path.isfile(os.path.join(other, "index.html")))
-        self.assertTrue(os.path.isfile(os.path.join(other, "Open-site.cmd")))
+        self.assertEqual(self.s.post(P + "site/build")["folder"], os.path.join(locked, "web"))
+        self.assertTrue(os.path.isfile(os.path.join(locked, "web", "index.html")))
+        self.assertTrue(os.path.isfile(os.path.join(locked, "web", "Open-site.cmd")))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "research", "web")))
-        self.assertEqual(self.s.post(P + "site/folder", {"folder": ""})["folder"], os.path.join(self.tmp, "research", "web"))
-        # a second project beside the first does not take the first one's site
+        self.assertFalse(os.path.exists(os.path.join(locked, "web" + sitebuild.BUILDING)))
+        # a site Qualcite 1 wrote beside the project folder is reported and left alone
+        old = os.path.join(self.tmp, "research", "web")
+        os.makedirs(old)
+        model.write_json(os.path.join(old, model.SITE_MARKER), {"project": pid})
+        with open(os.path.join(old, "index.html"), "w") as f:
+            f.write("old")
+        self.assertEqual(self.s.get(P + "site/status")["earlier"], [old])
         self.s.post(P + "site/build")
+        with open(os.path.join(old, "index.html")) as f:
+            self.assertEqual(f.read(), "old")
+        # each project's site is in its own store
         pid2 = self.s.post("/api/projects/new", {"name": "Second", "folder": os.path.join(self.tmp, "research", "Second"),
                                                  "onedrive": self.od})["id"]
         self.assertEqual(self.s.get("/api/p/%s/site/status" % pid2)["folder"],
-                         os.path.join(self.tmp, "research", "Second-web"))
+                         os.path.join(self.od, "Qualcite-locked", "Second", "web"))
 
     def test_groups_can_be_edited_but_not_removed_while_in_use(self):
         pid = self.new(groups=[{"code": "A", "label": "As"}])["id"]
@@ -747,23 +762,19 @@ class NoStore(unittest.TestCase):
         cls.s.stop()
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def test_coding_on_the_site_and_the_ai_export_work(self):
+    def test_the_ai_export_works_and_there_is_no_site_here(self):
+        """Steps 4 and 6 work on the anonymised material. The site holds real names and
+        lives in the locked store, so it is neither built nor opened where the store is
+        not known; with it goes reading and coding by hand on this computer."""
         s = self.s.get(self.P + "summary")
         sid = s["sources"][0]["id"]
         self.assertTrue(self.s.get(self.P + "source/" + sid)["blocks"])
-        code = self.s.post(self.P + "code", {"name": "A"})["id"]
-        self.assertEqual(self.s.post(self.P + "coding", {"source": sid, "start": 30, "end": 60, "codes": [code]})["added"], 1)
         self.assertEqual(self.s.post(self.P + "ai/export")["sources"], 4)
-
-    def test_the_site_is_silent_and_says_why(self):
-        sid = self.s.get(self.P + "summary")["sources"][0]["id"]
-        site = self.s.site(self.pid)
-        v = site.get("state")["sources"][sid]
-        self.assertEqual(v["state"], "nostore")
-        self.assertIn("locked store", v["why"])
-        status, _h, body = site.raw("GET", "/_qualcite/media/" + sid, headers={"Cookie": site.cookie})
-        self.assertEqual(status, 404)
-        self.assertIn("locked store", json.loads(body.decode("utf-8"))["error"])
+        d = self.s.get(self.P + "site/status")
+        self.assertEqual((d["store"], d["exists"], d["folder"]), (False, False, ""))
+        self.assertIn("locked store", self.s.post(self.P + "site/build", ok=400)["error"])
+        self.assertIn("not been built", self.s.post(self.P + "site/open", ok=400)["error"])
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(self.p["root"]), "web")))
 
     def test_opening_what_is_in_the_locked_store_is_refused(self):
         r = self.s.post(self.P + "prep/open", {"what": "table"}, ok=400)

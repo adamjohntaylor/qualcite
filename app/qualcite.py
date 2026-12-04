@@ -93,10 +93,10 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
          ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
          ".oga": "audio/ogg", ".aac": "audio/aac", ".flac": "audio/flac"}
-NO_STORE = ("Qualcite does not know where this project's locked store is on this computer. Steps 4 to 6 work on "
+NO_STORE = ("Qualcite does not know where this project's locked store is on this computer. Steps 4 and 6 work on "
             "the anonymised material in the project folder, so they are still available. Steps 1 to 3, deciding "
-            "a second-look suggestion, and playing recordings on the site need it: use 'Confirm the locked "
-            "store' on the Settings page.")
+            "a second-look suggestion, and the site (step 5), which holds real names and is kept in the locked "
+            "store, need it: use 'Confirm the locked store' on the Settings page.")
 
 
 def have_module(name):
