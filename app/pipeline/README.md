@@ -104,5 +104,7 @@ Phase 7 (0.13.0) was to bring `handover.py`, `spark.py` and `rows_tool.py` here.
 
 `anonymise_vtt.py --restore DIR` writes, for each anonymised transcript, `<DIR>/<name>_anon.vtt.json`: every cue's start, its speaker label as Zoom gave it, and each substitution made in it (where it sits in the anonymised cue, what was found, what was written). `model.Prepare.apply` passes the locked store's `restore` folder. The record is identifiable. It is what `app/restore.py` reads to put the spoken wording back for the site. The anonymised output is byte for byte what it was without the option (`tests/test_restore.py`), and the option refuses a folder that is, or is inside, the folder of anonymised transcripts.
 
+**Since 1.9.1** the body of `anonymise_file` is `anonymise_cues`, which takes cues already read; `anonymise_file` reads the file and calls it, so step 3 does exactly what it did (the same byte-for-byte check passes). `Turns` holds the table ready and gives one turn to `anonymise_cues` as one more cue of its own transcript (the transcript's speaker labels, and the participant code from its raw file's name, come with it). This is how a turn corrected on the site is anonymised (`app/edits.py`): by step 3's function, not by a second one. A name Zoom split across two cues, which step 3 replaced a cue at a time, is one name in a turn and is replaced once (`tests/test_edits.py`, 01).
+
 The site builder now takes the names of its pages from upstream as well (Corpus, `corpus.html`), and the player is upstream's floating panel.
 

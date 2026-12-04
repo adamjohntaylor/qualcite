@@ -219,8 +219,7 @@ body.qc-codes .turn .body mark{cursor:pointer}
 .turn .edtag:empty{display:none}
 .turn .edtag.held,.turn .edtag.aside{color:#92400e;font-weight:600}
 .turn .edtag.ignored{color:var(--muted)}
-.turn .edbtn{display:none;margin-top:4px;font:inherit;font-size:11.5px;padding:1px 7px;border:1px solid var(--border);border-radius:4px;background:#fff;color:var(--muted);cursor:pointer}
-body.qc-codes .turn:hover .edbtn,body.qc-codes .turn.editing .edbtn,.turn .edbtn:focus{display:inline-block}
+.turn .edbtn{display:inline-block;margin-top:4px;font:inherit;font-size:11.5px;padding:1px 7px;border:1px solid var(--border);border-radius:4px;background:#fff;color:var(--muted);cursor:pointer}
 .turn .edbtn:hover{background:#eef2f6;color:inherit}
 .turn .editor textarea{width:100%;box-sizing:border-box;font:inherit;line-height:1.5;padding:6px 8px;border:1px solid #2563eb;border-radius:4px;resize:vertical}
 .turn .editor .ed-hint,.turn .editor .ed-state,.turn .ednote{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;font-size:12.5px;color:var(--muted);margin:0 0 5px}

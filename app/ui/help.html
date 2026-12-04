@@ -95,6 +95,15 @@
 <li>All of these folders are in the locked store. None of them is ever connected to an AI.</li>
 </ul>
 
+<h3 id="held">Corrections from the site, held for a decision (in step 2)</h3>
+<p>Shown only when there is one. Each row is a word, as you typed it in a <a href="#correcting">correction on the site</a>, that your table does not know and that the interview's anonymised text does not already have. Until you decide, that correction is on the site and in the locked store only.</p>
+<table class="plain">
+<tr><td><strong>Replace</strong></td><td>It is a name or another identifier. Choose the sheet, say what replaces it, and click. A row goes into your table and the correction crosses with the word replaced. Then run step 3 again, as after any new row.</td></tr>
+<tr><td><strong>Keep</strong></td><td>It is an ordinary word. It may cross as it is, now and in later corrections.</td></tr>
+<tr><td><strong>Ignore the correction</strong></td><td>The correction stays on the site only. The project keeps the turn as it was.</td></tr>
+</table>
+<p class="small muted">The word is read from the locked store for your screen and is not written to the project folder. It is the one place the Workflow page shows wording from the identifiable side: never paste it into an AI.</p>
+
 <h3>The suggestions of a second look (in step 2)</h3>
 <ul>
 <li>A suggested phrase that contains a replacement in square brackets is not the wording of the raw transcript, so it cannot be accepted. Find the raw wording yourself and add it with the four boxes with <em>A row of your own</em>.</li>
@@ -250,6 +259,19 @@ Each row says why, in its first column.</li>
 <li>Each change is written into the project straight away, under your name as coder (Qualcite's Settings page), and the <code>.qdpx</code> file follows.</li>
 <li>You select in the real wording; the project keeps the passage as a place in the <strong>anonymised</strong> text. Only the two positions and the code cross to the project folder, never the words. Where a selection begins or ends inside a name, it is widened to take in the whole name, because in the anonymised text that name is one marker.</li>
 </ul>
+<h3 id="correcting">Correcting a turn against its recording</h3>
+<p>A transcript is Zoom's hearing of the interview, and sometimes Zoom is wrong. On an interview's page, opened with <strong>Open the site</strong>, every turn has a small <em>Correct</em> button under its speaker.</p>
+<ul>
+<li>Click <strong>Correct</strong>. The words of the turn open in a box. Play the recording (<kbd>Ctrl</kbd>+<kbd>Space</kbd> plays and pauses) and put the words right. The time and the speaker are not changed. <strong>Save the correction</strong>, or <kbd>Esc</kbd> to leave it.</li>
+<li><strong>It shows at once,</strong> as you typed it, with real names. What you typed is kept in the locked store (the folder <code>edits</code>), and nowhere else.</li>
+<li><strong>The anonymised project gets it through your table.</strong> The corrected turn is anonymised by the same routine as step 3, and that anonymised turn replaces the old one in the project. So an AI you hand the project to reads your correction, with names replaced. The turn is marked <em>corrected</em>.</li>
+<li><strong>A word your table does not know holds the correction back.</strong> If what you typed brings in a capitalised word (or an e-mail address, web address or phone number) that is not in your table and not already in that interview's anonymised text, nothing crosses. The correction stays on the site, marked <em>corrected: held</em>, and the word is listed in <a href="#held">step 2 of the workflow</a> for you to decide.</li>
+<li><strong>Coded passages in the turn are placed again by their words.</strong> The page says how many, so that you can check them. One that cannot be placed, because its words are gone, is removed: the page names its code and its words, and it is listed in the project's <code>backups</code> folder. Passages in other turns are not touched.</li>
+<li><strong>Back to the wording before any correction</strong> is in the same box, for a turn you have corrected. It is clicked twice. The turn returns to what it was, on the site and in the project.</li>
+<li><strong>Building into the project (4c) keeps your corrections.</strong> If you have since anonymised or tidied the transcript again so that the turn itself changed, the correction cannot simply be put back: it is <em>set aside</em>, 4c counts it, the site marks the turn, and <em>Correct</em> shows your earlier wording with a button to use it again.</li>
+<li><strong>After a new row in your table, run step 3 again as usual.</strong> It also takes every correction through the table again, so a name added since is replaced in your corrections too.</li>
+</ul>
+<p class="note">What is not caught: a name you type <em>without</em> its capital letter. Read a correction before you save it, as you read the anonymised transcripts.</p>
 <h3 id="codebook">Keeping the codebook</h3>
 <ul>
 <li>On the site's Codebook page, opened the same way, <em>Edit the codebook</em> is under the tree: add a code; or choose a code to change its name, its description, what it sits under and its colour.</li>
@@ -320,7 +342,7 @@ Each row says why, in its first column.</li>
 
 <h2 id="keys">Keyboard</h2>
 <table class="plain">
-<tr><td><kbd>Esc</kbd></td><td>close a pop-up; on the site, clear the selection</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>close a pop-up; on the site, clear the selection, or leave a correction unsaved</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>on the site, play or pause the recording</td></tr>
 </table>
 </div>

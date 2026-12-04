@@ -334,6 +334,82 @@ def main():
             sp.click("#cb-del")
             sp.wait_for_function("document.querySelector('ul.tree').textContent.indexOf('Belonging here') < 0", timeout=60000)
             check("deleting a code takes two clicks", still)
+            # ---- a turn corrected on its page, beside the recording (stage 4 of version 2) ----
+            sp.goto(sbase + "sources/COORD-Helena.html")
+            sp.wait_for_selector("#coding:not([hidden])")
+            turn = sp.locator("#ts-00-00-22-940")
+            was = turn.locator(".body").inner_text()
+            turn.hover()
+            check("each turn has a Correct button", turn.locator(".edbtn").is_visible() and sp.locator("#tx .edbtn").count() == 14)
+            turn.locator(".edbtn").click()
+            turn.locator(".editor textarea").wait_for()
+            check("the turn's words open in a box, as they are shown", turn.locator(".editor textarea").input_value() == was, was[:80])
+            typed = was.replace("So I started", "I started").replace("one Saturday.", "one Saturday morning.")
+            turn.locator(".editor textarea").fill(typed)
+            turn.locator(".ed-save").click()
+            turn.locator(".ednote").wait_for(timeout=60000)
+            check("the corrected turn shows at once, with real names", turn.locator(".body").inner_text() == typed
+                  and "Alasdair Fenwick" in typed and turn.locator(".edtag").inner_text() == "corrected", turn.inner_text()[:200])
+            check("and the page says the project has it", "anonymised project has the corrected turn" in turn.locator(".ednote").inner_text())
+            with open(os.path.join(p["root"], "work", "text", sp.locator("#coding").get_attribute("data-source") + ".txt"), encoding="utf-8") as f:
+                anon = f.read()
+            check("the project has the turn anonymised by the table", "one Saturday morning. And [former coordinator] was" in anon, anon[300:700])
+            check("and no real name reached the project folder", leaks_in(p["root"], leaks) == [], str(leaks_in(p["root"], leaks)[:3]))
+            picked = sp.evaluate("""() => {
+                const b = document.querySelector('#ts-00-00-40-660 .body');     /* a turn after the corrected one */
+                const t = b.firstChild, r = document.createRange();
+                r.setStart(t, 4); r.setEnd(t, 22);
+                const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+                document.getElementById('tx').dispatchEvent(new MouseEvent('mouseup', {bubbles: true}));
+                return t.textContent.slice(4, 22).trim(); }""")
+            sp.wait_for_selector("#coding .quote")
+            sp.fill("#cd-new", "After a correction")
+            sp.click("#cd-add")
+            sp.wait_for_selector("#ts-00-00-40-660 mark", timeout=60000)
+            check("a passage after a corrected turn is still coded where it was selected",
+                  sp.locator("#ts-00-00-40-660 mark").inner_text() == picked, picked)
+            turn.hover()
+            turn.locator(".edbtn").click()
+            turn.locator(".editor textarea").wait_for()
+            turn.locator(".editor textarea").fill(typed + " We met at Brunswick Hall.")
+            turn.locator(".ed-save").click()
+            sp.wait_for_function("document.querySelector('#ts-00-00-22-940 .edtag').textContent === 'corrected: held'", timeout=60000)
+            check("a new capitalised word holds the correction, and the page says so",
+                  "Brunswick Hall" in turn.locator(".ednote").inner_text() and "step 2" in turn.locator(".ednote").inner_text()
+                  and "Brunswick Hall" in turn.locator(".body").inner_text(), turn.locator(".ednote").inner_text())
+            check("and nothing of it reached the project folder", leaks_in(p["root"], leaks + ["Brunswick"]) == [])
+            shot(sp, "05-site-correcting")
+            page.goto(base + "#/p/%s" % pid)
+            page.reload()
+            page.wait_for_selector("#heldwrap:not([hidden]) tr[data-heldrow]", timeout=60000)
+            row = page.locator("tr[data-heldrow]")
+            check("step 2 lists the held word, with the word itself, the interview and the time",
+                  row.count() == 1 and "Brunswick Hall" in row.inner_text() and "COORD_Helena, 00:00:22" in row.inner_text(), row.inner_text())
+            check("and the line at the top asks for the decision", "correction you made on the site waits" in text("#now"), text("#now"))
+            row.locator("select").select_option("Places")
+            row.locator("input[data-heldsub]").fill("[hall A]")
+            row.locator('button[data-held="replace"]').click()
+            page.wait_for_function("document.querySelector('#heldwrap').hidden && !document.querySelector('#sc-2').hidden", timeout=60000)
+            check("replaced: a row goes into the table and the correction crosses", "now in the anonymised project" in text("#sc-2"), text("#sc-2"))
+            with open(os.path.join(p["root"], "work", "text", sp.locator("#coding").get_attribute("data-source") + ".txt"), encoding="utf-8") as f:
+                anon = f.read()
+            check("with the word replaced in the project", "We met at [hall A]." in anon and leaks_in(p["root"], leaks + ["Brunswick"]) == [])
+            shot(page, "06-workflow-held")
+            sp.reload()
+            sp.wait_for_selector("#coding:not([hidden])")
+            turn = sp.locator("#ts-00-00-22-940")
+            check("and the site still shows what was typed", "Brunswick Hall" in turn.locator(".body").inner_text()
+                  and turn.locator(".edtag").inner_text() == "corrected")
+            turn.hover()
+            turn.locator(".edbtn").click()
+            turn.locator(".ed-undo").wait_for()
+            turn.locator(".ed-undo").click()
+            still = "Brunswick Hall" in turn.locator(".editor textarea").input_value()
+            turn.locator(".ed-undo").click()
+            turn.locator(".ednote").wait_for(timeout=60000)
+            check("back to the wording before any correction, in two clicks",
+                  still and turn.locator(".body").inner_text() == was and turn.locator(".edtag").inner_text() == "", turn.inner_text()[:200])
+            check("and the coding made meanwhile is where it was", sp.locator("#ts-00-00-40-660 mark").inner_text() == picked)
             check("the site asked for nothing outside itself", outside2 == [], str(outside2[:3]))
             check("no errors in the site's console", errors2 == [], str(errors2[:3]))
             # opened straight from its folder
@@ -342,8 +418,9 @@ def main():
             fp.on("pageerror", lambda e: ferr.append(str(e)))
             fp.goto("file://" + os.path.join(web, "sources", "VOL-Julian.html"))
             fp.wait_for_selector("#player .silent")
-            check("from index.html the site is silent, says why, and offers no coding",
-                  "Open-site" in fp.locator("#player").inner_text() and fp.locator("#coding").is_hidden() and ferr == [], str(ferr))
+            check("from index.html the site is silent, says why, and offers no coding and no correcting",
+                  "Open-site" in fp.locator("#player").inner_text() and fp.locator("#coding").is_hidden()
+                  and fp.locator(".edbtn").count() == 0 and ferr == [], str(ferr))
             browser.close()
     finally:
         if site:
