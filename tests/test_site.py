@@ -29,6 +29,7 @@ import make_synthetic_study as syn      # noqa: E402
 import model                            # noqa: E402
 import qdpx                             # noqa: E402
 import sitebuild                        # noqa: E402
+from study import Study                 # noqa: E402
 from test_app import Server, Site, leaks_in   # noqa: E402
 from test_qdpx import code_passage, make, sid     # noqa: E402
 
@@ -36,9 +37,17 @@ TAG = re.compile(r"<[^>]+>")
 MARK = re.compile(r'<mark style="background:([^"]+)" data-ids="([^"]*)" title="([^"]*)">(.*?)</mark>', re.S)
 
 
+def locked_of(st):
+    """A hand-made project's locked store: beside the project folder, never inside it.
+    (A project made by the app has its own, known to the machine file.)"""
+    path = os.path.join(os.path.dirname(os.path.abspath(st.root)), "Locked")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
 def site_of(st):
-    """The site's own folder: beside the project folder, never inside it."""
-    return os.path.join(os.path.dirname(os.path.abspath(st.root)), "web")
+    """The site's own folder: 'web' in the locked store, and nowhere else (2.0.0)."""
+    return os.path.join(locked_of(st), "web")
 
 
 def read(st, *parts):
@@ -92,22 +101,22 @@ class Built(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_every_page_that_should_exist_does(self):
-        r = sitebuild.build(self.st, site_of(self.st), "9.9.9")
+        r = sitebuild.build(self.st, site_of(self.st), "9.9.9", locked=locked_of(self.st))
         self.assertEqual(r["counts"], {"pages": 13, "interviews": 3, "codes": 3, "coded passages": 4, "groups": 2})
         have = set(pages(site_of(self.st)))
         self.assertEqual(have, {
-            "index.html", "sources.html", "codebook.html", "groups.html", "search.html", "ethics.html", "about.html",
+            "index.html", "corpus.html", "codebook.html", "groups.html", "search.html", "ethics.html", "about.html",
             "sources/COORD-Zoe.html", "sources/VOL-Omar.html", "sources/Petra.html",
             "codes/Consultation.html", "codes/Council.html", "codes/Weather-soil.html",
             "assets/style.css", "assets/site.js", "assets/code.js", "assets/group.js", sitebuild.LAUNCHER,
             "search/corpus.js", "search/engine.js", "search/ui.js", "search/search.css", sitebuild.MARKER})
         nav = read(self.st, "index.html")
-        for href in ("sources.html", "codebook.html", "groups.html", "search.html", "ethics.html", "about.html"):
+        for href in ("corpus.html", "codebook.html", "groups.html", "search.html", "ethics.html", "about.html"):
             self.assertIn('href="%s"' % href, nav)
         self.assertIn("By ajt, developed with Claude Code. Version 9.9.9</p>", nav)
 
     def test_every_link_between_pages_leads_to_a_page(self):
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         all_pages = pages(site_of(self.st))
         for name, text in all_pages.items():
             if not name.endswith(".html"):
@@ -120,7 +129,7 @@ class Built(unittest.TestCase):
                               "%s links to %s" % (name, target))
 
     def test_highlighted_passages_are_the_passages_in_the_project(self):
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         for name, slug in (("COORD_Zoe", "COORD-Zoe"), ("VOL_Omar", "VOL-Omar")):
             src = self.st.source(sid(self.st, name))
             text = self.st.text(src)
@@ -140,13 +149,13 @@ class Built(unittest.TestCase):
         text = self.st.text(src)
         a, b = text.index("I stayed"), text.index("Do you feel") + len("Do you feel")
         self.st.add_codings(src["id"], a, b, [self.alone])
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         new = next(c for c in self.st.codings if c["code"] == self.alone)
         self.assertEqual(highlighted(read(self.st, "sources", "VOL-Omar.html"))[new["id"]],
                          ["I stayed for the tomatoes.", "Do you feel"])
 
     def test_a_code_page_lists_its_passages_with_a_way_back(self):
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         page = read(self.st, "codes", "Council.html")
         hits = [html.unescape(h) for h in re.findall(r'<span class="hit"[^>]*>(.*?)</span>', page, re.S)]
         self.assertEqual(sorted(hits), ["They never replied.", "every week. Nobody"])
@@ -161,8 +170,8 @@ class Built(unittest.TestCase):
         self.assertIn("Weather &amp; &lt;soil&gt;", read(self.st, "codebook.html"))
 
     def test_group_filters_match_the_groups(self):
-        sitebuild.build(self.st, site_of(self.st))
-        listing = read(self.st, "sources.html")
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
+        listing = read(self.st, "corpus.html")
         self.assertEqual(re.findall(r'data-group="([^"]*)"', listing), ["", "COORD", "VOL"])
         self.assertEqual(re.findall(r'data-group-of="([^"]*)"', listing), ["COORD", "VOL", "-"])
         parts = re.split(r'<section class="set-section" data-group-of="', listing)
@@ -187,7 +196,7 @@ class Built(unittest.TestCase):
         try:
             st = make(other, groups=[])
             coded(st)
-            r = sitebuild.build(st, site_of(st))
+            r = sitebuild.build(st, site_of(st), locked=locked_of(st))
             self.assertEqual(r["counts"]["groups"], 0)
             have = pages(site_of(st))
             self.assertNotIn("groups.html", have)
@@ -206,7 +215,7 @@ class Built(unittest.TestCase):
     def test_search_data_is_cut_where_a_browser_counts(self):
         """Positions in the search data are the browser's (UTF-16): an emoji in one
         interview must not shift where the next begins."""
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         data = json.loads(read(self.st, "search", "corpus.js")[len("window.SEARCH_DATA = "):].rstrip().rstrip(";"))
         blob = data["text"].encode("utf-16-le")
         for d in data["manifest"]["docs"]:
@@ -215,15 +224,15 @@ class Built(unittest.TestCase):
             self.assertEqual(piece, self.st.text(self.st.source(sid(self.st, name))))
 
     def test_the_words_are_the_researchers_and_only_words(self):
-        self.assertEqual(sitebuild.status(self.st, site_of(self.st))["placeholders"], 2)
+        self.assertEqual(sitebuild.status(self.st, site_of(self.st), locked_of(self.st))["placeholders"], 2)
         sitebuild.set_text(self.st, {"title": "The   Plot  Study site", "lede": "A short introduction.",
                                      "ethics": "## Approval\nApproved by the committee, number 123.\n\n"
                                                "- one\n- two\n\n<script>alert(1)</script> & more",
                                      "about": ""})
-        d = sitebuild.status(self.st, site_of(self.st))
+        d = sitebuild.status(self.st, site_of(self.st), locked_of(self.st))
         self.assertEqual((d["edited"], d["placeholders"]), (["ethics", "lede", "title"], 0))
         self.assertEqual(d["text"]["about"], sitebuild.DEFAULT_TEXT["about"])   # an empty box is the template
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         ethics = read(self.st, "ethics.html")
         self.assertIn("<h2>Approval</h2>", ethics)
         self.assertIn("<li>one</li>", ethics)
@@ -234,44 +243,48 @@ class Built(unittest.TestCase):
         self.assertEqual(model.Project(self.st.root).d["site"]["title"], "The Plot Study site")
         self.assertEqual(sitebuild.set_text(self.st, {"reset": True})["edited"], [])
 
-    def test_the_template_says_the_text_is_anonymised_and_the_recordings_are_not(self):
-        sitebuild.build(self.st, site_of(self.st))
+    def test_every_page_says_it_holds_real_names_and_the_template_says_how_they_came_back(self):
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         ethics = TAG.sub("", read(self.st, "ethics.html"))
-        for words in ("The transcripts on this site are anonymised", "The recordings are not anonymised",
-                      "a real name spoken aloud will be heard", "It is not to be published, shared",
-                      "The recordings are not part of this site"):
+        for words in ("This site holds real names", "It is not to be published or shared",
+                      "is to be pasted into or shown to an AI", "on that anonymised text only",
+                      "No AI took part in that step", "check a passage against it before quoting",
+                      "The recordings are not part of this site&#x27;s pages"):
             self.assertIn(words, ethics)
-        self.assertIn("recordings are not", TAG.sub("", read(self.st, "index.html")))
+        for name, text in pages(site_of(self.st)).items():
+            if name.endswith(".html"):
+                self.assertIn('<div class="qc-real">Real names.', text, name)
+                self.assertIn("never paste or show any of it to an AI", text, name)
 
     def test_built_only_when_asked_and_said_to_be_out_of_date(self):
-        self.assertFalse(sitebuild.status(self.st, site_of(self.st))["exists"])
-        sitebuild.build(self.st, site_of(self.st))
-        d = sitebuild.status(self.st, site_of(self.st))
+        self.assertFalse(sitebuild.status(self.st, site_of(self.st), locked_of(self.st))["exists"])
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
+        d = sitebuild.status(self.st, site_of(self.st), locked_of(self.st))
         self.assertEqual((d["exists"], d["stale"]), (True, False))
         before = read(self.st, "codes", "Consultation.html")
         code_passage(self.st, "Petra", "the shed leaks", self.top)
         self.assertEqual(read(self.st, "codes", "Consultation.html"), before)      # nothing rebuilt by itself
-        self.assertTrue(sitebuild.status(self.st, site_of(self.st))["stale"])
-        sitebuild.build(self.st, site_of(self.st))
-        self.assertFalse(sitebuild.status(self.st, site_of(self.st))["stale"])
+        self.assertTrue(sitebuild.status(self.st, site_of(self.st), locked_of(self.st))["stale"])
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
+        self.assertFalse(sitebuild.status(self.st, site_of(self.st), locked_of(self.st))["stale"])
         self.assertIn("the shed leaks", read(self.st, "codes", "Consultation.html"))
         sitebuild.set_text(self.st, {"lede": "New words."})
-        self.assertTrue(sitebuild.status(self.st, site_of(self.st))["stale"])                        # the words are part of the site
+        self.assertTrue(sitebuild.status(self.st, site_of(self.st), locked_of(self.st))["stale"])                        # the words are part of the site
 
     def test_a_rebuilt_site_replaces_the_old_one_whole(self):
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         site = site_of(self.st)
         with open(os.path.join(site, "left-behind.html"), "w") as f:
             f.write("old")
         os.makedirs(os.path.join(site, "old-folder"))
         self.st.delete_code(self.alone)
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         have = pages(site)
         self.assertNotIn("left-behind.html", have)
         self.assertNotIn("codes/Weather-soil.html", have)
         self.assertFalse(os.path.exists(os.path.join(site, "old-folder")))
         self.assertEqual(sorted(os.listdir(self.st.p.path("work"))), ["text"])     # nothing of the build is left over
-        self.assertEqual(sorted(os.listdir(os.path.dirname(site))), ["Plot", "web"])
+        self.assertEqual(sorted(os.listdir(os.path.dirname(site))), ["web"])
 
     def test_a_folder_of_someone_elses_files_is_never_replaced(self):
         site = site_of(self.st)
@@ -279,20 +292,20 @@ class Built(unittest.TestCase):
         with open(os.path.join(site, "notes.txt"), "w") as f:
             f.write("mine")
         with self.assertRaises(model.ModelError) as e:
-            sitebuild.build(self.st, site_of(self.st))
+            sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         self.assertIn("did not put there", str(e.exception))
         self.assertEqual(os.listdir(site), ["notes.txt"])
 
     def test_two_names_that_would_be_one_file_get_two(self):
         self.st.add_code("council")                                        # Council.html, on Windows the same file
         self.st.add_code("Council?")
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         names = sorted(n for n in pages(site_of(self.st)) if n.startswith("codes/"))
         self.assertEqual(len(names), 5)
         self.assertEqual(len({n.lower() for n in names}), 5)
 
     def test_the_record_holds_counts_only(self):
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         for path in (self.st.p.path("records", sitebuild.RECORD), os.path.join(site_of(self.st), sitebuild.MARKER)):
             with open(path, encoding="utf-8") as f:
                 text = f.read()
@@ -300,7 +313,7 @@ class Built(unittest.TestCase):
                 self.assertNotIn(word, text)
 
     def test_the_pages_ask_for_nothing_outside_this_computer(self):
-        sitebuild.build(self.st, site_of(self.st))
+        sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         for name, text in pages(site_of(self.st)).items():
             if name == "search/corpus.js":
                 continue                                   # the interviews' own words, as data
@@ -356,10 +369,28 @@ class NoPathInTheSite(unittest.TestCase):
             self.assertIn("sources/%s.html" % name, have)
         self.assertEqual(highlighted(have["sources/VOL-Julian.html"]).popitem()[1],
                          ["The roster comes out and nobody asked us."])
-        self.assertIn("[Researcher 1]", have["sources/COORD-Helena.html"])
+        self.assertEqual(self.built["restoring"], {"restored": 52, "not restored": 0, "interviews without a record": 0,
+                                                   "turns edited": 0})
 
-    def test_no_page_holds_a_path_a_file_name_a_key_or_a_real_name(self):
-        self.assertEqual(leaks_in(self.site, self.key["leaks"]), [])
+    def test_the_site_shows_the_words_as_they_were_spoken(self):
+        """Version 2: the real wording is put back at the site step, from step 3's record."""
+        page = pages(self.site)["sources/COORD-Helena.html"]
+        words = html.unescape(TAG.sub("", page))
+        for marker in ("[Researcher 1]", "[Researcher 2]", "[community garden A]"):
+            self.assertNotIn(marker, words)
+        for real in ("Miriam Halloran", "Tobias Ng", "Dorothea Pemberton", "Wattlebrook Community Garden",
+                     "Thanks for joining us, Dorothea."):
+            self.assertIn(real, words)
+        self.assertIn('class="turn r"', page)                                # a researcher is still known as one
+        # and it is exactly the raw transcript's wording wherever the turns are Zoom's own
+        raw = next(i for i in self.key["interviews"] if i["pseudonym"] == "Helena")["raw"]
+        with open(os.path.join(self.p["locked"], "raw", raw), encoding="utf-8") as f:
+            spoken = f.read()
+        self.assertIn("Hi Tobias. Hi Miriam. Happy to be here.", spoken)
+        self.assertIn("Hi Tobias. Hi Miriam. Happy to be here.", words)
+
+    def test_no_page_holds_a_path_a_file_name_or_a_key(self):
+        self.assertTrue(leaks_in(self.site, self.key["leaks"]))               # real names: that is the site now
         recordings = [i["recording"] for i in self.key["interviews"]]
         raws = [i["raw"] for i in self.key["interviews"]]
         never = recordings + raws + [os.path.splitext(r)[0] for r in recordings] + [
@@ -380,16 +411,25 @@ class NoPathInTheSite(unittest.TestCase):
         self.assertEqual(leaks_in(self.p["root"], self.key["leaks"]), [])
         self.assertFalse(model.find_identifiable(self.p["root"]))
 
-    def test_the_site_is_beside_the_project_folder_and_never_in_it(self):
-        self.assertEqual(self.site, os.path.join(os.path.dirname(self.p["root"]), "web"))
+    def test_the_site_is_in_the_locked_store_and_nowhere_else(self):
+        self.assertEqual(self.site, os.path.join(self.p["locked"], "web"))
         self.assertFalse(os.path.exists(os.path.join(self.p["root"], "site")))
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(self.p["root"]), "web")))
         with open(os.path.join(self.site, sitebuild.MARKER), encoding="utf-8") as f:
-            self.assertEqual(json.load(f)["project"], self.pid)
-        for inside in (self.p["root"], os.path.join(self.p["root"], "site"), self.p["locked"],
-                       os.path.dirname(self.p["root"]), self.p["onedrive"]):
-            r = self.s.post(self.P + "site/folder", {"folder": inside}, ok=400)
-            self.assertTrue(r["error"])
-        self.assertEqual(self.s.get(self.P + "site/status")["folder"], self.site)       # nothing was changed
+            mark = json.load(f)
+        self.assertEqual(mark["project"], self.pid)
+        self.assertTrue(mark["_about"].startswith("IDENTIFIABLE"))
+        st = Study(self.p["root"])
+        for elsewhere in (self.p["root"], os.path.join(self.p["root"], "site"), self.p["locked"],
+                          os.path.join(os.path.dirname(self.p["root"]), "web"), self.p["onedrive"],
+                          os.path.join(self.p["locked"], "raw"), os.path.join(self.tmp, "anywhere")):
+            with self.assertRaises(model.ModelError):
+                sitebuild.build(st, elsewhere, locked=self.p["locked"])
+        with self.assertRaises(model.ModelError):                             # and not without the locked store
+            sitebuild.build(st, self.site, locked="")
+        self.assertEqual(self.s.raw("POST", self.P + "site/folder", {"folder": self.tmp},
+                                    {"X-Qualcite": "1", "X-Qualcite-Key": self.s.key})[0], 404)   # no longer a choice
+        self.assertEqual(self.s.get(self.P + "site/status")["folder"], self.site)
 
     def test_qualcite_itself_does_not_show_the_site(self):
         for url in ("/site/%s/index.html" % self.pid, "/site/%s/index.html?k=%s" % (self.pid, self.s.key),
@@ -415,8 +455,8 @@ class NoPathInTheSite(unittest.TestCase):
         status, head, _b = w.raw("GET", "/_qualcite/enter?k=wrong")
         self.assertEqual(status, 302)
         self.assertNotIn("Set-Cookie", head)
-        status, head, _b = w.raw("GET", "/_qualcite/enter?k=" + w.desk.key + "&to=sources.html")
-        self.assertEqual((status, head["Location"]), (302, "/sources.html"))
+        status, head, _b = w.raw("GET", "/_qualcite/enter?k=" + w.desk.key + "&to=corpus.html")
+        self.assertEqual((status, head["Location"]), (302, "/corpus.html"))
         self.assertIn("HttpOnly", head["Set-Cookie"])
         self.assertIn("SameSite=Strict", head["Set-Cookie"])
         self.assertNotIn(w.desk.key, head["Set-Cookie"])                      # the pass is not the key
@@ -477,16 +517,39 @@ class NoPathInTheSite(unittest.TestCase):
         self.assertEqual(w.raw("GET", "/sources/VOL-Julian.html")[2].decode("utf-8").count("<mark"), on_disk.count("<mark"))
         made = w.post("code", {"name": "Passing", "description": "made on the site"})["id"]
         try:
-            view = self.s.get(self.P + "source/" + julian)
-            block = next(b for b in view["blocks"] if "nobody asked us" in b["text"])
-            at = block["o"] + block["text"].index("nobody asked us")
-            self.assertEqual(w.post("coding", {"source": julian, "start": at, "end": at + 15, "codes": [made],
+            # The page counts in the real wording. A passage chosen there, with a real name in
+            # it, is kept in the project in the positions of the anonymised text.
+            st = Study(self.p["root"])
+            anon = st.text(st.source(julian))
+            pic, maps, _counts, _mark = sitebuild.restored(st, self.p["locked"])
+            real = next(x["text"] for x in pic["sources"] if x["id"] == julian)
+            from text import parse_turns
+            leak, at = next((l, t["body"] + real[t["body"]:t["end"]].index(l))      # a real name inside a turn's words
+                            for t in parse_turns(real) for l in self.key["leaks"]
+                            if l not in anon and l in real[t["body"] + 12:t["end"] - 12])
+            a, b = real.rindex(" ", 0, at - 1) + 1, real.index(" ", at + len(leak) + 1)   # a word either side
+            self.assertEqual(w.post("coding", {"source": julian, "start": a, "end": b, "codes": [made],
                                                "note": "from the site"})["added"], 1)
             live = w.raw("GET", "/sources/VOL-Julian.html")[2].decode("utf-8")
             new = next(c for c in w.get("source/" + julian)["codings"] if c["code"] == made)
             self.assertEqual((new["note"], new["path"], new["user"]), ("from the site", "Passing", "Researcher"))
-            self.assertIn("nobody asked us", "".join(highlighted(live)[new["id"]]))
-            self.assertIn('data-o="%d"' % block["o"], live)                   # how a selection is placed in the text
+            self.assertEqual((new["start"], new["end"]), (a, b))                   # the page is told its own positions
+            self.assertEqual("".join(highlighted(live)[new["id"]]), real[a:b])
+            kept = next(c for c in Study(self.p["root"]).codings if c["id"] == new["id"])
+            passage = anon[kept["start"]:kept["end"]]
+            self.assertNotIn(leak, passage)                                       # what the project holds is anonymised
+            for l in self.key["leaks"]:                                           # with no real name in it at all
+                self.assertNotIn(l, passage)
+            self.assertEqual(maps[julian].span_to_rest(kept["start"], kept["end"]), (a, b))
+            # an end that falls inside a name moves out to the whole name
+            self.assertEqual(w.post("coding", {"source": julian, "start": at + 2,
+                                               "end": at + len(leak) - 1, "codes": [made]})["added"], 1)
+            part = [c for c in w.get("source/" + julian)["codings"] if c["code"] == made and c["id"] != new["id"]][0]
+            self.assertIn(leak, real[part["start"]:part["end"]])
+            w.post("coding/delete", {"ids": [part["id"]]})
+            self.assertEqual(leaks_in(self.p["root"], self.key["leaks"]), [])     # nothing real reached the project
+            block_o = re.search(r'data-o="(\d+)"', live).group(1)
+            self.assertTrue(real[int(block_o):])                                  # how a selection is placed in the text
             self.assertEqual(pages(self.site)["sources/VOL-Julian.html"], on_disk)       # the folder's pages wait
             state = w.get("state")
             self.assertTrue(state["stale"])
@@ -497,7 +560,7 @@ class NoPathInTheSite(unittest.TestCase):
             w.post("coding/update", {"id": new["id"], "note": "changed"})
             self.assertEqual(next(c for c in w.get("source/" + julian)["codings"] if c["id"] == new["id"])["note"], "changed")
             self.assertEqual(w.post("write")["counts"]["codes"], 2)                      # the pages are written to the folder
-            self.assertIn("nobody asked us", "".join(highlighted(pages(self.site)["sources/VOL-Julian.html"])[new["id"]]))
+            self.assertEqual("".join(highlighted(pages(self.site)["sources/VOL-Julian.html"])[new["id"]]), real[a:b])
             self.assertFalse(w.get("state")["stale"])
         finally:
             w.post("code/delete", {"id": made})
@@ -522,10 +585,11 @@ class NoPathInTheSite(unittest.TestCase):
 
 
 class WithoutTheLockedStore(unittest.TestCase):
-    """On a computer that does not know the locked store the site is built, read and
-    searched; its recordings are silent, and each page is told why."""
+    """Since 2.0.0 the site holds real names and is written in the locked store. On a
+    computer that does not know the store there is nowhere to write it and nothing to
+    restore from, so it is not built there, and step 5 says why."""
 
-    def test_the_site_is_built_and_says_why_it_is_silent(self):
+    def test_the_site_is_not_built_and_step_5_says_why(self):
         tmp = tempfile.mkdtemp(prefix="qualcite-site-nostore-")
         try:
             p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
@@ -540,13 +604,12 @@ class WithoutTheLockedStore(unittest.TestCase):
                 other.post("/api/onedrive", {"folder": os.path.join(tmp, "elsewhere", "OneDrive")})   # its own
                 pid = other.post("/api/projects/open", {"folder": p["root"]})["id"]
                 P = "/api/p/%s/" % pid
-                self.assertEqual(other.post(P + "site/build", {})["counts"]["interviews"], 4)
-                w = other.site(pid)
-                state = w.get("state")
-                self.assertEqual({v["state"] for v in state["sources"].values()}, {"nostore"})
-                self.assertIn("locked store", next(iter(state["sources"].values()))["why"])
-                self.assertEqual(w.raw("GET", "/" + state["media"] + next(iter(state["sources"])),
-                                       headers={"Cookie": w.cookie})[0], 404)
+                status = other.get(P + "site/status")
+                self.assertEqual((status["store"], status["exists"], status["folder"]), (False, False, ""))
+                r = other.post(P + "site/build", {}, ok=400)
+                self.assertIn("locked store", r["error"])
+                self.assertFalse(os.path.exists(os.path.join(os.path.dirname(p["root"]), "web")))
+                self.assertFalse(os.path.exists(os.path.join(p["root"], "site")))
             finally:
                 other.stop()
         finally:

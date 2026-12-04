@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""siteserve.py - a built site's own program (docs/DESIGN.md section 13).
+"""siteserve.py - a built site's own program (docs/DESIGN.md sections 13 and 15).
 
-A Qualcite site is kept in a folder of its own, apart from the project folder
-and apart from Qualcite's own pages. Double-clicking Open-site.cmd in that
+A Qualcite site is kept in the folder 'web' of its project's locked store,
+because since 2.0.0 its pages show the words as they were spoken, with real
+names. Nothing of it is ever written to the project folder. Double-clicking Open-site.cmd in that
 folder starts this program, which shows the site in a browser on this computer
 only (127.0.0.1) and does the three things pages on a disk cannot do:
 
     shows the project as it is now   each page is made afresh from the project
     plays the recordings             by interview id, from the locked store
     takes coding                     a passage selected on an interview's page is
-                                     coded into the project file, and the .qdpx
-                                     follows
+                                     coded into the project file, in the positions
+                                     of the anonymised text (restore.Map), and the
+                                     .qdpx follows
 
     siteserve.py <site folder> [--port 8792] [--open] [--machine FILE]
 
@@ -84,9 +86,13 @@ class Desk:
                              "is not there. Open the project in Qualcite on this computer, then start the site "
                              "again.")
         self.study = Study(root)
+        if not self.locked() or model.canon(model.site_place(self.locked())) != model.canon(self.site_dir):
+            raise ModelError("Since Qualcite 2 a site holds real names and is kept in the project's locked store. "
+                             "This folder is not that place, or this computer does not know where the locked "
+                             "store is. Build the site again from Qualcite (step 5) and open it from there.")
         self.study.backup()
         self.lock = self.study.lock
-        self._site, self._stamp, self._stale = None, None, False
+        self._site, self._stamp, self._stale, self._maps = None, None, False, {}
         self._timer, self.qdpx_error = None, ""
 
     def machine(self):
@@ -95,6 +101,17 @@ class Desk:
     def locked(self):
         return self.machine().locked_for(self.study.p)
 
+    def _records(self):
+        """When each of the locked store's records of step 3, and each correction, last changed."""
+        out, locked = [], self.locked()
+        for sub in ("restore", "edits"):
+            folder = os.path.join(locked, sub)
+            try:
+                out += sorted((sub, n, os.path.getmtime(os.path.join(folder, n))) for n in os.listdir(folder))
+            except OSError:
+                pass
+        return tuple(out)
+
     # -- the project as pages ------------------------------------------
     def site(self):
         """The pages of the project as it is now. Made again only when the project
@@ -102,13 +119,13 @@ class Desk:
         st = self.study.fresh()
         stamp = (st.mtime, tuple(sorted((s["id"], os.path.getmtime(st.text_path(s)))
                                         for s in st.sources
-                                        if st.text_path(s) and os.path.isfile(st.text_path(s)))))
+                                        if st.text_path(s) and os.path.isfile(st.text_path(s)))), self._records())
         if self._site is None or stamp != self._stamp:
-            pic = sitebuild.picture(st)
+            pic, self._maps, _counts, mark = sitebuild.restored(st, self.locked())
             self._site = sitebuild.Site(pic, VERSION)
             self._stamp = stamp
             rec = sitebuild.record(st.p, self.site_dir)
-            self._stale = rec.get("fingerprint") != sitebuild.fingerprint(pic)
+            self._stale = rec.get("fingerprint") != mark
         return self._site
 
     def page(self, name):
@@ -146,9 +163,19 @@ class Desk:
     # -- changes ---------------------------------------------------------
     def change(self, what, d):
         with self.lock:
-            st = self.study.fresh()
+            self.site()                              # the project and the maps as they are now
+            st = self.study
             if what == "coding":
-                out = {"added": st.add_codings(d["source"], d["start"], d["end"], d["codes"], d.get("note", ""))}
+                # The page counts in the restored wording; the project keeps anonymised
+                # positions. Only the two numbers cross, never the words between them.
+                m = self._maps.get(d["source"])
+                if m is None:
+                    raise KeyError("No such interview")
+                start, end = int(d["start"]), int(d["end"])
+                if not 0 <= start < end <= m.r_len:
+                    raise ValueError("That selection is not inside the text.")
+                start, end = m.span_to_anon(start, end)
+                out = {"added": st.add_codings(d["source"], start, end, d["codes"], d.get("note", ""))}
             elif what == "coding/delete":
                 st.delete_codings(d["ids"])
                 out = {"ok": True}
@@ -167,7 +194,7 @@ class Desk:
                 st.merge_code(d["from"], d["into"])
                 out = {"ok": True}
             elif what == "write":                   # bring the pages in the folder up to the project
-                r = sitebuild.build(st, self.site_dir, VERSION, self.machine_file)
+                r = sitebuild.build(st, self.site_dir, VERSION, self.machine_file, locked=self.locked())
                 self._site = None
                 return {"ok": True, "counts": r.get("counts")}
             else:

@@ -19,7 +19,7 @@
   var tx = document.getElementById('tx');
   var turns = tx ? Array.prototype.slice.call(tx.querySelectorAll('.turn[data-t]')) : [];
   var times = turns.map(function (el) { return parseFloat(el.getAttribute('data-t')); });
-  var HEARD = 'The text is anonymised; the recording is not. A real name spoken aloud will be heard.';
+  var HEARD = 'Real names, in the text and in the recording. Check a passage against the recording before quoting it.';
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -118,6 +118,12 @@
     rate.value = store('rate') || '1';
     follow.checked = store('follow') !== '0';
     bar.appendChild(clockEl); bar.appendChild(lab); bar.appendChild(rate);
+    /* The floating panel of media_sync.py: a button folds the player away and brings it back. */
+    var fold = el('button', 'fold', '\u2013');
+    fold.type = 'button';
+    fold.title = 'Hide or show the player';
+    fold.onclick = function () { box.classList.toggle('folded'); };
+    bar.appendChild(fold);
     box.appendChild(bar);
     var media = document.createElement(md.kind === 'audio' ? 'audio' : 'video');
     media.controls = true;

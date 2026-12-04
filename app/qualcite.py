@@ -245,17 +245,19 @@ def site_dir(st):
 
 
 def site_build(st):
-    """Build the site into its own folder, which is checked against both of the
-    project's places first: it is never in the project folder or the locked store."""
+    """Build the site into the locked store. It holds real names (docs/DESIGN.md
+    section 15), so it is written there and nowhere else. What comes back is counts."""
     m = DESK.machine()
+    locked = m.locked_for(st.p)
     folder = m.site_for(st.p)
-    model.check_site_place(st.p, folder, m.locked_for(st.p), m.onedrive_root())
-    return sitebuild.build(st, folder, VERSION, DESK.machine_file)
+    model.check_site_place(st.p, folder, locked, m.onedrive_root())
+    return sitebuild.build(st, folder, VERSION, DESK.machine_file, locked=locked)
 
 
 def site_status(st):
-    d = sitebuild.status(st, site_dir(st))
-    d["chosen"] = bool((DESK.machine().d["projects"].get(st.p.id) or {}).get("site"))
+    m = DESK.machine()
+    d = sitebuild.status(st, site_dir(st), m.locked_for(st.p))
+    d["earlier"] = m.earlier_sites(st.p)
     return d
 
 
@@ -963,10 +965,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(site_status(st))
         if what == "site/text":
             sitebuild.set_text(st, d)
-            return self.send_json(site_status(st))
-        if what == "site/folder":                       # where the site is written, on this computer
-            m = DESK.machine()
-            m.set_site(st.p, d.get("folder") or "")
             return self.send_json(site_status(st))
         if what == "site/open":                         # the site's own program, in its own window
             return self.send_json(site_open(st))

@@ -82,8 +82,8 @@ class Server:
     Since 1.0.0 Qualcite is the workflow only: interviews are read and coded on the
     site, which has a program of its own. So that a test can still be written as one
     story, a request here for the codebook or a coding (`code`, `coding`, and what
-    follows them) is sent to the project's site, built and started on first use, over
-    HTTP as its own pages send it; and a request to read an interview (`source/<id>`,
+    follows them) is sent to the project's site (in the locked store since 2.0.0), built
+    and started on first use, over HTTP as its own pages send it; and a request to read an interview (`source/<id>`,
     a code's passages, the table of codes by interview) is answered from the project
     file by the same Study the site reads it with."""
 
@@ -151,6 +151,19 @@ class Server:
         m = re.match(r"/api/p/(\w+)/((?:code|coding)(?:/\w+)?)$", path)
         if m:                                        # the codebook and coding: the site's own program
             site = self.site(m.group(1))
+            if m.group(2) == "coding" and body and "start" in body:
+                # Since 2.0.0 the site's pages count in the real wording. These stories
+                # are written in the project's own (anonymised) positions, so a passage
+                # is taken to where it sits on the page, as a reader selecting it would.
+                import sitebuild
+                st = self.study(m.group(1))
+                maps = sitebuild.restored(st, model.Machine(self.machine).locked_for(st.p))[1]
+                if body.get("source") in maps:
+                    try:
+                        a, b = maps[body["source"]].span_to_rest(int(body["start"]), int(body["end"]))
+                        body = dict(body, start=a, end=b)
+                    except (TypeError, ValueError):
+                        pass
             out = site.post(m.group(2), body, ok)
             timer = site.desk._timer                 # the .qdpx file follows a moment later: wait for it
             if timer is not None:

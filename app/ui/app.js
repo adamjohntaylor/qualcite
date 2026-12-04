@@ -303,10 +303,9 @@
         '<div id="b4"></div>' + job('a', 'A second look at the anonymised text', 'p-4a') + job('b', 'Tidy the wording', 'p-4b', 'pt') +
         job('c', 'Build into the project', 'p-4c') + job('d', 'A first pass at coding', 'p-4d', 'pc')) +
       zone('yours', 'Your computer &middot; what the project gives you') +
-      card(5, 'Site', 'Write the site to its own folder', 'p-5', '<div id="b5"><p class="muted small">Looking&hellip;</p></div>' +
+      card(5, 'Site', 'Write the site, with real names, to the locked store', 'p-5', '<div id="b5"><p class="muted small">Looking&hellip;</p></div>' +
         '<p><button class="primary" id="si-build">Build the site</button> <button id="si-open">Open the site</button> <button data-open="site" id="si-folder">Open its folder</button></p>' +
-        '<details id="si-where"><summary>Where the site is written</summary><p class="small muted">A folder of its own, never inside the project folder or the locked store. Leave the box empty for a folder called <code>web</code> beside the project folder.</p>' +
-        '<div class="row"><input type="text" id="si-dir" spellcheck="false">' + browse('si-dir', 'folder') + '<button id="si-dirsave">Use this folder</button></div></details>' +
+'<p class="small muted" id="si-where">The site shows the words as they were spoken, with real names put back on this computer by Qualcite itself. No AI takes part, and nothing of it is written to the project folder. It is kept in the folder <code>web</code> of the locked store: never connect that to an AI, and never paste from the site or show a picture of it to one.</p>' +
         '<details id="si-words"><summary>The words on the site' + info('si-i-words', 'About the words on the site') + '</summary><div id="si-ph"></div>' +
         '<label>Title of the site</label><input type="text" id="si-title">' +
         '<label>Introduction on the Overview page</label><textarea id="si-lede" rows="2"></textarea>' +
@@ -397,13 +396,14 @@
         infoDialog('ho-i-import', 'Import the codings', '<p class="lead">Adds the codings you have kept for this interview to the project, through the same import as Claude\'s.</p>' +
           '<table><tr><td>New codes</td><td>codes the AI proposed. Untick any you do not want: codings that used only those codes are left out with them.</td></tr>' +
           '<tr><td>Recorded under</td><td><em>' + esc(ai) + ' (auto)</em>, so they can be told from your own.</td></tr></table>') +
-        infoDialog('p-5', 'Step 5: the site', '<p class="lead">Qualcite writes the project out as a site: every interview as anonymised text with its coded passages highlighted, the codebook, every passage for each code, a search, and Ethics and About pages. The site is not part of Qualcite. It is kept in a folder of its own and has a program of its own.</p>' +
-          '<table><tr><td>Where it is</td><td>a folder called <code>web</code> beside the project folder, unless you choose another. Never inside the project folder or the locked store. It holds anonymised text only.</td></tr>' +
+        infoDialog('p-5', 'Step 5: the site', '<p class="lead">Qualcite writes the project out as a site like the one AnonTranscripts built: every interview with its coded passages highlighted, the codebook, every passage for each code, a search, and Ethics and About pages. Since version 2 the site shows the words as they were spoken. The site is not part of Qualcite. It has a folder of its own and a program of its own.</p>' +
+          '<table><tr><td>Real names</td><td>the project folder still holds anonymised text only, and that is all an AI is ever given. When the site is built, Qualcite puts back what step 3 replaced, from the record step 3 keeps in the locked store. A marker it cannot trace with certainty is left in square brackets and counted here.</td></tr>' +
+          '<tr><td>Where it is</td><td>the folder <code>web</code> in the locked store, and nowhere else. It is identifiable: never connect it to an AI, never paste from it or show a picture of it to one.</td></tr>' +
           '<tr><td>Build the site</td><td>makes the whole site afresh from the project as it is now and puts it in place of the last one. Keep nothing of your own in its folder.</td></tr>' +
           '<tr><td>Open the site</td><td>starts the site\'s own program, in a green window of its own: the same as double-clicking <code>Open-site.cmd</code> in the site\'s folder. Qualcite does not have to be running. Started this way the site shows the project as it is now, plays each interview against its recording, and takes coding: select words on an interview\'s page and click a code. The codebook is kept on its Codebook page.</td></tr>' +
           '<tr><td>From its folder</td><td>double-clicking <code>index.html</code> opens the pages as they were last built. They can be read and searched, but are silent and cannot be coded.</td></tr>' +
           '<tr><td>Out of date</td><td>the pages in the folder are written only when you ask. If the project has changed since, this step says so.</td></tr></table>' +
-          '<p><strong>The text is anonymised; the recordings are not.</strong> A real name spoken aloud will be heard. The site is for this computer: do not publish it or show it where the recordings should not be heard.</p>') +
+          '<p><strong>Real names, in the text and in the recordings.</strong> The site is for the research team, on this computer. Do not publish or share it.</p>') +
         infoDialog('si-i-words', 'The words on the site', '<p class="lead">The title, the introduction on the Overview page, and the Ethics and About pages are yours to write. Qualcite starts each project with a neutral text; at the least, replace the two paragraphs in square brackets on the Ethics page.</p>' +
           '<table><tr><td>Plain text</td><td>type as you would in an email. A blank line starts a new paragraph.</td></tr>' +
           '<tr><td>Headings</td><td>a line that begins with <code>##</code> is a heading.</td></tr>' +
@@ -802,18 +802,20 @@
     /* ----- step 5: the site, in its own folder ----- */
     function showSite(d) {
       SI = d;
-      var c = d.counts || {}, html = '<div class="locked-line"><code id="si-path">' + esc(d.folder) + '</code></div>';
+      var c = d.counts || {}, rs = d.restoring || {}, html = '<div class="locked-line"><code id="si-path">' + esc(d.folder) + '</code></div>';
       if (!d.exists) {
-        html += '<p class="muted" id="si-built">Not built yet. The site will be written to the folder above' + (d.chosen ? '' : ', beside the project folder') + '.</p>';
+        html += '<p class="muted" id="si-built">Not built yet. The site will be written to the folder above, in the locked store.</p>';
       } else {
         html += '<p id="si-built"><b>Last built:</b> ' + esc(when(d.built)) + ' ' + (d.stale ? '<span class="pill warn" id="si-stale">out of date</span>' : '<span class="pill ok" id="si-fresh">up to date</span>') +
           '<br><span class="small muted">' + (c.pages || 0) + ' pages &middot; ' + (c.interviews || 0) + ' interviews, ' + (c.codes || 0) + ' codes, ' + (c['coded passages'] || 0) + ' coded passages' +
-          (c.groups ? ', ' + c.groups + ' groups' : '') + '</span></p>' +
+          (c.groups ? ', ' + c.groups + ' groups' : '') + '<br><span id="si-restored">Real wording put back in ' + plural(rs.restored || 0, 'place') +
+          (rs['not restored'] ? '; <b>' + plural(rs['not restored'], 'marker') + ' left as ' + (rs['not restored'] === 1 ? 'it is' : 'they are') + '</b>, to check against the recording' : '') + '</span></span></p>' +
           (d.stale ? '<div class="notice">The project has changed since these pages were written. Opened with <b>Open the site</b>, the site shows the project as it is now all the same; build it again to bring the pages in its folder up to date.</div>' : '');
       }
       if (d.not_built) html += '<p class="small muted">' + plural(d.not_built, 'interview has', 'interviews have') + ' not been built into the project yet (4c), so ' + (d.not_built === 1 ? 'it has' : 'they have') + ' no page.</p>';
-      if (!S.sum.locked_known) html += '<div class="notice">This computer does not know where the locked store is, so the site\'s recordings will be silent here. The site can still be built, read and coded.</div>';
-      if (d.old_site) html += '<p class="small muted" id="si-old">An earlier Qualcite built a site inside the project folder, in its <code>site</code> folder. It is no longer used or kept up to date; delete that folder yourself when you are ready.</p>';
+      if (!d.store) html += '<div class="notice" id="si-nostore">This computer does not know where the locked store is. The site holds real names and is written there, so it cannot be built or opened here until the store is confirmed (Settings).</div>';
+      if (d.no_record) html += '<div class="notice" id="si-norecord">' + plural(d.no_record, 'interview was', 'interviews were') + ' anonymised before Qualcite 2 and ' + (d.no_record === 1 ? 'has' : 'have') + ' no record of what was replaced, so ' + (d.no_record === 1 ? 'its' : 'their') + ' real wording cannot be put back yet. Run step 3 (Apply) once: the anonymised transcripts come out the same, and the record is written.</div>';
+      if (d.earlier && d.earlier.length) html += '<p class="small muted" id="si-old">Qualcite 1 built a site outside the locked store, with anonymised text: ' + d.earlier.map(function (f) { return '<code>' + esc(f) + '</code>'; }).join(', ') + '. It is no longer used or kept up to date; delete it yourself when you are ready.</p>';
       $('#b5').innerHTML = html;
       $('#si-open').disabled = !d.exists;
       $('#si-folder').disabled = !d.exists;
@@ -822,8 +824,6 @@
       if (!siteFilled) {
         siteFilled = true;
         $('#si-title').value = d.text.title; $('#si-lede').value = d.text.lede; $('#si-ethics').value = d.text.ethics; $('#si-about').value = d.text.about;
-        $('#si-dir').value = d.chosen ? d.folder : '';
-        $('#si-dir').placeholder = d.folder;
       }
       state(5, d.exists && !d.stale, !d.exists ? 'not built' : d.stale ? 'out of date' : 'built');
       if (st && R) now();
@@ -836,9 +836,6 @@
     };
     $('#si-open').onclick = function () {
       api(P('site/open'), {}).then(function () { toast('The site is opening in a window of its own'); }, function () {});
-    };
-    $('#si-dirsave').onclick = function () {
-      api(P('site/folder'), { folder: $('#si-dir').value.trim() }).then(function (d) { siteFilled = false; showSite(d); toast('The site will be written there. Build the site.'); }, function () {});
     };
     $('#si-save').onclick = function () {
       api(P('site/text'), { title: $('#si-title').value === S.sum.name ? '' : $('#si-title').value, lede: $('#si-lede').value, ethics: $('#si-ethics').value, about: $('#si-about').value })

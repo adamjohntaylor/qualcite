@@ -1,32 +1,34 @@
 #!/usr/bin/env python3
-"""sitebuild.py - the site: read-only pages of the anonymised, coded project.
+"""sitebuild.py - the site: pages of the coded project, with the words as they
+were spoken (docs/DESIGN.md section 15; the pages themselves are section 11).
 
-"Build the site" writes static pages into the site's own folder, which is
-never inside the project folder (docs/DESIGN.md section 13): Overview, Sources,
-Codebook, one page for each interview with its coded passages highlighted, one
-page for each code with every passage coded there, Search, Ethics and About,
-and, where the project has participant groups, group filters and a Groups page
-that sets each code against each group.
+"Build the site" writes static pages into the folder 'web' in the project's
+LOCKED STORE: Overview, Corpus, Codebook, one page for each interview with its
+coded passages highlighted, one page for each code with every passage coded
+there, Search, Ethics and About, and, where the project has participant
+groups, group filters and a Groups page that sets each code against each group.
 
-BUILT FROM THE PROJECT. The pages are made from the same picture of the
-project that qdpx.py writes the .qdpx file from (qdpx.picture), so there is no
-second reader of the project and no .qdpx is read here. That is also why this
-module needs no package: nothing here parses XML.
+IDENTIFIABLE SINCE 2.0.0. The project folder still holds anonymised text only.
+The pages are made from the same picture of the project that qdpx.py writes
+the .qdpx file from, and then restore.py puts back, in every interview, the
+wording that step 3 replaced, from the record step 3 keeps in the locked
+store. No AI takes part, nothing restored is written to the project folder,
+and what is recorded there about a build is numbers.
 
-NO PATH IN THE SITE (docs/DESIGN.md sections 4 and 11). A page holds
-anonymised text and, on an interview's page, the interview's id. It holds no
+NO PATH IN THE SITE. An interview's page holds the interview's id. It holds no
 recording, no file name, no folder and no key. Recordings are played by the
-site's own launcher (siteserve.py, started by Open-site.cmd in the site's
+site's own program (siteserve.py, started by Open-site.cmd in the site's
 folder) from the locked store, by that id. Opened straight from index.html
 the site can be read and searched, and is silent.
 
 REPLACED WHOLE. A build is written to a folder of its own beside the site's
 folder and moved into place, so a half-built site is never seen.
 
-The pages, their styles and the search were taken from the group-aware fork of
-qdpx-to-website's build_site.py in the AnonTranscripts kit, and the player
-from media_sync.py 1.0.1; app/pipeline/README.md lists what was taken and what
-was left. Standard library only.
+The pages, their names, their styles and the search are those of
+qdpx-to-website's build_site.py in the AnonTranscripts kit (its group-aware
+fork), and the player is media_sync.py's floating panel;
+app/pipeline/README.md lists what was taken and what was left. Standard
+library only.
 """
 import datetime
 import hashlib
@@ -45,9 +47,10 @@ sys.dont_write_bytecode = True
 
 import model                                        # noqa: E402
 import qdpx                                         # noqa: E402
+import restore                                      # noqa: E402
 from text import PARA_RX, parse_turns               # noqa: E402
 
-FORMAT = 2                                          # raised when the pages themselves change, so a site built
+FORMAT = 3                                          # raised when the pages themselves change, so a site built
                                                     # by an earlier Qualcite is shown as out of date
 KIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sitekit")
 RECORD = "site.json"                                # in records/: when the site was last built, in numbers
@@ -70,38 +73,43 @@ _LOCKS, _LOCKS_GUARD = {}, threading.Lock()
 PLACEHOLDER = "Replace this paragraph."
 DEFAULT_TEXT = {
     "title": "",
-    "lede": "The anonymised interviews of this project, the codebook, and every coded passage, linked to one "
-            "another.",
+    "lede": "The interviews of this project as they were spoken, the codebook, and every coded passage, linked "
+            "to one another.",
     "ethics": (
-        "## Anonymised text\n"
-        "The transcripts on this site are anonymised. Before any analysis, the researcher replaced the names of "
-        "people, organisations and places, and other details that could point to a person, using an Anonymisation "
-        "Table that is kept apart from this site. Participants appear under pseudonyms.\n\n"
-        "Anonymised is not the same as unidentifiable. Occupations, circumstances and stories remain, and in a "
-        "small group a participant may still be recognisable to someone who knows the setting.\n\n"
+        "## This site holds real names\n"
+        "The transcripts on this site show the words as they were spoken: the names of people, organisations and "
+        "places are the real ones, and the recordings are the real recordings. The site is kept in the project's "
+        "locked store with the raw transcripts, for the research team's own use on the researcher's computer. It "
+        "is not to be published or shared. Nothing from it, text or picture of the screen, is to be pasted "
+        "into or shown to an AI.\n\n"
+        "## How the text was made\n"
+        "Before any analysis, the researcher replaced the names of people, organisations and places, and other "
+        "details that could point to a person, using an Anonymisation Table. Tidying of the wording and any "
+        "coding by an AI were done on that anonymised text only. The real wording was put back for these pages "
+        "afterwards, on the researcher's computer, by a program that keeps a record of each replacement. No AI "
+        "took part in that step, and none has read these pages.\n\n"
+        "Where a replacement could not be traced back with certainty, its marker is left in square brackets. "
+        "The recording beside the text is the authority: check a passage against it before quoting, and "
+        "correct the text on the page where it is wrong.\n\n"
         "## Recordings\n"
-        "The recordings are not anonymised. When this site is started from its own folder on the researcher's "
-        "computer, each interview can be played against its recording, and a real name spoken aloud will be "
-        "heard. For that reason this site is for the research team's own use on that computer. It is not to be "
-        "published, shared, or shown where the recordings should not be heard.\n\n"
-        "The recordings are not part of this site. They stay in a separate, locked folder and are played from "
-        "there on the researcher's computer. The pages hold no recording and nothing that says where one is kept, so a copy of the "
-        "pages alone is silent.\n\n"
+        "The recordings are not part of this site's pages. They stay in their own folder of the locked store "
+        "and are played from there when the site is started with Open-site. The pages hold no recording and "
+        "nothing that says where one is kept.\n\n"
         "## Ethics approval\n"
         "[Name the committee that approved the study, the approval number, and what participants consented to. "
         + PLACEHOLDER + "]\n\n"
         "## Use of AI\n"
         "[Say whether an AI was used, and for what. In Qualcite an AI reads anonymised text only: it never sees a "
-        "raw transcript, a recording or the Anonymisation Table. " + PLACEHOLDER + "]\n"),
+        "raw transcript, a recording, the Anonymisation Table or this site. " + PLACEHOLDER + "]\n"),
     "about": (
         "## What this site is\n"
-        "The project as a site: every interview as anonymised text, the codebook, and every coded passage, linked "
-        "to one another. It was built by Qualcite, and is kept in a folder of its own, apart from the project "
-        "folder. Started on the researcher's computer it shows the project as it is now, plays the recordings, "
-        "and passages can be coded on it. Opened straight from its folder it shows the project as it stood on "
-        "the date at the foot of each page.\n\n"
+        "The project as a site: every interview with its real wording, the codebook, and every coded passage, "
+        "linked to one another. It was built by Qualcite, and is kept in the project's locked store. Started on "
+        "the researcher's computer it shows the project as it is now, plays the recordings, passages can be "
+        "coded on it, and a turn can be corrected against its recording. Opened straight from its folder it "
+        "shows the project as it stood on the date at the foot of each page.\n\n"
         "## Finding your way\n"
-        "- Sources lists the interviews. Open one to read it with its coded passages highlighted. Hold the pointer "
+        "- Corpus lists the interviews. Open one to read it with its coded passages highlighted. Hold the pointer "
         "over a highlight to see its codes.\n"
         "- Codebook shows the codes as a tree. Open a code to read every passage coded with it, each with a link "
         "back to its place in the interview.\n"
@@ -345,7 +353,7 @@ class Site:
     # ---- the frame of every page --------------------------------------
     def open(self, title, depth=0, head="", body_class="", main_class=""):
         root = "../" * depth
-        nav = [("index.html", "Overview"), ("sources.html", "Sources (%d)" % len(self.sources)),
+        nav = [("index.html", "Overview"), ("corpus.html", "Corpus (%d)" % len(self.sources)),
                ("codebook.html", "Codebook")]
         if self.groups:
             nav.append(("groups.html", "Groups"))
@@ -356,15 +364,17 @@ class Site:
                 '<meta name="generator" content="Qualcite">\n<title>%s - %s</title>\n'
                 '<link rel="stylesheet" href="%sassets/style.css">%s\n</head>\n<body%s>\n'
                 '<header class="site-header">\n  <a href="%sindex.html" class="site-title">%s</a>\n'
-                '  <nav class="site-nav">\n%s\n  </nav>\n</header>\n<div id="qc-note" hidden></div>\n<main%s>\n'
+                '  <nav class="site-nav">\n%s\n  </nav>\n</header>\n<div class="qc-real">Real names. This site is kept in the locked store: do not share '
+                'or publish it, and never paste or show any of it to an AI.</div>\n'
+                '<div id="qc-note" hidden></div>\n<main%s>\n'
                 % (root, esc(title), esc(self.title), root, head, ' class="%s"' % body_class if body_class else "",
                    root, esc(self.title), links, ' class="%s"' % main_class if main_class else ""))
 
     def close(self, depth=0, scripts=""):
         root = "../" * depth
-        return ('</main>\n<footer class="site-footer">\n  <p>%s &middot; anonymised text &middot; built by Qualcite '
-                'on %s. Recordings are not part of this site: they play only when it is started from its folder on '
-                'the researcher\'s computer.</p>\n  <p class="credit">By ajt, developed with Claude Code.%s</p>\n'
+        return ('</main>\n<footer class="site-footer">\n  <p>%s &middot; real names: not to be shared &middot; built by '
+                'Qualcite on %s. Recordings play only when the site is started from its folder on the '
+                'researcher\'s computer.</p>\n  <p class="credit">By ajt, developed with Claude Code.%s</p>\n'
                 '</footer>\n%s<script src="%sassets/site.js"></script>\n<script src="%sassets/code.js"></script>\n'
                 '</body>\n</html>\n'
                 % (esc(self.title), esc(self.when), (" Version " + esc(self.version)) if self.version else "",
@@ -391,17 +401,17 @@ class Site:
     def page_index(self):
         p = [self.open("Overview"), "<h1>%s</h1>\n" % esc(self.title),
              '<p class="lede">%s</p>\n' % esc(self.text["lede"])]
-        metrics = [(len(self.sources), "interviews", "sources.html"), (len(self.codes), "codes", "codebook.html"),
+        metrics = [(len(self.sources), "interviews", "corpus.html"), (len(self.codes), "codes", "codebook.html"),
                    (len(self.codings), "coded passages", "codebook.html")]
         if self.groups:
             metrics.append((len(self.groups), "participant groups", "groups.html"))
         p.append('<div class="metric-grid">%s</div>\n' % "".join(
             '<a class="metric" href="%s"><span class="num">%s</span><span class="lbl">%s</span></a>'
             % (href, fmt(n), label) for n, label, href in metrics))
-        p.append('<p class="note"><strong>The text is anonymised; the recordings are not.</strong> Opened through '
-                 'Qualcite on the researcher\'s computer, each interview plays against its recording, and a real '
-                 'name spoken aloud will be heard. Opened straight from its folder, the site can be read and '
-                 'searched but is silent. See <a href="ethics.html">Ethics</a>.</p>\n')
+        p.append('<p class="note"><strong>This site shows the words as they were spoken, with real names.</strong> '
+                 'It is kept in the locked store, for the research team only. Started with Open-site on the '
+                 'researcher\'s computer, each interview plays against its recording; opened straight from its '
+                 'folder, the site can be read and searched but is silent. See <a href="ethics.html">Ethics</a>.</p>\n')
         p.append("<h2>Top-level codes at a glance</h2>\n")
         if self.tops:
             p.append('<ul class="tree">\n')
@@ -425,7 +435,7 @@ class Site:
 
     def page_sources(self):
         n = len(self.sources)
-        p = [self.open("Sources"), "<h1>Sources</h1>\n"]
+        p = [self.open("Corpus"), "<h1>Corpus</h1>\n"]
         if not self.groups:
             p.append('<p class="lede">%s. Click a name to read the interview with its coded passages highlighted.</p>\n'
                      % plural(n, "interview"))
@@ -515,10 +525,10 @@ class Site:
         label = self.group_label(s)
         unit = "turn" if s["transcript"] else "paragraph"
         p = [self.open(s["name"], depth=1),
-             '<div class="crumbs"><a href="../index.html">Overview</a>%s<a href="../sources.html">Sources</a>%s%s%s</div>\n'
+             '<div class="crumbs"><a href="../index.html">Overview</a>%s<a href="../corpus.html">Corpus</a>%s%s%s</div>\n'
              % (RSEP, RSEP, (esc(label) + RSEP) if label else "", esc(s["name"])),
              "<h1>%s</h1>\n" % esc(s["name"]),
-             '<p class="lede">%sAnonymised text &middot; %s &middot; %s</p>\n'
+             '<p class="lede">%sReal wording restored &middot; %s &middot; %s</p>\n'
              % ((esc(label) + " &middot; ") if label else "", plural(len(s["blocks"]), unit),
                 plural(len(codings), "coded passage"))]
         tops = Counter()
@@ -981,7 +991,7 @@ class Site:
         """{name in the site: a function that writes that page}. One page can be made
         without making the rest, which is how the site's own program shows the project
         as it is now (siteserve.py)."""
-        out = {"index.html": self.page_index, "sources.html": self.page_sources,
+        out = {"index.html": self.page_index, "corpus.html": self.page_sources,
                "codebook.html": self.page_codebook, "search.html": self.page_search,
                "ethics.html": lambda: self.page_words("Ethics", "Ethics", "ethics"),
                "about.html": lambda: self.page_words("About", "About this site", "about"),
@@ -1051,20 +1061,43 @@ def record(project, site_dir):
     return d
 
 
-def status(study, site_dir):
+def restored(study, locked):
+    """(the picture with every interview's real wording, the maps between the two
+    wordings, counts, and the mark of what it was all made from). IDENTIFIABLE:
+    for pages in the locked store and this computer's own browser only. Take it
+    with the study's lock held."""
+    import edits
+    pic = picture(study)
+    rpic, maps, counts = restore.picture(study, pic, locked, edits.reader(study, locked))
+    return rpic, maps, counts, mark_of(study, pic, locked)
+
+
+def mark_of(study, pic, locked):
+    """One number for everything a site is built from: the project, what step 3
+    recorded, and the researcher's corrections. Kept in the project folder to tell
+    whether the site is out of date; it is a number and says nothing of the text."""
+    import edits
+    files = [s.get("file") or "" for s in study.sources if s.get("file")]
+    what = fingerprint(pic) + restore.stamp(locked, files) + edits.stamp(locked)
+    return hashlib.sha1(what.encode("ascii")).hexdigest()
+
+
+def status(study, site_dir, locked=""):
     """For step 5 of the Workflow page: when the site was built, what is in it, and
     whether the project has changed since. Take it with the study's lock held."""
-    d = record(study.p, site_dir)
+    d = record(study.p, site_dir) if site_dir else {"exists": False}
     mark = d.pop("fingerprint", None)
     text = site_text(study.p)
-    d["stale"] = bool(d["exists"]) and mark != fingerprint(picture(study))
+    d["stale"] = bool(d["exists"]) and mark != mark_of(study, picture(study), locked)
     d["not_built"] = len([s for s in study.sources if not s.get("missing") and study.text(s) is None])
+    d["no_record"] = len([s for s in study.sources if not s.get("missing") and s.get("file")
+                          and study.text(s) is not None and restore.load(locked, s["file"]) is None]) if locked else 0
     d["text"] = {k: text[k] for k in DEFAULT_TEXT}
     d["text"]["title"] = text["title"] or study.p.name
     d["edited"], d["placeholders"] = text["edited"], text["placeholders"]
     d["folder"] = site_dir
-    d["launcher"] = os.path.isfile(os.path.join(site_dir, LAUNCHER))
-    d["old_site"] = os.path.isfile(study.p.path("site", MARKER))     # a site built inside the project by 0.18 or earlier
+    d["store"] = bool(locked)
+    d["launcher"] = bool(site_dir) and os.path.isfile(os.path.join(site_dir, LAUNCHER))
     return d
 
 
@@ -1125,18 +1158,22 @@ def _move(src, dst):
             time.sleep(0.4)
 
 
-def build(study, site_dir, version="", machine_file=None):
-    """Build the site from the project as it is now and put it in place of the last
-    one, in the site's own folder. Returns the record of the build: counts, never text."""
+def build(study, site_dir, version="", machine_file=None, locked=None):
+    """Build the site from the project as it is now, with the real wording put back,
+    and put it in place of the last one, in the locked store. Returns the record of
+    the build: counts, never text."""
+    if locked is None:
+        locked = model.Machine(machine_file).locked_for(study.p)
+    model.check_site_place(study.p, site_dir, locked)
     with study.lock:
-        pic = picture(study)
+        rpic, _maps, counts, mark = restored(study, locked)
         project = study.p
-    return write(project, pic, site_dir, version, machine_file)
+    return write(project, rpic, site_dir, version, machine_file, locked=locked, mark=mark, restoring=counts)
 
 
-def write(project, pic, site_dir, version="", machine_file=None):
+def write(project, pic, site_dir, version="", machine_file=None, locked="", mark=None, restoring=None):
     site_dir = os.path.abspath(site_dir)
-    model.check_site_place(project, site_dir)
+    model.check_site_place(project, site_dir, locked)
     new, old = site_dir + BUILDING, site_dir + PREVIOUS
     with _lock_for(site_dir):
         site = Site(pic, version)
@@ -1157,10 +1194,12 @@ def write(project, pic, site_dir, version="", machine_file=None):
         with open(os.path.join(new, LAUNCHER), "w", encoding="utf-8", newline="") as f:
             f.write(launcher_text(model.PROGRAM, machine_file))
         model.write_json(os.path.join(new, MARKER),
-                         {"_about": "A site built by Qualcite: anonymised text only. Qualcite replaces this whole "
+                         {"_about": "IDENTIFIABLE: a site built by Qualcite, with real names. It belongs in the "
+                                    "locked store; never share it and never show it to an AI. Qualcite replaces this whole "
                                     "folder each time the site is built, so keep nothing of your own in it. "
                                     "To open the site with its recordings, double-click Open-site.cmd.",
-                          "project": project.id, "built": when, "version": version, "counts": counts})
+                          "project": project.id, "built": when, "version": version, "counts": counts,
+                          "restoring": restoring or {}})
         had = os.path.isdir(site_dir)
         try:
             if had:
@@ -1177,7 +1216,8 @@ def write(project, pic, site_dir, version="", machine_file=None):
                              "open, or OneDrive may be busy with it. If the site is open in its own window, close "
                              "that window, then build again. The earlier site is left as it was.")
         _gone(old)
-        rec = {"built": when, "version": version, "counts": counts, "fingerprint": fingerprint(pic)}
+        rec = {"built": when, "version": version, "counts": counts, "restoring": restoring or {},
+               "fingerprint": mark or fingerprint(pic)}
         model.write_json(project.path("records", RECORD), rec)
         return dict(rec, exists=True, stale=False, folder=site_dir)
 
