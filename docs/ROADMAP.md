@@ -64,7 +64,7 @@ Phases 1 to 8 above are the merge and versions 1 and 2. They end at 1.9.2. What 
 
 | Step | What | State |
 |---|---|---|
-| Phase 0 | On the university laptop: a model server on 127.0.0.1, two or three candidate models, the tidy test and the finding test on the synthetic study. Claude chooses the model, on recall first and speed second | next; start prompt `claude/Version-3-phase-0-start-prompt.md` in the Claude.ai Project |
+| Phase 0 | On the university laptop: a model server on 127.0.0.1, two or three candidate models, the tidy test and the finding test on the synthetic study. Claude chooses the model, on recall first and speed second | begun 2026-12-06: server and candidate models chosen from their own documentation, the test program written and checked (`docs/PHASE-0.md`, `tools/phase0_model_test.py`); nothing installed or measured yet |
 | 2.9.x | The build order of section 16, ten steps, from the model client to Governance carried forward | not started; nothing is built before Phase 0 reports |
 | 3.0.0 | When the ten steps pass their checks, on Windows as well | |
 

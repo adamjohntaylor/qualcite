@@ -1,0 +1,66 @@
+# Phase 0 of version 3: a language model measured on this computer
+
+Part of the methods record. `docs/DESIGN.md` section 16 says why this comes before anything is built. Begun 2026-12-06. **State: the server and the candidate models are chosen and the test program is written and checked; nothing is installed or measured yet.** The sections marked *to fill in* take figures that only Adam can read off the laptop.
+
+## 1. The server: llama.cpp's own (`llama-server`), Vulkan build for Windows
+
+Checked on 2026-12-06 in llama.cpp's own repository (`github.com/ggml-org/llama.cpp`, commit `0c8a972` of 2026-12-05: `tools/server/README.md`, `docs/build.md`, `docs/release.md`, `docs/backend/`, `.github/workflows/release.yml`), not from memory. Where memory and the documentation differed, it is noted.
+
+| Question | What the documentation says |
+|---|---|
+| Which file | The GitHub releases page carries the builds made from each commit, marked "Pre-release", numbered `bNNNNN`. The Windows Vulkan one is `llama-bNNNNN-bin-win-vulkan-x64.zip`. Numbered releases (`v1.1.1` at the time of writing) are git tags only and are not published as files there (`docs/release.md`); they reach users through the project's install script or winget. Chosen: one zip from the releases page, its build number and SHA-256 recorded below. No installer, no service, no account |
+| Listening address | `--host`, default `127.0.0.1`. `--port`, default **9931** (memory said 8080). Both are given explicitly all the same |
+| Chat endpoint | `POST /v1/chat/completions` (OpenAI-compatible). `GET /health` says when the model is loaded. `GET /props` gives the build and the model's path |
+| JSON output | `response_format`: `{"type": "json_schema", "json_schema": {"name", "strict", "schema"}}` is accepted; the answer is held to the schema by a grammar |
+| Seed and temperature 0 | `seed` and `temperature` are request fields. **No promise of identical output is made.** The one statement on it: with `cache_prompt` (on by default) the results can differ from run to run, because of how the prompt is batched. The test program sends `cache_prompt: false` and asks one chunk twice to see |
+| Thinking | `reasoning_effort: "none"` in a request turns thinking off where the model's template allows; `chat_template_kwargs: {"enable_thinking": false}` is the Qwen form. The program sends both, and counts any thinking that comes back |
+| Intel integrated graphics | Three backends reach it: Vulkan, SYCL and OpenVINO, each with its own Windows zip. Vulkan needs only the graphics driver. OpenVINO is Intel's own and is validated on this processor family, but only for a list of small models; SYCL needs Intel's runtime libraries, which its zip carries. Vulkan is tried first; `--device none` gives the processor alone for comparison |
+
+**What in it can reach the network, and how each is shut.** No telemetry and no update check were found in the server's source or documentation (searched for both). It does have features that go out, all off unless asked for: downloading a model (`-hf`, `-mu`, `-dr`), a peer-to-peer tunnel (`--connect`, experimental), a proxy for the chat page's tools (`--ui-mcp-proxy`). The start command uses none of them and adds `--offline`, which the documentation describes as "prevents network access". The built-in chat page is turned off (`--no-webui`), and so is the page that shows what each slot is working on (`--no-slots`), since that would show a transcript's wording to any program on the computer that asked.
+
+**One independent measurement on this processor family** (a Core Ultra X7 358H with twelve graphics cores, on Linux; this laptop's 356H has four): Vulkan a little ahead of SYCL, both far ahead of the processor alone at reading the prompt and about 1.6 times ahead at writing; OpenVINO failed on the mixture-of-experts model tried (grigio.org, 2026). It is one person's test on a stronger graphics unit, and is why both Vulkan and processor-only are measured here.
+
+## 2. The candidate models
+
+From each publisher's own model card. The 4-bit files are conversions by others (Unsloth), since none of the three publishers offers one for llama.cpp on the pages read; sizes are as listed on those pages. Each file's SHA-256 is recorded in section 4 when it is downloaded.
+
+| | Small | Mid | Mixture of experts |
+|---|---|---|---|
+| Model | Qwen3.5-9B (Alibaba) | Mistral Small 3.2 24B Instruct 2506 (Mistral AI) | gpt-oss-20b (OpenAI) |
+| Licence | Apache 2.0 | Apache 2.0 | Apache 2.0 |
+| Parameters | 9 billion | 24 billion | 21 billion, 3.6 billion active |
+| Context | 262,144 tokens | 128,000 | 131,072 |
+| 4-bit file | `Qwen3.5-9B-Q4_K_M.gguf`, 5.68 GB | `Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf`, 14.3 GB | `gpt-oss-20b-Q4_K_M.gguf`, 11.6 GB |
+| To watch | thinks by default; turned off in the request | every parameter is used for every word, so the slowest | always thinks a little; its effort can be lowered, not removed |
+
+Not a candidate for now: Qwen3.6-35B-A3B (35 billion, 3 billion active, Apache 2.0). Its 4-bit file is about 22 GB, which with Windows, Qualcite and the working memory of a transcript chunk leaves too little of 32 GB. It is the one to try next if none of the three finds well enough.
+
+## 3. The test program: `tools/phase0_model_test.py`
+
+Standard library; talks only to a server on this computer (the host must be `127.0.0.1`, `::1` or `localhost`, every address it resolves to must be loopback, the connected socket is checked again, no proxy, a redirect is an error, every call has a timeout). Counts only on screen; the full record in `scratch/phase0/` (git-ignored). Checked against a scripted fake model (`tests/fake_model.py`, `tests/test_phase0.py`: 9 checks, among them that no socket leaves the computer whatever the proxy settings say).
+
+- **tidy.** The four synthetic interviews in their real (invented) wording, each entry of the table hidden behind a code such as `[N3]` so the model never sees a name the table holds. Temperature 0, a fixed seed. Each returned row is put to the checks of section 16: every cue accounted for; placeholders intact; shrinkage within bound (at least 60% of the words); nothing left out and nothing added (the 25% bounds of the existing check); negations kept; numbers and quantities kept; no new capitalised word; alignment (word-sequence similarity of at least 0.6). A row that fails any is counted as reverted. Also: tokens a second reading and writing; an estimate of the minutes an hour of interview would take (9,000 words); the share of words changed; the same chunk asked twice; and all four interviews as one long chunk, because a real interview is cut into pieces of about 1,200 words and the synthetic ones are about 200 each.
+- **find.** The raw synthetic transcripts against the study's key: what step 1's scan lists, what the model lists, the two together, what both miss, false alarms; whether the two public names are marked as public; whether forms of one name are grouped and people who share a first name are kept apart; whether the normal form proposed is right.
+- **the harder interview.** Found while writing the program: **the scan alone finds every one of the 31 identifying terms in the synthetic study**, because the study was written to test the scan. On it, "missed by both" can only be nought and the model can add nothing. So the program carries a short invented interview of what a scan cannot see: two names Zoom wrote without a capital, a nickname, a phone number spoken as words, a role that fits one person, an organisation without capitals. The scan finds 2 of its 7. This small set, and "model alone" on the main study, are what tell the models apart.
+- **twin.** Three anonymised twins, each with one name put back (a first name, a surname, an organisation), read with the same finding prompt.
+
+**What this does not measure.** Four short invented interviews and one of nine cues are a small sample: differences of one or two items between models mean little. Invented names may be easier or harder than real ones. Speed on a real hour-long interview is an estimate until section 6 is done.
+
+## 4. Inventory (*to fill in, from the laptop*)
+
+| | |
+|---|---|
+| Computer | `UWL-5CG6363DTP` |
+| Processor, memory | Intel Core Ultra 7 356H; 32 GB |
+| Graphics and driver version | |
+| Windows version | |
+| Free disk | |
+| Server | `llama-b_____-bin-win-vulkan-x64.zip`, SHA-256: |
+| Listening on | (from `Get-NetTCPConnection`) |
+| Small model file, SHA-256 | |
+| Mid model file, SHA-256 | |
+| Mixture-of-experts model file, SHA-256 | |
+
+## 5. Results (*to fill in, from the summaries Adam pastes*)
+
+## 6. The choice, and one real interview (*to come*)
