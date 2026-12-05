@@ -57,3 +57,15 @@ Each phase ends with a version bump, a CHANGELOG line, a log row, and a test on 
 21. **Phase 7, answered 2026-11-28.** The Spark route is carried in (question 6); the hand-over report has a page of its own; Claude's second look returns as a file read by the app, row by row; the Phase 6 choices on the site are kept.
 22. **Phase 8, answered 2026-11-29.** Participant groups and what an ethics approval allows are matters for each project's own settings, not questions for the program: nothing about Governance is to shape Qualcite. The nine Phase 7 choices: the name on Claude's codings becomes a setting, an optional address for the copy-and-paste AI becomes a setting, a record of each second-look decision is kept in the locked store, and the other six are kept (`DESIGN.md` section 12). Question 14, on releasing fixes while a real study runs on the copy being built: no separate release for each fix; each upgrade replaces the copy before it. The version number and changelog are still kept so the running copy can be told.
 23. **Ethics approval and AI routes.** *Settled 2026-11-29:* no per-project setting. Which AI route a study's ethics approval allows is the researcher's to know and keep; Qualcite records nothing about it and shows both routes in every project. The Skip boxes and the reminders in Help and in the instructions an AI is given stand as they are. Raised by Claude the same day, after Adam's point that nothing about one study belongs in the program.
+
+## After the merge: version 3 (added 2026-12-06)
+
+Phases 1 to 8 above are the merge and versions 1 and 2. They end at 1.9.2. What follows is `docs/DESIGN.md` section 16, approved by Adam on 2026-12-06.
+
+| Step | What | State |
+|---|---|---|
+| Phase 0 | On the university laptop: a model server on 127.0.0.1, two or three candidate models, the tidy test and the finding test on the synthetic study. Claude chooses the model, on recall first and speed second | next; start prompt `claude/Version-3-phase-0-start-prompt.md` in the Claude.ai Project |
+| 2.9.x | The build order of section 16, ten steps, from the model client to Governance carried forward | not started; nothing is built before Phase 0 reports |
+| 3.0.0 | When the ten steps pass their checks, on Windows as well | |
+
+Still owed from the move of 2026-12-05: Hannah's copy archived and removed, on Adam's word in a session linked to Hannah; the `qualcite` skill, which described 0.6.x until 2026-12-06 (a replacement was put to Adam that day).
