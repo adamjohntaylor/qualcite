@@ -191,9 +191,22 @@ def everything_in(root):
                     yield path, f.read()
 
 
+_MADE = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"      # a uuid
+                   r"|\b[0-9a-f]{12}\b"                                                    # a project or source id
+                   r"|qualcite-[a-z-]+-[a-z0-9_]{8}\b")                                     # a temporary folder
+
+
+def no_made_ids(text):
+    """Text without the ids and temporary folder names Qualcite and Python make at random.
+    One in several thousand of them holds "0491", the start of a phone number in the key,
+    and was read as a leak (seen on Hannah, 2026-12-05: project id 4c88c40491cd)."""
+    return _MADE.sub("", text)
+
+
 def leaks_in(root, leaks):
     found = []
     for path, text in everything_in(root):
+        text = no_made_ids(text)
         for leak in leaks:
             if re.search(r"(?<![A-Za-z])%s(?![a-z])" % re.escape(leak), text, re.I):
                 found.append("%s in %s" % (leak, os.path.relpath(path, root)))
@@ -522,7 +535,7 @@ class PrepareAndCode(unittest.TestCase):
         self.assertNotIn("track", v)
         self.assertNotIn("tracks", v)
         for answer in (s, v, self.s.get(self.P + "prep/status"), self.s.get("/api/projects")):
-            text = json.dumps(answer)
+            text = no_made_ids(json.dumps(answer))
             for leak in [x for x in syn.LEAKS if x != "Qualcite-locked"]:
                 self.assertNotIn(leak, text)
         # Qualcite itself shows no interview: reading is done on the site

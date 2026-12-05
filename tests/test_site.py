@@ -667,5 +667,45 @@ class OneBuilderAndNoBorrowedWords(unittest.TestCase):
             self.assertNotIn(word, app, word)
 
 
+class Patience(unittest.TestCase):
+    """A working folder another program holds for a while (OneDrive, uploading a site) is waited for."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-patience-")
+        self.folder = os.path.join(self.tmp, "web" + sitebuild.BUILDING)
+        os.makedirs(self.folder)
+        self.real, self.calls = sitebuild.shutil.rmtree, 0
+        self.patience = sitebuild.PATIENCE
+
+    def tearDown(self):
+        sitebuild.shutil.rmtree = self.real
+        sitebuild.PATIENCE = self.patience
+        self.real(self.tmp, ignore_errors=True)
+
+    def held_for(self, times):
+        def rmtree(path, ignore_errors=False):
+            self.calls += 1
+            if self.calls > times:
+                self.real(path, ignore_errors=ignore_errors)
+        sitebuild.shutil.rmtree = rmtree
+
+    def test_1_a_folder_held_for_a_while_goes_in_the_end(self):
+        self.held_for(5)                       # more tries than 1.9.1 made (4)
+        self.assertTrue(sitebuild._gone(self.folder))
+        self.assertEqual(self.calls, 6)
+        self.assertFalse(os.path.exists(self.folder))
+
+    def test_2_a_folder_held_for_good_is_given_up_on(self):
+        self.held_for(10 ** 6)
+        sitebuild.PATIENCE = 0.5
+        self.assertFalse(sitebuild._gone(self.folder))
+        self.assertTrue(os.path.exists(self.folder))
+
+    def test_3_a_made_id_is_not_a_leak(self):
+        from test_app import no_made_ids
+        self.assertNotIn("0491", no_made_ids('{"id": "4c88c40491cd", "f": "qualcite-app-study-g20491mg"}'))
+        self.assertIn("0491 570 156", no_made_ids("ring 0491 570 156 or 4c88c40491cd"))
+
+
 if __name__ == "__main__":
     unittest.main()

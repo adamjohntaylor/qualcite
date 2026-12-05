@@ -30,7 +30,7 @@ Why outside the root, not beside it inside one parent: in GenIFER the two folder
 
 Decided 2026-11-28.
 
-**Location.** The locked store is on OneDrive, at `\Qualcite-locked\<project>` directly under the OneDrive root. On Hannah that is `D:\OneDrive - The University of Melbourne\Qualcite-locked\<project>` (`O:\Qualcite-locked\<project>`). Local storage is not acceptable: Qualcite does not offer a local disk and refuses a locked store that is not under `<OneDrive root>\Qualcite-locked`.
+**Location.** The locked store is on OneDrive, at `\Qualcite-locked\<project>` directly under the OneDrive root. On Hannah that is `D:\OneDrive - The University of Melbourne\Qualcite-locked\<project>`, on the university laptop `C:\Users\attaylo\OneDrive - The University of Melbourne\Qualcite-locked\<project>`, and on both `O:\Qualcite-locked\<project>`. Local storage is not acceptable: Qualcite does not offer a local disk and refuses a locked store that is not under `<OneDrive root>\Qualcite-locked`.
 
 - Qualcite finds the OneDrive root from Windows (the `OneDriveCommercial` setting, then `OneDrive`) and shows it for confirmation; it creates `Qualcite-locked\<project>` when a project is set up.
 - A research folder is normally elsewhere under the same OneDrive root (for example `O:\Research\<study>`). That satisfies rule 2.1, because neither folder is inside the other. It follows that a project root can never be the OneDrive root itself, nor `Qualcite-locked` or anything inside it; Qualcite refuses both.
@@ -380,3 +380,45 @@ Adam, 2026-12-04: "I've changed my mind about the web site appearance. It should
 **Choices by Claude in stage 4, for Adam to overrule.** (a) "Already in the interview" is judged on the interview's anonymised text, word by word, case kept. (b) Words side by side are one phrase and one decision. (c) *Keep* is remembered for the project, in the locked store, and is not a row of the table; a word that should be on the *Retained verbatim* sheet is put there with *A row of your own*. (d) A sentence-initial word unknown to the project in lower case is held. (e) Typing a turn back to its original wording is the same as undo. (f) A turn whose time another turn shares cannot be corrected. (g) An interview anonymised before 1.9.0 (no record) cannot be corrected until step 3 is run once. (h) The speaker and the time of a turn cannot be changed, and turns cannot be split or joined.
 
 **Still to come: stage 5,** the identifiable NVivo file (step 6, above). It will take corrected turns from the same picture the site is built from (`sitebuild.restored`).
+
+## 16. Version 3: drafted and tidied by a model on this computer; anonymised afterwards, and only for an outside AI (approved 2026-12-06; nothing built)
+
+Adam, 2026-12-05: Qualcite should be "semi automated to build from dump of Zoom data into the inbox through to generation of website with synced normalised transcripts and video. While doing this, it creates anon twins which can stand as a separate step to go through AI to generate the autocodes, which another feature of Qualcite then incorporates into the website." And on 2026-12-06: "The user checks and edits the table, but the table is to the largest extent possible created by the Open LLM." Where this section differs from section 15 and from fixed decisions 11, 14 and 17 in `CLAUDE.md`, this section is the design. The proposal as put to him, and his answers, are in the Claude.ai Project: `claude/Qualcite-3.0.0-design.md` and `claude/Qualcite-3.0.0-decisions.md`.
+
+**Why.** A language model that runs on the researcher's own computer can read the real wording without any text leaving the machine. So the two jobs that waited on the researcher or on an outside AI, drafting the table and tidying the wording, can be done here. Anonymising is still needed, but only for what is sent out to be coded.
+
+**Adam's decisions (2026-12-05 and 06).**
+
+1. The version is 3. 1.9.2 is the last of the version 2 line; version 2's stage 5 (the identifiable NVivo file) is built as part of version 3.
+2. Two lines. A main line from the inbox to the site, on this computer, with no outside AI. A side line that sends anonymised twins to an outside AI for coding and brings the codings back to the site.
+3. The table is drafted by the local model: what identifies, what kind of thing it is, which spellings are one person or place, and the normal form of a name Zoom misheard. The researcher checks and edits.
+4. The wording is tidied by the local model, checked mechanically.
+5. After the researcher has settled the table, Qualcite runs unattended to a built site: every tidied row that passes the checks is kept, any that fails goes back to Zoom's wording, and a report is left to review.
+6. One table serves normalising and anonymising.
+7. A twin is always made during the run.
+8. **The only job of an outside AI** is to take a prompt Qualcite generates, auto-code the anonymised twins, and return the codings in a form Qualcite puts into the site. There is no second look by an outside AI and no tidying by one.
+9. Governance is carried forward.
+10. The approach is acceptable to his ethics approval. The laptop is as it is (Intel Core Ultra 7 356H, 32 GB, integrated graphics, no discrete card): the work is fitted to it.
+11. From his start prompt of 2026-12-05, still standing: the only outgoing connection Qualcite may make is to a model server on this same computer that he has configured (loopback only, checked after resolution, no proxy, no redirect, standard library); full tidy is the default and light rewording is acceptable for thematic analysis; fillers are removed; coding by a local model is out of scope.
+12. Left to Claude: which model, after Phase 0; the interim numbers 2.9.x.
+
+**The main line.** (1) The inbox is sorted. (2) The table is drafted, unattended: the scan as now, then the model's additions, each arriving as a suggestion in the list step 2 already has. (3) The researcher checks the table: the one thing that waits for him. (4) The run, unattended, for each transcript: names set to their normal form by the table; the model tidies a chunk at a time; each row checked; the twin made from the tidied turn by the table; the project and its `.qdpx` brought up to date, codings carried; the site built. (5) A report: rows kept and reverted and by which check, the share of words changed, the time, and the record of the run (model and its file digest, server, settings, prompt version, thresholds). (6) The site, as in 1.9.x.
+
+**The side line.** Before a twin can be exported, the local model reads the twin itself and reports anything that still identifies someone; what it finds goes to the table as suggestions. This takes the place of the outside second look (proposed by Claude; everything stays on this computer). Then the coding hand-over, the import, and the codings on the site through the map, as built.
+
+**What changes underneath.**
+
+- *The order is turned round.* Until now: anonymise, tidy the anonymised text, put the real wording back at the site. Now: tidy the real wording, then derive the twin.
+- *The two places keep their meaning.* The project folder holds anonymised text, the codebook and every coding, and is the only thing an AI session is given. The locked store gains the normalised transcripts.
+- *The map comes from anonymising forward.* 1.9.1 already anonymises one turn by step 3's own function, which reports each replacement, and builds an exact map from that (`anonymise_vtt.Turns`, `edits.pieces_of`). Every turn is now treated so. Restoring by step 3's record (`restore.Record`) is retired; `restore.Map` stays.
+- *The table.* The Participants sheet's pattern (canonical name, variants) is extended to the other sheets, with the replacement and where the row came from (scan, local model, researcher).
+- *Replacements are written by code,* by the conventions in `app/pipeline/references`, from what the model found and grouped: one across all interviews, never another participant's real name, never one marker for two people.
+- *The scan stays underneath:* the model adds to its list and takes nothing off.
+- *Tidying.* The approved table is applied and each entry hidden behind a placeholder before a chunk goes to the model, so tidying cannot undo what the researcher approved; a spelling the table does not list, met while tidying, is proposed to the table, not changed silently. The checks: every source cue accounted for; shrinkage within a bound; nothing added; negations, numbers and quantities kept; placeholders intact; no new capitalised word; alignment good enough to keep the transcript in step with its recording; and one hash over everything outside the model's reach, before and after.
+- *A turn corrected on the site* keeps the rule of 1.9.1: shown at once; its twin held where it brings in a name the table does not know.
+
+**Phase 0, before anything is built.** On the laptop: a model server bound to 127.0.0.1 in a folder outside OneDrive (llama.cpp's own server, Vulkan build, unless its documentation at install says otherwise); two or three models of different sizes; on the synthetic study, the tidy prompt with its checks (speed, time per interview-hour, pass rate by check, words changed) and the finding prompt against the study's key (what the scan finds, what the scan with the model finds, false alarms). With the outside second look gone, the model's recall is the main protection of a twin, so it decides the choice ahead of speed. Real wording is never shown to a session: Adam reads the result on a real interview himself.
+
+**Build order.** (1) The model client, the connection rule, `config/model.json`, a scripted fake model. (2) Drafting the table. (3) The normal-form column, normalising, placeholders. (4) Tidying with its checks. (5) The twin and its map; the project built from twins. (6) The run, its report and record; the Workflow page in two lines. (7) The local second look at the twins. (8) The site from the normalised text; corrections. (9) The identifiable NVivo file. (10) Governance; Help, README, changelog, the Windows check. Interim numbers 2.9.x; then 3.0.0.
+
+**Open.** Claude's reading of Adam's answer on normalising is that the model proposes the normal form at the table stage and the tidying pass does not also correct names on the fly; he has been asked to say if he meant otherwise.

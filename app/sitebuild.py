@@ -1157,28 +1157,43 @@ def _lock_for(path):
         return _LOCKS.setdefault(os.path.normcase(os.path.abspath(path)), threading.Lock())
 
 
-def _gone(path):
+PATIENCE = 20.0     # seconds to wait for a folder another program is holding (OneDrive, while it uploads a site)
+
+
+def _gone(path, patience=None):
     """Remove a folder Qualcite made, with patience: on Windows another program may
-    hold a file in it for a moment."""
-    for attempt in range(4):
+    hold a file in it. The locked store is in OneDrive, which keeps the files of a site
+    just built open while it uploads them: about a second was not enough (seen on the
+    university laptop, 2026-12-05), so this waits up to PATIENCE seconds, a little
+    longer each time. A folder that goes at once costs no waiting."""
+    patience = PATIENCE if patience is None else patience
+    waited, pause = 0.0, 0.3
+    while True:
         if not os.path.exists(path):
             return True
         shutil.rmtree(path, ignore_errors=True)
         if not os.path.exists(path):
             return True
-        time.sleep(0.3)
-    return not os.path.exists(path)
+        if waited >= patience:
+            return False
+        time.sleep(pause)
+        waited += pause
+        pause = min(pause * 1.6, 3.0)
 
 
 def _move(src, dst):
-    for attempt in range(5):
+    """Rename a folder, with the same patience as _gone and for the same reason."""
+    waited, pause = 0.0, 0.4
+    while True:
         try:
             os.rename(src, dst)
             return
         except OSError:
-            if attempt == 4:
+            if waited >= PATIENCE:
                 raise
-            time.sleep(0.4)
+            time.sleep(pause)
+            waited += pause
+            pause = min(pause * 1.6, 3.0)
 
 
 def build(study, site_dir, version="", machine_file=None, locked=None):
@@ -1203,8 +1218,9 @@ def write(project, pic, site_dir, version="", machine_file=None, locked="", mark
         pages, counts = site.files(), site.counts()
         when = model.now()
         if not _gone(new) or not _gone(old):
-            raise ValueError("An earlier build's working folder could not be cleared. Close any program that has a "
-                             "file of the site open, then build again.")
+            raise ValueError("An earlier build's working folder could not be cleared. OneDrive may still be "
+                             "uploading the last build: wait until it shows it is up to date, close any program "
+                             "that has a file of the site open, then build again.")
         for name in sorted(pages):
             path = os.path.join(new, *name.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1238,7 +1254,7 @@ def write(project, pic, site_dir, version="", machine_file=None, locked="", mark
             raise ValueError("The site folder could not be replaced. Another program may have one of its files "
                              "open, or OneDrive may be busy with it. If the site is open in its own window, close "
                              "that window, then build again. The earlier site is left as it was.")
-        _gone(old)
+        _gone(old, patience=3.0)                     # the next build clears what is left, with full patience
         rec = {"built": when, "version": version, "counts": counts, "restoring": restoring or {},
                "fingerprint": mark or fingerprint(pic)}
         model.write_json(project.path("records", RECORD), rec)
