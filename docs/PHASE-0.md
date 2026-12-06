@@ -58,7 +58,8 @@ Standard library; talks only to a server on this computer (the host must be `127
 | Windows version | Windows 11 Enterprise, 10.0.26200 |
 | Free disk | 761 GB on C: (2026-12-06) |
 | Folder for the server and models | `C:\Users\attaylo\Utilities\LocalModels`; OneDrive's folder on this computer is `C:\Users\attaylo\OneDrive - The University of Melbourne`, so it is not synced |
-| Server | `llama-b_____-bin-win-vulkan-x64.zip`, SHA-256: |
+| Server | `llama-b13024-bin-win-vulkan-x64.zip` (published 2026-12-06T03:52:57Z; 37 MB), SHA-256 `7eca536aa65ffae82f83f9a5880ba1d72366c239e43fb3a99be3938e3adf591f`, the same as GitHub states for the file. It reports itself as version 1.1.1-dev, build 13024, commit `2ed8d0971`, built with Clang 22.1.8. Unpacked to `LocalModels\llama` |
+| What the server can use | `Vulkan0: Intel(R) Graphics (18369 MiB, 17601 MiB free)`, from `llama-server.exe --list-devices` |
 | Listening on | (from `Get-NetTCPConnection`) |
 | Small model file, SHA-256 | |
 | Mid model file, SHA-256 | |
