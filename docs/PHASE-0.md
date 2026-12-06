@@ -62,7 +62,7 @@ Standard library; talks only to a server on this computer (the host must be `127
 | What the server can use | `Vulkan0: Intel(R) Graphics (18369 MiB, 17601 MiB free)`, from `llama-server.exe --list-devices` |
 | Listening on | `127.0.0.1`, port 9931, and nothing else (`Get-NetTCPConnection`, 2026-12-06). Started with `--host 127.0.0.1 --port 9931 --offline --no-webui --no-slots -c 16384 -np 1`. At its usual setting the server's own log shows timings and counts and no wording. It warns that no key is set and that it accepts requests from any web page's origin: a key is to be set before a real interview (build step 1) |
 | Small model file, SHA-256 | `Qwen3.5-9B-Q4_K_M.gguf`, 5,680,522,464 bytes, `03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8`, from `huggingface.co/unsloth/Qwen3.5-9B-GGUF` |
-| Mid model file, SHA-256 | |
+| Mid model file, SHA-256 | `Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf`, 14,333,922,848 bytes, `a3cc56310807ed0d145eaf9f018ccda9ae7ad8edb41ec870aa2454b0d4700b3c`, from `huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF` |
 | Mixture-of-experts model file, SHA-256 | |
 
 ## 5. Results
@@ -86,5 +86,29 @@ Standard library; talks only to a server on this computer (the host must be `127
 - The tidying is light on this material: stutters and "um" removed, punctuation corrected, little else.
 
 **Changes made as a result** (prompts `phase0-3`): a turn is sent labelled as a passage; numbers stay as said; a question is to be tidied, never answered. The scoring of grouping now accepts either of the model's two ways of tying forms together, and the twin count takes off what the program itself wrote. The turn-at-a-time form can keep the fixed part of the prompt between calls (`--cache-prompt`), with the same turn asked twice to see whether that costs repeatability.
+
+### Qwen3.5-9B again, and Mistral Small 3.2 24B (2026-12-06, prompts `phase0-3`)
+
+Mistral would not load whole onto the integrated graphics: the server stopped with `ggml_vulkan: device lost on Vulkan0`. It was run with part of the model on the graphics (`-ngl 20`, context 8192) or on the processor alone; which of the two is to be confirmed with Adam.
+
+| | Qwen3.5-9B | Mistral Small 3.2 24B |
+|---|---|---|
+| Tokens a second, writing | 13 | 3 |
+| Tidy, a chunk at a time: rows kept | 82 of 84 | 65 of 66 |
+| Tidy, a turn at a time: turns kept | 53 of 54 | 54 of 54 |
+| Share of words changed | 1% | 2 to 3% |
+| Minutes for an hour of interview, a chunk at a time | 35 | 157 |
+| Minutes for an hour, a turn at a time | 41; **25 with the fixed prompt kept** (same results, same answer twice) | 142 |
+| Finding, main study: terms, model alone | 28 of 31 | 29 of 31 |
+| Finding, main study: people and things | 18 of 18 | 18 of 18 |
+| Finding with the scan | 31 of 31 | 31 of 31 |
+| Finding, harder interview | 6 of 7 | 6 of 7 |
+| False alarms (main; harder) | 2; 1 | 2; 0 |
+| Forms of one name tied together | 6 of 11 pairs | 5 of 13 pairs |
+| Different people wrongly merged | 0 | 0 |
+| Normal form right | 26 of 27 | 25 of 28 |
+| Names put back in twins: found; false alarms | 3 of 3; 1 | 3 of 3; 0 |
+
+On this evidence the larger model finds no more than the small one and takes four to six times as long.
 
 ## 6. The choice, and one real interview (*to come*)

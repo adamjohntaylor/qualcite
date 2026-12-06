@@ -420,12 +420,14 @@ def job_turns(server, files, a, table=None, groups=()):
             if len(text.split()) < 4:
                 S["left as they were (under four words)"] += 1
                 continue
+            # an answer may be up to two and a half times the passage; a model that thinks first is given room for it
+            limit = int(len(text.split()) * 2.5) + 64 + (0 if a.reasoning == "none" else 1500)
             reply, rec = server.ask(TURN_PROMPT, "Passage: " + text, None, "", a.reasoning,
-                                    int(len(text.split()) * 2.5) + 64, cache=a.cache_prompt)
+                                    limit, cache=a.cache_prompt)
             reply = re.sub(r"^Reply:\s*", "", reply)
             if again is None:
                 again = server.ask(TURN_PROMPT, "Passage: " + text, None, "", a.reasoning,
-                                   int(len(text.split()) * 2.5) + 64, cache=a.cache_prompt)[0]
+                                   limit, cache=a.cache_prompt)[0]
                 S["same answer twice"] = re.sub(r"^Reply:\s*", "", again) == reply
             S["sent"] += 1
             for k, v in (("seconds", "wall"), ("prompt tokens", "prompt_n"), ("prompt ms", "prompt_ms"),
