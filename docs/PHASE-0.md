@@ -53,10 +53,11 @@ Standard library; talks only to a server on this computer (the host must be `127
 | | |
 |---|---|
 | Computer | `UWL-5CG6363DTP` |
-| Processor, memory | Intel Core Ultra 7 356H; 32 GB |
-| Graphics and driver version | |
-| Windows version | |
-| Free disk | |
+| Processor, memory | Intel Core Ultra 7 356H; 32 GB fitted, 31.5 GB as Windows reports it, shared with the graphics |
+| Graphics and driver version | Intel(R) Graphics (integrated); driver 32.0.101.8831 |
+| Windows version | Windows 11 Enterprise, 10.0.26200 |
+| Free disk | 761 GB on C: (2026-12-06) |
+| Folder for the server and models | `C:\Users\attaylo\Utilities\LocalModels`; OneDrive's folder on this computer is `C:\Users\attaylo\OneDrive - The University of Melbourne`, so it is not synced |
 | Server | `llama-b_____-bin-win-vulkan-x64.zip`, SHA-256: |
 | Listening on | (from `Get-NetTCPConnection`) |
 | Small model file, SHA-256 | |
