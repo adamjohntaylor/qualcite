@@ -45,6 +45,7 @@ def tidy(user, bad):
 
 
 def turn(user, bad):
+    user = re.sub(r"^Passage: ", "", user)
     text = re.sub(r"\b(\w+)(\s+\1\b)+", r"\1", FILLER_RX.sub("", user), flags=re.I)
     return re.sub(r"@@M\d+@@", "someone", text) + " Zebedee did not agree." if bad else text
 

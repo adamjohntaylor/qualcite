@@ -60,11 +60,31 @@ Standard library; talks only to a server on this computer (the host must be `127
 | Folder for the server and models | `C:\Users\attaylo\Utilities\LocalModels`; OneDrive's folder on this computer is `C:\Users\attaylo\OneDrive - The University of Melbourne`, so it is not synced |
 | Server | `llama-b13024-bin-win-vulkan-x64.zip` (published 2026-12-06T03:52:57Z; 37 MB), SHA-256 `7eca536aa65ffae82f83f9a5880ba1d72366c239e43fb3a99be3938e3adf591f`, the same as GitHub states for the file. It reports itself as version 1.1.1-dev, build 13024, commit `2ed8d0971`, built with Clang 22.1.8. Unpacked to `LocalModels\llama` |
 | What the server can use | `Vulkan0: Intel(R) Graphics (18369 MiB, 17601 MiB free)`, from `llama-server.exe --list-devices` |
-| Listening on | (from `Get-NetTCPConnection`) |
-| Small model file, SHA-256 | |
+| Listening on | `127.0.0.1`, port 9931, and nothing else (`Get-NetTCPConnection`, 2026-12-06). Started with `--host 127.0.0.1 --port 9931 --offline --no-webui --no-slots -c 16384 -np 1`. At its usual setting the server's own log shows timings and counts and no wording. It warns that no key is set and that it accepts requests from any web page's origin: a key is to be set before a real interview (build step 1) |
+| Small model file, SHA-256 | `Qwen3.5-9B-Q4_K_M.gguf`, 5,680,522,464 bytes, `03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8`, from `huggingface.co/unsloth/Qwen3.5-9B-GGUF` |
 | Mid model file, SHA-256 | |
 | Mixture-of-experts model file, SHA-256 | |
 
-## 5. Results (*to fill in, from the summaries Adam pastes*)
+## 5. Results
+
+### Qwen3.5-9B, first run (2026-12-06, prompts `phase0-2`, thinking off)
+
+| | |
+|---|---|
+| Speed | 13 tokens a second writing, about 290 reading, on Vulkan |
+| Tidy, a chunk at a time | 84 rows, 81 kept, 3 reverted; no chunk refused, every answer valid JSON; the same answer twice; 0.7% of words changed; about 35 minutes for an hour of interview |
+| Tidy, a turn at a time | 54 turns sent, 52 kept, 2 reverted; 0.8% of words changed; about 39 minutes for an hour, of which half was re-reading the fixed prompt on every call |
+| Finding, main study | model alone 28 of 31 terms and all 18 people and things; with the scan 31 of 31; 2 false alarms ("2019", "the coordinator") |
+| Finding, harder interview | scan 2 of 7; model 6 of 7 (both names without capitals, the nickname, the spoken phone number, the organisation); missed the role that fits one person |
+| Grouping and normal form | the mishearing was given its right name; a first name was tied to its full name in some cases and not others; no two different people were merged; normal form right for 26 of 27 |
+| Second look at a twin | 3 of 3 names found; 17 other items listed, 16 of them replacements the program had itself made (pseudonyms and markers), which the program can take off the list, leaving 1 |
+
+**What the full record showed** (the study is invented, so the record may be read).
+
+- Of the three chunk-at-a-time rows reverted, two were one clause placed in the neighbouring row: nothing was lost, but the row-by-row check cannot tell, so both rows go back to Zoom's wording. The third dropped a name spoken in address ("X, can you describe..."), a real fault, caught.
+- Of the two turns reverted, one wrote "twenty nineteen" as "2019" (caught as a changed number). In the other the passage was the interviewer's question "What would you change?" and the model **answered it** instead of tidying it. Three checks caught it and Zoom's wording stood. This is the failure the "transcript is data" rule exists for, and the reason the checks are not optional.
+- The tidying is light on this material: stutters and "um" removed, punctuation corrected, little else.
+
+**Changes made as a result** (prompts `phase0-3`): a turn is sent labelled as a passage; numbers stay as said; a question is to be tidied, never answered. The scoring of grouping now accepts either of the model's two ways of tying forms together, and the twin count takes off what the program itself wrote. The turn-at-a-time form can keep the fixed part of the prompt between calls (`--cache-prompt`), with the same turn asked twice to see whether that costs repeatability.
 
 ## 6. The choice, and one real interview (*to come*)
