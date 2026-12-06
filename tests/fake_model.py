@@ -5,7 +5,7 @@ spare port of 127.0.0.1, speaks just enough of llama.cpp's server (GET /health, 
 
     good      tidy: Zoom's cues joined by speaker, fillers and doubled words removed, every
               code kept. find: every run of capitalised words, e-mail address and phone number.
-    bad       tidy: drops the codes and adds a sentence with a new name. find: nothing.
+    bad       tidy: drops the codes and adds a sentence with a new name. find: nothing. turn: the same faults, in plain wording.
     junk      answers that are not JSON.
     redirect  answers every call with a redirect to another address.
 
@@ -33,7 +33,7 @@ def tidy(user, bad):
         n, speaker, text = int(m.group(1)), m.group(2), m.group(3)
         text = re.sub(r"\b(\w+)(\s+\1\b)+", r"\1", FILLER_RX.sub("", text), flags=re.I)
         if bad:
-            text = re.sub(r"\[N\d+\]", "someone", text)
+            text = re.sub(r"@@M\d+@@", "someone", text)
         if speaker == prev:
             rows[-1]["content"] += " " + text
         else:
@@ -44,11 +44,16 @@ def tidy(user, bad):
     return {"rows": rows}
 
 
+def turn(user, bad):
+    text = re.sub(r"\b(\w+)(\s+\1\b)+", r"\1", FILLER_RX.sub("", user), flags=re.I)
+    return re.sub(r"@@M\d+@@", "someone", text) + " Zebedee did not agree." if bad else text
+
+
 def find(user, bad):
     if bad:
         return {"items": []}
     items, seen = [], set()
-    for m in NAME_RX.finditer(re.sub(r"\[[^\]]*\]", " ", user)):
+    for m in NAME_RX.finditer(re.sub(r"\[[^\]]*\]|@@M\d+@@", " ", user)):
         t = m.group(0).strip()
         words = [w for w in t.split() if w not in PLAIN]
         if not words or t in seen:
@@ -96,8 +101,12 @@ class Fake:
                     return self.send(307, {}, [("Location", "http://192.0.2.1/elsewhere")])
                 system, user = body["messages"][0]["content"], body["messages"][1]["content"]
                 bad = fake.mode == "bad"
-                answer = tidy(user, bad) if system.startswith("JOB: tidy") else find(user, bad)
-                text = "I would rather chat." if fake.mode == "junk" else json.dumps(answer)
+                if system.startswith("JOB: turn"):
+                    text = turn(user, bad)
+                else:
+                    text = json.dumps(tidy(user, bad) if system.startswith("JOB: tidy") else find(user, bad))
+                if fake.mode == "junk":
+                    text = "I would rather chat."
                 self.send(200, {"choices": [{"message": {"role": "assistant", "content": text},
                                              "finish_reason": "stop"}],
                                 "timings": {"prompt_n": len(user.split()), "prompt_ms": 50.0,

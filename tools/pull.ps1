@@ -22,7 +22,7 @@ function Invoke-GitQuiet {
 
 function Get-QualciteVersion {
     if (-not (Test-Path "app\qualcite.py")) { return "" }
-    $m = [regex]::Match((Get-Content "app\qualcite.py" -Raw), '(?m)^VERSION\s*=\s*"([^"]+)"')
+    $m = [regex]::Match((Get-Content "app\model.py" -Raw), '(?m)^VERSION\s*=\s*"([^"]+)"')
     if ($m.Success) { return $m.Groups[1].Value }
     return ""
 }

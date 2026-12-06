@@ -124,12 +124,16 @@ class OnTheSyntheticStudy(unittest.TestCase):
         self.assertGreater(t["share of words changed in kept rows"], 0)
         asked = " ".join(m["messages"][1]["content"] for m in fake.asked if m["messages"][0]["content"].startswith("JOB: tidy"))
         if HAVE_XLSX:
-            self.assertIn("[N1]", asked)
+            self.assertIn("@@M1@@", asked)
             for name in ("Dorothea", "Alasdair", "Wattlebrook", "Quillfeather", "Miriam", "rafael.okl"):
                 self.assertNotIn(name, asked)       # the model never sees a name the table holds
         self.assertEqual(fake.asked[0]["temperature"], 0)
         self.assertEqual(fake.asked[0]["cache_prompt"], False)
+        u = d["summary"]["turns"]
+        self.assertGreater(u["sent"], 40)
+        self.assertEqual((u["reverted"], u["kept"]), (0, u["sent"]), u["by check"])
         f = d["summary"]["find"]
+        self.assertEqual(f["harder interview (what a scan cannot see)"]["in the key"], 7)
         self.assertEqual(f["transcripts"], 4)
         self.assertGreater(f["identifying terms in the key"], 25)
         self.assertGreater(f["model alone"]["terms found"], 15)
@@ -154,6 +158,7 @@ class OnTheSyntheticStudy(unittest.TestCase):
         self.assertGreater(t["by check"].get("negations kept", 0), 0)
         if HAVE_XLSX:
             self.assertGreater(t["by check"].get("placeholders intact", 0), 0)
+        self.assertEqual(d["summary"]["turns"]["kept"], 0)
         self.assertEqual(d["summary"]["find"]["model alone"]["terms found"], 0)
         self.assertEqual(d["summary"]["twin"]["found"], 0)
 
