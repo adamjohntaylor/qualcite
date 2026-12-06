@@ -138,4 +138,21 @@ It loaded whole onto the graphics. 21 tokens a second, but it thinks before each
 
 **Limits of the whole phase.** Five short invented interviews. Invented names. One run per model. The larger models were not tried with more thinking, nor the small one with thinking on, for the finding job; that is a cheap further test if wanted.
 
-## 7. One real interview (*to come: Adam reads it; counts only are recorded here*)
+## 7. One real interview (counts only; Adam reads the wording himself)
+
+Run by Adam on 2026-12-07 on the first Governance transcript, with Qwen3.5-9B, a turn at a time, the fixed prompt kept. Names were not hidden behind tokens in this run, since that needs the table (build step 3). The result is in the locked store and was not seen by any AI session.
+
+| | |
+|---|---|
+| Size | 8,267 words in 64 turns (about 130 words a turn; the invented interviews average 14) |
+| Time | 871 seconds: about 16 minutes for an hour of interview, quicker than the invented study suggested because long turns carry less overhead |
+| Turns | 63 sent, 56 kept, 7 reverted (11%); 1 under four words left as it was |
+| Reverted by check | no new capitalised word 3; negations kept 2; numbers and quantities kept 2; placeholders intact 1 (a turn can fail more than one) |
+| Words | 7,223 of 8,267 in kept turns (87%); 1.8% of words changed in them |
+| Repeatability | the same turn asked twice gave the same answer |
+
+**What it shows that the invented study could not.** Real turns are long, so one slip sends about 130 words back to Zoom's wording: 11% of turns reverted is 13% of the words. Two things to settle in step 4, on evidence: tidying in shorter pieces than a whole turn, so that a failure costs less; and whether the checks that fired were right (Adam's reading of the seven reverted turns). The first attempt at this run was cut off when the laptop went to sleep: the unattended run must keep the computer awake and take up where it stopped.
+
+**Adam's reading:** *to be added in his words.*
+
+At this speed Governance's 31 interviews are about eight hours of unattended running.
