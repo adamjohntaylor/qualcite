@@ -1,6 +1,6 @@
 # Phase 0 of version 3: a language model measured on this computer
 
-Part of the methods record. `docs/DESIGN.md` section 16 says why this comes before anything is built. Begun 2026-12-06. **State: the server and the candidate models are chosen and the test program is written and checked; nothing is installed or measured yet.** The sections marked *to fill in* take figures that only Adam can read off the laptop.
+Part of the methods record. `docs/DESIGN.md` section 16 says why this comes before anything is built. Begun 2026-12-06. **State (2026-12-06): the server is installed, three models have been measured, and Qwen3.5-9B is chosen for both jobs (section 6). One real interview is still to be read by Adam.** The sections marked *to fill in* take figures that only Adam can read off the laptop.
 
 ## 1. The server: llama.cpp's own (`llama-server`), Vulkan build for Windows
 
@@ -63,7 +63,7 @@ Standard library; talks only to a server on this computer (the host must be `127
 | Listening on | `127.0.0.1`, port 9931, and nothing else (`Get-NetTCPConnection`, 2026-12-06). Started with `--host 127.0.0.1 --port 9931 --offline --no-webui --no-slots -c 16384 -np 1`. At its usual setting the server's own log shows timings and counts and no wording. It warns that no key is set and that it accepts requests from any web page's origin: a key is to be set before a real interview (build step 1) |
 | Small model file, SHA-256 | `Qwen3.5-9B-Q4_K_M.gguf`, 5,680,522,464 bytes, `03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8`, from `huggingface.co/unsloth/Qwen3.5-9B-GGUF` |
 | Mid model file, SHA-256 | `Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf`, 14,333,922,848 bytes, `a3cc56310807ed0d145eaf9f018ccda9ae7ad8edb41ec870aa2454b0d4700b3c`, from `huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF` |
-| Mixture-of-experts model file, SHA-256 | |
+| Mixture-of-experts model file, SHA-256 | `gpt-oss-20b-Q4_K_M.gguf`, from `huggingface.co/unsloth/gpt-oss-20b-GGUF`; size and hash to be added from Adam's window |
 
 ## 5. Results
 
@@ -111,4 +111,31 @@ Mistral would not load whole onto the integrated graphics: the server stopped wi
 
 On this evidence the larger model finds no more than the small one and takes four to six times as long.
 
-## 6. The choice, and one real interview (*to come*)
+### gpt-oss-20b (2026-12-06, prompts `phase0-3`, thinking set to low)
+
+It loaded whole onto the graphics. 21 tokens a second, but it thinks before each answer, and the thinking is paid for in time.
+
+| | gpt-oss-20b |
+|---|---|
+| Tidy, a chunk at a time | 60 of 64 rows kept, and the four reverted were long ones: only 552 of 777 words ended in kept rows. Failures across six checks, among them cues not accounted for, placeholders, shrinkage and alignment |
+| Tidy, a turn at a time | 53 of 54 kept; about 62 minutes for an hour of interview (prompt not kept), most of it thinking |
+| Finding, main study | 29 of 31 terms alone, 18 of 18 people and things; 31 of 31 with the scan; 2 false alarms; one of the two public names listed as identifying |
+| Finding, harder interview | 5 of 7; 2 false alarms |
+| Forms of one name tied together | 9 of 14 pairs, the best of the three; none wrongly merged |
+| Names put back in twins | 3 of 3; 1 false alarm |
+
+## 6. The choice
+
+**Qwen3.5-9B, for both jobs** (Claude's decision, as agreed; 2026-12-06).
+
+- **Finding, which decides.** On the main study the three found 28, 29 and 29 of 31 terms alone, and every one of the 18 people and things; a difference of one term on this sample means nothing. On what a scan cannot see, Qwen and Mistral found 6 of 7 and gpt-oss 5. All three found all three names put back in twins. No model merged two different people. Nothing here separates the larger models from the small one.
+- **Speed, which comes second.** Qwen tidies an hour of interview in about 25 minutes (a turn at a time, the fixed prompt kept); gpt-oss in about an hour; Mistral in nearly two and a half, and it would not load whole onto the graphics.
+- **Tidying.** Qwen kept 53 of 54 turns; its one failure, a number written as a figure, was caught.
+
+**The form of tidying: a turn at a time**, the program making the turns, with the fixed part of the prompt kept between calls. Every model kept more that way than a chunk at a time, where a clause placed in the neighbouring row costs two rows and the weakest result lost a quarter of the words. Section 16's "a chunk at a time" is to be amended when step 4 is built.
+
+**Is the local model good enough at finding to stand in for the outside second look?** For names, on this evidence, yes: with the scan nothing in the main study was missed, names without capitals were found, a spoken phone number was found, and every name left in a twin was found. **For what identifies without being a name, it is unproven and the one test went against it:** the role that fits one person was missed by the chosen model. The sample is one item. Roles, positions and circumstances that single someone out remain the researcher's to catch at the table and when reading, as they were under the scan. This is said plainly because the outside second look was removed on the strength of this phase.
+
+**Limits of the whole phase.** Five short invented interviews. Invented names. One run per model. The larger models were not tried with more thinking, nor the small one with thinking on, for the finding job; that is a cheap further test if wanted.
+
+## 7. One real interview (*to come: Adam reads it; counts only are recorded here*)

@@ -419,6 +419,8 @@ def job_turns(server, files, a, table=None, groups=()):
             S["source words"] += len(words(text))
             if len(text.split()) < 4:
                 S["left as they were (under four words)"] += 1
+                record.append({"transcript": name, "cues": [lo, hi - 1], "asked": text, "answer": text, "fails": [],
+                               "left": True, "codes": real})
                 continue
             # an answer may be up to two and a half times the passage; a model that thinks first is given room for it
             limit = int(len(text.split()) * 2.5) + 64 + (0 if a.reasoning == "none" else 1500)
@@ -732,17 +734,17 @@ def one_real(server, a):
         raise Refused("--out must be a folder outside the Qualcite folder: the result holds real wording. "
                       "A folder in the study's locked store is the place.")
     os.makedirs(a.out, exist_ok=True)
-    S, record = job_tidy(server, [("transcript", a.vtt)], a, a.table, [g for g in a.groups.split(",") if g])
-    lines = ["IDENTIFIABLE: real wording. Keep in the locked store; never share; never show to an AI.", ""]
-    for part in record:
-        if part["refused"]:
-            lines += ["CUES %d-%d: the model's answer was refused (%s); Zoom's wording stands." %
-                      (part["cues"][0], part["cues"][1], part["refused"]), ""]
-        for r in part["rows"]:
-            def back(s):
-                return CODE_RX.sub(lambda m: part["codes"].get(m.group(0), m.group(0)), s)
-            lines += ["ZOOM:   " + back(r["source"]), "TIDIED: " + back(r["content"]),
-                      "CHECKS: " + ("passed" if not r["fails"] else "REVERTED (%s)" % "; ".join(r["fails"])), ""]
+    a.cache_prompt = True
+    S, record = job_turns(server, [("transcript", a.vtt)], a, a.table, [g for g in a.groups.split(",") if g])
+    lines = ["IDENTIFIABLE: real wording. Keep in the locked store; never share; never show to an AI.",
+             "Each turn: Zoom's wording, the model's tidied wording, and whether the checks passed.", ""]
+    for r in record:
+        def back(t):
+            return CODE_RX.sub(lambda m: r["codes"].get(m.group(0), m.group(0)), t)
+        verdict = "left as it was (under four words)" if r.get("left") else \
+            "passed" if not r["fails"] else "REVERTED to Zoom's wording (%s)" % "; ".join(r["fails"])
+        lines += ["CUES %d-%d" % tuple(r["cues"]), "ZOOM:   " + back(r["asked"]), "TIDIED: " + back(r["answer"]),
+                  "CHECKS: " + verdict, ""]
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     with open(os.path.join(a.out, "phase0-tidy-%s-%s.txt" % (a.label, stamp)), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
