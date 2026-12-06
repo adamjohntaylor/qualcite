@@ -63,7 +63,8 @@ Standard library; talks only to a server on this computer (the host must be `127
 | Listening on | `127.0.0.1`, port 9931, and nothing else (`Get-NetTCPConnection`, 2026-12-06). Started with `--host 127.0.0.1 --port 9931 --offline --no-webui --no-slots -c 16384 -np 1`. At its usual setting the server's own log shows timings and counts and no wording. It warns that no key is set and that it accepts requests from any web page's origin: a key is to be set before a real interview (build step 1) |
 | Small model file, SHA-256 | `Qwen3.5-9B-Q4_K_M.gguf`, 5,680,522,464 bytes, `03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8`, from `huggingface.co/unsloth/Qwen3.5-9B-GGUF` |
 | Mid model file, SHA-256 | `Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf`, 14,333,922,848 bytes, `a3cc56310807ed0d145eaf9f018ccda9ae7ad8edb41ec870aa2454b0d4700b3c`, from `huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF` |
-| Mixture-of-experts model file, SHA-256 | `gpt-oss-20b-Q4_K_M.gguf`, from `huggingface.co/unsloth/gpt-oss-20b-GGUF`; size and hash to be added from Adam's window |
+| Mixture-of-experts model file, SHA-256 | `gpt-oss-20b-Q4_K_M.gguf`, 11,624,759,488 bytes, `c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f`, from `huggingface.co/unsloth/gpt-oss-20b-GGUF` |
+| Kept on the laptop | Only the chosen model, `Qwen3.5-9B-Q4_K_M.gguf`. The other two files were deleted by Adam on 2026-12-07, after measurement; their hashes above identify what was measured |
 
 ## 5. Results
 
