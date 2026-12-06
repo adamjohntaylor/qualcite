@@ -153,6 +153,11 @@ Run by Adam on 2026-12-07 on the first Governance transcript, with Qwen3.5-9B, a
 
 **What it shows that the invented study could not.** Real turns are long, so one slip sends about 130 words back to Zoom's wording: 11% of turns reverted is 13% of the words. Two things to settle in step 4, on evidence: tidying in shorter pieces than a whole turn, so that a failure costs less; and whether the checks that fired were right (Adam's reading of the seven reverted turns). The first attempt at this run was cut off when the laptop went to sleep: the unattended run must keep the computer awake and take up where it stopped.
 
-**Adam's reading:** *to be added in his words.*
+**Adam's reading (2026-12-07), in substance and without the wording.** Two things, and "nothing else to point out":
+
+1. An organisation named correctly early in the interview is misheard by Zoom in two different ways later, one of them a form that is also an ordinary name; there are other cases like it. The tidying left them as Zoom wrote them. His decision on it (names may be corrected from context without approval, through the table, with three limits) is in the Project's decisions page and the log.
+2. In one turn the model replaced an acronym, which Zoom had written with only its first letter capital, with a token of the form `@@Mn@@` that was not in the passage; it gave the same token to a cut-off form of the same acronym later in the turn. **The checks caught it:** the turn was reverted, under "placeholders intact" and "no new capitalised word". Cause and remedy are in the log (the prompt forbade writing names while this run hid none).
+
+Also seen in that turn: it ended in the middle of a sentence, because the program cuts a long turn by its length; the shorter pieces to be tried in step 4 should end at the end of a sentence.
 
 At this speed Governance's 31 interviews are about eight hours of unattended running.
