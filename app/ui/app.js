@@ -1064,6 +1064,15 @@
       '<table class="groups" id="sg"></table><p><button type="button" id="sg-add">Add a group</button> <button class="primary" id="sg-save">Save the groups</button></p>' +
       '<div class="error" id="sg-err" hidden></div></div>' +
       '<div class="card" style="max-width:760px"><h2 style="margin-top:0">The locked store on this computer' + info('se-i-locked', 'About the locked store') + '</h2><div id="sl"></div></div>' +
+      '<div class="card" style="max-width:760px"><h2 style="margin-top:0">The language model on this computer' + info('se-i-model', 'About the language model on this computer') + '</h2><div id="sm"><p class="small muted">Asking the model server...</p></div></div>' +
+      infoDialog('se-i-model', 'The language model on this computer', '<p class="lead">Version 3 of Qualcite will draft your table and tidy the wording with a language model that runs on this computer. Nothing is sent anywhere else: the only place Qualcite will speak to is a model server on this same computer, and it refuses any other address.</p>' +
+        '<p>This card is the first part of that to be built. It sets up the connection and says how things stand. No step of the workflow uses the model yet.</p>' +
+        '<table><tr><td>Set up</td><td>makes this computer\'s own settings file and a key, in the folder <code>config</code> of the Qualcite folder. They are never shared and never part of an update.</td></tr>' +
+        '<tr><td>The key</td><td>a model server started without a key answers any program on this computer, and any web page open in a browser on it. So Qualcite makes a key and sends it with every request, and you start the server with the same key by adding the words this card shows to its start command. The key is in a file the server reads; it is never typed and never shown.</td></tr>' +
+        '<tr><td>Answering</td><td>whether a model server is running at the address.</td></tr>' +
+        '<tr><td>Takes Qualcite\'s key</td><td>whether the server was started with the key file.</td></tr>' +
+        '<tr><td>Refuses a request without the key</td><td>must be <em>yes</em>. If it is <em>NO</em>, the server was started without a key: stop it and start it again with the words shown. Qualcite will not give real wording to a server that answers anyone.</td></tr>' +
+        '<tr><td>Model file</td><td>the file the server has loaded, and whether it is the one measured and chosen for Qualcite.</td></tr></table>') +
       infoDialog('se-i-proj', 'This project', '<table><tr><td>Project name</td><td>what appears in the bar at the top and in the list of projects. Changing it does not rename any folder.</td></tr>' +
         '<tr><td>Your name as coder</td><td>recorded on every passage you code from then on.</td></tr>' +
         '<tr><td>Researcher speaker labels</td><td>tells Qualcite which speakers are researchers, beyond the usual labels such as [Researcher 1] or Interviewer. Researchers\' turns are shown in grey and are not coded by an AI.</td></tr></table>') +
@@ -1124,6 +1133,31 @@
         }, function (e) { $('#sl-err').hidden = false; $('#sl-err').textContent = e.message; });
       };
     });
+    function drawModel(m) {
+      var yn = function (v) { return v === true ? 'yes' : v === false ? '<strong>NO</strong>' : 'not known'; };
+      var html = '';
+      if (!m.set_up) {
+        html = '<div class="notice" id="sm-none">Not set up on this computer yet. Setting up makes this computer\'s own settings file and a key for the model server. Nothing is sent anywhere.</div>' +
+          '<p style="margin-bottom:0"><button class="primary" id="sm-setup">Set up</button></p>';
+      } else {
+        html = '<table class="groups" id="sm-table"><tr><td>Address (this computer only)</td><td><code>' + esc(m.address) + '</code></td></tr>' +
+          '<tr><td>The server is answering</td><td>' + yn(m.answering) + '</td></tr>' +
+          '<tr><td>It takes Qualcite\'s key</td><td>' + (m.answering ? yn(m.key_accepted) : 'not known') + '</td></tr>' +
+          '<tr><td>It refuses a request without the key</td><td>' + yn(m.asks_for_key) + '</td></tr>' +
+          (m.model_file ? '<tr><td>Model file</td><td>' + esc(m.model_file) + (m.chosen ? ' (the model chosen for Qualcite)' : ' (<strong>not</strong> the model chosen for Qualcite, which is ' + esc(m.chosen_file) + ')') + '</td></tr>' : '') +
+          '</table>' + (m.why ? '<div class="notice" id="sm-why">' + esc(m.why) + '</div>' : '') +
+          '<p class="small muted">Start the model server with these words added to its command:</p>' +
+          '<div class="locked-line"><code id="sm-words">--api-key-file "' + esc(m.key_file) + '"</code></div>' +
+          '<p style="margin-bottom:0"><button id="sm-check">Check again</button></p>';
+      }
+      html += '<div class="error" id="sm-err" hidden style="margin-top:10px"></div>';
+      $('#sm').innerHTML = html;
+      if ($('#sm-setup')) $('#sm-setup').onclick = function () {
+        api('/api/model/setup', {}, true).then(function (r) { toast('Set up on this computer'); drawModel(r); }, function (e) { $('#sm-err').hidden = false; $('#sm-err').textContent = e.message; });
+      };
+      if ($('#sm-check')) $('#sm-check').onclick = function () { $('#sm-check').disabled = true; api('/api/model').then(drawModel, function () {}); };
+    }
+    api('/api/model').then(drawModel, function (e) { $('#sm').innerHTML = '<div class="error">' + esc(e.message) + '</div>'; });
     main.onclick = function (e) {
       var o = e.target.closest('[data-open]');
       if (o) api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders for you on Windows.', !r.opened); }, function () {});

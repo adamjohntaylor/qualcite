@@ -27,6 +27,7 @@ the scripts in app/pipeline, which need openpyxl.
     qualcite.py export-qdpx <project folder> [<copy to this file>]
     qualcite.py import-qdpx <project folder> <file.qdpx> [--check]
     qualcite.py build-site <project folder>
+    qualcite.py model [--setup] [--new-key] [--url http://127.0.0.1:9931] [--digest]
     siteserve.py <site folder> [--open]         (the site's own program; see that file)
 
 Every command also takes --machine FILE (default config/projects.json).
@@ -50,6 +51,8 @@ work is done by the modules beside it:
     paste.py      the copy-and-paste route to an AI (Spark): tidying and coding
     qdpx.py       the .qdpx file: the one writer, and the narrow reading back
     sitebuild.py  the site: pages of the project, written to the site's own folder
+    localmodel.py the language model on this computer: the one outgoing connection, loopback only
+    tidy.py       the checks every answer of that model is put to
     siteserve.py  a built site's own program (not used by this file)
 """
 import argparse
@@ -75,6 +78,7 @@ if APP_DIR not in sys.path:
 import edits                                      # noqa: E402
 import exchange                                   # noqa: E402
 import handover                                   # noqa: E402
+import localmodel                                 # noqa: E402
 import media                                      # noqa: E402
 import model                                      # noqa: E402
 import paste                                      # noqa: E402
@@ -162,6 +166,61 @@ class Desk:
 
 
 DESK = Desk()
+
+
+# ==========================================================================
+# The language model on this computer (docs/DESIGN.md section 16)
+# ==========================================================================
+def model_config():
+    return localmodel.Config(localmodel.config_path(DESK.machine_file))
+
+
+def model_status(digest=False):
+    """Facts about the model server, for the Settings page. The key is never among them."""
+    return localmodel.status(model_config(), digest)
+
+
+def model_setup(d):
+    """Make config/model.json and the key file, or change the address. Refuses, in
+    plain words, any address that is not this computer."""
+    try:
+        model_config().setup((d.get("url") or "").strip() or None, bool(d.get("new_key")))
+    except localmodel.Refused as err:
+        raise ModelError(str(err))
+    return model_status()
+
+
+MODEL_LINES = (("set_up", "set up on this computer"), ("answering", "the server is answering"),
+               ("key_accepted", "it takes Qualcite's key"), ("asks_for_key", "it refuses a request without the key"))
+
+
+def cmd_model(a):
+    """qualcite.py model: set up, and say how things stand. Facts only; never the key."""
+    try:
+        if a.setup or a.new_key or a.url:
+            model_config().setup(a.url or None, a.new_key)
+        st = model_status(a.digest)
+    except localmodel.Refused as err:
+        print("Not done. %s" % err)
+        return 1
+    yes = {True: "yes", False: "NO", None: "not known"}
+    print("The language model on this computer")
+    print("  %-40s %s" % ("address", st["address"]))
+    for k, label in MODEL_LINES:
+        print("  %-40s %s" % (label, yes[st[k]]))
+    if st["model_file"]:
+        print("  %-40s %s (%s)" % ("model file", st["model_file"], "the model chosen in Phase 0" if st["chosen"]
+                                   else "NOT the model chosen in Phase 0, which is %s" % st["chosen_file"]))
+        print("  %-40s %s; %s" % ("context; slots", st["context"], st["slots"]))
+    if st["digest"]:
+        print("  %-40s %s" % ("the file's SHA-256 against Phase 0's", st["digest"]))
+    if st["why"]:
+        print("  " + st["why"])
+    if st["set_up"]:
+        print("Start the model server with these words added to its command:\n  --api-key-file \"%s\"" % st["key_file"])
+    else:
+        print("Not set up yet. Run:  qualcite.py model --setup")
+    return 0 if st["set_up"] and st["answering"] and st["key_accepted"] and st["asks_for_key"] else 1
 
 
 class Keeper:
@@ -873,6 +932,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.fail(403, "This page is out of date. Reload it (F5).")
             if path == "/api/projects":
                 return self.send_json(DESK.listing())
+            if path == "/api/model":
+                return self.send_json(model_status(qs.get("digest") == "1"))
             if path == "/api/fs":
                 exts = tuple(x for x in qs.get("ext", "").lower().split(",") if x)
                 return self.send_json(list_folder(qs.get("path", ""), exts))
@@ -906,6 +967,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/projects/remove":
                 DESK.remove(data["id"])
                 return self.send_json({"ok": True})
+            if path == "/api/model/setup":
+                return self.send_json(model_setup(data))
             if path == "/api/onedrive":
                 m = DESK.machine()
                 m.set_onedrive_root((data.get("folder") or "").strip().strip('"'))
@@ -1271,10 +1334,18 @@ def main(argv=None):
     s.add_argument("project")
     s.add_argument("file")
     s.add_argument("--check", action="store_true", help="count what would come in; change nothing")
+    s = sub.add_parser("model", help="the language model on this computer: set up, and how things stand")
+    s.add_argument("--setup", action="store_true", help="make config/model.json and the key file")
+    s.add_argument("--new-key", action="store_true", help="make a new key (the server must be started again with it)")
+    s.add_argument("--url", default="", help="where the model server is; this computer only (default %s)"
+                                              % localmodel.DEFAULT_URL)
+    s.add_argument("--digest", action="store_true", help="also compare the model file's SHA-256 with Phase 0's")
     a = ap.parse_args(argv)
     DESK.machine_file = a.machine
     if a.cmd == "serve":
         return cmd_serve(a)
+    if a.cmd == "model":
+        return cmd_model(a)
     try:
         machine = DESK.machine()
         if a.cmd == "new":

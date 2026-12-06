@@ -27,27 +27,18 @@ The second form tidies ONE real transcript for the researcher to read. Its outpu
 identifiable: --out must be a folder outside the Qualcite folder (the locked store is
 the place), and nothing but counts is printed. Never show that output to an AI.
 
-THE CONNECTION RULE. The only address this program will talk to is a model server on
-this same computer: the host must be 127.0.0.1, ::1 or localhost, every address it
-resolves to must be a loopback address, and the socket's own peer is checked again
-after connecting. No proxy is used (http.client uses none), a redirect is an error,
-and every call has a timeout. Standard library only; openpyxl is needed by the
-pipeline for the table, as elsewhere in Qualcite.
+THE CONNECTION RULE is the app's own (app/localmodel.py): the only address this program
+will talk to is a model server on this same computer. The key Qualcite made for that
+server (config/model.json) is sent with each request, if there is one. Standard library
+only; openpyxl is needed by the pipeline for the table, as elsewhere in Qualcite.
 """
 import argparse
 import datetime
-import difflib
-import hashlib
-import http.client
-import ipaddress
 import json
 import os
 import re
-import socket
 import sys
-import time
 from collections import Counter
-from urllib.parse import urlsplit
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,12 +46,19 @@ ROOT = os.path.dirname(HERE)
 for sub in (os.path.join("app", "pipeline"), "app", "tools"):
     sys.path.insert(0, os.path.join(ROOT, sub))
 
+import localmodel                        # noqa: E402  (app/localmodel.py: the connection rule and the client)
+import tidy as checks                    # noqa: E402  (app/tidy.py: the checks on tidied wording)
+from localmodel import Refused, Server, loopback_address, sha256_of   # noqa: E402,F401
+from tidy import CODE_RX, check_rows, mark_of, words                  # noqa: E402
+
+# Since build step 1 (2.9.0) the connection rule, the client and the checks are the app's own
+# (app/localmodel.py, app/tidy.py); this program measures with them and holds no copy.
+
 PROMPT_VERSION = "phase0-3"    # 3: after the first run (2026-12-06): a turn is sent as "Passage: ...", numbers stay as said
 # was "phase0-2"    # 2: Adam's starting draft of 2026-12-05 folded in; codes as @@Mn@@; the turn-by-turn form added
-SEED = 20261206
+SEED = localmodel.SEED
 WORDS_PER_HOUR = 9000                    # an hour of interview at about 150 words a minute
 CHUNK_WORDS = 1200
-LOCAL_HOSTS = ("127.0.0.1", "::1", "localhost")
 
 RULES = """Allowed: put in punctuation and sentence capitals; join broken fragments into whole sentences; take out a word that is repeated straight away, a stutter and a false start; take out hesitation sounds (um, uh, er, erm, ah, mm as a hesitation) always, and filler phrases (you know, I mean, sort of, like) only where they are plainly filler: keep them wherever they carry meaning ("it was like a family"); correct "a"/"an" or a possessive beside a token; reword lightly only where a sentence cannot otherwise be read.
 Not allowed: leaving anything out or summarising; adding anything that was not said; changing the meaning or the order of ideas; changing, dropping or adding a negation, a number or a quantity. Write a number the way it was said: never turn words into figures or figures into words. A question in the passage is part of the interview: tidy it, never answer it. A "mm" or "yeah" that is a speaker's whole turn stays.
@@ -134,117 +132,9 @@ FIND_SCHEMA = {"type": "object", "required": ["items"], "additionalProperties": 
                        "group": {"type": "string"}, "normal_form": {"type": "string"},
                        "public": {"type": "boolean"}}}}}}
 
-NEGATIONS = {"not", "no", "never", "none", "nobody", "nothing", "nowhere", "neither", "nor", "without", "cannot"}
-NUMBER_WORDS = set("""two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen
-seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million half
-dozen double twice""".split())
-CODE_RX = re.compile(r"@@M\d+@@")
-
-
-class Refused(Exception):
-    """The connection rule, or the server, said no."""
-
-
-# --------------------------------------------------------------------------
-# The connection: this computer only
-# --------------------------------------------------------------------------
-def loopback_address(url):
-    """(ip, port, path prefix) for a model server on this computer, or Refused."""
-    u = urlsplit(url)
-    if u.scheme != "http":
-        raise Refused("The model server's address must begin http:// (it is on this computer; nothing is sent out).")
-    host = (u.hostname or "").lower()
-    if host not in LOCAL_HOSTS:
-        raise Refused("Refused: %s is not this computer. The address must be 127.0.0.1, ::1 or localhost." % (host or url))
-    try:
-        port = u.port or 80
-    except ValueError:
-        raise Refused("The port in the model server's address is not a number.")
-    try:
-        found = {a[4][0] for a in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)}
-    except OSError as err:
-        raise Refused("The model server's address could not be looked up: %s" % err)
-    for ip in found:
-        if not ipaddress.ip_address(ip.split("%")[0]).is_loopback:
-            raise Refused("Refused: %s leads to %s, which is not this computer." % (host, ip))
-    if not found:
-        raise Refused("The model server's address leads nowhere.")
-    ip = "127.0.0.1" if "127.0.0.1" in found else sorted(found)[0]
-    return ip, port, u.path.rstrip("/")
-
-
-class Server:
-    """A model server on this computer, spoken to over plain HTTP on the loopback."""
-
-    def __init__(self, url, timeout=1800):
-        self.url = url
-        self.ip, self.port, self.prefix = loopback_address(url)
-        self.timeout = timeout
-
-    def call(self, method, path, body=None, timeout=None):
-        conn = http.client.HTTPConnection(self.ip, self.port, timeout=timeout or self.timeout)
-        try:
-            conn.connect()
-            peer = conn.sock.getpeername()[0]
-            if not ipaddress.ip_address(peer.split("%")[0]).is_loopback:
-                raise Refused("Refused: the connection reached %s, which is not this computer." % peer)
-            data = json.dumps(body).encode("utf-8") if body is not None else None
-            conn.request(method, self.prefix + path, body=data,
-                         headers={"Content-Type": "application/json", "Host": "%s:%d" % (self.ip, self.port)})
-            r = conn.getresponse()
-            raw = r.read()
-            if 300 <= r.status < 400:
-                raise Refused("Refused: the model server answered with a redirect (%d). Qualcite follows none." % r.status)
-            if r.status != 200:
-                raise Refused("The model server answered %d: %s" % (r.status, raw[:300].decode("utf-8", "replace")))
-            return json.loads(raw.decode("utf-8"))
-        except (OSError, ValueError) as err:
-            raise Refused("No answer from the model server at %s: %s" % (self.url, err))
-        finally:
-            conn.close()
-
-    def ask(self, system, user, schema, name, reasoning="none", max_tokens=6000, cache=False):
-        """One question. Returns (parsed JSON or None, record)."""
-        body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                "temperature": 0, "seed": SEED, "top_k": 1, "cache_prompt": bool(cache), "stream": False,
-                "max_tokens": max_tokens}
-        if schema is not None:
-            body["response_format"] = {"type": "json_schema", "json_schema": {"name": name, "strict": True,
-                                                                              "schema": schema}}
-        if reasoning != "default":
-            body["reasoning_effort"] = reasoning
-            body["chat_template_kwargs"] = {"enable_thinking": reasoning != "none"}
-        t0 = time.time()
-        d = self.call("POST", "/v1/chat/completions", body)
-        wall = time.time() - t0
-        msg = ((d.get("choices") or [{}])[0].get("message") or {})
-        text = msg.get("content") or ""
-        tm, usage = d.get("timings") or {}, d.get("usage") or {}
-        rec = {"wall": round(wall, 2), "answer": text, "thinking_chars": len(msg.get("reasoning_content") or ""),
-               "finish": (d.get("choices") or [{}])[0].get("finish_reason"),
-               "prompt_n": tm.get("prompt_n") or usage.get("prompt_tokens") or 0, "prompt_ms": tm.get("prompt_ms") or 0,
-               "out_n": tm.get("predicted_n") or usage.get("completion_tokens") or 0,
-               "out_ms": tm.get("predicted_ms") or 0}
-        if schema is None:
-            return text.strip(), rec
-        try:
-            return json.loads(text), rec
-        except ValueError:
-            return None, rec
-
-
 # --------------------------------------------------------------------------
 # Tidying
 # --------------------------------------------------------------------------
-def nb():
-    import nvivo_build
-    return nvivo_build
-
-
-def words(s):
-    return nb().tokens(CODE_RX.sub(" ", nb().BRACKET_RE.sub(" ", s)))
-
-
 def hidden(path, table=None, groups=()):
     """The cues of one raw transcript as the model is to see them: speakers as S1, S2, and
     every entry of the table behind a code. Returns (cues, {code: what it stands for})."""
@@ -288,57 +178,6 @@ def chunks_of(cues, budget=CHUNK_WORDS):
 
 def shown(chunk):
     return "\n".join("[%d] %s: %s" % (k, c["speaker"], c["text"]) for k, c in enumerate(chunk, 1))
-
-
-def mark_of(chunk):
-    """One number over everything in a chunk that the model must not be able to change."""
-    return hashlib.sha256(json.dumps([[c["n"], c["start"], c["speaker"], c["text"]] for c in chunk]).encode()).hexdigest()
-
-
-def special(tokens, kind):
-    if kind == "neg":
-        return Counter(t for t in tokens if t in NEGATIONS or t.endswith("n't"))
-    return Counter(t for t in tokens if t in NUMBER_WORDS or t[0].isdigit())
-
-
-def check_rows(chunk, rows):
-    """The checks of section 16 on one chunk. Returns (rows judged, why the whole chunk fails or '')."""
-    m = nb()
-    local = [dict(c, n=k) for k, c in enumerate(chunk, 1)]
-    built, errors, warnings = m.validate(local, rows if isinstance(rows, list) else [])
-    if not built:
-        return [], (errors or ["no rows"])[0]
-    out = []
-    for r in built:
-        at = "row at cue %d " % r["cue"]
-        mine = [x for x in errors + warnings if x.startswith(at) or x.startswith(at.rstrip() + ":")]
-        src_text = " ".join(c["text"] for c in local[r["cue"] - 1:r["last"]])
-        src, got = words(m.destutter(src_text)), words(r["content"])
-        fails = []
-        if any("change of speaker" in x or "is empty" in x for x in mine):
-            fails.append("cues accounted for")
-        if Counter(CODE_RX.findall(src_text)) != Counter(CODE_RX.findall(r["content"])) or \
-                any("dropped anonymisation" in x for x in mine):
-            fails.append("placeholders intact")
-        if len(src) >= 8 and len(got) < 0.6 * len(src):
-            fails.append("shrinkage within bound")
-        if any("omission" in x for x in mine):
-            fails.append("nothing left out")
-        if any("addition" in x for x in mine):
-            fails.append("nothing added")
-        if special(src, "neg") != special(got, "neg"):
-            fails.append("negations kept")
-        if special(src, "num") != special(got, "num"):
-            fails.append("numbers and quantities kept")
-        if any("new capitalised" in x for x in mine):
-            fails.append("no new capitalised word")
-        sm = difflib.SequenceMatcher(None, src, got, autojunk=False)
-        same = sum(b.size for b in sm.get_matching_blocks())
-        if len(src) >= 8 and sm.ratio() < 0.6:
-            fails.append("alignment with the recording")
-        out.append({"cue": r["cue"], "last": r["last"], "content": r["content"], "source": src_text,
-                    "words": len(src), "same": same, "fails": fails})
-    return out, ""
 
 
 def job_tidy(server, files, a, table=None, groups=()):
@@ -411,7 +250,7 @@ def job_turns(server, files, a, table=None, groups=()):
     S["the fixed part of the prompt kept between calls"] = bool(a.cache_prompt)
     for name, path in files:
         cues, real = hidden(path, table, groups)
-        starts = [r["cue"] for r in nb().mechanical_rows(cues)] + [len(cues) + 1]
+        starts = [r["cue"] for r in checks.nb().mechanical_rows(cues)] + [len(cues) + 1]
         for lo, hi in zip(starts, starts[1:]):
             turn = cues[lo - 1:hi - 1]
             text = " ".join(c["text"] for c in turn)
@@ -687,14 +526,6 @@ def job_twin(server, p, key, a):
 
 
 # --------------------------------------------------------------------------
-def sha256_of(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 22), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 def about_server(server, digest=True):
     out = {"address": "%s:%d" % (server.ip, server.port)}
     try:
@@ -770,7 +601,7 @@ def main(argv=None):
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,40}", a.label):
         sys.exit("--label: letters, digits, dot, dash and underscore only.")
     try:
-        server = Server(a.url)
+        server = Server(a.url, localmodel.Config().key)
         server.call("GET", "/health", timeout=30)
         if a.vtt:
             one_real(server, a)

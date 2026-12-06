@@ -5,6 +5,9 @@ Thumbs.db
 *.lnk
 # machine-specific: the projects opened on this computer and where each locked store is
 config/projects.json
+# machine-specific: where the model server is, and the key Qualcite sends it
+config/model.json
+config/model-key.txt
 config/archive/
 # never commit research data or test output
 /scratch/

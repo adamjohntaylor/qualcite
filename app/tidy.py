@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""tidy.py - the checks on tidied wording (docs/DESIGN.md section 16).
+
+A language model on this computer tidies the wording. Nothing it returns is kept
+on trust: every answer is put to the checks here, and an answer that fails any of
+them is set aside and Zoom's own wording stands. Each check has a name, and the
+name is what the report of a run counts by:
+
+    an answer that can be used     there is an answer, and it has a row for the passage
+    answer within its length       the model was not cut off by its limit of length
+    cues accounted for             no row is empty or runs across a change of speaker
+    placeholders intact            every token (@@M3@@) and marker ([...]) is there, the same
+                                   number of times, and none has been invented
+    shrinkage within bound         at least 60% of the words remain
+    nothing left out               no more than a quarter of the spoken words are missing
+    nothing added                  no more than a quarter of the answer's words are new
+    negations kept                 the same negations, the same number of times
+    numbers and quantities kept    the same numbers and quantities, written as they were said
+    no new capitalised word        no capitalised word that was not in the passage (a name)
+    alignment with the recording   the order of the words is close enough to the passage's
+                                   to keep the transcript in step with its recording
+
+Built in step 1 of version 3 from the checks measured in Phase 0
+(tools/phase0_model_test.py, which now uses these). The tidying itself, its
+prompt and the pieces it works in are step 4. Nothing here speaks to a model.
+
+Standard library only; app/pipeline/nvivo_build.py, which it uses, needs no package.
+"""
+import difflib
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import sys
+from collections import Counter
+
+sys.dont_write_bytecode = True
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+PIPE = os.path.join(APP_DIR, "pipeline")
+
+NEGATIONS = {"not", "no", "never", "none", "nobody", "nothing", "nowhere", "neither", "nor", "without", "cannot"}
+NUMBER_WORDS = set("""two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen
+seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million half
+dozen double twice""".split())
+CODE_RX = re.compile(r"@@M\d+@@")
+SHRINK, ALIGN, LONG_ENOUGH = 0.6, 0.6, 8     # the bounds measured in Phase 0; a passage under 8 words is too short for a share
+UNUSABLE, CUT_OFF = "an answer that can be used", "answer within its length"
+CHECKS = (UNUSABLE, CUT_OFF, "cues accounted for", "placeholders intact", "shrinkage within bound", "nothing left out",
+          "nothing added", "negations kept", "numbers and quantities kept", "no new capitalised word",
+          "alignment with the recording")
+_NB = []
+
+
+def nb():
+    """app/pipeline/nvivo_build.py, loaded as a module."""
+    if not _NB:
+        spec = importlib.util.spec_from_file_location("qualcite_turns", os.path.join(PIPE, "nvivo_build.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _NB.append(mod)
+    return _NB[0]
+
+
+def words(s):
+    """The spoken words of a passage: tokens and markers are not words."""
+    return nb().tokens(CODE_RX.sub(" ", nb().BRACKET_RE.sub(" ", s)))
+
+
+def special(tokens, kind):
+    if kind == "neg":
+        return Counter(t for t in tokens if t in NEGATIONS or t.endswith("n't"))
+    return Counter(t for t in tokens if t in NUMBER_WORDS or t[0].isdigit())
+
+
+def mark_of(cues):
+    """One number over everything in a piece that the model must not be able to change:
+    each cue's number, time, speaker and wording as it was sent."""
+    return hashlib.sha256(json.dumps([[c["n"], c["start"], c["speaker"], c["text"]] for c in cues]).encode()).hexdigest()
+
+
+def check_rows(chunk, rows):
+    """The checks on one piece: `chunk` is its cues ({n, start, speaker, text}), `rows`
+    what the model returned ([{"cue": k, "content": "..."}], cues counted from 1 within
+    the piece). Returns (rows judged, why the whole piece fails or '')."""
+    m = nb()
+    local = [dict(c, n=k) for k, c in enumerate(chunk, 1)]
+    built, errors, warnings = m.validate(local, rows if isinstance(rows, list) else [])
+    if not built:
+        return [], (errors or ["no rows"])[0]
+    out = []
+    for r in built:
+        at = "row at cue %d " % r["cue"]
+        mine = [x for x in errors + warnings if x.startswith(at) or x.startswith(at.rstrip() + ":")]
+        src_text = " ".join(c["text"] for c in local[r["cue"] - 1:r["last"]])
+        src, got = words(m.destutter(src_text)), words(r["content"])
+        fails = []
+        if any("change of speaker" in x or "is empty" in x for x in mine):
+            fails.append("cues accounted for")
+        if Counter(CODE_RX.findall(src_text)) != Counter(CODE_RX.findall(r["content"])) or \
+                any("dropped anonymisation" in x for x in mine):
+            fails.append("placeholders intact")
+        if len(src) >= LONG_ENOUGH and len(got) < SHRINK * len(src):
+            fails.append("shrinkage within bound")
+        if any("omission" in x for x in mine):
+            fails.append("nothing left out")
+        if any("addition" in x for x in mine):
+            fails.append("nothing added")
+        if special(src, "neg") != special(got, "neg"):
+            fails.append("negations kept")
+        if special(src, "num") != special(got, "num"):
+            fails.append("numbers and quantities kept")
+        if any("new capitalised" in x for x in mine):
+            fails.append("no new capitalised word")
+        sm = difflib.SequenceMatcher(None, src, got, autojunk=False)
+        same = sum(b.size for b in sm.get_matching_blocks())
+        if len(src) >= LONG_ENOUGH and sm.ratio() < ALIGN:
+            fails.append("alignment with the recording")
+        out.append({"cue": r["cue"], "last": r["last"], "content": r["content"], "source": src_text,
+                    "words": len(src), "same": same, "fails": fails})
+    return out, ""
+
+
+def check_turn(cues, reply, finish="stop"):
+    """One passage tidied as plain wording: `cues` are the cues it was made from, `reply`
+    what the model wrote, `finish` why the model stopped ('length' means it was cut off).
+
+    Returns {"text", "kept", "fails", "source", "words", "same"}. `text` is the wording
+    that stands: the model's where every check passed (`kept` True), otherwise the
+    passage exactly as it was sent, joined from its cues. The model's wording is never
+    partly used."""
+    source = " ".join(c["text"] for c in cues)
+    reply = " ".join(str(reply or "").split())
+    out = {"text": source, "kept": False, "fails": [], "source": source, "words": len(words(source)), "same": 0}
+    if not reply:
+        out["fails"] = [UNUSABLE]
+    else:
+        rows, why = check_rows(cues, [{"cue": 1, "content": reply}])
+        if why:
+            out["fails"] = [UNUSABLE]
+        else:
+            out["fails"], out["same"] = list(rows[0]["fails"]), rows[0]["same"]
+    if finish == "length":
+        out["fails"].append(CUT_OFF)
+    if not out["fails"]:
+        out["text"], out["kept"] = reply, True
+    return out

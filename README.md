@@ -1,8 +1,8 @@
 # Qualcite
 
-A local qualitative research app. It takes the transcript files Zoom gives you, replaces the names in them, and gives you anonymised transcripts to read, play against their recordings, code by hand, search, and hand to an AI for a first pass at coding. It runs on this computer only, makes no network connections, and shows anonymised text only.
+A local qualitative research app. It takes the transcript files Zoom gives you, replaces the names in them, and gives you anonymised transcripts to read, play against their recordings, code by hand, search, and hand to an AI for a first pass at coding. It runs on this computer only and connects to nothing outside it. Since 2.9.0 it can speak to a language model running on this same computer, once you set that up on the Settings page; no step of the workflow uses the model yet (version 3 is being built: `docs/DESIGN.md` section 16).
 
-Version 1.9.2. Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, which steps 1 to 3 need, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated).
+Version 2.9.0. Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, which steps 1 to 3 need, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated).
 
 ## Start
 
@@ -57,7 +57,7 @@ The site is separate from Qualcite, with a program of its own. **Since version 2
 
 ## Command line
 
-One entry point: `python app\qualcite.py --help`. Commands: `serve`, `new`, `open`, `confirm-locked`, `status`, `scan`, `build`, `check`, `add`, `apply`, `tidy-prepare`, `tidy-check`, `sources`, `handover`, `ai-export`, `ai-import`, `export-qdpx`, `import-qdpx`, `build-site`. A built site is opened with `python app\siteserve.py <site folder> --open`. What they print about a project is counts only.
+One entry point: `python app\qualcite.py --help`. Commands: `serve`, `new`, `open`, `confirm-locked`, `status`, `scan`, `build`, `check`, `add`, `apply`, `tidy-prepare`, `tidy-check`, `sources`, `handover`, `ai-export`, `ai-import`, `export-qdpx`, `import-qdpx`, `build-site`, `model` (the language model on this computer: `--setup`, and how things stand). A built site is opened with `python app\siteserve.py <site folder> --open`. What they print about a project is counts only.
 
 ## Files
 
@@ -66,11 +66,12 @@ One entry point: `python app\qualcite.py --help`. Commands: `serve`, `new`, `ope
 - `app/siteserve.py`: a built site's own program: shows the project as it is now in its real wording, plays the recordings, takes coding. Started by `Open-site.cmd` in a site's folder.
 - `app/restore.py`: puts back what step 3 replaced, from the locked store's record, and maps positions between the anonymised and the restored wording. `app/edits.py`: a turn corrected on the site: kept as typed in the locked store, taken to the project through the table by step 3's own function, held where it brings in a word the table does not know.
 - `app/model.py`: the two places and the checks that keep them apart, the project file, the machine file, and steps 1 to 3 run between the two places. Also where a project's site is written on this computer.
+- `app/localmodel.py`: the language model on this computer: the only module that makes an outgoing connection, and only to a model server on this same computer, with a key. `app/tidy.py`: the named checks every answer of that model is put to before any of it is kept.
 - `app/text.py` (turns; carrying positions to a newer wording), `app/search.py` (the query language; kept, and no longer used by a page: the site has its own search), `app/study.py` (codebook, codings and the views the pages show), `app/sources.py` (each source's text; tidying; carrying codings across), `app/media.py` (recordings by source id), `app/exchange.py` (AI coding: export and import), `app/handover.py` (what is waiting for an AI; the instructions an AI is given; the second look as a file), `app/paste.py` (the copy-and-paste route: tidying and coding), `app/qdpx.py` (the `.qdpx` file: the one writer, and the narrow reading back), `app/sitebuild.py` (the site: its pages, built from the same picture of the project the `.qdpx` is written from).
 - `app/sitekit/`: what every built site carries: its styles (`style.css`), its own script with the player (`site.js`), coding (`code.js`), the group filter (`group.js`) and the search (`search/`).
 - `app/ui/`: the interface (`index.html`, `app.js`, `app.css`, `icon.svg`) and the Help page (`help.html`).
 - `app/pipeline/`: the scripts that find names, build the table, anonymise and build turns (`anon_table.py`, `anonymise_vtt.py`, `nvivo_build.py`), the check of a `.qdpx` against the standard (`qdpx_validate.py`, with `schema/Project.xsd`), their reference notes and `README.md`.
-- `config/`: `projects.json`, the projects opened on this computer and where each locked store is. Not shared and not version-controlled. `config/archive/` holds a list left by an earlier version, if there was one.
+- `config/`: `projects.json`, the projects opened on this computer and where each locked store is; `model.json` and `model-key.txt`, where the model server is and the key Qualcite sends it. Not shared and not version-controlled. `config/archive/` holds a list left by an earlier version, if there was one.
 - `images/`: the icon.
 - `tools/`: `Install-pipeline-requirements.cmd` (one-off install of `openpyxl` and `lxml`), `Create-desktop-shortcut.cmd`, `Check-on-Windows.cmd` with `check_on_windows.py` (runs the checks on this computer and prints five facts), and `make_synthetic_study.py` (builds the invented study Qualcite is tested on, in `scratch/synthetic`), and `phase0_model_test.py` (version 3, Phase 0: measures a language model running on this computer, on the invented study; `docs/PHASE-0.md`).
 - `tests/`: `python -B -m unittest discover -s tests` runs the checks on the invented study; `python -B tests/browser_check.py` drives the interface and a built site in a headless browser (needs Playwright and Chrome).

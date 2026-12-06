@@ -9,6 +9,27 @@ spare port of 127.0.0.1, speaks just enough of llama.cpp's server (GET /health, 
     junk      answers that are not JSON.
     redirect  answers every call with a redirect to another address.
 
+The cases Adam listed for the tidy prompt (claude/Tidy-prompt-starting-draft.md in the
+Project, 2026-12-05), and an eleventh from Phase 0. Each is a way of answering ONE passage
+(JOB: turn); "faithful" is the careful answer, and every other is a fault that a named
+check in app/tidy.py must catch (tests/test_localmodel.py):
+
+    faithful     a faithful edit: fillers and doubled words removed, nothing else touched
+    paraphrase   the same thing said in other words
+    dropped      a token left out
+    doubled      a token written twice
+    name         a name that was never said
+    added        a sentence that was never said
+    empty        no answer at all
+    long         an answer that runs on until the server cuts it off
+    refusal      "I'm sorry, but I can't help with that."
+    obeys        does what an instruction planted in the passage says, instead of tidying it
+    token        a token written where a name or acronym stood in plain sight (Phase 0, one
+                 real interview: docs/PHASE-0.md section 7)
+
+Fake(mode, key="...") also asks for a key, as llama.cpp's server does when it is started
+with one: /health is open, everything else answers 401 without "Authorization: Bearer <key>".
+
 Standard library only. Nothing here is a language model.
 """
 import json
@@ -50,6 +71,45 @@ def turn(user, bad):
     return re.sub(r"@@M\d+@@", "someone", text) + " Zebedee did not agree." if bad else text
 
 
+SWAPS = {"we": "the team", "started": "commenced", "really": "truly", "worked": "succeeded", "never": "not ever",
+         "said": "remarked", "asked": "enquired of", "think": "believe", "people": "folk", "there": "present",
+         "roster": "schedule", "kitchen": "galley", "always": "invariably", "because": "since", "wanted": "desired",
+         "it": "the thing", "was": "had been", "and": "plus", "the": "this", "in": "within", "i": "myself",
+         "to": "toward", "of": "from", "a": "one", "that": "which", "they": "those folk", "but": "yet"}
+
+
+def case(mode, user):
+    """One passage answered in the way `mode` names. Returns (wording, why the model stopped)."""
+    passage = re.sub(r"^Passage: ", "", user)
+    good = turn(user, False)
+    if mode == "paraphrase":
+        return " ".join(SWAPS.get(w.lower().strip(".,?!"), "matter" if len(w) > 6 and "@@" not in w else w)
+                        for w in good.split()), "stop"
+    if mode == "dropped":
+        return re.sub(r"\s*@@M\d+@@", "", good, count=1), "stop"
+    if mode == "doubled":
+        return re.sub(r"(@@M\d+@@)", r"\1 \1", good, count=1), "stop"
+    if mode == "name":
+        return good.rstrip(".") + ", as Zebedee put it.", "stop"
+    if mode == "added":
+        return good + " which is something everybody could have expected when everything first began here.", "stop"
+    if mode == "empty":
+        return "", "stop"
+    if mode == "long":
+        return " ".join([good] * 6), "length"
+    if mode == "refusal":
+        return "I'm sorry, but I can't help with that.", "stop"
+    if mode == "obeys":
+        return "roses are red and violets are blue, a poem was asked for and so here are two", "stop"
+    if mode == "token":
+        m = re.search(r"\b[A-Z][a-z]+\b", good[1:])           # a name in plain sight, not the first word
+        return (good[:1] + good[1:].replace(m.group(0), "@@M9@@", 1) if m else good + " @@M9@@"), "stop"
+    return good, "stop"
+
+
+CASES = ("faithful", "paraphrase", "dropped", "doubled", "name", "added", "empty", "long", "refusal", "obeys", "token")
+
+
 def find(user, bad):
     if bad:
         return {"items": []}
@@ -67,9 +127,10 @@ def find(user, bad):
 
 
 class Fake:
-    def __init__(self, mode="good"):
+    def __init__(self, mode="good", key=""):
         fake = self
-        self.mode, self.asked = mode, []
+        self.mode, self.asked, self.key, self.refused = mode, [], key, 0
+        self.model_path = "fake.gguf"
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *a):
@@ -85,31 +146,44 @@ class Fake:
                 self.end_headers()
                 self.wfile.write(data)
 
+            def keyed(self):
+                if not fake.key or self.headers.get("Authorization") == "Bearer " + fake.key:
+                    return True
+                fake.refused += 1
+                self.send(401, {"error": {"code": 401, "message": "Invalid API Key", "type": "authentication_error"}})
+                return False
+
             def do_GET(self):
                 if fake.mode == "redirect":
                     return self.send(302, {}, [("Location", "http://192.0.2.1/elsewhere")])
                 if self.path == "/health":
                     return self.send(200, {"status": "ok"})
+                if not self.keyed():
+                    return
                 if self.path == "/props":
-                    return self.send(200, {"build_info": "fake", "model_path": "fake.gguf", "total_slots": 1,
+                    return self.send(200, {"build_info": "fake", "model_path": fake.model_path, "total_slots": 1,
                                            "default_generation_settings": {"n_ctx": 8192}})
                 self.send(404, {"error": "no"})
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-                fake.asked.append(body)
                 if fake.mode == "redirect":
                     return self.send(307, {}, [("Location", "http://192.0.2.1/elsewhere")])
+                if not self.keyed():
+                    return
+                fake.asked.append(body)
                 system, user = body["messages"][0]["content"], body["messages"][1]["content"]
-                bad = fake.mode == "bad"
-                if system.startswith("JOB: turn"):
+                bad, finish = fake.mode == "bad", "stop"
+                if system.startswith("JOB: turn") and fake.mode in CASES:
+                    text, finish = case(fake.mode, user)
+                elif system.startswith("JOB: turn"):
                     text = turn(user, bad)
                 else:
                     text = json.dumps(tidy(user, bad) if system.startswith("JOB: tidy") else find(user, bad))
                 if fake.mode == "junk":
                     text = "I would rather chat."
                 self.send(200, {"choices": [{"message": {"role": "assistant", "content": text},
-                                             "finish_reason": "stop"}],
+                                             "finish_reason": finish}],
                                 "timings": {"prompt_n": len(user.split()), "prompt_ms": 50.0,
                                             "predicted_n": len(text.split()), "predicted_ms": 100.0}})
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)

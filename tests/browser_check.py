@@ -22,9 +22,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, os.path.join(ROOT, "app"))
+import localmodel as lm                 # noqa: E402
 import make_synthetic_study as syn      # noqa: E402
 import model                            # noqa: E402
 import qdpx                             # noqa: E402
+from fake_model import Fake             # noqa: E402
 from test_app import Server, Site       # noqa: E402
 
 RESULTS = []
@@ -244,6 +246,26 @@ def main():
             page.goto(base + "#/p/%s/settings" % pid)
             page.wait_for_selector("#st-pasteurl")
             check("Settings opens", "step 4" in page.content())
+            page.wait_for_selector("#sm-setup")
+            check("the language model is not set up until asked", "Not set up on this computer yet" in text("#sm"))
+            page.click("#sm-setup")
+            page.wait_for_selector("#sm-words")
+            check("setting up gives the words to start the server with, and not the key",
+                  "--api-key-file" in text("#sm-words") and "model-key.txt" in text("#sm-words")
+                  and lm.Config(lm.config_path(server.machine)).key not in page.content())
+            check("with no server running the card says so in plain words", "No answer from the model server" in text("#sm-why"))
+            mfake = Fake("faithful", key=lm.Config(lm.config_path(server.machine)).key)
+            lm.Config(lm.config_path(server.machine)).setup(mfake.url)
+            page.click("#sm-check")
+            page.wait_for_function("document.querySelector('#sm-table') && !document.querySelector('#sm-why')")
+            check("with a server that wants the key the card says yes three times", text("#sm-table").count("yes") == 3, text("#sm-table"))
+            mfake.stop()
+            mfake = Fake("faithful")
+            lm.Config(lm.config_path(server.machine)).setup(mfake.url)
+            page.click("#sm-check")
+            page.wait_for_selector("#sm-why")
+            check("a server started without a key is named as a fault", "without a key" in text("#sm-why") and "NO" in text("#sm-table"))
+            mfake.stop()
             check("the pages asked for nothing outside this computer", outside == [], str(outside[:3]))
             check("no errors in the browser console", errors == [], str(errors[:3]))
 

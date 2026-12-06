@@ -9,7 +9,7 @@
 <li><strong>One page, six steps.</strong> The Workflow page is the whole of the work: 1 Scan, 2 Build, 3 Apply, then the lock, then 4 Hand over, 5 Site, 6 NVivo file. Each thing is done in one place. The line at the top of the page says what most needs doing now. See <a href="#/help/workflow">The workflow</a>.</li>
 <li><strong>The lock.</strong> Steps 1 to 3 are done on your computer with real names and no AI. From step 4 on, everything is anonymised text. An AI, if you use one, is given the project folder and nothing else. See <a href="#/help/handover">The ways of handing work to an AI</a>.</li>
 <li><strong>The site</strong> shows the interviews as they were spoken, with real names, and is written in the locked store. It has a program of its own. See <a href="#/help/site">The site</a>.</li>
-<li>Everything stays on this computer. Qualcite never connects to the internet.</li>
+<li>Everything stays on this computer. Qualcite never connects to the internet. The one place it can speak to is a language model running on this same computer, once you have set that up. See <a href="#/help/model">The language model on this computer</a>.</li>
 <li><strong>Folding.</strong> Click a step's or a section's heading to fold it away, and again to open it. <em>Fold all</em> and <em>Unfold all</em> are at the top of the page. Folding changes nothing; it only clears the screen.</li>
 <li>The line at the foot of every page gives the version of Qualcite you are running.</li>
 <li>Anonymised is not the same as unidentifiable. Occupations, circumstances and stories remain, and in a small group a participant may still be recognisable. Treat the anonymised material as research data.</li>
@@ -299,6 +299,18 @@ Each row says why, in its first column.</li>
 <li><strong>Participant groups</strong> adds, renames and removes the project's groups. See <a href="#/help/groups">Participant groups</a>.</li>
 <li><strong>The locked store on this computer</strong> shows where it is, or offers <em>Confirm the locked store</em> when this computer does not know.</li>
 </ul>
+
+<h3 id="model">The language model on this computer</h3>
+<p>Version 3 of Qualcite will draft your table and tidy the wording with a language model that runs on this computer, so that no wording leaves it. The first part of that is built: the connection, and a card on the Settings page that sets it up and says how things stand. <strong>No step of the workflow uses the model yet.</strong></p>
+<ul>
+<li><strong>This computer only.</strong> The model server's address must be <code>127.0.0.1</code>, <code>::1</code> or <code>localhost</code>. Qualcite checks where the address really leads before it connects and again once it is connected, uses no proxy, follows no redirect, and refuses anything else in plain words.</li>
+<li><strong>Set up</strong> makes two files in the folder <code>config</code> of the Qualcite folder: <code>model.json</code> (the address and a key) and <code>model-key.txt</code> (the same key, for the server to read). They belong to this computer; they are never part of an update and never shared.</li>
+<li><strong>Why a key.</strong> A model server started without one answers any program on the computer, and any web page open in a browser on it. Started with Qualcite's key file, it answers only a program that sends the key. The key is never typed and never shown.</li>
+<li><strong>Starting the server with the key.</strong> Add the words the card shows, <code>--api-key-file</code> and the path of <code>model-key.txt</code> in quotation marks, to the command you start the model server with. If the server was already running, stop it and start it again.</li>
+<li><strong>What the card says.</strong> Whether the server is answering; whether it takes Qualcite's key; whether it refuses a request without the key, which must be <em>yes</em>; and which model file it has loaded. Where the server answers anyone, the card says so, and Qualcite will not give it real wording.</li>
+<li><strong>Check again</strong> asks the server afresh, for example after you have started it.</li>
+</ul>
+<p class="small muted">From the command line: <code>qualcite.py model</code> says the same; <code>qualcite.py model --setup</code> sets up; <code>--new-key</code> makes a new key (start the server again afterwards); <code>--digest</code> also compares the model file with the one that was measured.</p>
 
 <h2 id="safety">Backups</h2>
 <ul>
