@@ -194,12 +194,13 @@ class FromNothing(unittest.TestCase):
         self.assertNotIn("Qga", self.limited)
         self.assertIn("QGA", self.rows)
 
-    def test_11_a_term_that_is_not_a_name_gets_a_row_with_a_normal_form_and_no_replacement(self):
+    def test_11_a_term_that_is_not_a_name_is_listed_with_its_right_form_and_no_replacement(self):
+        r = self.rows["hoogle culture"]                        # a mishearing of the one right form the table held
+        self.assertEqual((r["sheet"], r["substitution"], r["normal"]), ("Normal forms", "", "hugelkultur"))
+        self.assertIn("which your table holds", r["why"])
         t = anon_table.Table(self.p["table"], ["COORD", "VOL"])
-        made = {r["term"]: r for r in t.model_rows()}
-        self.assertEqual(set(made), {"hoogle culture"})        # the one right form the table already held
-        self.assertEqual((made["hoogle culture"]["normal"], made["hoogle culture"]["repl"]), ("hugelkultur", ""))
-        self.assertEqual(handover.n_unreviewed(Study(self.p["root"])), 1)
+        self.assertEqual(t.model_rows(False), [])              # nothing is written into the table by drafting
+        self.assertEqual(handover.n_unreviewed(Study(self.p["root"])), 0)
 
     def test_12_nothing_of_it_is_in_the_project_folder(self):
         for d, _dirs, files in os.walk(self.p["root"]):
@@ -286,8 +287,14 @@ class ThroughThePage(unittest.TestCase):
             self.assertNotIn(junk, rows, junk)                  # ordinary words are not names
         self.assertTrue(rows["Wattlebrook"]["bulk"])
         self.assertFalse(rows["the only beekeeper on the committee"]["eff_sub"])
-        self.assertEqual([m["term"] for m in st["made"]], ["hoogle culture"])
-        self.assertEqual(st["unreviewed"], 1)
+        self.assertEqual((st["made"], st["unreviewed"]), ([], 0))
+        self.assertTrue(rows["hoogle culture"]["bulk"])         # kept, with its right form: needs no replacement
+        c = rows["Walter Brook"]["context"][0]                  # each row in the sentence it stands in
+        self.assertEqual(c["before"] + c["hit"] + c["after"], "When I started at Walter Brook nobody explained the roster.")
+        lim = [r for r in st["suggestions"]["rows"] if r.get("only")][0]
+        self.assertEqual((lim["term"], lim["places"], lim["context"][0]["before"]), ("Heather", 1, "The letter from "))
+        self.assertEqual(rows["Heather"]["places"], 2)          # the neighbour's row counts both; her own cue first
+        self.assertTrue(rows["Heather"]["context"][0]["before"].startswith("My neighbour"))
 
     def test_3_one_rejected_one_edited_the_rest_accepted_together(self):
         st = self.s.get(self.P + "prep/status")
@@ -312,7 +319,9 @@ class ThroughThePage(unittest.TestCase):
         self.assertEqual((w["source"], w["reviewed"], w["normal"], w["only"]),
                          ("local model", True, "Wattlebrook Community Garden", None))
         self.assertEqual(sorted((e["only"] is None) for e in by["Heather"]), [False, True])
-        self.assertEqual(self.s.get(self.P + "prep/status")["unreviewed"], 1)     # accepting a row is its review
+        self.assertEqual(self.s.get(self.P + "prep/status")["unreviewed"], 0)     # accepting a row is its review
+        self.assertEqual([(n["term"], n["normal"], n["reviewed"]) for n in t.normals if n["source"] == "local model"],
+                         [("hoogle culture", "hugelkultur", True)])
         with open(os.path.join(self.p["audit"], model.DECISIONS_NAME), encoding="utf-8-sig") as f:
             log = f.read()
         self.assertIn("accepted with the rest (found by the local model)", log)
@@ -338,6 +347,9 @@ class ThroughThePage(unittest.TestCase):
             self.assertNotIn(leak, text)
 
     def test_5_nothing_goes_out_to_be_coded_while_a_model_made_row_is_unreviewed(self):
+        # drafting no longer makes such a row; the unattended tidying run will, and the rule is kept for it
+        self.prep.add("Organisations", "Kessel Rich", "[organisation A]", draft.FORM_MISHEARD, normal="Kestrel Ridge",
+                      source="local model")
         d = self.s.post(self.P + "ai/export", {}, ok=400)
         self.assertIn("has not been reviewed by you", json.dumps(d))
         made = self.s.get(self.P + "prep/status")["made"]
@@ -348,8 +360,8 @@ class ThroughThePage(unittest.TestCase):
 
 
 class IntoATableThatHoldsTheNames(unittest.TestCase):
-    """The table already holds the study's names. A mishearing of one of them goes into the table at
-    once, marked as made by the model and not reviewed; the researcher can take it out again."""
+    """The table already holds the study's names. A mishearing of one of them is a suggestion like any
+    other, beside that name (2.9.5): nothing goes into the table until it is accepted."""
     longMessage = False
 
     @classmethod
@@ -358,67 +370,67 @@ class IntoATableThatHoldsTheNames(unittest.TestCase):
         cls.p, cls.cfg, cls.fake, cls.prep = setup(cls.tmp, True)
         cls.prep.add("Normal forms", "hugelkultur", "", "a term to keep right", normal="hugelkultur")
         cls.r = draft.run(cls.prep, cls.cfg, pause=0)
+        cls.s = Server(cls.p["machine"])
+        cls.P = "/api/p/%s/" % model.Project(cls.p["root"]).id
 
     @classmethod
     def tearDownClass(cls):
+        cls.s.stop()
         cls.fake.stop()
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def made(self):
-        return {r["term"]: r for r in anon_table.Table(self.p["table"], ["COORD", "VOL"]).model_rows()}
+    def listed(self):
+        return {r["term"]: r for r in self.s.get(self.P + "prep/status")["suggestions"]["rows"]}
 
-    def test_1_the_rows_are_in_the_table_marked_as_the_models_and_not_reviewed(self):
-        made = self.made()
-        self.assertEqual(set(made), {"Walter Brook", "Wattle Brooke", "Heather", "hoogle culture"})
-        self.assertEqual(made["Walter Brook"]["repl"], "[community garden A]")
-        self.assertIsNone(made["Walter Brook"]["only"])
-        self.assertEqual(made["Heather"]["repl"], "[local council A]")
-        self.assertEqual(made["Heather"]["only"], frozenset({(LEO.casefold(), 8)}))
-        self.assertEqual(self.r["counts"]["rows put into your table, not yet reviewed"], 4)
+    def test_1_the_mishearings_are_on_the_list_and_the_table_is_untouched(self):
+        rows = self.listed()
+        self.assertEqual({t for t, r in rows.items() if "a mishearing of" in r["why"]},
+                         {"Walter Brook", "Wattle Brooke", "Heather", "hoogle culture"})
+        self.assertEqual((rows["Walter Brook"]["substitution"], rows["Walter Brook"]["sheet"], rows["Walter Brook"]["only"]),
+                         ("[community garden A]", "Organisations", ""))
+        self.assertEqual(rows["Walter Brook"]["same_as"], rows["Wattle Brooke"]["same_as"])
+        self.assertEqual(rows["Walter Brook"]["group"], 2)
+        self.assertEqual((rows["Heather"]["substitution"], rows["Heather"]["only"]), ("[local council A]", LEO + "#8"))
+        self.assertEqual(rows["Heather"]["in_table"], "")      # the neighbour's own row is no clash with a limited one
+        self.assertTrue(all(rows[t]["bulk"] for t in ("Walter Brook", "Wattle Brooke", "Heather", "hoogle culture")))
+        self.assertEqual(self.r["counts"]["mishearings on the list, of a name your table holds"], 4)
         self.assertEqual(self.r["counts"]["of them limited to the cues where they were found"], 1)
-        self.assertEqual(handover.n_unreviewed(Study(self.p["root"])), 4)
-        # "Alistair Fennick" was in the table already, by the researcher's own row
-        self.assertNotIn("Alistair Fennick", made)
+        self.assertNotIn("Alistair Fennick", rows)             # in the table already, by the researcher's own row
+        self.assertEqual(anon_table.Table(self.p["table"], ["COORD", "VOL"]).model_rows(False), [])
+        self.assertEqual(handover.n_unreviewed(Study(self.p["root"])), 0)
 
-    def test_2_the_neighbour_keeps_her_own_row_and_the_table_has_no_clash(self):
+    def test_2_one_rejected_the_rest_accepted_and_step_3_applies_them(self):
+        rows = self.listed()
+        self.s.post(self.P + "prep/suggest", {"id": rows["Wattle Brooke"]["id"], "action": "reject"})
+        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]}
+                 for r in self.listed().values() if "a mishearing of" in r["why"]]
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
+        self.assertTrue(r["ok"], r.get("out"))
         t = anon_table.Table(self.p["table"], ["COORD", "VOL"])
         kept, conflicts, _shared = t.conflicts()
         self.assertEqual(conflicts, [])
         self.assertEqual(kept["heather"]["repl"], "[neighbour]")
+        self.assertEqual({m["term"] for m in t.model_rows(False)}, {"Walter Brook", "Heather", "hoogle culture"})
+        self.assertEqual(t.model_rows(), [])                   # accepted is reviewed: the export does not wait
         r = self.prep.apply()
         self.assertTrue(r["ok"], r["out"])
-        self.assertEqual(r["counts"][model.UNREVIEWED_COUNT], 4)
+        self.assertEqual(r["counts"][model.UNREVIEWED_COUNT], 0)
         path = os.path.join(self.p["root"], "anonymised", "VOL_Edwin_anon.vtt")
         self.assertIn("My neighbour [neighbour] waters", cue(path, 4))
         self.assertIn("The letter from [local council A] said", cue(path, 8))
         self.assertIn("at [community garden A] nobody", cue(path, 5))
+        self.assertIn("Wattle Brooke", cue(path, 6))           # rejected: left as Zoom wrote it
 
-    def test_3_the_export_waits_and_says_why(self):
-        with self.assertRaises(ValueError) as cm:
-            handover.ready_code(Study(self.p["root"]), "test")
-        self.assertIn("4 rows", str(cm.exception))
-
-    def test_4_a_row_taken_out_is_not_made_again_and_the_rest_can_be_reviewed(self):
-        self.assertTrue(self.prep.remove_row("Organisations", "Wattle Brooke")["ok"])
-        draft.removed(self.p["locked"], "Wattle Brooke", self.made_normal("Walter Brook"))
+    def test_3_what_was_rejected_is_not_offered_again(self):
         r = draft.run(self.prep, self.cfg, pause=0)
-        self.assertEqual(r["counts"].get("rows put into your table, not yet reviewed"), 0)
         self.assertEqual(r["counts"]["removed by you before (not made again)"], 1)
-        self.assertNotIn("Wattle Brooke", self.made())
-        self.assertEqual(self.prep.review_row(everything=True)["counts"]["rows marked as reviewed"], 3)
-        self.assertEqual(self.made(), {})
-        self.assertEqual(handover.n_unreviewed(Study(self.p["root"])), 0)
+        self.assertNotIn("Wattle Brooke", self.listed())
 
-    def made_normal(self, term):
-        t = anon_table.Table(self.p["table"], ["COORD", "VOL"])
-        return [r["normal"] for r in t.model_rows(False) if r["term"] == term][0]
-
-    def test_5_met_at_another_cue_the_limited_row_gains_the_cue(self):
+    def test_4_met_at_another_cue_the_limited_row_gains_the_cue(self):
         r = self.prep.add("Organisations", "Heather", "[local council A]", "x", normal="Quillfeather",
                           source="local model", only=LEO + "#11")
         self.assertTrue(r["ok"], r["out"])
-        t = anon_table.Table(self.p["table"], ["COORD", "VOL"])
-        lim = t.limited()["heather"]
+        lim = anon_table.Table(self.p["table"], ["COORD", "VOL"]).limited()["heather"]
         self.assertEqual(len(lim), 1)
         self.assertEqual(lim[0]["only"], frozenset({(LEO.casefold(), 8), (LEO.casefold(), 11)}))
 
@@ -433,7 +445,14 @@ class ReviewingWhatTheModelPutIn(unittest.TestCase):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-draft-review-")
         cls.p, cls.cfg, cls.fake, cls.prep = setup(cls.tmp, True)
         cls.prep.add("Normal forms", "hugelkultur", "", "a term to keep right", normal="hugelkultur")
-        draft.run(cls.prep, cls.cfg, pause=0)
+        # rows as an earlier version left them in a table, and as the tidying run will make them
+        for sheet, term, sub, normal, only in (
+                ("Organisations", "Walter Brook", "[community garden A]", "Wattlebrook", ""),
+                ("Organisations", "Wattle Brooke", "[community garden A]", "Wattlebrook", ""),
+                ("Organisations", "Heather", "[local council A]", "Quillfeather", LEO + "#8"),
+                ("Normal forms", "hoogle culture", "", "hugelkultur", "")):
+            assert cls.prep.add(sheet, term, sub, draft.FORM_MISHEARD, normal=normal, source="local model",
+                                only=only)["ok"]
         cls.s = Server(cls.p["machine"])
         cls.P = "/api/p/%s/" % model.Project(cls.p["root"]).id
 
@@ -482,6 +501,7 @@ class ReviewingWhatTheModelPutIn(unittest.TestCase):
         self.assertEqual(r["unreviewed"], 2)
         again = draft.run(self.prep, self.cfg, pause=0)        # what was put back is not "removed by you" any more
         self.assertEqual(again["counts"]["removed by you before (not made again)"], 2)
+        self.assertEqual({r["term"] for r in draft.rows(self.p["locked"]) if "a mishearing of" in r["why"]}, set())
         with open(os.path.join(self.p["audit"], model.DECISIONS_NAME), encoding="utf-8-sig") as f:
             self.assertIn("put back (a row made by the local model)", f.read())
 

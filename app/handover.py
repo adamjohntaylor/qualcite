@@ -37,6 +37,7 @@ import sources                             # noqa: E402
 
 SHEETS = ["Organisations", "Places", "Third parties", "Roles and descriptions", "Dates", "Contacts",
           "Retained verbatim"]
+LIST_SHEETS = SHEETS + ["Normal forms"]    # on step 2's list: also a wording that is kept, with its right form
 MARKER_RX = re.compile(r"\[[^\]\n]{1,80}\]")
 THIRD = "Third parties"
 NUMBERED_RX = re.compile(r"\[third party (\d{1,5})\]", re.I)
@@ -249,7 +250,7 @@ def suggestions(study):
     rec = take_in(study)
     d, problem = _read_suggestions(study)
     out = {"file": "/".join(SUGGESTIONS), "exists": d is not None, "problem": problem, "rows": [],
-           "rejected_before": 0, "accepted": rec.get("accepted", 0), "sheets": SHEETS}
+           "rejected_before": 0, "accepted": rec.get("accepted", 0), "sheets": LIST_SHEETS}
     if d is None:
         return out
     texts = []
@@ -309,7 +310,7 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None, te
     rec = _record(study)
     for row in sg["rows"]:
         e = shown.get(row["id"]) or {}
-        sheet = next((x for x in SHEETS if x.lower() == str(e.get("sheet") or row["sheet"]).strip().lower()), "")
+        sheet = next((x for x in LIST_SHEETS if x.lower() == str(e.get("sheet") or row["sheet"]).strip().lower()), "")
         sub = " ".join(str(e["substitution"] if e.get("substitution") is not None else row["substitution"]).split())
         if sheet.lower().startswith("retained"):
             sub = row["term"]
@@ -324,7 +325,8 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None, te
     for row in sg["rows"]:
         term, sheet, sub = row["term"], row["eff_sheet"], row["eff_sub"]
         row.update(needs_raw="", pseudonym="", block="", ask="", check="", occurs=None, in_table="")
-        if terms is not None and table_key(term) in terms:
+        if terms is not None and table_key(term) in terms and not row.get("only"):
+            # (a row limited to certain cues stands beside any other row for the same wording)
             # the table already holds this phrase: with the same replacement ("same"), or with another ("other")
             row["in_table"] = "same" if terms[table_key(term)] == table_key(sub) else "other"
         if row.get("origin") == "local":

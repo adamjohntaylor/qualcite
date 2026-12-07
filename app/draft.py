@@ -25,11 +25,15 @@ What the model returns is then worked on by code, not by the model:
     never a name;
   - what the table already holds is left out.
 
-WHERE THE RESULTS GO. A new person or thing, with its forms, goes to the list in step 2
-of the Workflow page as suggestions, for the researcher to accept or reject. A MISHEARING
-of a name the table already holds is different (Adam, 2026-12-07): it is written into the
-table at once as a row marked as made by the local model and not yet reviewed, and is
-undone by removing the row. Three limits: (1) a wording that is also an ordinary word or
+WHERE THE RESULTS GO. Everything goes to the one list in step 2 of the Workflow page, as
+suggestions for the researcher to accept or reject: a new person or thing with its forms,
+and a mishearing beside the name it belongs to, whether that name is new or already in the
+table. Nothing is written into the table here. (Until 2.9.5 a mishearing of a name the
+table held was written into it at once, unreviewed, by Adam's decision of 2026-12-07 on
+correcting names from context. On Governance about a third of those rows were wrong, and
+at this stage he reads every row anyway; so on 2026-12-08 he had them moved to the list.
+The decision stands for the unattended tidying run, steps 4 and 6, and the code for rows
+the model made is kept for it.) Three limits on a mishearing: (1) a wording that is also an ordinary word or
 name is limited to the cues where it was found; (2) only a name the study itself attests
 can be the right form, which holds by construction here, since the model may only choose
 from the names it is given; (3) an export for an outside AI waits while such a row is
@@ -648,10 +652,20 @@ def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(
                 facts["removed by you before (not made again)"] += 1
                 continue
             sheet = NORMAL_SHEET if e["kind"] == "retained" else e["sheet"] if e["kind"] == "other" else "Third parties"
-            now.append({"id": rid, "sheet": sheet, "term": text, "substitution": "" if e["kind"] == "retained"
-                        else e["repl"], "normal": canon, "only": only,
-                        "note": "the model on this computer judged this a mishearing of the normal form, " + where(places)})
-            facts["rows for the table at once (a mishearing of a name it holds)"] += 1
+            was = old.get(rid) or {}
+            sub = "" if e["kind"] == "retained" else e["repl"]
+            # Since 2.9.5 (Adam, 2026-12-08, after Governance: about a third of such rows were wrong) a
+            # mishearing of a name the table holds is a suggestion like any other, beside the others for
+            # that name. Nothing goes into the table until the researcher accepts it.
+            rows.append({"id": rid, "term": text, "sheet": was.get("sheet") if was.get("edited") else sheet,
+                         "substitution": was["substitution"] if was.get("edited") else sub,
+                         "edited": bool(was.get("edited")), "where": where(places),
+                         "why": "found by the model on this computer; a mishearing of \"%s\", which your table holds%s%s"
+                                % (canon, "; also an ordinary word or name, so replaced only where it was found"
+                                   if only else "", "" if sub else "; nothing replaces it: its right form is kept"),
+                         "same_as": "t" + sha(nk(canon))[:8], "certain": True, "normal": canon, "only": only,
+                         "kind": "mishearing"})
+            facts["mishearings on the list, of a name your table holds"] += 1
             facts["of them limited to the cues where they were found"] += 1 if only else 0
         elif right in entity_of:
             same_as, sheet, sub, normal = entity_of[right]
@@ -671,7 +685,7 @@ def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(
             for r in rows:                             # the name it belongs with is listed with it
                 if r["id"] != rid and entity_of.get(nk(r["term"]), ("",))[0] == same_as and not r["same_as"]:
                     r["same_as"] = same_as
-            facts["mishearings on the list, with the name they belong to"] += 1
+            facts["mishearings on the list, with the new name they belong to"] += 1
     seen, uniq = set(), []
     for r in rows:
         if r["kind"] != "mishearing" and nk(r["term"]) in whole:
@@ -801,16 +815,6 @@ def run(prep, config=None, say=None, stop=None, first_third=1, budget=PIECE_WORD
         _save(suggestions_path(locked), {"_about": "IDENTIFIABLE: real names. Suggestions of the language model on "
                                                    "this computer, waiting for the researcher. Never open with an AI.",
                                          "made": model.now(), "rows": rows})
-        added = 0
-        for r in now:
-            if table is None:
-                break
-            res = prep.add(r["sheet"], r["term"], r["substitution"], FORM_MISHEARD, note=r["note"], normal=r["normal"],
-                           source=SOURCE, only=r["only"])
-            if not res.get("ok"):
-                facts["rows your table did not take"] += 1
-            added += res.get("counts", {}).get("rows added", 0)
-        facts["rows put into your table, not yet reviewed"] = added
         prep.n_unreviewed()
     facts["seconds"] = int(time.time() - t0)
     counts = {k: int(v) for k, v in facts.items()}

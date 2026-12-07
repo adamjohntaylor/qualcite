@@ -1,5 +1,14 @@
 # Qualcite: changes
 
+- 2.9.5: **one list in step 2** (Adam, 2026-12-08: "Can't we get all of this into one look?").
+  - **Drafting the table no longer writes anything into your table.** A mishearing of a name your table already holds now comes to the suggestions list like everything else, beside the other mishearings of that name, with that name's replacement. Until now it was written into the table at once and listed apart for review. On Governance about a third of those rows were wrong, and at this stage you read every row anyway.
+  - **Every row of the model's is shown in the sentence it stands in,** up to three places, with the speaker, the time and the transcript, as the rows it put into the table were in 2.9.3.
+  - **A wording that is kept** (a mishearing of a public name or of a term on the sheet *Normal forms*) is accepted with no replacement: it goes on *Normal forms* with its right form.
+  - **A row limited to certain cues** is no longer held back from *Accept all* because your table has another row for the same wording.
+  - **The section "Rows the model on this computer put into your table"** now appears only where an earlier version left such rows. Rows you removed there are not offered again as suggestions. It will be used again when the unattended tidying run is built (steps 4 and 6), where your decision of 2026-12-07 still stands.
+  - **Your Governance list is not changed by updating.** The 935 suggestions are as the run of 2026-12-08 left them, now with their sentences. Mishearings arrive on the list from the next run.
+  - Code: `app/draft.py` (`work_out`, `run`), `app/qualcite.py` (`_contexts`, `suggestions_view`, `_kept`), `app/handover.py` (`LIST_SHEETS`, `annotate`), `app/ui/app.js`, `help.html`, `tests/test_draft.py`. Checks: 304.
+
 - 2.9.4: *Reviewed* and *Remove* answer at once (Adam, 2026-12-08: "very ponderous and latent").
   - **The row leaves the screen the moment you click,** and the decision is written to your table behind the scenes, one after another. A line above the list says how many are still being written; do not close the page until it has gone. If one fails, its row comes back with a note.
   - **The sentences are found once.** Until now every click searched every raw transcript again for every row on the list; that was most of the wait. One click also no longer works the whole list out again.

@@ -58,6 +58,7 @@ work is done by the modules beside it:
     siteserve.py  a built site's own program (not used by this file)
 """
 import argparse
+import bisect
 from collections import Counter
 import datetime
 import importlib.util
@@ -539,6 +540,14 @@ def suggestions_view(st, shown=None):
             r["group"] = n.get(r["same_as"], 1) if r["same_as"] else 1
         sg["rows"] = local + sg["rows"]
     sg["local"] = len(local)
+    if local and have_module("openpyxl"):            # each of the model's rows in the sentence it stands in
+        try:
+            prep = model.Prepare(st.p, m)
+            at = prep._pipeline()
+            for r in local:
+                r["context"], r["places"] = _contexts(prep, at, r["term"], at.parse_only(r["only"]))
+        except (ModelError, OSError):
+            pass
     if sg["rows"] and m.locked_for(st.p) and have_module("openpyxl"):
         try:
             prep = model.Prepare(st.p, m)
@@ -613,7 +622,7 @@ def suggest_do(st, d):
             raise ValueError(RAW_WANTED[row["needs_raw"]])
     if not sheet:
         raise ValueError("Choose the sheet of the table this belongs on.")
-    if not sub:
+    if not sub and not _kept(row, sheet):
         raise ValueError("Say what the phrase is to be replaced with.")
     if row["block"]:
         raise ValueError(row["block"])
@@ -641,6 +650,12 @@ def _find_row(st, row_id):
         if row["id"] == row_id:
             return row
     raise ValueError("That suggestion is no longer in the file, or on the list. Reload the page.")
+
+
+def _kept(row, sheet):
+    """True for a wording that is kept and replaced by nothing: it goes on the sheet Normal
+    forms with its right form, and needs no replacement to be accepted."""
+    return sheet == draft.NORMAL_SHEET and bool(row.get("normal"))
 
 
 def _by(row):
@@ -696,37 +711,61 @@ def made_rows(st):
     except (ModelError, OSError):
         return []
     at = prep._pipeline()
-    texts = _raw_cues(prep, at)
-    sig = tuple(sorted((f, len(c)) for f, c in texts.items()))
-    if _CONTEXTS.get("sig") != (prep.raw, sig):          # the raw transcripts have changed: look again
-        _CONTEXTS.clear()
-        _CONTEXTS["sig"] = (prep.raw, sig)
     out = []
     for r in rows:
-        key = (r["term"], r["only"])
-        if key not in _CONTEXTS:                         # found once: searching every transcript for every row
-            rx = at.compile_terms([(r["term"], not r["term"][:1].isupper())])     # on every click is what made it slow
-            seen, n = [], 0
-            for f in sorted(texts):
-                for i, c in enumerate(texts[f]):
-                    if r["only"] is not None and (f.casefold(), c["n"]) not in r["only"]:
-                        continue
-                    m = rx.search(c["text"])
-                    if not m:
-                        continue
-                    n += 1
-                    if len(seen) < 3:
-                        b, hit, a = draft.in_context(texts[f], i, m.start(), m.end())
-                        seen.append({"before": b, "hit": hit, "after": a, "file": f, "time": c["start"][:8],
-                                     "speaker": c["speaker"]})
-            _CONTEXTS[key] = (seen, n)
-        seen, n = _CONTEXTS[key]
+        seen, n = _contexts(prep, at, r["term"], r["only"])
         out.append({"id": draft.row_id(r["term"], r["normal"]), "sheet": r["sheet"], "term": r["term"],
                     "normal": r["normal"], "substitution": r["repl"],
                     "cues": None if r["only"] is None else len(r["only"]),
                     "only": at.format_only(sorted(r["only"])) if r["only"] is not None else "",
                     "context": seen, "places": n})
     return out
+
+
+def _contexts(prep, at, term, only):
+    """(the first three sentences a wording stands in, how many places in all), in the raw
+    transcripts; for a row limited to certain cues, at those cues only. Found once and kept
+    while the raw transcripts are unchanged. IDENTIFIABLE: for the researcher's own screen."""
+    texts = _raw_cues(prep, at)
+    sig = (prep.raw, tuple(sorted((f, len(c)) for f, c in texts.items())))
+    if _CONTEXTS.get("sig") != sig:                      # the raw transcripts have changed: look again
+        _CONTEXTS.clear()
+        _CONTEXTS["sig"] = sig
+        # one lower-case text for each transcript, and where each cue starts in it: a wording is
+        # looked for there first, so that a thousand rows do not each try every cue of every interview
+        _CONTEXTS["index"] = {}
+        for f, cues in texts.items():
+            starts, parts, at_char = [], [], 0
+            for c in cues:
+                starts.append(at_char)
+                parts.append(c["text"].lower())
+                at_char += len(parts[-1]) + 1
+            _CONTEXTS["index"][f] = ("\n".join(parts), starts)
+    key = (term, only)
+    if key not in _CONTEXTS:
+        rx = at.compile_terms([(term, not term[:1].isupper())])
+        low = " ".join(term.split()).lower()
+        seen, n = [], 0
+        for f in sorted(texts):
+            joined, starts = _CONTEXTS["index"][f]
+            cues, at_char, done = texts[f], joined.find(low), set()
+            while at_char >= 0:
+                i = bisect.bisect_right(starts, at_char) - 1
+                at_char = joined.find(low, at_char + 1)
+                if i in done:
+                    continue
+                done.add(i)
+                c = cues[i]
+                if only is not None and (f.casefold(), c["n"]) not in only:
+                    continue
+                for m in rx.finditer(c["text"]):
+                    n += 1
+                    if len(seen) < 3:
+                        b, hit, a = draft.in_context(cues, i, m.start(), m.end())
+                        seen.append({"before": b, "hit": hit, "after": a, "file": f, "time": c["start"][:8],
+                                     "speaker": c["speaker"]})
+        _CONTEXTS[key] = (seen, n)
+    return _CONTEXTS[key]
 
 
 _RAW_CUES = {}                                    # raw transcript -> (its stamp, its cues); this process only
@@ -855,7 +894,8 @@ def suggest_all(st, d):
             continue
         sheet, sub = row["eff_sheet"], row["eff_sub"]
         reason = ("table" if row["in_table"] == "other" else
-                  "raw" if row["needs_raw"] else "sheet" if not sheet else "sub" if not sub else
+                  "raw" if row["needs_raw"] else "sheet" if not sheet
+                  else "sub" if not sub and not _kept(row, sheet) else
                   "block" if row["block"] else "")
         if reason:
             why[reason] += 1
