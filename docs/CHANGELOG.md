@@ -1,5 +1,12 @@
 # Qualcite: changes
 
+- 2.9.6: *Accept* and *Reject* on step 2's list answer at once, and the last three can be undone (Adam, 2026-12-08: this was built for the list that 2.9.5 merged away, and was lost in the merging).
+  - **The row leaves the screen the moment you click.** The decision is written behind the scenes, one after another; a line above the list says how many are still being written. Do not close the page until it has gone. Only that row is taken out of the page, so what you have typed in other rows stays.
+  - **The last three decisions are listed above the rows, each with *Undo*.** A rejected row returns to the list, first on it. An accepted row is taken out of your table again (a backup is kept) and returns to the list. Each is recorded.
+  - **If a row cannot go in,** it comes back with the reason. Where only you can answer (one person or two; an ordinary word), the row comes back and the question is put, as before.
+  - **Undo is for the rows of the model on this computer.** A row from Claude's second look is still removed at once but cannot be undone here, and neither can a row accepted onto *Retained verbatim*, nor *Accept all*.
+  - Code: `app/qualcite.py` (`suggest_do` with `quick`, `_sug_undo`), `app/draft.py` (`note_decision`, `decisions`, `put_back`), `app/ui/app.js`, `help.html`, `tests/test_draft.py`. Checks: 305.
+
 - 2.9.5: **one list in step 2** (Adam, 2026-12-08: "Can't we get all of this into one look?").
   - **Drafting the table no longer writes anything into your table.** A mishearing of a name your table already holds now comes to the suggestions list like everything else, beside the other mishearings of that name, with that name's replacement. Until now it was written into the table at once and listed apart for review. On Governance about a third of those rows were wrong, and at this stage you read every row anyway.
   - **Every row of the model's is shown in the sentence it stands in,** up to three places, with the speaker, the time and the transcript, as the rows it put into the table were in 2.9.3.

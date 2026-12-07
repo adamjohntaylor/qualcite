@@ -296,7 +296,7 @@ def _save(path, data):
 
 def record(locked):
     d = _json(os.path.join(folder(locked), "record.json"), {})
-    for k in ("rejected", "removed", "runs", "undo"):
+    for k in ("rejected", "removed", "runs", "undo", "undo_list"):
         if not isinstance(d.get(k), list):
             d[k] = []
     d.setdefault("accepted", 0)
@@ -935,6 +935,49 @@ def edit(locked, rid, substitution, group=False):
         return r
     _change(locked, fn)
     return changed, others[0]
+
+
+# -- the last few decisions on the list, which can be taken back (Adam, 2026-12-08)
+def stored_row(locked, rid):
+    """A waiting row exactly as it is kept, or None."""
+    return next((dict(r) for r in _json(suggestions_path(locked), {}).get("rows", [])
+                 if isinstance(r, dict) and r.get("id") == rid), None)
+
+
+def note_decision(locked, rid, action, row, sheet="", substitution=""):
+    """Keep what is needed to take the last few decisions back: the row as it was, and for
+    an accepted row where it went in the table."""
+    rec = record(locked)
+    rec["undo_list"] = ([u for u in rec["undo_list"] if u.get("id") != rid] +
+                        [{"id": rid, "action": action, "row": row, "sheet": sheet, "substitution": substitution}])[-UNDO:]
+    save_record(locked, rec)
+
+
+def decisions(locked):
+    """The decisions that can be taken back, newest first. IDENTIFIABLE: for the researcher's own screen."""
+    return [{"id": u["id"], "action": u["action"], "term": (u.get("row") or {}).get("term", "")}
+            for u in reversed(record(locked)["undo_list"])] if locked else []
+
+
+def decision(locked, rid):
+    return next((u for u in record(locked)["undo_list"] if u.get("id") == rid), None)
+
+
+def put_back(locked, rid):
+    """The row returns to the list as it was, first on it; the decision is forgotten."""
+    rec = record(locked)
+    u = next((x for x in rec["undo_list"] if x.get("id") == rid), None)
+    if u is None:
+        return
+    rec["undo_list"] = [x for x in rec["undo_list"] if x.get("id") != rid]
+    rec["rejected"] = [x for x in rec["rejected"] if x != rid]
+    if u["action"] == "accepted":
+        rec["accepted"] = max(0, int(rec.get("accepted", 0)) - 1)
+    save_record(locked, rec)
+    path = suggestions_path(locked)
+    d = _json(path, {})
+    d["rows"] = [u["row"]] + [r for r in d.get("rows", []) if isinstance(r, dict) and r.get("id") != rid]
+    _save(path, d)
 
 
 def last_run(locked):

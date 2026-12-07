@@ -365,7 +365,8 @@
           '<tr><td>To change one</td><td>open the table: the row is on the sheet named here, with <em>local model</em> in its <em>Source</em> column. Type <em>yes</em> in <em>Reviewed</em> when you have put it right.</td></tr>' +
           '<tr><td>Until they are reviewed</td><td>nothing is written for an outside AI to code (4d). The site does not wait.</td></tr></table>') +
         infoDialog('p-2sug', 'Suggestions', '<p class="lead">One list from two places. <b>The model on this computer</b> reads the raw transcripts (step 1) and its rows show the wording as the raw transcript has it; they are kept in the locked store and shown on this screen only. <b>Claude\'s second look</b> (4a) reads the anonymised transcripts and writes its rows to a file in the project folder. For each row: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where it was seen.</p>' +
-          '<table><tr><td>From the model on this computer</td><td>the replacement is written by Qualcite, not by the model: a marker of its own for each person or thing, [third party 4], [council A], [place B], and the same one for every form of it. Forms the model or Qualcite tied together are marked <em>same person or thing</em>. A <em>normal form</em> is the full, correct name the row\'s wording stands for. A role has no replacement until you write one. Each row is shown in the sentence it stands in (up to three places), so you can judge it here. Never paste this list into an AI, or show it a picture of it.</td></tr>' +
+          '<table><tr><td>Accept, Reject and Undo</td><td>the row leaves the screen at once and the decision is written to your table behind the scenes. A line above the list says how many are still being written: do not close the page until it has gone. The last three decisions on the model\'s rows are listed there, each with <em>Undo</em>: a rejected row comes back to the list, an accepted row is taken out of your table again and comes back. A row from Claude\'s second look, a row accepted onto <em>Retained verbatim</em>, and <em>Accept all</em> cannot be undone here.</td></tr>' +
+          '<tr><td>From the model on this computer</td><td>the replacement is written by Qualcite, not by the model: a marker of its own for each person or thing, [third party 4], [council A], [place B], and the same one for every form of it. Forms the model or Qualcite tied together are marked <em>same person or thing</em>. A <em>normal form</em> is the full, correct name the row\'s wording stands for. A role has no replacement until you write one. Each row is shown in the sentence it stands in (up to three places), so you can judge it here. Never paste this list into an AI, or show it a picture of it.</td></tr>' +
           '<tr><td>A mishearing</td><td>where Zoom wrote something else and a name was meant, the model says so from the context, and the row is listed beside that name with the name\'s own replacement. If the wording is also an ordinary word or name, the row applies only at the cues where it was found. If the name is one that is kept as it is, the row goes on the sheet <em>Normal forms</em> and nothing replaces the wording. Judge these with care: on the first real study about one in three was wrong.</td></tr>' +
           '<tr><td>Accept</td><td>adds the row to your table. The phrase goes in word for word as the transcript has it, even where that wording is a mishearing by Zoom: it is the original your table has to record. You can change the sheet and the replacement first. The row then leaves the list.</td></tr>' +
           '<tr><td>Changing the replacement</td><td>type in the row\'s <em>Replace with</em> box, for instance to swap a marker such as [third party 4] for a pseudonym of your choosing. Qualcite keeps the change when you leave the box. Where Claude marked other rows as the same person, Qualcite offers to give them the same replacement. Each change is recorded.</td></tr>' +
@@ -640,9 +641,21 @@
         '<span class="small muted">Reject the ones you do not want first. <em>Accept all</em> then accepts every row left, each with the sheet and the replacement shown in its row, and asks nothing more.' +
         (rows.length - can ? ' ' + (rows.length - can) + ' cannot go into your table as ' + (rows.length - can === 1 ? 'it stands' : 'they stand') + ' and will stay on the list: ' + (rows.length - can === 1 ? 'its row says' : 'each row says') + ' why. Of those:' : '') + '</span>' + sugStay(sg);
     }
+    /* Above the list: how many decisions are still being written, and the last three that can be taken back. */
+    var sugQ = Promise.resolve(), sugBusy = 0;
+    function sugExtras() {
+      var e = $('#pg-extras'), sg = st.suggestions, undo = sg.undo || [], all = $('#pg-all');
+      if (!e) return;
+      e.innerHTML = (sugBusy ? '<p class="small muted" id="pg-saving">Writing ' + plural(sugBusy, 'decision') + ' to your table\u2026 carry on; do not close this page until this line has gone.</p>' : '') +
+        (undo.length ? '<p class="small" id="pg-undo">Last decisions: ' + undo.map(function (u) {
+          return '<span class="pill">' + esc(u.term) + ' (' + esc(u.action) + ') <button type="button" class="link" data-sug="undo" data-id="' + esc(u.id) + '">Undo</button></span>';
+        }).join(' ') + '</p>' : '');
+      if (all && sg.rows.length) all.innerHTML = sugAll(sg);
+    }
     function drawSug() {
       var sg = st.suggestions, rows = sg.rows, offS = st.locked_known ? '' : ' disabled title="Needs the locked store on this computer"';
       $('#pg').innerHTML = (sg.problem ? '<div class="error">' + esc(sg.problem) + '</div>' : '') +
+        '<div id="pg-extras"></div>' +
         (rows.length ? '<div id="pg-all">' + sugAll(sg) + '</div>' : '') +
         (rows.length ? '<table class="sug"><tr><th>Phrase, as it appears</th><th>Sheet</th><th>Replace with</th><th>Where, and why</th><th></th></tr>' + rows.map(function (r) {
           var cx = (r.context || []).map(function (c) {
@@ -660,6 +673,7 @@
           : '<p class="small muted" id="pg-none">' + (sg.exists || st.draft.last ? 'No suggestions are waiting for a decision.' : 'Nothing has been suggested yet: neither by the model on this computer (step 1) nor by Claude (4a).') +
             (sg.accepted ? ' ' + sg.accepted + ' accepted so far.' : '') + '</p>') +
         (sg.rejected_before ? '<p class="small muted">' + sg.rejected_before + ' suggestion' + (sg.rejected_before === 1 ? '' : 's') + ' you rejected before ' + (sg.rejected_before === 1 ? 'is' : 'are') + ' not shown again.</p>' : '');
+      sugExtras();
     }
     /* Step 2: a correction made on the site that brings in a word the table does not know. The word
        comes from the locked store for this screen; nothing of it is written to the project folder. */
@@ -1101,30 +1115,43 @@
       }
       var sgb = e.target.closest('[data-sug]');
       if (sgb) {
+        if (sgb.dataset.sug === 'undo') {
+          sgb.disabled = true; sugBusy += 1; sugExtras();
+          sugQ = sugQ.then(function () { return api(P('prep/suggest'), { id: sgb.dataset.id, action: 'undo' }); }).then(function (r) {
+            st.suggestions = r.suggestions;
+            if (r.ok === false) sugSay('Not undone. ' + ((r.out || '').trim().split('\n')[0] || ''), true);
+          }).catch(function () {}).then(function () { sugBusy -= 1; drawSug(); now(); });
+          return;
+        }
         var tr = sgb.closest('tr'), rawBox = $('input[data-raw]', tr);
-        var body = { id: sgb.dataset.id, action: sgb.dataset.sug, sheet: $('select', tr).value, substitution: $('input[data-sub]', tr).value, raw_term: rawBox ? rawBox.value : '' };
+        var body = { id: sgb.dataset.id, action: sgb.dataset.sug, sheet: $('select', tr).value, substitution: $('input[data-sub]', tr).value, raw_term: rawBox ? rawBox.value : '', quick: true };
         clearTimeout(sugTimers[body.id]); delete sugTimers[body.id];
-        sgb.disabled = true;
+        /* The row leaves the screen at once; the decision is written behind the scenes, one after
+           another. Only that row is taken out of the page, so what is typed in other rows stays. */
+        var rows = st.suggestions.rows, at = rows.findIndex(function (r) { return r.id === body.id; });
+        if (at < 0) return;
+        var gone = rows[at];
+        gone.sheet = body.sheet; gone.substitution = body.substitution;
+        var out = function () { var i = rows.indexOf(gone); if (i >= 0) rows.splice(i, 1); var t = $('#pg tr[data-row="' + body.id + '"]'); if (t) t.remove(); sugExtras(); now(); };
+        var home = function () { if (rows.indexOf(gone) < 0) rows.splice(Math.min(at, rows.length), 0, gone); drawSug(); now(); };
         (function send() {
-          return api(P('prep/suggest'), body).then(function (r) {
+          out(); sugBusy += 1; sugExtras();
+          sugQ = sugQ.then(function () { return api(P('prep/suggest'), body); }).then(function (r) {
+            sugBusy -= 1;
             if (r.need) {            /* only you can answer: one person or two; an ordinary word */
+              home();
               var q = r.need === 'same_person' ? r.text + '\n\nAre they the same person?\n\nOK: yes, accept this row with that replacement.\nCancel: leave it, so that you can change the replacement.'
                 : r.text + '\n\nAccept it all the same?';
-              if (confirm(q)) { body[r.need] = true; return send(); }
-              sgb.disabled = false; paintSug(r.suggestions); return;
+              if (confirm(q)) { body[r.need] = true; send(); }
+              return;
             }
-            return load(true).then(function () {
-              var pc = $('#sc-2'), pre = $('#so-2');
-              if (r.rejected) { toast('Rejected'); return; }
-              pc.hidden = false; pc.className = 'counts' + (r.ok === false ? ' bad' : '');
-              pc.textContent = r.ok === false ? 'Not added. The message below says why.' : 'Added to the table. Run step 3 again when you have decided the rest.';
-              pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim();
-              /* the list can be hundreds of rows long: say it where the click was */
-              if (r.ok === false) sugSay('Not added. ' + ((r.out || '').trim().split('\n')[0] || 'Your table did not take the row.') + ' The row is still on the list.', true);
-              else toast('Added to the table');
-            });
-          });
-        })().catch(function () { sgb.disabled = false; });
+            if (r.ok === false) { home(); sugSay('Not added. ' + ((r.out || '').trim().split('\n')[0] || 'Your table did not take the row.') + ' The row is back on the list.', true); return; }
+            st.suggestions.undo = r.undo || [];
+            if (!r.rejected) st.suggestions.accepted = (st.suggestions.accepted || 0) + 1;
+            if (!rows.length) drawSug(); else sugExtras();
+            now();
+          }, function () { sugBusy -= 1; home(); });
+        })();
         return;
       }
       var b = e.target.closest('[data-act]');

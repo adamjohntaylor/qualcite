@@ -540,6 +540,7 @@ def suggestions_view(st, shown=None):
             r["group"] = n.get(r["same_as"], 1) if r["same_as"] else 1
         sg["rows"] = local + sg["rows"]
     sg["local"] = len(local)
+    sg["undo"] = draft.decisions(m.locked_for(st.p))
     if local and have_module("openpyxl"):            # each of the model's rows in the sentence it stands in
         try:
             prep = model.Prepare(st.p, m)
@@ -589,6 +590,16 @@ def suggest_do(st, d):
     if action == "reject-in-table":
         return suggest_reject_in_table(st, d)
     row_id = d.get("id") or ""
+    # quick: the page has taken the row off its own list already and wants only the outcome, so the
+    # whole list is not worked out again for it (hundreds of rows, on every click)
+    quick = bool(d.get("quick"))
+
+    def back(r):
+        if quick and "need" not in r:
+            return dict(r, undo=draft.decisions(DESK.locked(st)))
+        return dict(r, suggestions=suggestions_view(st))
+    if action == "undo":
+        return _sug_undo(st, row_id)
     found = _find_row(st, row_id)
     local = found.get("origin") == "local"
     if action not in ("accept", "reject", "edit"):
@@ -598,8 +609,11 @@ def suggest_do(st, d):
     prep = model.Prepare(st.p, DESK.machine())
     if action == "reject":
         prep.note_decision("rejected" + _by(found), found, who=st.coder())
+        kept_row = draft.stored_row(prep.locked, row_id) if local else None
         _sug_reject(st, prep, found)
-        return {"ok": True, "rejected": True, "suggestions": suggestions_view(st)}
+        if kept_row:
+            draft.note_decision(prep.locked, row_id, "rejected", kept_row)
+        return back({"ok": True, "rejected": True})
     if action == "edit":
         sub = " ".join(str(d.get("substitution") or "").split())[:200]
         if not sub:
@@ -629,9 +643,12 @@ def suggest_do(st, d):
     prep.can_note_decision()                     # no row goes into the table without its record
     # two things only the researcher can settle: asked on the page, and nothing is done until answered
     if row["ask"] and not d.get("same_person"):
-        return {"ok": False, "need": "same_person", "text": row["ask"], "suggestions": suggestions_view(st)}
+        return dict({"ok": False, "need": "same_person", "text": row["ask"]},
+                    **({} if quick else {"suggestions": suggestions_view(st)}))
     if row["check"] and not d.get("checked"):
-        return {"ok": False, "need": "checked", "text": row["check"], "suggestions": suggestions_view(st)}
+        return dict({"ok": False, "need": "checked", "text": row["check"]},
+                    **({} if quick else {"suggestions": suggestions_view(st)}))
+    kept_row = draft.stored_row(prep.locked, row_id) if local else None
     r = _sug_add(prep, row, sheet, term, sub, form)
     st.mtime = st.stamp()
     if r.get("ok"):
@@ -639,7 +656,33 @@ def suggest_do(st, d):
         prep.note_decision("accepted" + _by(row) + (" (raw wording entered by the researcher)" if row["needs_raw"] else "")
                            + ("" if added else " (already in the table)"), row, sheet, sub, st.coder())
         _sug_accepted(st, prep, row, sheet, sub)
-    return dict(r, suggestions=suggestions_view(st))
+        if kept_row and added and not sheet.lower().startswith("retained"):
+            draft.note_decision(prep.locked, row_id, "accepted", kept_row, sheet, sub)
+    return back(r)
+
+
+def _sug_undo(st, row_id):
+    """Take back one of the last three decisions on a row of the local model's: a rejected row
+    returns to the list; an accepted row is taken out of the table again and returns to the list."""
+    if not DESK.locked(st):
+        raise ModelError(NEEDS_STORE)
+    if not have_module("openpyxl"):
+        raise ValueError(NEEDS_OPENPYXL)
+    prep = model.Prepare(st.p, DESK.machine())
+    u = draft.decision(prep.locked, row_id)
+    if u is None:
+        raise ValueError("That decision can no longer be undone. Reload the page.")
+    prep.can_note_decision()
+    row = dict(u["row"], certain=True)
+    if u["action"] == "accepted":
+        res = prep.remove_row(u["sheet"], row["term"])
+        if not res.get("ok"):
+            return dict(res, suggestions=suggestions_view(st))
+    prep.note_decision("taken back: %s (found by the local model)" % u["action"], row, u.get("sheet", ""),
+                       u.get("substitution", ""), st.coder())
+    draft.put_back(prep.locked, row_id)
+    st.mtime = st.stamp()
+    return {"ok": True, "undone": u["action"], "suggestions": suggestions_view(st)}
 
 
 # A row on the list came from one of two places: Claude's second look at the anonymised text

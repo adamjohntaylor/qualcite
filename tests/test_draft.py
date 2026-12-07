@@ -399,6 +399,36 @@ class IntoATableThatHoldsTheNames(unittest.TestCase):
         self.assertEqual(anon_table.Table(self.p["table"], ["COORD", "VOL"]).model_rows(False), [])
         self.assertEqual(handover.n_unreviewed(Study(self.p["root"])), 0)
 
+    def test_1z_a_decision_answers_at_once_and_the_last_three_can_be_taken_back(self):
+        rows = self.listed()
+        r = self.s.post(self.P + "prep/suggest", {"id": rows["Wattle Brooke"]["id"], "action": "reject", "quick": True})
+        self.assertNotIn("suggestions", r)                     # the page keeps its own list: nothing is worked out again
+        self.assertEqual([(u["term"], u["action"]) for u in r["undo"]], [("Wattle Brooke", "rejected")])
+        w = rows["Walter Brook"]
+        r = self.s.post(self.P + "prep/suggest", {"id": w["id"], "action": "accept", "sheet": w["sheet"],
+                                                  "substitution": w["substitution"], "quick": True})
+        self.assertTrue(r["ok"], r.get("out"))
+        self.assertEqual([(u["term"], u["action"]) for u in r["undo"]],
+                         [("Walter Brook", "accepted"), ("Wattle Brooke", "rejected")])
+        self.assertEqual({m["term"] for m in anon_table.Table(self.p["table"], ["COORD", "VOL"]).model_rows(False)},
+                         {"Walter Brook"})
+        self.assertNotIn("Walter Brook", self.listed())
+        r = self.s.post(self.P + "prep/suggest", {"id": w["id"], "action": "undo"})     # out of the table, back on the list
+        self.assertEqual((r["ok"], r["undone"]), (True, "accepted"))
+        self.assertEqual(anon_table.Table(self.p["table"], ["COORD", "VOL"]).model_rows(False), [])
+        self.assertEqual(r["suggestions"]["rows"][0]["term"], "Walter Brook")
+        r = self.s.post(self.P + "prep/suggest", {"id": rows["Wattle Brooke"]["id"], "action": "undo"})
+        self.assertEqual(r["undone"], "rejected")
+        self.assertEqual(r["suggestions"]["undo"], [])
+        back = self.listed()
+        self.assertEqual({t for t, x in back.items() if "a mishearing of" in x["why"]},
+                         {"Walter Brook", "Wattle Brooke", "Heather", "hoogle culture"})
+        self.assertEqual(back["Walter Brook"]["substitution"], "[community garden A]")
+        with open(os.path.join(self.p["audit"], model.DECISIONS_NAME), encoding="utf-8-sig") as f:
+            log = f.read()
+        self.assertIn("taken back: accepted (found by the local model)", log)
+        self.assertIn("taken back: rejected (found by the local model)", log)
+
     def test_2_one_rejected_the_rest_accepted_and_step_3_applies_them(self):
         rows = self.listed()
         self.s.post(self.P + "prep/suggest", {"id": rows["Wattle Brooke"]["id"], "action": "reject"})
