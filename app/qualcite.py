@@ -697,22 +697,30 @@ def made_rows(st):
         return []
     at = prep._pipeline()
     texts = _raw_cues(prep, at)
+    sig = tuple(sorted((f, len(c)) for f, c in texts.items()))
+    if _CONTEXTS.get("sig") != (prep.raw, sig):          # the raw transcripts have changed: look again
+        _CONTEXTS.clear()
+        _CONTEXTS["sig"] = (prep.raw, sig)
     out = []
     for r in rows:
-        rx = at.compile_terms([(r["term"], not r["term"][:1].isupper())])
-        seen, n = [], 0
-        for f in sorted(texts):
-            for i, c in enumerate(texts[f]):
-                if r["only"] is not None and (f.casefold(), c["n"]) not in r["only"]:
-                    continue
-                m = rx.search(c["text"])
-                if not m:
-                    continue
-                n += 1
-                if len(seen) < 3:
-                    b, hit, a = draft.in_context(texts[f], i, m.start(), m.end())
-                    seen.append({"before": b, "hit": hit, "after": a, "file": f, "time": c["start"][:8],
-                                 "speaker": c["speaker"]})
+        key = (r["term"], r["only"])
+        if key not in _CONTEXTS:                         # found once: searching every transcript for every row
+            rx = at.compile_terms([(r["term"], not r["term"][:1].isupper())])     # on every click is what made it slow
+            seen, n = [], 0
+            for f in sorted(texts):
+                for i, c in enumerate(texts[f]):
+                    if r["only"] is not None and (f.casefold(), c["n"]) not in r["only"]:
+                        continue
+                    m = rx.search(c["text"])
+                    if not m:
+                        continue
+                    n += 1
+                    if len(seen) < 3:
+                        b, hit, a = draft.in_context(texts[f], i, m.start(), m.end())
+                        seen.append({"before": b, "hit": hit, "after": a, "file": f, "time": c["start"][:8],
+                                     "speaker": c["speaker"]})
+            _CONTEXTS[key] = (seen, n)
+        seen, n = _CONTEXTS[key]
         out.append({"id": draft.row_id(r["term"], r["normal"]), "sheet": r["sheet"], "term": r["term"],
                     "normal": r["normal"], "substitution": r["repl"],
                     "cues": None if r["only"] is None else len(r["only"]),
@@ -722,6 +730,16 @@ def made_rows(st):
 
 
 _RAW_CUES = {}                                    # raw transcript -> (its stamp, its cues); this process only
+_CONTEXTS = {}                                    # (wording, its cues) -> (the sentences it stands in, how many places)
+
+
+def _made_plain(st, prep):
+    """The unreviewed rows the model made, by id, without their sentences: enough to act on one."""
+    at = prep._pipeline()
+    return {draft.row_id(r["term"], r["normal"]): {
+        "id": draft.row_id(r["term"], r["normal"]), "sheet": r["sheet"], "term": r["term"], "normal": r["normal"],
+        "substitution": r["repl"], "only": at.format_only(sorted(r["only"])) if r["only"] is not None else ""}
+        for r in prep.model_rows()}
 
 
 def _raw_cues(prep, at):
@@ -758,7 +776,7 @@ def made_do(st, d):
     action = d.get("action")
     prep = model.Prepare(st.p, DESK.machine())
     prep.can_note_decision()
-    rows = {r["id"]: r for r in made_rows(st)}
+    rows = _made_plain(st, prep)
     if action == "undo":
         was = next((u for u in draft.undo_list(prep.locked) if u.get("id") == d.get("id")), None)
         if was is None:
@@ -794,7 +812,10 @@ def made_do(st, d):
         else:
             raise KeyError("action")
     st.mtime = st.stamp()
-    return dict(res, made=made_rows(st), undo=undo_rows(st), unreviewed=handover.n_unreviewed(st))
+    # One row reviewed or removed: the page has taken it off its list already, so the list is not
+    # worked out again here. Undo and "all" change more than one row can show, so they get the list.
+    more = {"made": made_rows(st)} if action in ("undo", "review-all") or not res.get("ok") else {}
+    return dict(res, undo=undo_rows(st), unreviewed=handover.n_unreviewed(st), **more)
 
 
 def export_gate(st):

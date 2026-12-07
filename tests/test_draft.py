@@ -342,7 +342,7 @@ class ThroughThePage(unittest.TestCase):
         self.assertIn("has not been reviewed by you", json.dumps(d))
         made = self.s.get(self.P + "prep/status")["made"]
         r = self.s.post(self.P + "prep/made", {"id": made[0]["id"], "action": "review"})
-        self.assertEqual((r["made"], r["unreviewed"]), ([], 0))
+        self.assertEqual((self.s.get(self.P + "prep/status")["made"], r["unreviewed"]), ([], 0))
         self.s.post(self.P + "prep/finish", {"mode": "zoom"})
         self.assertIn("sources", self.s.post(self.P + "ai/export", {}))
 
@@ -468,7 +468,8 @@ class ReviewingWhatTheModelPutIn(unittest.TestCase):
         for term in ("Walter Brook", "Wattle Brooke", "Heather", "hoogle culture"):
             r = self.s.post(self.P + "prep/made", {"id": made[term]["id"], "action": "remove"})
             self.assertTrue(r["ok"], r.get("out"))
-        self.assertEqual(r["made"], [])
+            self.assertNotIn("made", r)                        # one row: the page keeps its own list, for speed
+        self.assertEqual(self.made(), {})
         self.assertEqual([u["term"] for u in r["undo"]], ["hoogle culture", "Heather", "Wattle Brooke"])
         r = self.s.post(self.P + "prep/made", {"id": made["Heather"]["id"], "action": "undo"})
         self.assertTrue(r["ok"], r.get("out"))

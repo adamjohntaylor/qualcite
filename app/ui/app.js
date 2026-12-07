@@ -659,10 +659,11 @@
     }
     /* Step 2: a correction made on the site that brings in a word the table does not know. The word
        comes from the locked store for this screen; nothing of it is written to the project folder. */
+    var madeQ = Promise.resolve(), madeBusy = 0;
     function drawMade() {
       var rows = st.made || [], undo = st.undo || [], offS = st.locked_known ? '' : ' disabled';
-      $('#madewrap').hidden = !rows.length && !undo.length;
-      $('#pm').innerHTML = (undo.length ? '<p class="small" id="pm-undo">Removed: ' + undo.map(function (u) {
+      $('#madewrap').hidden = !rows.length && !undo.length && !madeBusy;
+      $('#pm').innerHTML = (madeBusy ? '<p class="small muted" id="pm-saving">Writing ' + plural(madeBusy, 'decision') + ' to your table\u2026 carry on; do not close this page until this line has gone.</p>' : '') + (undo.length ? '<p class="small" id="pm-undo">Removed: ' + undo.map(function (u) {
           return '<span class="pill">' + esc(u.term) + ' <button type="button" class="link" data-made="undo" data-id="' + esc(u.id) + '"' + offS + '>Undo</button></span>';
         }).join(' ') + '</p>' : '') +
         (rows.length ? '<p class="small muted">Each is a wording the model judged to be a mishearing of a name your table holds, shown in the sentence it stands in. It is in your table now and step 3 applies it. <b>Reviewed</b> if it is right; <b>Remove</b> if it is not (the last three removes can be undone). Until you have, nothing is written for an outside AI to code.</p>' +
@@ -1052,14 +1053,26 @@
       }
       var mb = e.target.closest('[data-made]');
       if (mb) {
-        var mtr = mb.closest('tr'), what = mb.dataset.made;
+        var mtr = mb.closest('tr'), what = mb.dataset.made, mid = mtr ? mtr.dataset.maderow : (mb.dataset.id || '');
         if (what === 'review-all' && !confirm('Mark every row on this list as reviewed?\n\nDo this only when you have read each one. They stay in your table.')) return;
-        mb.disabled = true;
-        api(P('prep/made'), { id: mtr ? mtr.dataset.maderow : (mb.dataset.id || ''), action: what }).then(function (r) {
-          if (r.ok === false) { mb.disabled = false; toast('Not done', true); return; }
-          st.made = r.made; st.undo = r.undo; st.unreviewed = r.unreviewed;      // no reload: the next row is ready at once
-          drawMade(); now();
-        }).catch(function () { mb.disabled = false; });
+        /* Reviewed and Remove take the row off the screen at once and are sent to the table behind the
+           scenes, one after another, so the next row can be judged without waiting for the last. */
+        var gone = null, at = -1;
+        if (what === 'review' || what === 'remove') {
+          at = st.made.findIndex(function (r) { return r.id === mid; });
+          if (at < 0) return;
+          gone = st.made.splice(at, 1)[0];
+          st.unreviewed = st.made.length;
+        } else mb.disabled = true;
+        madeBusy += 1; drawMade(); now();
+        madeQ = madeQ.then(function () { return api(P('prep/made'), { id: mid, action: what }); }).then(function (r) {
+          if (r.ok === false) throw new Error('not done');
+          st.undo = r.undo; if (r.made) st.made = r.made;
+          st.unreviewed = r.made ? r.unreviewed : st.made.length;
+        }).catch(function () {
+          if (gone) { st.made.splice(Math.min(at, st.made.length), 0, gone); st.unreviewed = st.made.length; }
+          toast('Not done: ' + (gone ? '"' + gone.term + '" is back on the list' : 'try again'), true);
+        }).then(function () { madeBusy -= 1; drawMade(); now(); });
         return;
       }
       var hb = e.target.closest('[data-held]');

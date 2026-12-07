@@ -1,5 +1,11 @@
 # Qualcite: changes
 
+- 2.9.4: *Reviewed* and *Remove* answer at once (Adam, 2026-12-08: "very ponderous and latent").
+  - **The row leaves the screen the moment you click,** and the decision is written to your table behind the scenes, one after another. A line above the list says how many are still being written; do not close the page until it has gone. If one fails, its row comes back with a note.
+  - **The sentences are found once.** Until now every click searched every raw transcript again for every row on the list; that was most of the wait. One click also no longer works the whole list out again.
+  - What is unchanged: each decision is still one write to the table, with its backup and its line in the record, so the writing itself takes as long as before. You no longer wait for it.
+  - Code: `app/qualcite.py` (`made_rows`, `_made_plain`, `made_do`), `app/ui/app.js`. Checks: 305.
+
 - 2.9.3: step 2's list of rows the model put into your table, after Adam used it on Governance (2026-12-08).
   - **Each row is shown in the sentence it stands in.** Up to three places, the wording marked, with the speaker, the time and the transcript. Zoom breaks a sentence across cues, so the cue before and the cue after are joined on before the sentence is cut out. A row limited to certain cues shows those cues only. You could not judge a row from the wording alone.
   - **Remove asks no question.** The row goes at once. The last three removes are listed above the rows, each with *Undo*, which puts the row back as it was (its replacement, normal form and cues) and lets the model make it again.
