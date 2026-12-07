@@ -49,7 +49,8 @@ FINDS = [("Alistair Fennick", "person", "g-alasdair", "Alasdair Fenwick", False)
          ("saltbush collective", "organisation", "g-salt", "saltbush collective", False),
          ("oh four nine one, five seven oh, one five six", "contact", "g-ph", "", False),
          ("the only beekeeper on the committee", "role", "g-bee", "", False),
-         ("dorothea.p@wattlebrook.example", "contact", "g-mail", "", False)]
+         ("dorothea.p@wattlebrook.example", "contact", "g-mail", "", False),
+         ("council", "organisation", "g-quillfeather", "Quillfeather Shire Council", False)]
 MISHEARD = [("Walter Brook", "Wattlebrook", False, ""), ("Wattle Brooke", "Wattlebrook", False, ""),
             ("Heather", "Quillfeather", True, "letter"), ("Qga", "QGA", False, ""),
             ("hoogle culture", "hugelkultur", False, "")]
@@ -158,6 +159,7 @@ class FromNothing(unittest.TestCase):
                 self.assertNotIn(w.lower(), real)
 
     def test_07_speakers_names_are_left_to_the_speakers_sheet_and_public_names_are_kept(self):
+        self.assertNotIn("council", self.rows)                 # a general word is not a name, whatever it was tied to
         for term in ("Dorothea", "Dorothea Pemberton", "Miriam", "Tobias Ng", "Leopold"):
             self.assertNotIn(term, self.rows, term)
         self.assertGreater(self.r["counts"]["forms your table already holds"]
@@ -216,7 +218,7 @@ class FromNothing(unittest.TestCase):
         self.assertEqual({x["term"]: x["substitution"] for x in draft.rows(self.p["locked"]) if not x["only"]},
                          {k: v["substitution"] for k, v in self.rows.items()})
         run = draft.last_run(self.p["locked"])
-        self.assertEqual((run["find prompt"], run["mishear prompt"], run["seed"]), ("find-1", "mishear-1", lm.SEED))
+        self.assertEqual((run["find prompt"], run["mishear prompt"], run["seed"]), ("find-1", "mishear-2", lm.SEED))
 
 
     def test_14_the_measuring_program_scores_a_run_against_the_key(self):

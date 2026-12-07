@@ -55,7 +55,7 @@ import localmodel                          # noqa: E402
 import model                               # noqa: E402
 
 PROMPTS = os.path.join(APP_DIR, "prompts")
-FIND, MISHEAR = "find-1", "mishear-1"      # the working prompts: a file each, a new file for each change
+FIND, MISHEAR = "find-1", "mishear-2"      # the working prompts: a file each, a new file for each change
 PIECE_WORDS = 1200
 MAX_KNOWN = 400
 ALIKE = 0.45                               # how alike two wordings must be to be a mishearing of one another
@@ -159,6 +159,11 @@ class Reader:
                 words = words[1:]
             while words and words[-1].casefold().strip(".,") in at.STOP:
                 words = words[:-1]
+            # "council", "the school", "the centre": a general word for a kind of body or place is not a
+            # name, and as a row it would be replaced wherever anyone says it (measured, 2026-12-07)
+            if kind != "person" and all(at.ORG_WORDS.fullmatch(w) or at.PLACE_WORDS.fullmatch(w)
+                                        or w.casefold() in at.CONNECT for w in words):
+                words = []
             text = " ".join(words)
         return text, kind
 
