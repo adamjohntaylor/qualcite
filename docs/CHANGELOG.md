@@ -1,5 +1,11 @@
 # Qualcite: changes
 
+- 2.9.3: step 2's list of rows the model put into your table, after Adam used it on Governance (2026-12-08).
+  - **Each row is shown in the sentence it stands in.** Up to three places, the wording marked, with the speaker, the time and the transcript. Zoom breaks a sentence across cues, so the cue before and the cue after are joined on before the sentence is cut out. A row limited to certain cues shows those cues only. You could not judge a row from the wording alone.
+  - **Remove asks no question.** The row goes at once. The last three removes are listed above the rows, each with *Undo*, which puts the row back as it was (its replacement, normal form and cues) and lets the model make it again.
+  - **Reviewed and Remove no longer reload the page:** the list is redrawn and the next row is ready at once.
+  - Code: `app/draft.py` (`in_context`, `undo_list`, `undone`), `app/qualcite.py` (`made_rows`, `made_do`, `undo_rows`), `app/ui/app.js`, `help.html`, `tests/test_draft.py`, `tests/browser_check.py`. Checks: 305.
+
 - 2.9.2: two changes to step 2 of version 3 after its first measurement with the real model (2026-12-07, `docs/DESIGN.md` section 16, "Step 2 measured").
   - **A general word is not a name.** The model listed the bare word "council" as a form of a named council; as a row of your table it would have been replaced wherever anyone said it. A wording made only of general words for a kind of body or place (council, school, centre, street) is now left out.
   - **The second pass has a new prompt, `mishear-2`:** `mishear-1` with one more worked case, a mishearing that came out as an ordinary first name. That was the one mishearing of six the model missed. `mishear-1.txt` is kept as it was. Every transcript's second pass is asked again, since the prompt has changed.

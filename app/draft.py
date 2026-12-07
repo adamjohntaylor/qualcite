@@ -292,7 +292,7 @@ def _save(path, data):
 
 def record(locked):
     d = _json(os.path.join(folder(locked), "record.json"), {})
-    for k in ("rejected", "removed", "runs"):
+    for k in ("rejected", "removed", "runs", "undo"):
         if not isinstance(d.get(k), list):
             d[k] = []
     d.setdefault("accepted", 0)
@@ -868,12 +868,46 @@ def accepted(locked, rid):
     drop(locked, rid)
 
 
-def removed(locked, term, normal):
-    """A row the model put into the table was taken out by the researcher: it is not made again."""
+UNDO = 3                                           # how many removes can be taken back
+
+
+def removed(locked, term, normal, row=None):
+    """A row the model put into the table was taken out by the researcher: it is not made
+    again. `row` (sheet, term, substitution, normal, only) is kept so that the last few
+    removes can be undone."""
     rec = record(locked)
     if row_id(term, normal) not in rec["removed"]:
         rec["removed"].append(row_id(term, normal))
+    if row:
+        rec["undo"] = ([u for u in rec["undo"] if u.get("id") != row.get("id")] + [row])[-UNDO:]
     save_record(locked, rec)
+
+
+def undo_list(locked):
+    """The last removes, newest first. IDENTIFIABLE: for the researcher's own screen."""
+    return list(reversed(record(locked)["undo"])) if locked else []
+
+
+def undone(locked, rid):
+    """The row is back in the table: forget that it was removed."""
+    rec = record(locked)
+    rec["undo"] = [u for u in rec["undo"] if u.get("id") != rid]
+    rec["removed"] = [x for x in rec["removed"] if x != rid]
+    save_record(locked, rec)
+
+
+def in_context(cues, i, start, end, room=320):
+    """The sentence a wording stands in: (before, the wording, after). Zoom breaks a
+    sentence across cues, so the cue before and the cue after are joined on first; then
+    the text is cut at the nearest sentence ends, and at `room` characters either side."""
+    before = (cues[i - 1]["text"] + " " if i > 0 else "") + cues[i]["text"][:start]
+    after = cues[i]["text"][end:] + (" " + cues[i + 1]["text"] if i + 1 < len(cues) else "")
+    cut = max(before.rfind(". "), before.rfind("? "), before.rfind("! "))
+    before = before[cut + 2:] if cut >= 0 else before
+    ends = [k for k in (after.find(". "), after.find("? "), after.find("! ")) if k >= 0]
+    after = after[:min(ends) + 1] if ends else after
+    return ("\u2026" + before[-room:] if len(before) > room else before,
+            cues[i]["text"][start:end], after[:room] + "\u2026" if len(after) > room else after)
 
 
 def edit(locked, rid, substitution, group=False):

@@ -359,10 +359,10 @@
           '<tr><td>What is shown here</td><td>the word itself, the interview and the time of the turn. It is read from the locked store for this screen and is not written to the project folder. Never paste it into an AI.</td></tr>' +
           '<tr><td>What is not caught</td><td>a name typed without its capital letter. Read your corrections as you read the anonymised transcripts.</td></tr></table>') +
         infoDialog('p-2made', 'Rows the model on this computer put into your table', '<p class="lead">Where Zoom misheard a name your table already holds, the model on this computer may say so from the context, and Qualcite then writes a row for the misheard wording straight into your table, with the replacement of the name that was meant. You decided this on 7 December 2026: such a change needs no approval first, but it must be in the table, where it can be seen, edited and undone.</p>' +
-          '<table><tr><td>What is shown</td><td>the wording Zoom wrote, the name that was meant (its normal form), what replaces it, and whether the row applies everywhere or only at the cues where it was found. It is read from the locked store for this screen. Never paste it into an AI.</td></tr>' +
+          '<table><tr><td>What is shown</td><td>the wording Zoom wrote, <b>in the sentence it stands in</b> (up to three places, with the speaker, the time and the transcript, so you can judge it without opening anything), the name that was meant (its normal form), what replaces it, and whether the row applies everywhere or only at the cues where it was found. It is read from the locked store for this screen. Never paste it into an AI.</td></tr>' +
           '<tr><td>Only where it was found</td><td>a wording that is also an ordinary word or name (a mishearing that came out as "Heather", say) is replaced only at the cues the model pointed to. Everywhere else it is left as it is. The cues are in the row\'s <em>Only at</em> column.</td></tr>' +
           '<tr><td>Reviewed</td><td>you have looked and the row is right. It stays in the table and leaves this list.</td></tr>' +
-          '<tr><td>Remove</td><td>the row is wrong. It is taken out of the table (a backup is kept), and the model will not make it again. Run step 3 again.</td></tr>' +
+          '<tr><td>Remove</td><td>the row is wrong. It is taken out of the table at once, with no question asked (a backup is kept), and the model will not make it again. The last three removes are shown above the list, each with <em>Undo</em>, which puts the row back as it was.</td></tr>' +
           '<tr><td>To change one</td><td>open the table: the row is on the sheet named here, with <em>local model</em> in its <em>Source</em> column. Type <em>yes</em> in <em>Reviewed</em> when you have put it right.</td></tr>' +
           '<tr><td>Until they are reviewed</td><td>nothing is written for an outside AI to code (4d). The site does not wait.</td></tr></table>') +
         infoDialog('p-2sug', 'Suggestions', '<p class="lead">One list from two places. <b>The model on this computer</b> reads the raw transcripts (step 1) and its rows show the wording as the raw transcript has it; they are kept in the locked store and shown on this screen only. <b>Claude\'s second look</b> (4a) reads the anonymised transcripts and writes its rows to a file in the project folder. For each row: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where it was seen.</p>' +
@@ -660,16 +660,25 @@
     /* Step 2: a correction made on the site that brings in a word the table does not know. The word
        comes from the locked store for this screen; nothing of it is written to the project folder. */
     function drawMade() {
-      var rows = st.made || [], offS = st.locked_known ? '' : ' disabled';
-      $('#madewrap').hidden = !rows.length;
-      $('#pm').innerHTML = rows.length ? '<p class="small muted">Each is a wording the model judged to be a mishearing of a name your table holds. It is in your table now and step 3 applies it. Mark it as reviewed if it is right; remove it if it is not. Until you have, nothing is written for an outside AI to code.</p>' +
+      var rows = st.made || [], undo = st.undo || [], offS = st.locked_known ? '' : ' disabled';
+      $('#madewrap').hidden = !rows.length && !undo.length;
+      $('#pm').innerHTML = (undo.length ? '<p class="small" id="pm-undo">Removed: ' + undo.map(function (u) {
+          return '<span class="pill">' + esc(u.term) + ' <button type="button" class="link" data-made="undo" data-id="' + esc(u.id) + '"' + offS + '>Undo</button></span>';
+        }).join(' ') + '</p>' : '') +
+        (rows.length ? '<p class="small muted">Each is a wording the model judged to be a mishearing of a name your table holds, shown in the sentence it stands in. It is in your table now and step 3 applies it. <b>Reviewed</b> if it is right; <b>Remove</b> if it is not (the last three removes can be undone). Until you have, nothing is written for an outside AI to code.</p>' +
         '<p><button type="button" data-made="review-all"' + offS + '>Mark all ' + rows.length + ' as reviewed</button></p>' +
-        '<table class="sug made"><tr><th>Wording, as Zoom wrote it</th><th>The name that was meant</th><th>Sheet, and what replaces it</th><th>Where</th><th></th></tr>' + rows.map(function (r) {
-          return '<tr data-maderow="' + esc(r.id) + '"><td><b>' + esc(r.term) + '</b></td><td>' + esc(r.normal) + '</td>' +
+        '<table class="sug made"><tr><th>Wording, as Zoom wrote it, where it stands</th><th>The name that was meant</th><th>Sheet, and what replaces it</th><th></th></tr>' + rows.map(function (r) {
+          var cx = (r.context || []).map(function (c) {
+            return '<div class="small made-cx">' + esc(c.before) + '<mark>' + esc(c.hit) + '</mark>' + esc(c.after) +
+              ' <span class="muted">(' + esc(c.speaker) + ', ' + esc(c.time) + ', ' + esc(c.file) + ')</span></div>';
+          }).join('');
+          return '<tr data-maderow="' + esc(r.id) + '"><td><b>' + esc(r.term) + '</b>' +
+            (cx || '<div class="small muted">Not found in the raw transcripts now.</div>') +
+            '<div class="small muted">' + (r.cues === null ? 'Replaced everywhere: ' + plural(r.places, 'place') + (r.places > 3 ? ', the first three shown' : '') : 'Replaced only at ' + plural(r.cues, 'cue') + (r.places > 3 ? ', the first three shown' : '')) + '.</div></td>' +
+            '<td>' + esc(r.normal) + '</td>' +
             '<td class="small">' + esc(r.sheet) + ': ' + (r.substitution ? esc(r.substitution) : '<em>nothing replaces it; its normal form is kept</em>') + '</td>' +
-            '<td class="small muted">' + (r.cues === null ? 'everywhere' : 'only at ' + plural(r.cues, 'cue')) + '</td>' +
             '<td class="acts"><button type="button" data-made="review"' + offS + '>Reviewed</button> <button type="button" data-made="remove"' + offS + '>Remove</button></td></tr>';
-        }).join('') + '</table>' : '';
+        }).join('') + '</table>' : '');
     }
     /* Step 1: the model on this computer reading the raw transcripts. The page is told how far it has
        got, and counts; nothing from a transcript. */
@@ -1044,11 +1053,12 @@
       var mb = e.target.closest('[data-made]');
       if (mb) {
         var mtr = mb.closest('tr'), what = mb.dataset.made;
-        if (what === 'remove' && !confirm('Take this row out of your table?\n\nA backup of the table is kept, and the model will not make this row again. Run step 3 again afterwards.')) return;
         if (what === 'review-all' && !confirm('Mark every row on this list as reviewed?\n\nDo this only when you have read each one. They stay in your table.')) return;
         mb.disabled = true;
-        api(P('prep/made'), { id: mtr ? mtr.dataset.maderow : '', action: what }).then(function (r) {
-          return load(true).then(function () { toast(r.ok === false ? 'Not done' : what === 'remove' ? 'Removed. Run step 3 again.' : 'Marked as reviewed', r.ok === false); });
+        api(P('prep/made'), { id: mtr ? mtr.dataset.maderow : (mb.dataset.id || ''), action: what }).then(function (r) {
+          if (r.ok === false) { mb.disabled = false; toast('Not done', true); return; }
+          st.made = r.made; st.undo = r.undo; st.unreviewed = r.unreviewed;      // no reload: the next row is ready at once
+          drawMade(); now();
         }).catch(function () { mb.disabled = false; });
         return;
       }

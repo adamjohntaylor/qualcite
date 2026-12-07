@@ -171,16 +171,25 @@ def main():
                 page.wait_for_selector("#madewrap:not([hidden]) tr[data-maderow]", timeout=60000)
                 made = text("#pm")
                 check("a row the model put into the table is listed for review, with where it applies",
-                      "Kessel Rich" in made and "Kestrel Ridge" in made and "only at 1 cue" in made, made)
+                      "Kessel Rich" in made and "Kestrel Ridge" in made and "only at 1 cue" in made.lower(), made)
                 check("and the line at the top says nothing goes out to be coded until it is reviewed",
                       "waits for your review" in text("#now") and "outside AI" in text("#now"), text("#now"))
+                dialogs = []
+                page.on("dialog", lambda d: dialogs.append(d.message))
                 page.click('#pm [data-made="remove"]')
-                page.wait_for_selector("#madewrap", state="hidden", timeout=60000)
-                check("removed, it is out of the table", not model.Prepare(model.Project(p["root"]),
-                                                                           model.Machine(p["machine"])).model_rows())
+                page.wait_for_selector('#pm [data-made="undo"]', timeout=60000)
+                check("Remove asks no question, and the row is out of the table",
+                      not dialogs and not model.Prepare(model.Project(p["root"]), model.Machine(p["machine"])).model_rows(),
+                      str(dialogs))
+                page.click('#pm [data-made="undo"]')
+                page.wait_for_selector("#pm tr[data-maderow]", timeout=60000)
+                check("Undo puts it back", "Kessel Rich" in text("#pm") and page.locator('#pm [data-made="undo"]').count() == 0)
+                page.click('#pm [data-made="remove"]')
+                page.wait_for_selector('#pm [data-made="undo"]', timeout=60000)
             finally:
                 fake.stop()
             os.remove(os.path.join(p["locked"], "draft", "suggestions.json"))      # the rest of this story is the scan's alone
+            os.remove(os.path.join(p["locked"], "draft", "record.json"))
             os.remove(os.path.join(os.path.dirname(p["machine"]), "model.json"))
             page.click("[data-reload]")
             page.wait_for_function("document.querySelectorAll('#pg tr[data-row]').length === 0", timeout=60000)

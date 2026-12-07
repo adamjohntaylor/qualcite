@@ -448,13 +448,14 @@ def prep_status(st):
          "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
          "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
                    "tidy": os.path.isfile(st.p.path(*handover.TIDY_BRIEF))},
-         "suggestions": suggestions_view(st), "held": [], "made": [], "draft": DRAFTING.status(st),
+         "suggestions": suggestions_view(st), "held": [], "made": [], "undo": [], "draft": DRAFTING.status(st),
          "unreviewed": handover.n_unreviewed(st)}
     if not locked:
         d["why"] = NO_STORE
         return d
     d["held"] = edits.held(st, locked)               # for this screen only: the words are never written here
     d["made"] = made_rows(st)                        # likewise: rows the local model put into the table
+    d["undo"] = undo_rows(st)
     d["unreviewed"] = len(d["made"])
     try:
         s = model.Prepare(st.p, m).status()
@@ -694,8 +695,57 @@ def made_rows(st):
         prep.note_unreviewed(len(rows))
     except (ModelError, OSError):
         return []
-    return [{"id": draft.row_id(r["term"], r["normal"]), "sheet": r["sheet"], "term": r["term"], "normal": r["normal"],
-             "substitution": r["repl"], "cues": None if r["only"] is None else len(r["only"])} for r in rows]
+    at = prep._pipeline()
+    texts = _raw_cues(prep, at)
+    out = []
+    for r in rows:
+        rx = at.compile_terms([(r["term"], not r["term"][:1].isupper())])
+        seen, n = [], 0
+        for f in sorted(texts):
+            for i, c in enumerate(texts[f]):
+                if r["only"] is not None and (f.casefold(), c["n"]) not in r["only"]:
+                    continue
+                m = rx.search(c["text"])
+                if not m:
+                    continue
+                n += 1
+                if len(seen) < 3:
+                    b, hit, a = draft.in_context(texts[f], i, m.start(), m.end())
+                    seen.append({"before": b, "hit": hit, "after": a, "file": f, "time": c["start"][:8],
+                                 "speaker": c["speaker"]})
+        out.append({"id": draft.row_id(r["term"], r["normal"]), "sheet": r["sheet"], "term": r["term"],
+                    "normal": r["normal"], "substitution": r["repl"],
+                    "cues": None if r["only"] is None else len(r["only"]),
+                    "only": at.format_only(sorted(r["only"])) if r["only"] is not None else "",
+                    "context": seen, "places": n})
+    return out
+
+
+_RAW_CUES = {}                                    # raw transcript -> (its stamp, its cues); this process only
+
+
+def _raw_cues(prep, at):
+    """The cues of every raw transcript, read again only when a file has changed. IDENTIFIABLE."""
+    out = {}
+    for f in draft.raw_files(prep):
+        path = os.path.join(prep.raw, f)
+        try:
+            st = os.stat(path)
+            stamp = (st.st_mtime_ns, st.st_size)
+            hit = _RAW_CUES.get(path)
+            if not hit or hit[0] != stamp:
+                hit = _RAW_CUES[path] = (stamp, at.read_vtt(path))
+            out[f] = hit[1]
+        except OSError:
+            continue
+    return out
+
+
+def undo_rows(st):
+    """The last removes that can be taken back (for the researcher's own screen)."""
+    locked = DESK.machine().locked_for(st.p)
+    return [{"id": u["id"], "term": u["term"], "normal": u.get("normal", "")} for u in draft.undo_list(locked)] \
+        if locked else []
 
 
 def made_do(st, d):
@@ -709,7 +759,19 @@ def made_do(st, d):
     prep = model.Prepare(st.p, DESK.machine())
     prep.can_note_decision()
     rows = {r["id"]: r for r in made_rows(st)}
-    if action == "review-all":
+    if action == "undo":
+        was = next((u for u in draft.undo_list(prep.locked) if u.get("id") == d.get("id")), None)
+        if was is None:
+            raise ValueError("That remove can no longer be undone. Reload the page.")
+        res = prep.add(was["sheet"], was["term"], was["substitution"], draft.FORM_MISHEARD,
+                       note="put back after being removed", normal=was["normal"], source=draft.SOURCE,
+                       only=was["only"])
+        if res.get("ok"):
+            draft.undone(prep.locked, was["id"])
+            prep.note_decision("put back (a row made by the local model)", dict(was, certain=True), was["sheet"],
+                               was["substitution"], st.coder())
+            prep.n_unreviewed()
+    elif action == "review-all":
         for r in rows.values():
             prep.note_decision("reviewed with the rest (a row made by the local model)", dict(r, certain=True),
                                r["sheet"], r["substitution"], st.coder())
@@ -727,11 +789,12 @@ def made_do(st, d):
                                row["substitution"], st.coder())
             res = prep.remove_row(row["sheet"], row["term"])
             if res.get("ok"):
-                draft.removed(prep.locked, row["term"], row["normal"])
+                draft.removed(prep.locked, row["term"], row["normal"],
+                              {k: row[k] for k in ("id", "sheet", "term", "substitution", "normal", "only")})
         else:
             raise KeyError("action")
     st.mtime = st.stamp()
-    return dict(res, made=made_rows(st), unreviewed=handover.n_unreviewed(st))
+    return dict(res, made=made_rows(st), undo=undo_rows(st), unreviewed=handover.n_unreviewed(st))
 
 
 def export_gate(st):

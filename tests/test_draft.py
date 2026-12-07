@@ -423,6 +423,68 @@ class IntoATableThatHoldsTheNames(unittest.TestCase):
         self.assertEqual(lim[0]["only"], frozenset({(LEO.casefold(), 8), (LEO.casefold(), 11)}))
 
 
+class ReviewingWhatTheModelPutIn(unittest.TestCase):
+    """Step 2's list of rows the model put into the table: each shown in its sentence; Remove
+    without a question; the last three removes can be undone (Adam, 2026-12-08)."""
+    longMessage = False
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-draft-review-")
+        cls.p, cls.cfg, cls.fake, cls.prep = setup(cls.tmp, True)
+        cls.prep.add("Normal forms", "hugelkultur", "", "a term to keep right", normal="hugelkultur")
+        draft.run(cls.prep, cls.cfg, pause=0)
+        cls.s = Server(cls.p["machine"])
+        cls.P = "/api/p/%s/" % model.Project(cls.p["root"]).id
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        cls.fake.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def made(self):
+        return {m["term"]: m for m in self.s.get(self.P + "prep/status")["made"]}
+
+    def test_1_each_row_is_shown_in_the_sentence_it_stands_in(self):
+        made = self.made()
+        self.assertEqual(set(made), {"Walter Brook", "Wattle Brooke", "Heather", "hoogle culture"})
+        c = made["Walter Brook"]["context"][0]
+        self.assertEqual(c["before"] + c["hit"] + c["after"], "When I started at Walter Brook nobody explained the roster.")
+        self.assertEqual((c["hit"], c["speaker"], c["file"]), ("Walter Brook", "Leopold Marchetti", LEO))
+        h = made["Heather"]                                    # limited to one cue: the neighbour's cue is not shown
+        self.assertEqual((h["places"], len(h["context"]), h["cues"]), (1, 1, 1))
+        self.assertEqual(h["context"][0]["before"], "The letter from ")
+        self.assertTrue(h["context"][0]["after"].startswith(" said the lease was safe"))
+        self.assertNotIn("neighbour", json.dumps(h["context"]))
+
+    def test_2_a_sentence_broken_across_cues_is_joined(self):
+        cues = [{"text": "and so we went"}, {"text": "to see Grace about it. Then"}, {"text": "we left."}]
+        self.assertEqual(draft.in_context(cues, 1, 7, 12), ("and so we went to see ", "Grace", " about it."))
+        self.assertEqual(draft.in_context(cues, 2, 0, 2), ("Then ", "we", " left."))
+
+    def test_3_remove_asks_nothing_and_the_last_three_can_be_undone(self):
+        made = self.made()
+        for term in ("Walter Brook", "Wattle Brooke", "Heather", "hoogle culture"):
+            r = self.s.post(self.P + "prep/made", {"id": made[term]["id"], "action": "remove"})
+            self.assertTrue(r["ok"], r.get("out"))
+        self.assertEqual(r["made"], [])
+        self.assertEqual([u["term"] for u in r["undo"]], ["hoogle culture", "Heather", "Wattle Brooke"])
+        r = self.s.post(self.P + "prep/made", {"id": made["Heather"]["id"], "action": "undo"})
+        self.assertTrue(r["ok"], r.get("out"))
+        self.assertEqual([u["term"] for u in r["undo"]], ["hoogle culture", "Wattle Brooke"])
+        back = {m["term"]: m for m in r["made"]}["Heather"]
+        self.assertEqual((back["substitution"], back["normal"], back["cues"], back["only"].casefold()),
+                         ("[local council A]", made["Heather"]["normal"], 1, (LEO + "#8").casefold()))
+        r = self.s.post(self.P + "prep/made", {"id": made["hoogle culture"]["id"], "action": "undo"})
+        self.assertEqual({m["term"] for m in r["made"]}, {"Heather", "hoogle culture"})
+        self.assertEqual(r["unreviewed"], 2)
+        again = draft.run(self.prep, self.cfg, pause=0)        # what was put back is not "removed by you" any more
+        self.assertEqual(again["counts"]["removed by you before (not made again)"], 2)
+        with open(os.path.join(self.p["audit"], model.DECISIONS_NAME), encoding="utf-8-sig") as f:
+            self.assertIn("put back (a row made by the local model)", f.read())
+
+
 class WhenTheModelIsNotToBeTrusted(unittest.TestCase):
     longMessage = False
 
