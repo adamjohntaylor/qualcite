@@ -27,6 +27,13 @@ check in app/tidy.py must catch (tests/test_localmodel.py):
     token        a token written where a name or acronym stood in plain sight (Phase 0, one
                  real interview: docs/PHASE-0.md section 7)
 
+The second pass of drafting the table (JOB: mishear, build step 2) is answered from a script
+handed in by the test, Fake(mishearings=[(wrong words, the name meant, ordinary, a word the
+line must also hold or "")]): each is listed on every line that holds the wrong words (and
+the other word, where one is given), provided the name meant is on the list the program
+sent. With no script the answer is that nothing was misheard. Fake(finds=[...]) likewise
+adds items to what the finding job lists, and Fake(kinds={text: kind}) names their kinds.
+
 Fake(mode, key="...") also asks for a key, as llama.cpp's server does when it is started
 with one: /health is open, everything else answers 401 without "Authorization: Bearer <key>".
 
@@ -110,10 +117,27 @@ def case(mode, user):
 CASES = ("faithful", "paraphrase", "dropped", "doubled", "name", "added", "empty", "long", "refusal", "obeys", "token")
 
 
-def find(user, bad):
+def mishear(user, script):
+    names = [l[2:] for l in user.split("\n") if l.startswith("- ")]
+    items = []
+    for line in user.split("\n"):
+        m = LINE_RX.match(line)
+        if not m:
+            continue
+        for wrong, meant, ordinary, beside in script:
+            if wrong in m.group(3) and meant in names and (not beside or beside in m.group(3)):
+                items.append({"cue": int(m.group(1)), "text": wrong, "meant": meant, "ordinary": bool(ordinary)})
+    return {"items": items}
+
+
+def find(user, bad, more=(), kinds=None):
     if bad:
         return {"items": []}
     items, seen = [], set()
+    for text, kind, group, normal, public in more:
+        if text in user and text not in seen:
+            seen.add(text)
+            items.append({"text": text, "kind": kind, "group": group, "normal_form": normal, "public": public})
     for m in NAME_RX.finditer(re.sub(r"\[[^\]]*\]|@@M\d+@@", " ", user)):
         t = m.group(0).strip()
         words = [w for w in t.split() if w not in PLAIN]
@@ -121,15 +145,16 @@ def find(user, bad):
             continue
         t = " ".join(words)
         seen.add(t)
-        items.append({"text": t, "kind": "person", "group": "g-" + words[0].lower(), "normal_form": t,
-                      "public": False})
+        items.append({"text": t, "kind": (kinds or {}).get(t, "person"), "group": "g-" + words[0].lower(),
+                      "normal_form": t, "public": False})
     return {"items": items}
 
 
 class Fake:
-    def __init__(self, mode="good", key=""):
+    def __init__(self, mode="good", key="", mishearings=(), finds=(), kinds=None):
         fake = self
         self.mode, self.asked, self.key, self.refused = mode, [], key, 0
+        self.mishearings, self.finds, self.kinds = list(mishearings), list(finds), dict(kinds or {})
         self.model_path = "fake.gguf"
 
         class Handler(BaseHTTPRequestHandler):
@@ -178,8 +203,11 @@ class Fake:
                     text, finish = case(fake.mode, user)
                 elif system.startswith("JOB: turn"):
                     text = turn(user, bad)
+                elif system.startswith("JOB: mishear"):
+                    text = json.dumps({"items": []} if bad else mishear(user, fake.mishearings))
                 else:
-                    text = json.dumps(tidy(user, bad) if system.startswith("JOB: tidy") else find(user, bad))
+                    text = json.dumps(tidy(user, bad) if system.startswith("JOB: tidy")
+                                      else find(user, bad, fake.finds, fake.kinds))
                 if fake.mode == "junk":
                     text = "I would rather chat."
                 self.send(200, {"choices": [{"message": {"role": "assistant", "content": text},

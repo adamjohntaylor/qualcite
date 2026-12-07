@@ -28,6 +28,7 @@ the scripts in app/pipeline, which need openpyxl.
     qualcite.py import-qdpx <project folder> <file.qdpx> [--check]
     qualcite.py build-site <project folder>
     qualcite.py model [--setup] [--new-key] [--url http://127.0.0.1:9931] [--digest]
+    qualcite.py draft <project folder>          (the model on this computer adds to the scan)
     siteserve.py <site folder> [--open]         (the site's own program; see that file)
 
 Every command also takes --machine FILE (default config/projects.json).
@@ -53,9 +54,11 @@ work is done by the modules beside it:
     sitebuild.py  the site: pages of the project, written to the site's own folder
     localmodel.py the language model on this computer: the one outgoing connection, loopback only
     tidy.py       the checks every answer of that model is put to
+    draft.py      the table drafted by that model: what it finds, tied and given replacements by code
     siteserve.py  a built site's own program (not used by this file)
 """
 import argparse
+from collections import Counter
 import datetime
 import importlib.util
 import json
@@ -75,6 +78,7 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))   # <Qualcite>/app: this fi
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
+import draft                                      # noqa: E402
 import edits                                      # noqa: E402
 import exchange                                   # noqa: E402
 import handover                                   # noqa: E402
@@ -223,6 +227,82 @@ def cmd_model(a):
     return 0 if st["set_up"] and st["answering"] and st["key_accepted"] and st["asks_for_key"] else 1
 
 
+class Drafting:
+    """The model on this computer reading the raw transcripts of one project, in the
+    background (app/draft.py). One at a time for each project. What is kept here, and
+    what the page is told, is how far it has got and counts: nothing from a transcript."""
+
+    def __init__(self):
+        self.guard = threading.Lock()
+        self.jobs = {}
+
+    def status(self, st):
+        with self.guard:
+            j = dict(self.jobs.get(st.p.id) or {})
+        j.pop("thread", None)
+        j.pop("stop", None)
+        locked = DESK.locked(st)
+        last = draft.last_run(locked) if locked else None
+        return {"running": bool(j.get("running")), "done": j.get("done", 0), "of": j.get("of", 0),
+                "what": j.get("what", ""), "error": j.get("error", ""), "counts": j.get("counts"),
+                "stopping": bool(j.get("stopping")),
+                "last": {k: last[k] for k in ("when", "stopped", "model file", "counts")} if last else None}
+
+    def start(self, st):
+        if not DESK.locked(st):
+            raise ModelError(NO_STORE)
+        if not have_module("openpyxl"):
+            raise ValueError(NEEDS_OPENPYXL)
+        prep = model.Prepare(st.p, DESK.machine())
+        prep.no_chat_in_raw()
+        try:
+            localmodel.ready(model_config())             # said at once, in plain words, if the model is not there
+        except localmodel.Refused as err:
+            raise ModelError("%s Nothing was sent to it. The Settings page says how the language model on this "
+                             "computer stands." % err)
+        first = handover.next_marker(st)
+        with self.guard:
+            if (self.jobs.get(st.p.id) or {}).get("running"):
+                raise ValueError("The model is already reading this project's transcripts.")
+            stop = threading.Event()
+            job = self.jobs[st.p.id] = {"running": True, "done": 0, "of": 0, "what": "starting", "error": "",
+                                        "counts": None, "stop": stop, "stopping": False}
+
+        def say(done, of, what):
+            job.update(done=done, of=of, what=what)
+
+        def work():
+            try:
+                r = draft.run(prep, model_config(), say, stop.is_set, first)
+                job.update(counts=r["counts"], what="stopped" if r["stopped"] else "finished")
+            except (localmodel.Refused, ModelError, ValueError, OSError) as err:
+                job.update(error=str(err))
+            except Exception as err:                     # the background must not die silently
+                job.update(error="Stopped by a fault in Qualcite (%s). What was read is kept." % type(err).__name__)
+            finally:
+                job.update(running=False, stopping=False)
+        t = threading.Thread(target=work, daemon=True)
+        job["thread"] = t
+        t.start()
+        return self.status(st)
+
+    def stop(self, st):
+        with self.guard:
+            j = self.jobs.get(st.p.id)
+            if j and j.get("running"):
+                j["stop"].set()
+                j["stopping"] = True
+        return self.status(st)
+
+    def wait(self, st, timeout=None):
+        j = self.jobs.get(st.p.id)
+        if j and j.get("thread"):
+            j["thread"].join(timeout)
+
+
+DRAFTING = Drafting()
+
+
 class Keeper:
     """Keeps each open project's .qdpx file current (docs/DESIGN.md section 10).
 
@@ -368,11 +448,14 @@ def prep_status(st):
          "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
          "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
                    "tidy": os.path.isfile(st.p.path(*handover.TIDY_BRIEF))},
-         "suggestions": suggestions_view(st), "held": []}
+         "suggestions": suggestions_view(st), "held": [], "made": [], "draft": DRAFTING.status(st),
+         "unreviewed": handover.n_unreviewed(st)}
     if not locked:
         d["why"] = NO_STORE
         return d
     d["held"] = edits.held(st, locked)               # for this screen only: the words are never written here
+    d["made"] = made_rows(st)                        # likewise: rows the local model put into the table
+    d["unreviewed"] = len(d["made"])
     try:
         s = model.Prepare(st.p, m).status()
     except ModelError as err:
@@ -448,6 +531,13 @@ def suggestions_view(st, shown=None):
     sg = handover.suggestions(st)
     extra = {}
     m = DESK.machine()
+    local = draft.rows(m.locked_for(st.p))           # the local model's rows: raw wording, from the locked store,
+    if local:                                        # for this screen only
+        n = Counter(r["same_as"] for r in local if r["same_as"])
+        for r in local:
+            r["group"] = n.get(r["same_as"], 1) if r["same_as"] else 1
+        sg["rows"] = local + sg["rows"]
+    sg["local"] = len(local)
     if sg["rows"] and m.locked_for(st.p) and have_module("openpyxl"):
         try:
             prep = model.Prepare(st.p, m)
@@ -489,29 +579,31 @@ def suggest_do(st, d):
     if action == "reject-in-table":
         return suggest_reject_in_table(st, d)
     row_id = d.get("id") or ""
-    handover.find_row(st, row_id)
+    found = _find_row(st, row_id)
+    local = found.get("origin") == "local"
     if action not in ("accept", "reject", "edit"):
         raise KeyError("action")
     if not DESK.locked(st):
         raise ModelError(NEEDS_STORE)
     prep = model.Prepare(st.p, DESK.machine())
     if action == "reject":
-        prep.note_decision("rejected", handover.find_row(st, row_id), who=st.coder())
-        handover.reject(st, row_id)
+        prep.note_decision("rejected" + _by(found), found, who=st.coder())
+        _sug_reject(st, prep, found)
         return {"ok": True, "rejected": True, "suggestions": suggestions_view(st)}
     if action == "edit":
         sub = " ".join(str(d.get("substitution") or "").split())[:200]
         if not sub:
             raise ValueError("Say what the phrase is to be replaced with.")
         prep.can_note_decision()
-        changed, others = handover.edit(st, row_id, sub, group=bool(d.get("group")))
+        changed, others = draft.edit(prep.locked, row_id, sub, group=bool(d.get("group"))) if local \
+            else handover.edit(st, row_id, sub, group=bool(d.get("group")))
         for was in changed:
             prep.note_decision("replacement changed (was: %s)" % (was["substitution"] or "nothing"), was,
                                was["sheet"], sub, st.coder())
         return {"ok": True, "edited": len(changed), "others": others, "suggestions": suggestions_view(st)}
     shown = {row_id: {"sheet": d.get("sheet"), "substitution": d.get("substitution")}}
     row = next(r for r in suggestions_view(st, shown)["rows"] if r["id"] == row_id)
-    sheet, sub, term, form = row["eff_sheet"], row["eff_sub"], row["term"], handover.FROM_AI
+    sheet, sub, term, form = row["eff_sheet"], row["eff_sub"], row["term"], _form(row)
     if not have_module("openpyxl"):
         raise ValueError(NEEDS_OPENPYXL)
     if row["needs_raw"]:
@@ -530,14 +622,123 @@ def suggest_do(st, d):
         return {"ok": False, "need": "same_person", "text": row["ask"], "suggestions": suggestions_view(st)}
     if row["check"] and not d.get("checked"):
         return {"ok": False, "need": "checked", "text": row["check"], "suggestions": suggestions_view(st)}
-    r = prep.add(sheet, term, sub, form, note=row["why"])
+    r = _sug_add(prep, row, sheet, term, sub, form)
     st.mtime = st.stamp()
     if r.get("ok"):
         added = r.get("counts", {}).get("rows added")
-        prep.note_decision("accepted" + (" (raw wording entered by the researcher)" if row["needs_raw"] else "")
+        prep.note_decision("accepted" + _by(row) + (" (raw wording entered by the researcher)" if row["needs_raw"] else "")
                            + ("" if added else " (already in the table)"), row, sheet, sub, st.coder())
-        handover.accepted(st, row_id, sheet, sub, handover.person_key(row))
+        _sug_accepted(st, prep, row, sheet, sub)
     return dict(r, suggestions=suggestions_view(st))
+
+
+# A row on the list came from one of two places: Claude's second look at the anonymised text
+# (a file in the project folder), or the model on this computer reading the raw transcripts
+# (the locked store). They are decided the same way and kept apart underneath.
+def _find_row(st, row_id):
+    for row in suggestions_view(st)["rows"]:
+        if row["id"] == row_id:
+            return row
+    raise ValueError("That suggestion is no longer in the file, or on the list. Reload the page.")
+
+
+def _by(row):
+    return " (found by the local model)" if row.get("origin") == "local" else ""
+
+
+def _form(row):
+    if row.get("origin") != "local":
+        return handover.FROM_AI
+    return draft.FORM_MISHEARD if row.get("only") or "a mishearing of" in (row.get("why") or "") else draft.FORM_NEW
+
+
+def _sug_add(prep, row, sheet, term, sub, form):
+    """One accepted row into the table. A row of the local model goes in with its normal
+    form, any limit to the cues it was found at, and marked as reviewed: accepting it is
+    the review."""
+    if row.get("origin") == "local":
+        kept = sheet.lower().startswith("retained")
+        return prep.add(sheet, term, sub, form, note=row["why"], normal="" if kept else row.get("normal") or "",
+                        source=draft.SOURCE, only="" if kept else row.get("only") or "", reviewed=True)
+    return prep.add(sheet, term, sub, form, note=row["why"])
+
+
+def _sug_accepted(st, prep, row, sheet, sub):
+    if row.get("origin") == "local":
+        draft.accepted(prep.locked, row["id"])
+        if handover.is_third(sheet) and sub and not handover.is_generic(sub):
+            rec = handover._record(st)                   # the marker is now in use, and whose it is
+            rec["markers"].setdefault(sub.casefold(), handover._mark(handover.person_key(row)))
+            model.write_json(st.p.path(*handover.RECORD), rec)
+    else:
+        handover.accepted(st, row["id"], sheet, sub, handover.person_key(row))
+
+
+def _sug_reject(st, prep, row):
+    if row.get("origin") == "local":
+        draft.reject(prep.locked, row["id"])
+    else:
+        handover.reject(st, row["id"])
+
+
+def made_rows(st):
+    """The rows the local model put into the table that the researcher has not reviewed,
+    for the researcher's own screen: the wording, its normal form, what replaces it and at
+    how many cues. Read from the locked store; never written to the project folder."""
+    m = DESK.machine()
+    if not m.locked_for(st.p) or not have_module("openpyxl"):
+        return []
+    try:
+        prep = model.Prepare(st.p, m)
+        rows = prep.model_rows()
+        prep.note_unreviewed(len(rows))
+    except (ModelError, OSError):
+        return []
+    return [{"id": draft.row_id(r["term"], r["normal"]), "sheet": r["sheet"], "term": r["term"], "normal": r["normal"],
+             "substitution": r["repl"], "cues": None if r["only"] is None else len(r["only"])} for r in rows]
+
+
+def made_do(st, d):
+    """A row the local model put into the table: mark it as reviewed, or take it out. Either
+    way it is recorded in the locked store. The table is the place to edit one."""
+    if not DESK.locked(st):
+        raise ModelError(NEEDS_STORE)
+    if not have_module("openpyxl"):
+        raise ValueError(NEEDS_OPENPYXL)
+    action = d.get("action")
+    prep = model.Prepare(st.p, DESK.machine())
+    prep.can_note_decision()
+    rows = {r["id"]: r for r in made_rows(st)}
+    if action == "review-all":
+        for r in rows.values():
+            prep.note_decision("reviewed with the rest (a row made by the local model)", dict(r, certain=True),
+                               r["sheet"], r["substitution"], st.coder())
+        res = prep.review_row(everything=True)
+    else:
+        row = rows.get(d.get("id") or "")
+        if row is None:
+            raise ValueError("That row is no longer waiting. Reload the page.")
+        if action == "review":
+            prep.note_decision("reviewed (a row made by the local model)", dict(row, certain=True), row["sheet"],
+                               row["substitution"], st.coder())
+            res = prep.review_row(row["sheet"], row["term"])
+        elif action == "remove":
+            prep.note_decision("removed (a row made by the local model)", dict(row, certain=True), row["sheet"],
+                               row["substitution"], st.coder())
+            res = prep.remove_row(row["sheet"], row["term"])
+            if res.get("ok"):
+                draft.removed(prep.locked, row["term"], row["normal"])
+        else:
+            raise KeyError("action")
+    st.mtime = st.stamp()
+    return dict(res, made=made_rows(st), unreviewed=handover.n_unreviewed(st))
+
+
+def export_gate(st):
+    """Before anything is written for an outside AI to code: count again, where this
+    computer has the table, then refuse while a model-made row is unreviewed."""
+    made_rows(st)
+    handover.export_gate(st)
 
 
 def suggest_all(st, d):
@@ -575,7 +776,7 @@ def suggest_all(st, d):
         if reason:
             why[reason] += 1
             continue
-        r = prep.add(sheet, row["term"], sub, handover.FROM_AI, note=row["why"])
+        r = _sug_add(prep, row, sheet, row["term"], sub, _form(row))
         if not r.get("ok"):
             refused.append((r.get("out") or "").strip())
             in_a_row += 1
@@ -586,9 +787,9 @@ def suggest_all(st, d):
         in_a_row = 0
         added = r.get("counts", {}).get("rows added")
         n["added to the table" if added else "already in the table"] += 1
-        prep.note_decision("accepted with the rest" + ("" if added else " (already in the table)"), row, sheet, sub,
-                           st.coder())
-        handover.accepted(st, row["id"], sheet, sub, handover.person_key(row))
+        prep.note_decision("accepted with the rest" + _by(row) + ("" if added else " (already in the table)"), row,
+                           sheet, sub, st.coder())
+        _sug_accepted(st, prep, row, sheet, sub)
     st.mtime = st.stamp()
     sg = suggestions_view(st)
     n["left on the list"] = len(sg["rows"])
@@ -623,8 +824,8 @@ def suggest_reject_in_table(st, d):
     n = 0
     for row in suggestions_view(st, shown)["rows"]:
         if row["id"] in shown and row["in_table"] == "other":
-            prep.note_decision("rejected (already in the table)", row, who=st.coder())
-            handover.reject(st, row["id"])
+            prep.note_decision("rejected (already in the table)" + _by(row), row, who=st.coder())
+            _sug_reject(st, prep, row)
             n += 1
     sg = suggestions_view(st)
     return {"ok": True, "counts": {"rejected, being in the table already": n, "left on the list": len(sg["rows"])},
@@ -708,6 +909,10 @@ def prep_do(st, action, d):
         return suggest_do(st, d)
     if action == "held":
         return held_do(st, d)
+    if action == "made":
+        return made_do(st, d)
+    if action == "draft":
+        return DRAFTING.stop(st) if d.get("action") == "stop" else DRAFTING.start(st)
     if action == "review-ready":
         return handover.ready_review(st, VERSION)
     if action == "tidy-prepare":
@@ -993,6 +1198,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(summary(st))
         if what == "prep/status":
             return self.send_json(prep_status(st))
+        if what == "prep/draft":
+            return self.send_json(DRAFTING.status(st))
         if what == "qdpx/status":
             return self.send_json(AUTO.status(st))
         if what == "handover":
@@ -1000,6 +1207,7 @@ class Handler(BaseHTTPRequestHandler):
         if what == "paste/tidy":
             return self.send_json(paste.tidy_piece(st, qs["source"], int(qs["k"]) if qs.get("k") else None))
         if what == "paste/code":
+            export_gate(st)
             return self.send_json(paste.code_piece(st, qs["source"], int(qs["k"]) if qs.get("k") else None))
         if what == "paste/code/kept":
             _src, _idx, codebook, codings = paste.code_gathered(st, qs["source"])
@@ -1037,6 +1245,7 @@ class Handler(BaseHTTPRequestHandler):
             st.remove_source(d["id"])
             return self.send_json({"ok": True})
         if what == "ai/export":
+            export_gate(st)
             return self.send_json(handover.ready_code(st, VERSION))
         if what == "handover/ready":
             r = handover.ready(st, d.get("what"), VERSION)
@@ -1309,6 +1518,8 @@ def main(argv=None):
                        ("tidy-check", "check the rows Claude wrote"),
                        ("handover", "counts of what is waiting for an AI"),
                        ("ai-export", "write the anonymised text and codebook for an AI to code"),
+                       ("draft", "the language model on this computer reads the raw transcripts and adds to "
+                                 "the scan: suggestions for step 2, and mishearings of names the table holds"),
                        ("build-site", "build the site into its own folder, beside the project folder unless "
                                       "another was chosen")):
         sub.add_parser(name, help=text).add_argument("project")
@@ -1398,7 +1609,24 @@ def main(argv=None):
         if a.cmd == "sources":
             code = show("sources", prep_do(st, "finish", {"mode": "zoom" if a.zoom_turns else "auto"}))
             return keep_qdpx(st) or code
+        if a.cmd == "draft":
+            if not DESK.locked(st):
+                raise ModelError(NO_STORE)
+            prep = model.Prepare(st.p, machine)
+            prep.no_chat_in_raw()
+
+            def say(done, of, what):
+                print("  %d of %d (%s)" % (done, of, what), flush=True)
+            try:
+                r = draft.run(prep, model_config(), say, None, handover.next_marker(st))
+            except localmodel.Refused as err:
+                raise ModelError("%s Nothing was sent to it." % err)
+            for k in sorted(r["counts"]):
+                print("  %-70s %d" % (k, r["counts"][k]))
+            print("[ok] the list is in step 2 of the Workflow page" if r["ok"] else "Stopped part-way.")
+            return 0 if r["ok"] else 1
         if a.cmd == "ai-export":
+            export_gate(st)
             print("[ok] %s" % json.dumps(handover.ready_code(st, VERSION), sort_keys=True))
             return 0
         if a.cmd == "build-site":

@@ -1,0 +1,503 @@
+#!/usr/bin/env python3
+"""test_draft.py - build step 2 of version 3 (docs/DESIGN.md section 16): the table drafted by
+the language model on this computer.
+
+The model is the scripted fake (tests/fake_model.py), so what is tested here is everything that
+is NOT the model: what code does with a model's answers. Whether the real model finds what it
+should is measured on the laptop (tools/measure_draft.py), not here.
+
+Run on the synthetic study with its two harder interviews (every name invented):
+
+    python -B -m unittest discover -s tests -p "test_draft.py"
+"""
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+for sub in ("tests", "tools", os.path.join("app", "pipeline"), "app"):
+    sys.path.insert(0, os.path.join(ROOT, sub))
+
+import anon_table                        # noqa: E402
+import draft                             # noqa: E402
+import handover                          # noqa: E402
+import localmodel as lm                  # noqa: E402
+import make_synthetic_study as syn       # noqa: E402
+import model                             # noqa: E402
+from fake_model import Fake              # noqa: E402
+from study import Study                  # noqa: E402
+from test_app import Server              # noqa: E402
+
+LEO = "GMT20260316-020000_Recording.transcript.vtt"
+KINDS = {"Wattlebrook Community Garden": "organisation", "Wattlebrook": "organisation",
+         "Kestrel Ridge Neighbourhood House": "organisation", "Kestrel Ridge": "organisation",
+         "Quillfeather Shire Council": "organisation", "Quillfeather": "organisation",
+         "Quillfeather Gardens Alliance": "organisation", "QGA": "organisation", "Qga": "organisation",
+         "Lower Marrowby": "place", "Pennywhistle Creek": "place", "Tarragon Lane": "place",
+         "Walter Brook": "organisation", "Wattle Brooke": "organisation"}
+FINDS = [("Alistair Fennick", "person", "g-alasdair", "Alasdair Fenwick", False),
+         ("David Attenborough", "person", "g-da", "David Attenborough", True),
+         ("United Nations", "organisation", "g-un", "United Nations", True),
+         ("ottoline", "person", "g-ott", "ottoline", False), ("grace", "person", "g-grace", "grace", False),
+         ("saltbush collective", "organisation", "g-salt", "saltbush collective", False),
+         ("oh four nine one, five seven oh, one five six", "contact", "g-ph", "", False),
+         ("the only beekeeper on the committee", "role", "g-bee", "", False),
+         ("dorothea.p@wattlebrook.example", "contact", "g-mail", "", False)]
+MISHEARD = [("Walter Brook", "Wattlebrook", False, ""), ("Wattle Brooke", "Wattlebrook", False, ""),
+            ("Heather", "Quillfeather", True, "letter"), ("Qga", "QGA", False, ""),
+            ("hoogle culture", "hugelkultur", False, "")]
+
+
+def setup(tmp, full_table):
+    """The harder study, a table (the speakers only, or the whole key), and a fake model with a key."""
+    p = syn.build(os.path.join(tmp, "study"), "table", quiet=True, hard=True, speakers_only=not full_table)
+    cfg = lm.Config(os.path.join(os.path.dirname(p["machine"]), "model.json"))
+    fake = Fake("good", mishearings=MISHEARD, finds=FINDS, kinds=KINDS)
+    cfg.setup(fake.url)
+    fake.key = cfg.key
+    project = model.Project(p["root"])
+    prep = model.Prepare(project, model.Machine(p["machine"]))
+    return p, cfg, fake, prep
+
+
+def cue(path, n):
+    return [c for c in anon_table.read_vtt(path) if c["n"] == n][0]["text"]
+
+
+class FromNothing(unittest.TestCase):
+    """The table holds the speakers and nothing else. The model's finds go to the list; nothing goes
+    into the table until the researcher accepts it."""
+    longMessage = False
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-draft-")
+        cls.p, cls.cfg, cls.fake, cls.prep = setup(cls.tmp, False)
+        cls.r = draft.run(cls.prep, cls.cfg, pause=0)
+        cls.rows = {r["term"]: r for r in draft.rows(cls.p["locked"]) if not r["only"]}
+        cls.limited = {r["term"]: r for r in draft.rows(cls.p["locked"]) if r["only"]}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.fake.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_01_it_ran_and_said_only_numbers(self):
+        self.assertTrue(self.r["ok"])
+        for k, v in self.r["counts"].items():
+            self.assertIsInstance(v, int, k)
+        self.assertEqual(self.r["counts"]["transcripts"], 6)
+        text = json.dumps(self.r)
+        for leak in syn.LEAKS + syn.HARD_LEAKS:
+            self.assertNotIn(leak, text)
+
+    def test_02_every_question_went_with_the_key_at_temperature_0(self):
+        asked = self.fake.asked
+        self.assertTrue(asked)
+        self.assertEqual(self.fake.refused, 1)                  # the one request sent without it, to see it refused
+        self.assertEqual({(b["temperature"], b["seed"]) for b in asked}, {(0, lm.SEED)})
+        jobs = {b["messages"][0]["content"].split("\n")[0] for b in asked}
+        self.assertEqual(jobs, {"JOB: find", "JOB: mishear"})
+        mis = [b for b in asked if b["messages"][0]["content"].startswith("JOB: mishear")][0]
+        self.assertIn("meant", json.dumps(mis["response_format"]))
+        names = mis["response_format"]["json_schema"]["schema"]["properties"]["items"]["items"]["properties"]["meant"]["enum"]
+        self.assertIn("Wattlebrook", names)                     # a name the first pass found, from another interview
+        self.assertIn("hugelkultur", names)                     # a term the researcher keeps right
+        self.assertNotIn("rafael.okl", names)                   # a user name is not a name to hear
+
+    def test_03_what_a_scan_cannot_see_is_on_the_list(self):
+        for term in ("ottoline", "grace", "saltbush collective", "Tarragon Lane",
+                     "oh four nine one, five seven oh, one five six", "the only beekeeper on the committee"):
+            self.assertIn(term, self.rows, term)
+        self.assertEqual(self.rows["oh four nine one, five seven oh, one five six"]["substitution"],
+                         "[phone number redacted]")
+        self.assertEqual(self.rows["dorothea.p@wattlebrook.example"]["substitution"], "[email address redacted]")
+        role = self.rows["the only beekeeper on the committee"]
+        self.assertEqual((role["sheet"], role["substitution"]), ("Roles and descriptions", ""))
+        self.assertIn("say what replaces it", role["why"])
+
+    def test_04_forms_of_one_thing_share_one_replacement_written_by_code(self):
+        a, b = self.rows["Wattlebrook Community Garden"], self.rows["Wattlebrook"]
+        self.assertEqual((a["sheet"], a["substitution"]), ("Organisations", b["substitution"]))
+        self.assertRegex(a["substitution"], r"^\[organisation [A-Z]\]$")
+        self.assertEqual(a["same_as"], b["same_as"])
+        self.assertTrue(a["same_as"])
+        self.assertEqual(b["normal"], "Wattlebrook Community Garden")
+        c = self.rows["Quillfeather Shire Council"]
+        self.assertRegex(c["substitution"], r"^\[council [A-Z]\]$")
+        self.assertRegex(self.rows["Pennywhistle Creek"]["substitution"], r"^\[creek [A-Z]\]$")
+        fen = [self.rows[t] for t in ("Alasdair Fenwick", "Alasdair", "Fenwick")]
+        self.assertEqual(len({r["substitution"] for r in fen}), 1)
+        self.assertRegex(fen[0]["substitution"], r"^\[third party \d+\]$")
+
+    def test_05_two_people_or_things_never_share_a_replacement(self):
+        by = {}
+        for r in list(self.rows.values()) + list(self.limited.values()):
+            if r["substitution"].startswith("[") and "redacted" not in r["substitution"]:
+                by.setdefault(r["substitution"], set()).add(r["same_as"] or r["id"])
+        for sub, who in by.items():
+            self.assertEqual(len(who), 1, sub)
+        self.assertNotEqual(self.rows["Ingrid Vasquez-Moreau"]["substitution"], self.rows["Marguerite"]["substitution"])
+        self.assertNotEqual(self.rows["Quillfeather Shire Council"]["substitution"],
+                            self.rows["Quillfeather Gardens Alliance"]["substitution"])
+
+    def test_06_no_replacement_is_a_name(self):
+        real = {w.lower() for w in syn.LEAKS + syn.HARD_LEAKS}
+        for r in list(self.rows.values()) + list(self.limited.values()):
+            if r["sheet"] == "Retained verbatim" or not r["substitution"]:
+                continue
+            self.assertTrue(r["substitution"].startswith("["), r["substitution"])
+            for w in re.findall(r"[A-Za-z]+", r["substitution"]):
+                self.assertNotIn(w.lower(), real)
+
+    def test_07_speakers_names_are_left_to_the_speakers_sheet_and_public_names_are_kept(self):
+        for term in ("Dorothea", "Dorothea Pemberton", "Miriam", "Tobias Ng", "Leopold"):
+            self.assertNotIn(term, self.rows, term)
+        self.assertGreater(self.r["counts"]["forms your table already holds"]
+                           + self.r["counts"]["speakers' names (left to the Speakers sheet)"], 5)
+        da = self.rows["David Attenborough"]
+        self.assertEqual((da["sheet"], da["substitution"]), ("Retained verbatim", "David Attenborough"))
+
+    def test_08_a_mishearing_is_listed_with_the_name_it_belongs_to(self):
+        w = self.rows["Wattlebrook"]
+        for wrong in ("Walter Brook", "Wattle Brooke"):
+            r = self.rows[wrong]                               # nowhere else in the study: replaced everywhere
+            self.assertEqual((r["substitution"], r["same_as"], r["only"]), (w["substitution"], w["same_as"], ""))
+            self.assertIn('a mishearing of "Wattlebrook"', r["why"])
+        af = self.rows["Alistair Fennick"]                     # named by the first pass itself
+        self.assertEqual(af["substitution"], self.rows["Alasdair Fenwick"]["substitution"])
+        self.assertEqual(af["normal"], "Alasdair Fenwick")
+
+    def test_09_a_wording_that_is_also_a_name_is_limited_to_where_it_was_found(self):
+        person, wrong = self.rows["Heather"], self.limited["Heather"]
+        self.assertRegex(person["substitution"], r"^\[third party \d+\]$")
+        # "Quillfeather" alone could be the council or the alliance, so code ties it to neither
+        self.assertEqual(wrong["substitution"], self.rows["Quillfeather"]["substitution"])
+        self.assertNotIn(self.rows["Quillfeather"]["substitution"],
+                         (self.rows["Quillfeather Shire Council"]["substitution"],
+                          self.rows["Quillfeather Gardens Alliance"]["substitution"]))
+        self.assertEqual(wrong["only"], LEO + "#8")
+        self.assertNotEqual(person["id"], wrong["id"])
+        self.assertIn("only where it was found", wrong["why"])
+
+    def test_10_capitals_alone_are_counted_and_need_no_row(self):
+        self.assertEqual(self.r["counts"]["of them wrong only in capitals or spacing"], 1)
+        self.assertNotIn("Qga", self.limited)
+        self.assertIn("QGA", self.rows)
+
+    def test_11_a_term_that_is_not_a_name_gets_a_row_with_a_normal_form_and_no_replacement(self):
+        t = anon_table.Table(self.p["table"], ["COORD", "VOL"])
+        made = {r["term"]: r for r in t.model_rows()}
+        self.assertEqual(set(made), {"hoogle culture"})        # the one right form the table already held
+        self.assertEqual((made["hoogle culture"]["normal"], made["hoogle culture"]["repl"]), ("hugelkultur", ""))
+        self.assertEqual(handover.n_unreviewed(Study(self.p["root"])), 1)
+
+    def test_12_nothing_of_it_is_in_the_project_folder(self):
+        for d, _dirs, files in os.walk(self.p["root"]):
+            for f in files:
+                with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
+                    text = fh.read()
+                for leak in syn.LEAKS + syn.HARD_LEAKS:
+                    self.assertNotIn(leak, text, "%s in %s" % (leak, f))
+        self.assertTrue(os.path.isfile(os.path.join(self.p["locked"], "draft", "suggestions.json")))
+
+    def test_13_a_transcript_already_read_is_not_read_again(self):
+        before = len(self.fake.asked)
+        r = draft.run(self.prep, self.cfg, pause=0)
+        self.assertEqual(len(self.fake.asked), before)
+        self.assertEqual(r["counts"]["transcripts read before (not read again)"], 6)
+        self.assertEqual({x["term"]: x["substitution"] for x in draft.rows(self.p["locked"]) if not x["only"]},
+                         {k: v["substitution"] for k, v in self.rows.items()})
+        run = draft.last_run(self.p["locked"])
+        self.assertEqual((run["find prompt"], run["mishear prompt"], run["seed"]), ("find-1", "mishear-1", lm.SEED))
+
+
+    def test_14_the_measuring_program_scores_a_run_against_the_key(self):
+        import measure_draft
+        with open(self.p["key"], encoding="utf-8") as f:
+            key = json.load(f)
+        S, detail = measure_draft.score(self.p, key, anon_table)
+        self.assertEqual((S["mishearings in the key"], S["of them found"], S["of them tied to the right name"]),
+                         (6, 6, 6), detail["mishearings"])
+        self.assertEqual(S["one is also an ordinary name: limited to its own cue"], 1)
+        self.assertEqual(S["the neighbour who bears that name keeps a row of her own"], 1)
+        self.assertEqual(S["of them wrongly given one replacement"], 0)
+        self.assertEqual(S["of them kept as they are"], 2)
+        self.assertGreaterEqual(S["what a scan cannot see: found"], 6)
+        # the fake lists no dates; the scan does, and they are still in the review workbook
+        self.assertEqual(detail["terms missed"], ["14th of March 2025", "2nd of February 2026"])
+        self.assertGreater(self.r["counts"]["listed by the scan and not by the model (still in the review workbook)"], 0)
+
+
+class ThroughThePage(unittest.TestCase):
+    """The same, as the researcher meets it: started from the Workflow page, the rows in step 2's
+    list, accepted there, and step 3 run."""
+    longMessage = False
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-draft-page-")
+        cls.p, cls.cfg, cls.fake, cls.prep = setup(cls.tmp, False)
+        cls.s = Server(cls.p["machine"])
+        cls.P = "/api/p/%s/" % model.Project(cls.p["root"]).id
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        cls.fake.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def wait(self):
+        for _ in range(600):
+            d = self.s.get(self.P + "prep/draft")
+            if not d["running"]:
+                return d
+            time.sleep(0.1)
+        self.fail("the model did not finish")
+
+    def test_1_started_from_the_page_it_reports_counts_and_nothing_else(self):
+        d = self.s.post(self.P + "prep/draft", {"action": "start"})
+        self.assertTrue(d["running"] or d["counts"])
+        d = self.wait()
+        self.assertEqual(d["error"], "")
+        self.assertGreater(d["counts"]["suggestions on the list"], 20)
+        text = json.dumps(d)
+        for leak in syn.LEAKS + syn.HARD_LEAKS:
+            self.assertNotIn(leak, text)
+
+    def test_2_the_rows_are_in_the_list_step_2_already_has(self):
+        st = self.s.get(self.P + "prep/status")
+        rows = {r["term"]: r for r in st["suggestions"]["rows"] if not r.get("only")}
+        self.assertEqual(st["suggestions"]["local"], len(st["suggestions"]["rows"]))
+        self.assertEqual(rows["Wattlebrook"]["origin"], "local")
+        self.assertEqual(rows["Wattlebrook"]["needs_raw"], "")
+        self.assertEqual(rows["Wattlebrook"]["group"], 4)       # two forms and two mishearings of one garden
+        self.assertEqual(rows["0491 570 156"]["sheet"], "Contacts")             # whatever the model called it
+        for junk in ("When", "I'm", "There", "March", "I'm Miriam Halloran", "At Wattlebrook Community Garden"):
+            self.assertNotIn(junk, rows, junk)                  # ordinary words are not names
+        self.assertTrue(rows["Wattlebrook"]["bulk"])
+        self.assertFalse(rows["the only beekeeper on the committee"]["eff_sub"])
+        self.assertEqual([m["term"] for m in st["made"]], ["hoogle culture"])
+        self.assertEqual(st["unreviewed"], 1)
+
+    def test_3_one_rejected_one_edited_the_rest_accepted_together(self):
+        st = self.s.get(self.P + "prep/status")
+        rows = {r["term"]: r for r in st["suggestions"]["rows"] if not r.get("only")}
+        self.s.post(self.P + "prep/suggest", {"id": rows["Marguerite"]["id"], "action": "reject"})
+        r = self.s.post(self.P + "prep/suggest", {"id": rows["the only beekeeper on the committee"]["id"],
+                                                  "action": "edit", "substitution": "[a committee member]"})
+        self.assertEqual(r["edited"], 1)
+        st = self.s.get(self.P + "prep/status")
+        shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]}
+                 for r in st["suggestions"]["rows"]]
+        r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
+        self.assertTrue(r["ok"], r.get("out"))
+        self.assertEqual(r["counts"]["left on the list"], 0, r.get("out"))
+        t = anon_table.Table(self.p["table"], ["COORD", "VOL"])
+        by = {}
+        for e in t.entries:
+            by.setdefault(e["term"], []).append(e)
+        self.assertNotIn("Marguerite", by)
+        self.assertEqual(by["the only beekeeper on the committee"][0]["repl"], "[a committee member]")
+        w = by["Walter Brook"][0]
+        self.assertEqual((w["source"], w["reviewed"], w["normal"], w["only"]),
+                         ("local model", True, "Wattlebrook Community Garden", None))
+        self.assertEqual(sorted((e["only"] is None) for e in by["Heather"]), [False, True])
+        self.assertEqual(self.s.get(self.P + "prep/status")["unreviewed"], 1)     # accepting a row is its review
+        with open(os.path.join(self.p["audit"], model.DECISIONS_NAME), encoding="utf-8-sig") as f:
+            log = f.read()
+        self.assertIn("accepted with the rest (found by the local model)", log)
+        self.assertIn("rejected (found by the local model)", log)
+
+    def test_4_step_3_replaces_the_mishearing_where_it_was_found_and_the_name_elsewhere(self):
+        self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
+        path = os.path.join(self.p["root"], "anonymised", "VOL_Edwin_anon.vtt")
+        t = anon_table.Table(self.p["table"], ["COORD", "VOL"])
+        repl = {}
+        for e in t.entries:
+            repl.setdefault((e["term"], e["only"] is None), e["repl"])
+        garden, council, heather = repl[("Wattlebrook", True)], repl[("Heather", False)], repl[("Heather", True)]
+        self.assertEqual(council, repl[("Quillfeather", True)])
+        self.assertEqual(cue(path, 5), "When I started at %s nobody explained the roster." % garden)
+        self.assertEqual(cue(path, 6), "The people at %s are kind, though." % garden)
+        self.assertIn("My neighbour %s waters my plot" % heather, cue(path, 4))
+        self.assertIn("The letter from %s said the lease was safe" % council, cue(path, 8))
+        self.assertNotEqual(council, heather)
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        for leak in ("Walter", "Brooke", "Heather", "Wattlebrook", "Quillfeather"):
+            self.assertNotIn(leak, text)
+
+    def test_5_nothing_goes_out_to_be_coded_while_a_model_made_row_is_unreviewed(self):
+        d = self.s.post(self.P + "ai/export", {}, ok=400)
+        self.assertIn("has not been reviewed by you", json.dumps(d))
+        made = self.s.get(self.P + "prep/status")["made"]
+        r = self.s.post(self.P + "prep/made", {"id": made[0]["id"], "action": "review"})
+        self.assertEqual((r["made"], r["unreviewed"]), ([], 0))
+        self.s.post(self.P + "prep/finish", {"mode": "zoom"})
+        self.assertIn("sources", self.s.post(self.P + "ai/export", {}))
+
+
+class IntoATableThatHoldsTheNames(unittest.TestCase):
+    """The table already holds the study's names. A mishearing of one of them goes into the table at
+    once, marked as made by the model and not reviewed; the researcher can take it out again."""
+    longMessage = False
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-draft-table-")
+        cls.p, cls.cfg, cls.fake, cls.prep = setup(cls.tmp, True)
+        cls.prep.add("Normal forms", "hugelkultur", "", "a term to keep right", normal="hugelkultur")
+        cls.r = draft.run(cls.prep, cls.cfg, pause=0)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.fake.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def made(self):
+        return {r["term"]: r for r in anon_table.Table(self.p["table"], ["COORD", "VOL"]).model_rows()}
+
+    def test_1_the_rows_are_in_the_table_marked_as_the_models_and_not_reviewed(self):
+        made = self.made()
+        self.assertEqual(set(made), {"Walter Brook", "Wattle Brooke", "Heather", "hoogle culture"})
+        self.assertEqual(made["Walter Brook"]["repl"], "[community garden A]")
+        self.assertIsNone(made["Walter Brook"]["only"])
+        self.assertEqual(made["Heather"]["repl"], "[local council A]")
+        self.assertEqual(made["Heather"]["only"], frozenset({(LEO.casefold(), 8)}))
+        self.assertEqual(self.r["counts"]["rows put into your table, not yet reviewed"], 4)
+        self.assertEqual(self.r["counts"]["of them limited to the cues where they were found"], 1)
+        self.assertEqual(handover.n_unreviewed(Study(self.p["root"])), 4)
+        # "Alistair Fennick" was in the table already, by the researcher's own row
+        self.assertNotIn("Alistair Fennick", made)
+
+    def test_2_the_neighbour_keeps_her_own_row_and_the_table_has_no_clash(self):
+        t = anon_table.Table(self.p["table"], ["COORD", "VOL"])
+        kept, conflicts, _shared = t.conflicts()
+        self.assertEqual(conflicts, [])
+        self.assertEqual(kept["heather"]["repl"], "[neighbour]")
+        r = self.prep.apply()
+        self.assertTrue(r["ok"], r["out"])
+        self.assertEqual(r["counts"][model.UNREVIEWED_COUNT], 4)
+        path = os.path.join(self.p["root"], "anonymised", "VOL_Edwin_anon.vtt")
+        self.assertIn("My neighbour [neighbour] waters", cue(path, 4))
+        self.assertIn("The letter from [local council A] said", cue(path, 8))
+        self.assertIn("at [community garden A] nobody", cue(path, 5))
+
+    def test_3_the_export_waits_and_says_why(self):
+        with self.assertRaises(ValueError) as cm:
+            handover.ready_code(Study(self.p["root"]), "test")
+        self.assertIn("4 rows", str(cm.exception))
+
+    def test_4_a_row_taken_out_is_not_made_again_and_the_rest_can_be_reviewed(self):
+        self.assertTrue(self.prep.remove_row("Organisations", "Wattle Brooke")["ok"])
+        draft.removed(self.p["locked"], "Wattle Brooke", self.made_normal("Walter Brook"))
+        r = draft.run(self.prep, self.cfg, pause=0)
+        self.assertEqual(r["counts"].get("rows put into your table, not yet reviewed"), 0)
+        self.assertEqual(r["counts"]["removed by you before (not made again)"], 1)
+        self.assertNotIn("Wattle Brooke", self.made())
+        self.assertEqual(self.prep.review_row(everything=True)["counts"]["rows marked as reviewed"], 3)
+        self.assertEqual(self.made(), {})
+        self.assertEqual(handover.n_unreviewed(Study(self.p["root"])), 0)
+
+    def made_normal(self, term):
+        t = anon_table.Table(self.p["table"], ["COORD", "VOL"])
+        return [r["normal"] for r in t.model_rows(False) if r["term"] == term][0]
+
+    def test_5_met_at_another_cue_the_limited_row_gains_the_cue(self):
+        r = self.prep.add("Organisations", "Heather", "[local council A]", "x", normal="Quillfeather",
+                          source="local model", only=LEO + "#11")
+        self.assertTrue(r["ok"], r["out"])
+        t = anon_table.Table(self.p["table"], ["COORD", "VOL"])
+        lim = t.limited()["heather"]
+        self.assertEqual(len(lim), 1)
+        self.assertEqual(lim[0]["only"], frozenset({(LEO.casefold(), 8), (LEO.casefold(), 11)}))
+
+
+class WhenTheModelIsNotToBeTrusted(unittest.TestCase):
+    longMessage = False
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-draft-bad-")
+        self.p, self.cfg, self.fake, self.prep = setup(self.tmp, False)
+
+    def tearDown(self):
+        self.fake.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_a_server_without_a_key_is_given_nothing(self):
+        self.fake.key = ""
+        with self.assertRaises(lm.Refused):
+            draft.run(self.prep, self.cfg, pause=0)
+        self.assertEqual(self.fake.asked, [])
+
+    def test_answers_that_are_not_json_add_nothing_and_are_counted(self):
+        self.fake.mode = "junk"
+        r = draft.run(self.prep, self.cfg, pause=0)
+        self.assertTrue(r["ok"])
+        self.assertGreater(r["counts"]["answers that could not be used"], 0)
+        self.assertEqual(draft.rows(self.p["locked"]), [])
+
+    def test_what_is_not_in_the_transcript_as_written_is_left_out(self):
+        self.fake.finds.append(("Zebedee Quince", "person", "g-z", "Zebedee Quince", False))
+        self.fake.mishearings.append(("Lower Marrowby", "Zebedee Quince", False, ""))
+        orig = __import__("fake_model").find
+
+        def lying(user, bad, more=(), kinds=None):
+            d = orig(user, bad, more, kinds)
+            d["items"].append({"text": "Zebedee Quince", "kind": "person", "group": "g-z",
+                               "normal_form": "Zebedee Quince", "public": False})
+            return d
+        __import__("fake_model").find = lying
+        try:
+            r = draft.run(self.prep, self.cfg, pause=0)
+        finally:
+            __import__("fake_model").find = orig
+        self.assertGreater(r["counts"]["not in the transcript as written (left out)"], 0)
+        self.assertNotIn("Zebedee Quince", {x["term"] for x in draft.rows(self.p["locked"])})
+        self.assertNotIn("Zebedee", json.dumps(draft.rows(self.p["locked"])))
+
+    def test_it_can_be_stopped_and_keeps_what_it_read(self):
+        n = [0]
+
+        def stop():
+            n[0] += 1
+            return n[0] > 3
+        r = draft.run(self.prep, self.cfg, stop=stop, pause=0)
+        self.assertTrue(r["stopped"])
+        asked = len(self.fake.asked)
+        self.assertEqual(asked, 3)
+        r = draft.run(self.prep, self.cfg, pause=0)
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["counts"]["transcripts read before (not read again)"], 3)
+
+
+class TheRuleForOneWordingInTwoRows(unittest.TestCase):
+    """anon_table.py and anonymise_vtt.py: a row limited to certain cues stands beside any other row
+    for the same wording, comes first at its cues, and is nothing anywhere else."""
+
+    def test_parse_and_format(self):
+        self.assertIsNone(anon_table.parse_only(""))
+        self.assertEqual(anon_table.parse_only("A.vtt#3; a.vtt#12"), frozenset({("a.vtt", 3), ("a.vtt", 12)}))
+        self.assertEqual(anon_table.parse_only("nonsense"), frozenset())      # unreadable: applied nowhere
+        self.assertEqual(anon_table.format_only([("a.vtt", 3), ("A.vtt", 3), ("a.vtt", 9)]), "a.vtt#3; a.vtt#9")
+
+    def test_markers_never_give_one_twice(self):
+        m = draft.Markers(anon_table, ["[council A]", "[third party 7]", "[place AB]"], first_third=3)
+        self.assertEqual(m.make("organisation", "Some Shire Council"), "[council B]")
+        self.assertEqual(m.make("person", "x"), "[third party 8]")
+        self.assertEqual(m.make("place", "Nowhere"), "[place AC]")
+        self.assertEqual(m.make("organisation", "Acme"), "[organisation A]")
+        self.assertEqual(m.make("role", "the only one"), "")
+        self.assertEqual(draft.letters(0) + draft.letters(25) + draft.letters(26), "AZAA")
+
+
+if __name__ == "__main__":
+    unittest.main()

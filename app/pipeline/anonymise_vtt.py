@@ -27,6 +27,9 @@ Matching (the rules of process_corpus.py version 2):
   the audit.
 - a speaker label not covered by the table stops that file being written
   (it is probably a real name); labels like "Speaker 1" pass through.
+- a row with cues in its "Only at" column (anon_table.py 2.7.0: a wording that
+  is also an ordinary word or name) is applied at those cues of those raw
+  transcripts and nowhere else; elsewhere the wording is left as it is.
 
 Limitation: matching works within a cue. A name split across two cues
 ("Lorraine" | "Brown") is matched word by word only if the table holds the
@@ -129,16 +132,18 @@ def resolve_file(table, kept, shared, cues, code, regex=None):
 
 def anonymise_file(path, table, kept, shared, regex, terms_any):
     return anonymise_cues(read_vtt(path), participant_code_from_filename(path), table, kept, shared, regex,
-                          terms_any)
+                          terms_any, os.path.basename(path))
 
 
-def anonymise_cues(cues, code, table, kept, shared, regex, terms_any):
+def anonymise_cues(cues, code, table, kept, shared, regex, terms_any, name=""):
     """The cues of one transcript anonymised. Step 3 gives it a whole transcript; a turn
     corrected on the site (Qualcite 2, app/edits.py) is given to this same function as
     one more cue of its transcript, so that it is anonymised by the same rules."""
     interviewee, lookup = resolve_file(table, kept, shared, cues, code, regex)
-    log, ambiguous, passed = [], [], []
+    log, ambiguous, passed, elsewhere = [], [], [], []
     counts = Counter()
+    name = str(name or "").casefold()
+    limited = table.limited() if hasattr(table, "limited") else {}
 
     def speaker_entry(label):
         return lookup.get(norm_key(label)) if label else None
@@ -148,13 +153,13 @@ def anonymise_cues(cues, code, table, kept, shared, regex, terms_any):
         [position in the new text, what was found, what was written]."""
         out, spans, last, at = [], [], 0, 0
         for m in regex.finditer(text):
-            before = len(log)
+            before, limited = len(log), len(elsewhere)
             new = fn(m)
             out.append(text[last:m.start()])
             at += m.start() - last
             if len(log) > before:
                 spans.append([at, m.group(0), new])
-            else:
+            elif len(elsewhere) == limited:
                 passed.append(m.group(0))        # a term of the table that is kept as it is
             out.append(new)
             at += len(new)
@@ -162,12 +167,15 @@ def anonymise_cues(cues, code, table, kept, shared, regex, terms_any):
         out.append(text[last:])
         return "".join(out), spans
 
-    def make_sub(cue_speaker_is_researcher, ts, speaker):
+    def make_sub(cue_speaker_is_researcher, ts, speaker, n=None):
         def sub(m):
             found = m.group(0)
             k = norm_key(found)
-            e = lookup.get(k)
+            here = next((x for x in limited.get(k, ()) if (name, n) in x["only"]), None)
+            e = here or lookup.get(k)
             if e is None:
+                if k in limited:
+                    elsewhere.append(found)      # a row limited to other cues: here the wording is not the table's
                 return found
             repl = e["repl"]
             if k in shared:
@@ -183,6 +191,8 @@ def anonymise_cues(cues, code, table, kept, shared, regex, terms_any):
                     repl = by[res[0]]["repl"]
             if e["kind"] == "retained":
                 return found
+            if here is not None:
+                repl = here["repl"]
             counts[(k, repl)] += 1
             log.append((ts, speaker, found, repl))
             return repl
@@ -210,7 +220,8 @@ def anonymise_cues(cues, code, table, kept, shared, regex, terms_any):
     for c in cues:
         sp_new, kind = speaker_map.get(c["speaker"], (c["speaker"], ""))
         is_res = kind == "researcher"
-        text, spans = tracked(make_sub(is_res, c["start"], c["speaker"]), c["text"]) if regex else (c["text"], [])
+        text, spans = tracked(make_sub(is_res, c["start"], c["speaker"], c.get("n")), c["text"]) \
+            if regex else (c["text"], [])
         out.append(dict(c, speaker=sp_new, text=text))
         restore.append({"start": c["start"], "speaker": c["speaker"], "subs": spans})
 
@@ -400,6 +411,7 @@ def main(argv=None):
         sys.exit("No .vtt files in %s" % folder)
     print("Table: %d terms, %d conflict(s), %d shared first name(s) (details: anon_table.py check)." %
           (len(kept), len(conflicts), len(shared)))
+    print("Rows made by the local model and not yet reviewed: %d" % len(table.model_rows()))
 
     man_path = os.path.join(aud, "manifest.json")
     manifest = {}

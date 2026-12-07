@@ -1,0 +1,25 @@
+JOB: mishear
+You are given part of the transcript of a recorded research interview. The transcript was made by a machine, which sometimes mishears a name or a special term: it writes other words that sound like it, or splits it, or joins it to a neighbour, or writes it with the wrong capital letters. You are also given a list of names and terms that are known to be right. Find the places where the machine wrote something else and one of the names on the list was meant.
+
+Return JSON only: {"items": [{"cue": N, "text": "...", "meant": "...", "ordinary": false}]}
+
+- "cue": the number in square brackets at the start of the line where it stands.
+- "text": the wrong words exactly as written in the transcript, letter for letter, and no more words than are wrong.
+- "meant": the name on the list that was meant, copied exactly from the list. Never a name that is not on the list.
+- "ordinary": true if the wrong words are themselves an ordinary word, or a common first name or surname, so that the same words could be right somewhere else; otherwise false.
+
+Decide from the context: who is speaking, what they are talking about, and what the same speaker called it elsewhere. Only list a place when the context shows that the name on the list was meant there. The same words can be a mishearing in one line and right in another: list only the lines where they are a mishearing.
+
+Do not list a name that is written correctly. Do not list a shorter form of a name on the list (a first name alone, a surname alone, an organisation without its last words): that is not a mishearing. Do not list a pronoun or a description. If nothing is misheard, return {"items": []}.
+
+Example (invented). Names known to be right:
+- Harrowgate Tool Library
+- Benedikt Oyelaran
+- CWA
+Transcript:
+[1] S1: So you borrowed it from Harrowgate Tool Library?
+[2] S2: Yes, the Harrow Gate people are lovely. My aunt Penny volunteers there.
+[3] S2: I rang Benedict Oilaran, and he sent the form to the Cwa.
+[4] S2: Every penny goes back into tools.
+Answer:
+{"items": [{"cue": 2, "text": "Harrow Gate", "meant": "Harrowgate Tool Library", "ordinary": false}, {"cue": 3, "text": "Benedict Oilaran", "meant": "Benedikt Oyelaran", "ordinary": false}, {"cue": 3, "text": "Cwa", "meant": "CWA", "ordinary": false}]}

@@ -1,0 +1,12 @@
+JOB: find
+You read the transcript of a research interview and list everything in it that could identify a person, an organisation or a place. A researcher will check your list; a missed identifier is the failure this exists to prevent.
+
+Return JSON only: {"items": [{"text": "...", "kind": "...", "group": "...", "normal_form": "...", "public": false}]}
+
+- "text": the words exactly as written in the transcript, letter for letter, and as short as will still catch it. Do not correct a spelling. List every different spelling or form separately: the full name, the first name alone, the surname alone, a misheard form, a user name, a device name that holds a name.
+- "kind": one of person, organisation, place, programme, contact, date, role, other.
+- "group": a short key such as g1. Every form of the same person or thing gets the same key; two different people never share one, even with the same first name.
+- "normal_form": the correct full form of the name, as best you can judge from all its forms in this transcript (for a mishearing, the name that was meant). For a contact detail or a date, copy "text".
+- "public": true for a public figure or a world-known body that is only being mentioned or cited; false for anyone or anything in the world of the study.
+
+List: the speakers' own names and anything in a speaker label that names someone; every other person named; organisations, programmes and places; user names; e-mail addresses, web addresses and phone numbers; specific dates. Do not list ordinary words, a day or a month on its own, or a general role such as "the coordinator".

@@ -35,7 +35,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "2.9.0"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "2.9.1"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -44,16 +44,19 @@ STORE_FILE = "qualcite-store.json"           # in the locked store: which projec
 ROOT_DIRS = ("anonymised", "work", "qdpx", "ai_export", "records", "backups")
 SITE_NAME = "web"                            # the site's folder, in the locked store (since 2.0.0)
 SITE_MARKER = "qualcite-site.json"           # in a site's folder: says the folder is Qualcite's to replace, and whose it is
-LOCKED_DIRS = ("inbox", "raw", "recordings", "audio", "chat", "audit", "backups", "restore", "edits", "nvivo")
+LOCKED_DIRS = ("inbox", "raw", "recordings", "audio", "chat", "audit", "backups", "restore", "edits", "nvivo", "draft")
 # inbox: where new Zoom downloads are dropped; "Sort the inbox" files each by its kind.
 # raw: transcripts (.vtt). recordings: video. audio: Zoom's audio-only files, played where
 # an interview has no video. chat: Zoom's chat files, kept and not read by Qualcite.
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
+UNREVIEWED_COUNT = "rows made by the local model, not yet reviewed"
+UNREVIEWED_NAME = "unreviewed.json"          # in the project's records: how many model-made rows wait for review (a number)
 DECISIONS_NAME = "second_look.csv"           # in the locked store's audit folder: each suggestion, and what was decided
 DECISIONS_HEAD = ["when", "decision", "phrase", "sheet", "replace with", "where it was seen", "judgement call",
                   "why it was suggested", "decided by"]
 _TABLE_WORDS, _RAW_COUNTS = {}, {}           # kept in this process only: see Prepare.table_words, raw_counts
+_MODEL_ROWS = {}                             # likewise: table path -> (its stamp, the unreviewed rows the model made)
 RECORDING_EXT = (".mp4", ".m4v", ".mov", ".webm", ".m4a", ".mp3", ".wav", ".ogg", ".aac", ".flac")
 GROUP_CODE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,11}$")
 
@@ -751,13 +754,65 @@ class Prepare:
     def check(self):
         return self.run("check", "anon_table.py", ["check", "--table", self.table], lambda out: {})
 
-    def add(self, sheet, term, substitution, form="", note=""):
+    def add(self, sheet, term, substitution, form="", note="", normal="", source="", only="", reviewed=False):
         """One row into the table. `term` goes in exactly as given: it is the original wording.
-        `form` says where the row came from; `note` is kept in a Notes column beside it."""
+        `form` says where the row came from; `note` is kept in a Notes column beside it.
+        Since 2.9.1: `normal` is the normal form of the name or term, `source` is where the
+        row came from (scan, local model, researcher), and `only` ("file#cue; ...") limits
+        the row to those cues. With a normal form the substitution may be empty."""
         return self.run("add", "anon_table.py", ["add", "--table", self.table, "--sheet", sheet, "--term", term,
-                                                 "--substitution", substitution, "--form", form]
-                        + (["--note=" + note] if note else []),
+                                                 "--substitution=" + substitution, "--form", form]
+                        + (["--note=" + note] if note else []) + (["--normal=" + normal] if normal else [])
+                        + (["--source=" + source] if source else []) + (["--only=" + only] if only else [])
+                        + (["--reviewed"] if reviewed else []),
                         lambda out: {"rows added": 1 if out.startswith("Added") else 0})
+
+    # -- rows the local model made (docs/DESIGN.md section 16). What is read here is for
+    #    the researcher's own screen; only numbers go to the project folder.
+    def table_object(self):
+        return self._pipeline().Table(self.table, self.p.group_codes()) if os.path.isfile(self.table) else None
+
+    def model_rows(self):
+        """The rows the local model made that the researcher has not reviewed. IDENTIFIABLE.
+        Read again only when the table has changed: the Workflow page asks often."""
+        try:
+            st = os.stat(self.table)
+        except OSError:
+            return []
+        stamp = (st.st_mtime_ns, st.st_size)
+        hit = _MODEL_ROWS.get(self.table)
+        if not hit or hit[0] != stamp:
+            hit = _MODEL_ROWS[self.table] = (stamp, self.table_object().model_rows())
+        return list(hit[1])
+
+    def n_unreviewed(self):
+        n = len(self.model_rows())
+        self.note_unreviewed(n)
+        return n
+
+    def note_unreviewed(self, n):
+        """A number for the project folder: how many model-made rows wait for review. The
+        export for an outside AI reads it (a twin may not go out while it depends on one)."""
+        path = self.p.path("records", UNREVIEWED_NAME)
+        try:
+            if read_json(path)["counts"][UNREVIEWED_COUNT] == n:
+                return
+        except (OSError, ValueError, AttributeError, KeyError, TypeError):
+            pass
+        write_json(path, {"step": "unreviewed", "ok": True, "counts": {UNREVIEWED_COUNT: n}, "when": now()})
+
+    def review_row(self, sheet="", term="", everything=False):
+        r = self.run("review", "anon_table.py", ["review", "--table", self.table]
+                     + (["--all"] if everything else ["--sheet", sheet, "--term", term]),
+                     self._numbers([("rows marked as reviewed", r"^Marked as reviewed: (\d+)")]))
+        self.n_unreviewed()
+        return r
+
+    def remove_row(self, sheet, term):
+        r = self.run("remove", "anon_table.py", ["remove", "--table", self.table, "--sheet", sheet, "--term", term],
+                     self._numbers([("rows removed", r"^Removed from .*: (\d+) row")]))
+        self.n_unreviewed()
+        return r
 
     # -- checks on a suggestion before it is accepted. They read the table and the raw
     #    transcripts here, on this computer, and give back words already in use as
@@ -906,7 +961,10 @@ class Prepare:
                          ("possible leftovers", r"possible leftovers (\d+)"),
                          ("renamed", r"^Renamed: (\d+)"),
                          ("interviewee not identified", r"^Interviewee not identified: (\d+)"),
+                         (UNREVIEWED_COUNT, r"^Rows made by the local model and not yet reviewed: (\d+)"),
                          ("review candidates", r"^Review candidates \(anonymised text\): (\d+)")]))
+        if r.get("ok"):
+            self.note_unreviewed(r["counts"].get(UNREVIEWED_COUNT, 0))
         if os.path.isfile(self.sources_file):
             r["sources"] = self.p.sync_sources(read_json(self.sources_file).get("transcripts", {}))
             r["no_group"] = len([s for s in self.p.ungrouped() if not s.get("missing")])

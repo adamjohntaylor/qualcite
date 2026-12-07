@@ -131,6 +131,59 @@ def main():
             page.click('[data-act="build"]')
             done(2)
             check("2 Build makes the table", state(2) == "table built", state(2))
+
+            # ---- the model on this computer adds to the scan (version 3, build step 2) ----
+            page.click("#dr-go")
+            page.wait_for_selector("#toast:not([hidden])", timeout=60000)
+            check("with no model set up, step 1 says so and sends nothing", "not set up" in text("#toast"), text("#toast"))
+            import localmodel as lm
+            from fake_model import Fake
+            cfg = lm.Config(os.path.join(os.path.dirname(p["machine"]), "model.json"))
+            fake = Fake("good", finds=[("shed meeting", "programme", "g-shed", "shed meeting", False),
+                                       ("the hired help", "role", "g-help", "", False)])
+            cfg.setup(fake.url)
+            fake.key = cfg.key
+            try:
+                page.click("#dr-go")
+                page.wait_for_selector("#pg tr[data-row]", timeout=120000)
+                n_rows = page.locator("#pg tr[data-row]").count()
+                check("what the model finds, and the table lacks, arrives in the list step 2 already has", n_rows == 2, str(n_rows))
+                row = page.locator("#pg tr[data-row]", has_text="shed meeting").first
+                check("each row is marked as the model's, and its replacement is written by Qualcite",
+                      "model on this computer" in row.inner_text()
+                      and row.locator("input[data-sub]").input_value() == "[programme A]", row.inner_text())
+                role = page.locator("#pg tr[data-row]", has_text="the hired help").first
+                check("a role is listed with no replacement: only you can word it",
+                      role.locator("input[data-sub]").input_value() == "" and "say what replaces it" in role.inner_text())
+                check("the line at the top asks for a decision in step 2", "wait" in text("#now") and "step 2" in text("#now"), text("#now"))
+                check("step 1 says when it last ran, and what it counted", "Last run" in text("#dr-state")
+                      and page.locator("#dr-counts").count() == 1, text("#dr-state"))
+                check("no row was put into the table unasked", page.locator("#madewrap").is_hidden())
+                for k in (1, 0):
+                    page.locator('#pg tr[data-row] [data-sug="reject"]').first.click()
+                    page.wait_for_function("document.querySelectorAll('#pg tr[data-row]').length === %d" % k, timeout=60000)
+                check("a row of the model's is rejected like any other", True)
+                # a mishearing of a name the table holds: put there by the model, waiting for review
+                prep = model.Prepare(model.Project(p["root"]), model.Machine(p["machine"]))
+                prep.add("Organisations", "Kessel Rich", "[neighbourhood house A]", "Local model: a mishearing, from context",
+                         normal="Kestrel Ridge", source="local model", only="MC20260309_Recording.transcript.vtt#4")
+                page.click("[data-reload]")
+                page.wait_for_selector("#madewrap:not([hidden]) tr[data-maderow]", timeout=60000)
+                made = text("#pm")
+                check("a row the model put into the table is listed for review, with where it applies",
+                      "Kessel Rich" in made and "Kestrel Ridge" in made and "only at 1 cue" in made, made)
+                check("and the line at the top says nothing goes out to be coded until it is reviewed",
+                      "waits for your review" in text("#now") and "outside AI" in text("#now"), text("#now"))
+                page.click('#pm [data-made="remove"]')
+                page.wait_for_selector("#madewrap", state="hidden", timeout=60000)
+                check("removed, it is out of the table", not model.Prepare(model.Project(p["root"]),
+                                                                           model.Machine(p["machine"])).model_rows())
+            finally:
+                fake.stop()
+            os.remove(os.path.join(p["locked"], "draft", "suggestions.json"))      # the rest of this story is the scan's alone
+            os.remove(os.path.join(os.path.dirname(p["machine"]), "model.json"))
+            page.click("[data-reload]")
+            page.wait_for_function("document.querySelectorAll('#pg tr[data-row]').length === 0", timeout=60000)
             for sheet, term, sub in syn.REPLACE:
                 server.post(P + "prep/add", {"sheet": sheet, "term": term, "substitution": sub})
             for term in syn.KEEP:

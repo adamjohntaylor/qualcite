@@ -6,6 +6,9 @@ Anonymisation_Table.xlsx from the raw Zoom .vtt transcripts. No AI.
     anon_table.py build [--table T] [--review R] [--groups A,B]
     anon_table.py check [--table T]
     anon_table.py add   --sheet S --term X --substitution Y [--form F] [--table T]
+                        [--normal N] [--source S] [--only "file#cue; ..."] [--note TEXT]
+    anon_table.py review --sheet S --term X [--table T]     (or --all)
+    anon_table.py remove --sheet S --term X [--table T]
 
 scan   reads every .vtt in the folder and writes a review workbook
        (Anonymisation_Review.xlsx) listing every speaker and every candidate
@@ -19,6 +22,8 @@ build  copies the decisions made in the review workbook into the table,
 check  reports conflicts in the table (one term, two substitutions) and
        pseudonym collisions.
 add    adds one row to the table (used after the step-2 review).
+review marks a row the local model made as reviewed by the researcher.
+remove takes a row the local model made out of the table (a backup is kept).
 
 The table and the review workbook hold real names. Nothing this script
 prints contains transcript text or a name from the transcripts: only counts
@@ -33,6 +38,19 @@ tables carry over:
                      Real-name variants in transcripts (';'-separated) |
                      Pseudonym (first name) | Interview date [| Group]
   any other sheet    Name in transcripts | Form | Substitution (or Descriptor)
+                     and, since 2.7.0 (Qualcite 2.9.1, docs/DESIGN.md section 16), where a
+                     row has them:  Normal form | Source | Reviewed | Only at
+                       Normal form  the correct form of the name or term this row's wording
+                                    stands for (rows that share one are one person or thing).
+                                    A row with a normal form and no substitution is not
+                                    replaced by anything: it records a mishearing of a term
+                                    that is kept.
+                       Source       where the row came from: scan, local model, researcher.
+                       Reviewed     for a row the local model made: yes once the researcher
+                                    has looked at it. Blank means not yet.
+                       Only at      file#cue; file#cue ...: the row is applied at those cues
+                                    of those raw transcripts and nowhere else (a wording that
+                                    is also an ordinary word or name). Blank: everywhere.
   Retained verbatim  Name | Rationale   (a sheet with no substitution column
                      protects its terms: they are never changed)
   Summary            ignored
@@ -70,7 +88,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.6.1"
+VERSION = "2.7.0"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -343,6 +361,40 @@ def first_name(name):
     return words[0] if words else ""
 
 
+MODEL_SOURCE = "local model"
+ONLY_RX = re.compile(r"^(.*)#(\d+)$")
+
+
+def parse_only(cell):
+    """'a.vtt#12; a.vtt#31' -> frozenset({('a.vtt', 12), ('a.vtt', 31)}); '' -> None (everywhere).
+    A cell that says something but names no cue gives an empty set: applied nowhere, which is
+    the safe reading of a limit that cannot be read."""
+    cell = str(cell or "").strip()
+    if not cell:
+        return None
+    out = set()
+    for part in cell.split(";"):
+        m = ONLY_RX.match(" ".join(part.split()))
+        if m:
+            out.add((m.group(1).strip().casefold(), int(m.group(2))))
+    return frozenset(out)
+
+
+def format_only(places):
+    """[(file, cue)] -> 'file#cue; file#cue', in order, each once."""
+    seen, out = set(), []
+    for f, n in places or []:
+        k = (str(f).casefold(), int(n))
+        if k not in seen:
+            seen.add(k)
+            out.append("%s#%d" % (f, int(n)))
+    return "; ".join(out)
+
+
+def is_yes(cell):
+    return str(cell or "").strip().lower() in ("yes", "y", "true", "1", "reviewed")
+
+
 class Table:
     """The anonymisation table, read into entries.
 
@@ -350,6 +402,9 @@ class Table:
     person: for researchers/participants, a key identifying the person
     (the researcher's code, or the participant code), used to resolve
     shared first names by speaker.
+    Since 2.7.0 an entry from another sheet may also carry: only (the cues it
+    is limited to, or None), normal (its normal form), source, reviewed.
+    `normals` holds the rows that have a normal form and no substitution.
     """
 
     def __init__(self, path, groups=()):
@@ -359,16 +414,19 @@ class Table:
         self.participants = {}   # code -> {canonical, pseudonym, forms}
         self.researchers = {}    # code -> set(forms)
         self.sheets = []
+        self.normals = []        # rows with a normal form and nothing to replace them with
         if path and os.path.exists(path):
             self._read()
 
-    def _add(self, term, repl, kind, sheet, derived=False, person=None):
+    def _add(self, term, repl, kind, sheet, derived=False, person=None, extra=None):
         term = " ".join(term.split())
         if not term or len(term) < 2:
             return
-        self.entries.append({"term": term, "repl": repl, "kind": kind, "sheet": sheet,
-                             "derived": derived, "person": person,
-                             "any_case": derived or not term[:1].isupper()})
+        e = {"term": term, "repl": repl, "kind": kind, "sheet": sheet, "derived": derived, "person": person,
+             "any_case": derived or not term[:1].isupper(), "only": None, "normal": "", "source": "",
+             "reviewed": True}
+        e.update(extra or {})
+        self.entries.append(e)
 
     def _read(self):
         openpyxl = need_openpyxl()
@@ -427,24 +485,52 @@ class Table:
             else:
                 ci_name = col_index(header, "name in transcripts", "name", "term")
                 ci_sub = col_index(header, "substitution", "descriptor", "replacement", "pseudonym", "anonymised")
+                ci_nf, ci_src = col_index(header, "normal form"), col_index(header, "source")
+                ci_rev, ci_only = col_index(header, "reviewed"), col_index(header, "only at")
                 for r in rows:
                     get = lambda i: r[i] if i is not None and i < len(r) else ""
                     name = get(ci_name)
                     if not name:
                         continue
+                    source = get(ci_src).lower()
+                    extra = {"only": parse_only(get(ci_only)), "normal": get(ci_nf), "source": source,
+                             "reviewed": source != MODEL_SOURCE or is_yes(get(ci_rev))}
                     if ci_sub is None:
                         for t in expand_term(name):
                             self._add(t, t, "retained", title)
                     else:
                         sub = get(ci_sub)
                         if not sub:
+                            if extra["normal"]:
+                                self.normals.append(dict(extra, term=name, sheet=title))
                             continue
                         for t in expand_term(name):
-                            self._add(t, sub, "other", title)
+                            self._add(t, sub, "other", title, extra=extra)
         wb.close()
 
     def all_terms(self):
-        return {norm_key(e["term"]) for e in self.entries}
+        """Every term the table replaces or keeps, wherever it stands. A row limited to
+        certain cues is left out: elsewhere its wording is not in the table."""
+        return {norm_key(e["term"]) for e in self.entries if e.get("only") is None}
+
+    def limited(self):
+        """norm_key -> the rows for that wording that are limited to certain cues. At its
+        cues such a row comes before any other row for the same wording."""
+        out = defaultdict(list)
+        for e in self.entries:
+            if e.get("only") is not None:
+                out[norm_key(e["term"])].append(e)
+        return out
+
+    def model_rows(self, unreviewed_only=True):
+        """The rows the local model made: [{sheet, term, repl, normal, only, reviewed}].
+        IDENTIFIABLE: for the researcher's own screen and nowhere else."""
+        out = [{"sheet": e["sheet"], "term": e["term"], "repl": e["repl"], "normal": e["normal"],
+                "only": e["only"], "reviewed": e["reviewed"]}
+               for e in self.entries if e.get("source") == MODEL_SOURCE]
+        out += [{"sheet": n["sheet"], "term": n["term"], "repl": "", "normal": n["normal"], "only": n["only"],
+                 "reviewed": n["reviewed"]} for n in self.normals if n.get("source") == MODEL_SOURCE]
+        return [r for r in out if not (unreviewed_only and r["reviewed"])]
 
     def conflicts(self):
         """Same term, different substitution. Returns (kept, conflicts, shared).
@@ -456,7 +542,8 @@ class Table:
         """
         by = defaultdict(list)
         for e in self.entries:
-            by[norm_key(e["term"])].append(e)
+            if e.get("only") is None:                  # a row limited to certain cues is no clash: see limited()
+                by[norm_key(e["term"])].append(e)
         kept, conflicts, shared = {}, [], {}
         for k, es in by.items():
             es_sorted = sorted(es, key=lambda e: (PRECEDENCE[e["kind"]], e["derived"]))
@@ -905,6 +992,7 @@ STD_HEADERS = {
     "Retained verbatim": ["Name", "Rationale"],
 }
 OTHER_HEADER = ["Name in transcripts", "Form", "Substitution"]
+EXTRA_HEADER = ["Normal form", "Source", "Reviewed", "Only at"]     # since 2.7.0; see the top of this file
 
 
 def _sheet(wb, name):
@@ -912,7 +1000,7 @@ def _sheet(wb, name):
         if ws.title.strip().lower() == name.lower():
             return ws
     ws = wb.create_sheet(name)
-    ws.append(STD_HEADERS.get(name, OTHER_HEADER))
+    ws.append(STD_HEADERS.get(name, OTHER_HEADER + EXTRA_HEADER))
     from openpyxl.styles import Font
     for c in ws[1]:
         c.font = Font(bold=True)
@@ -1173,8 +1261,10 @@ def cmd_build(a):
                 if norm_key(term) in _sheet_terms(ws_s)[0]:
                     counts["already in table"] += 1
                     continue
-                append_row(ws_s, {"name in transcripts": term, "form": d.get("Form / notes", ""),
-                                  "substitution": sub, "descriptor": sub})
+                append_row(ws_s, dict({"name in transcripts": term, "form": d.get("Form / notes", ""),
+                                       "substitution": sub, "descriptor": sub},
+                                      **({"source": "scan"} if col_index(find_header(ws_s)[1], "source") is not None
+                                         else {})))
                 counts["replacements"] += 1
     if ci_gr is not None:
         for r in range(hr + 1, ws_p.max_row + 1):
@@ -1201,6 +1291,25 @@ def cmd_build(a):
 # --------------------------------------------------------------------------
 # check / add
 # --------------------------------------------------------------------------
+def review_terms(review):
+    """What the scan listed in the review workbook (speaker labels and candidate terms), as
+    the table compares terms. For counting only."""
+    openpyxl = need_openpyxl()
+    if not os.path.exists(review):
+        return set()
+    wb = openpyxl.load_workbook(review, read_only=True)
+    out = set()
+    for sheet, col in (("Speakers", "Speaker label"), ("Candidates", "Term")):
+        if sheet not in wb.sheetnames:
+            continue
+        rows = list(wb[sheet].iter_rows(values_only=True))
+        if rows and col in rows[0]:
+            k = list(rows[0]).index(col)
+            out.update(norm_key(_cell(r[k])) for r in rows[1:] if k < len(r) and r[k])
+    wb.close()
+    return out
+
+
 def audit_dir(table_path):
     d = os.path.join(os.path.dirname(os.path.abspath(table_path)), "audit")
     os.makedirs(d, exist_ok=True)
@@ -1252,19 +1361,53 @@ def cmd_add(a):
     table = Table(a.table)
     kept, _, _ = table.conflicts()
     k = norm_key(a.term)
-    if k in kept:
+    normal, source = " ".join((getattr(a, "normal", "") or "").split()), (getattr(a, "source", "") or "").strip()
+    only = parse_only(getattr(a, "only", ""))
+    retained = a.sheet.lower().startswith("retained")
+    if not a.substitution and not (normal and not retained):
+        sys.exit("Not added: a row needs something to replace the term with, or a normal form.")
+    if only is not None and a.substitution:
+        # a row limited to certain cues stands beside any other row for the same wording. Met again
+        # with the same replacement, its new cues are added to the row that is there.
+        if any(e["repl"] == a.substitution for e in table.limited().get(k, [])):
+            wb = need_openpyxl().load_workbook(a.table)
+            for ws in wb.worksheets:
+                hr, header = find_header(ws)
+                ci_name, ci_only = col_index(header, "name in transcripts", "name", "term"), col_index(header, "only at")
+                ci_sub = col_index(header, "substitution", "descriptor", "replacement", "pseudonym", "anonymised")
+                if hr is None or None in (ci_name, ci_only, ci_sub):
+                    continue
+                for r in range(hr + 1, ws.max_row + 1):
+                    have = parse_only(ws.cell(r, ci_only + 1).value)
+                    if have is None or norm_key(_cell(ws.cell(r, ci_name + 1).value)) != k \
+                            or _cell(ws.cell(r, ci_sub + 1).value) != a.substitution:
+                        continue
+                    new = [p for p in sorted(only) if p not in have]
+                    if not new:
+                        print("Already in the table: %s" % a.term)
+                        return
+                    backup(a.table)
+                    ws.cell(r, ci_only + 1).value = "; ".join(
+                        x for x in (_cell(ws.cell(r, ci_only + 1).value), format_only(new)) if x)
+                    wb.save(a.table)
+                    print("Added to %s: %d more cue(s) for a row already there" % (ws.title, len(new)))
+                    return
+    elif k in kept:
         e = kept[k]
         if e["repl"] == a.substitution:
             print("Already in the table: %s" % a.term)
             return
         sys.exit("Not added: '%s' is already in the table with a different substitution (sheet %s). "
                  "Edit the table by hand if it should change." % (a.term, e["sheet"]))
+    if not a.substitution and any(norm_key(n["term"]) == k for n in table.normals):
+        print("Already in the table: %s" % a.term)
+        return
     # A replacement must not be somebody's real name. A word that the table already uses as a
     # replacement (a participant's pseudonym, say) is not one, even if an earlier row also lists
     # that word as a term: such a row holds anonymised wording that was added by mistake.
     in_use = {norm_key(e["repl"]) for e in table.entries
               if e["kind"] != "retained" and norm_key(e["repl"]) != norm_key(e["term"])}
-    if norm_key(a.substitution) in table.all_terms() and norm_key(a.substitution) not in in_use \
+    if a.substitution and norm_key(a.substitution) in table.all_terms() and norm_key(a.substitution) not in in_use \
             and not a.substitution.startswith("["):
         sys.exit("Not added: the substitution '%s' is a real name in the table." % a.substitution)
     backup(a.table)
@@ -1274,13 +1417,89 @@ def cmd_add(a):
     if (a.note or "").strip():
         ensure_column(ws, "Notes")              # the reason a row was added is kept beside it
         note = {"notes": " ".join(a.note.split())}
-    if a.sheet.lower().startswith("retained"):
+    if retained:
         append_row(ws, dict({"name": a.term, "rationale": a.form or "added after review"}, **note))
     else:
+        more = {}
+        for title, val in (("Normal form", normal), ("Source", source or "researcher"),
+                           ("Reviewed", ("yes" if getattr(a, "reviewed", False) else "")
+                            if source == MODEL_SOURCE else None),
+                           ("Only at", getattr(a, "only", "") if only is not None else None)):
+            if val is None or (val == "" and title != "Reviewed"):
+                continue
+            ensure_column(ws, title)
+            more[title.lower()] = val
+        if source == MODEL_SOURCE:
+            ensure_column(ws, "Only at")
         append_row(ws, dict({"name in transcripts": a.term, "form": a.form or "added after review",
-                             "substitution": a.substitution, "descriptor": a.substitution}, **note))
+                             "substitution": a.substitution, "descriptor": a.substitution}, **dict(more, **note)))
     wb.save(a.table)
-    print("Added to %s: %s -> %s" % (a.sheet, a.term, a.substitution))
+    print("Added to %s: %s -> %s" % (a.sheet, a.term, a.substitution or "(its normal form: nothing replaces it)"))
+
+
+def _model_row(ws, term):
+    """(row number, header row, header) of the row the local model made for this term, or (None, ...)."""
+    hr, header = find_header(ws)
+    if hr is None:
+        return None, hr, header
+    ci_name, ci_src = col_index(header, "name in transcripts", "name", "term"), col_index(header, "source")
+    if ci_name is None or ci_src is None:
+        return None, hr, header
+    for r in range(hr + 1, ws.max_row + 1):
+        if norm_key(_cell(ws.cell(r, ci_name + 1).value)) == norm_key(term) \
+                and _cell(ws.cell(r, ci_src + 1).value).lower() == MODEL_SOURCE:
+            return r, hr, header
+    return None, hr, header
+
+
+def cmd_review(a):
+    """Mark one row the local model made (or, with --all, every one) as reviewed."""
+    openpyxl = need_openpyxl()
+    if not os.path.exists(a.table):
+        sys.exit("No table at %s" % a.table)
+    wb = openpyxl.load_workbook(a.table)
+    n = 0
+    for ws in wb.worksheets:
+        if not a.all and ws.title.strip().lower() != (a.sheet or "").strip().lower():
+            continue
+        hr, header = find_header(ws)
+        ci_src, ci_rev = col_index(header, "source"), col_index(header, "reviewed")
+        ci_name = col_index(header, "name in transcripts", "name", "term")
+        if hr is None or ci_src is None or ci_name is None:
+            continue
+        for r in range(hr + 1, ws.max_row + 1):
+            if _cell(ws.cell(r, ci_src + 1).value).lower() != MODEL_SOURCE:
+                continue
+            if not a.all and norm_key(_cell(ws.cell(r, ci_name + 1).value)) != norm_key(a.term or ""):
+                continue
+            if ci_rev is None:
+                ensure_column(ws, "Reviewed")
+                hr, header = find_header(ws)
+                ci_rev = col_index(header, "reviewed")
+            if not is_yes(ws.cell(r, ci_rev + 1).value):
+                ws.cell(r, ci_rev + 1).value = "yes"
+                n += 1
+    if n:
+        backup(a.table)
+        wb.save(a.table)
+    print("Marked as reviewed: %d row(s)" % n)
+
+
+def cmd_remove(a):
+    """Take one row the local model made out of the table. Only such a row: anything the
+    researcher put there is edited by the researcher, in Excel."""
+    openpyxl = need_openpyxl()
+    if not os.path.exists(a.table):
+        sys.exit("No table at %s" % a.table)
+    wb = openpyxl.load_workbook(a.table)
+    ws = next((w for w in wb.worksheets if w.title.strip().lower() == a.sheet.strip().lower()), None)
+    r = _model_row(ws, a.term)[0] if ws is not None else None
+    if r is None:
+        sys.exit("Not removed: the table has no row made by the local model for that wording on that sheet.")
+    backup(a.table)
+    ws.delete_rows(r)
+    wb.save(a.table)
+    print("Removed from %s: 1 row made by the local model" % ws.title)
 
 
 def main(argv=None):
@@ -1309,15 +1528,31 @@ def main(argv=None):
     common(d, review=False)
     d.add_argument("--sheet", required=True)
     d.add_argument("--term", required=True)
-    d.add_argument("--substitution", required=True, help="for Retained verbatim, repeat the term")
+    d.add_argument("--substitution", required=True, help="for Retained verbatim, repeat the term; may be "
+                   "empty where --normal is given (a wording that is kept, in its normal form)")
     d.add_argument("--form", default="")
     d.add_argument("--note", default="", help="kept in a Notes column beside the row (added if the sheet has none)")
+    d.add_argument("--normal", default="", help="the normal form of the name or term this wording stands for")
+    d.add_argument("--source", default="", help="scan, local model or researcher (default researcher)")
+    d.add_argument("--only", default="", help="'file#cue; file#cue': apply the row at these cues only")
+    d.add_argument("--reviewed", action="store_true", help="with --source 'local model': the researcher has "
+                   "already looked at this row (it was accepted from the list)")
+    r = sub.add_parser("review", help="mark a row the local model made as reviewed")
+    common(r, review=False)
+    r.add_argument("--sheet", default="")
+    r.add_argument("--term", default="")
+    r.add_argument("--all", action="store_true")
+    m = sub.add_parser("remove", help="take a row the local model made out of the table")
+    common(m, review=False)
+    m.add_argument("--sheet", required=True)
+    m.add_argument("--term", required=True)
     a = p.parse_args(argv)
     if getattr(a, "review", "x") is None:
         a.review = os.path.join(os.path.dirname(os.path.abspath(a.table)), REVIEW_NAME)
     if a.cmd == "scan":
         list_vtt.__defaults__ = (a.pattern,)
-    {"scan": cmd_scan, "build": cmd_build, "check": cmd_check, "add": cmd_add}[a.cmd](a)
+    {"scan": cmd_scan, "build": cmd_build, "check": cmd_check, "add": cmd_add, "review": cmd_review,
+     "remove": cmd_remove}[a.cmd](a)
 
 
 if __name__ == "__main__":

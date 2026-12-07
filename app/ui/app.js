@@ -295,7 +295,8 @@
         '<div><label>Term, exactly as it appears</label><input type="text" id="pa-term"></div>' +
         '<div><label>Replace with</label><input type="text" id="pa-sub" placeholder="[community network A]"></div>' +
         '<div><label>Note (optional)</label><input type="text" id="pa-form"></div><button data-act="add" id="pa-add">Add to the table</button></div>' +
-        '<div id="sugwrap"><h3>Suggestions from the second look (4a)' + info('p-2sug', 'About the suggestions') + '</h3><div id="pg"></div>' +
+        '<div id="madewrap" hidden><h3>Rows the model on this computer put into your table' + info('p-2made', 'About rows the model made') + '</h3><div id="pm"></div></div>' +
+        '<div id="sugwrap"><h3>Suggestions: from the model on this computer, and from the second look (4a)' + info('p-2sug', 'About the suggestions') + '</h3><div id="pg"></div>' +
         '<p class="small muted" id="pg-rec">Each decision is recorded in the locked store, with the phrase: <span id="pg-recn"></span> <button type="button" data-open="decisions" id="pg-open">Open the record of decisions</button></p></div>' +
         '<div id="heldwrap" hidden><h3>Corrections from the site, held for a decision' + info('p-2held', 'About held corrections') + '</h3><div id="ph"></div></div>') +
       card(3, 'Apply', 'Anonymise the transcripts', 'p-3', '<div id="b3"></div>' + outs(3)) +
@@ -336,12 +337,19 @@
         infoDialog('p-1', 'Step 1: Scan', '<p class="lead">Reads the raw transcripts and writes a review workbook listing each speaker and each likely identifier: names, places, organisations, emails, phone numbers, dates. No AI is involved, and Qualcite never shows what is in the workbook.</p>' +
           '<table><tr><td>Find the names</td><td>writes the workbook. Running it again never loses a decision.</td></tr>' +
           '<tr><td>Open the review workbook</td><td>opens it in Excel. On <b>Speakers</b>, give each speaker a role and a pseudonym' + (g ? ', and choose each participant\'s <b>Group</b>' : '') + '. On <b>Candidates</b>, mark each row replace, keep or ignore. Save and close.</td></tr></table>' +
-          '<p>Best order: do the Speakers sheet, run step 2, then come back and find the names again. The speakers\' own names drop out and the list is shorter.</p>') +
+          '<p>Best order: do the Speakers sheet, run step 2, then come back and find the names again. The speakers\' own names drop out and the list is shorter.</p>' +
+          '<h3>Add what the model on this computer finds</h3><p>The scan sees what a rule can see: capital letters, the shape of an e-mail address. The language model on this computer reads the raw transcripts as wording, and adds what a rule cannot see: a name Zoom wrote without its capital, a phone number spoken as words, a role only one person holds, and a name Zoom misheard. <strong>Nothing leaves this computer:</strong> the model runs here, and Qualcite speaks to it and to nothing else.</p>' +
+          '<table><tr><td>Before you start</td><td>the model server must be running with Qualcite\'s key (the Settings page says how it stands). Do the Speakers sheet and step 2 first, so that the speakers\' own names are in your table.</td></tr>' +
+          '<tr><td>How long</td><td>a few minutes for each interview, twice over: once to find, once to look for mishearings. Windows is kept awake while it runs. You can stop it; what has been read is kept, and a transcript that has not changed is not read again.</td></tr>' +
+          '<tr><td>What comes of it</td><td>suggestions in step 2\'s list, each with a replacement written by Qualcite, for you to accept or reject. A mishearing of a name your table already holds goes into the table at once, marked as the model\'s and not yet reviewed: step 2 lists those too.</td></tr>' +
+          '<tr><td>The scan stays</td><td>the model adds to the review workbook\'s list and takes nothing off it. What the scan listed and the model did not is still in the workbook, and the line under the button counts it.</td></tr>' +
+          '<tr><td>What it is not</td><td>a guarantee. In the test before it was built the model found names well and missed the one role that singled a person out. Read the anonymised transcripts yourself, as before.</td></tr></table>') +
         infoDialog('p-2', 'Step 2: Build', '<p class="lead">Copies your decisions into your Anonymisation Table: the list of every name and what replaces it. The table is the audit key for the study and stays in the locked store. Everything that adds a row to it is in this step.</p>' +
           '<table><tr><td>Build the table</td><td>copies the decisions in the review workbook into the table and checks it for clashes, such as one name with two replacements.</td></tr>' +
           '<tr><td>Open the table / the table check</td><td>the table itself in Excel, and the list of anything the check found.</td></tr>' +
           '<tr><td>A row of your own</td><td>the four boxes, for anything you have found yourself.</td></tr>' +
-          '<tr><td>Suggestions from the second look</td><td>if you have Claude take a second look (4a), what it suggests is listed here for you to accept or reject.</td></tr></table>' +
+          '<tr><td>Rows the model put into your table</td><td>mishearings of names your table holds, made by the model on this computer (step 1). Mark each as reviewed, or remove it.</td></tr>' +
+          '<tr><td>Suggestions</td><td>what the model on this computer found in the raw transcripts (step 1), and what Claude suggests if you have it take a second look at the anonymised text (4a), in one list for you to accept or reject.</td></tr></table>' +
           '<p>An Anonymisation Table from an earlier study can be reused: put it in the locked store before this step, and decisions already made are not asked again.</p>') +
         infoDialog('p-2row', 'A row of your own', '<p class="lead">Adds one row to your table: the sheet it belongs on, the term exactly as the raw transcript has it, and what replaces it.</p><p>Then run step 3 again, and 4c if the interviews are already in the project.</p>') +
         infoDialog('p-2held', 'Corrections from the site, held for a decision', '<p class="lead">On the site (step 5) you can correct a turn against its recording. A correction reaches the anonymised project only through your table. When one brings in a capitalised word, or an e-mail address, web address or phone number, that your table does not hold and that is not already in that interview\'s anonymised text, nothing crosses: the correction stays in the locked store and on the site, and the word is listed here.</p>' +
@@ -350,8 +358,16 @@
           '<tr><td>Ignore the correction</td><td>the correction stays on the site only. The anonymised project keeps the turn as it was.</td></tr>' +
           '<tr><td>What is shown here</td><td>the word itself, the interview and the time of the turn. It is read from the locked store for this screen and is not written to the project folder. Never paste it into an AI.</td></tr>' +
           '<tr><td>What is not caught</td><td>a name typed without its capital letter. Read your corrections as you read the anonymised transcripts.</td></tr></table>') +
-        infoDialog('p-2sug', 'Suggestions from the second look', '<p class="lead">Claude writes its suggestions to a file in the project folder, and they are listed here. For each: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where Claude saw it.</p>' +
-          '<table><tr><td>Accept</td><td>adds the row to your table. The phrase goes in word for word as the transcript has it, even where that wording is a mishearing by Zoom: it is the original your table has to record. You can change the sheet and the replacement first. The row then leaves the list.</td></tr>' +
+        infoDialog('p-2made', 'Rows the model on this computer put into your table', '<p class="lead">Where Zoom misheard a name your table already holds, the model on this computer may say so from the context, and Qualcite then writes a row for the misheard wording straight into your table, with the replacement of the name that was meant. You decided this on 7 December 2026: such a change needs no approval first, but it must be in the table, where it can be seen, edited and undone.</p>' +
+          '<table><tr><td>What is shown</td><td>the wording Zoom wrote, the name that was meant (its normal form), what replaces it, and whether the row applies everywhere or only at the cues where it was found. It is read from the locked store for this screen. Never paste it into an AI.</td></tr>' +
+          '<tr><td>Only where it was found</td><td>a wording that is also an ordinary word or name (a mishearing that came out as "Heather", say) is replaced only at the cues the model pointed to. Everywhere else it is left as it is. The cues are in the row\'s <em>Only at</em> column.</td></tr>' +
+          '<tr><td>Reviewed</td><td>you have looked and the row is right. It stays in the table and leaves this list.</td></tr>' +
+          '<tr><td>Remove</td><td>the row is wrong. It is taken out of the table (a backup is kept), and the model will not make it again. Run step 3 again.</td></tr>' +
+          '<tr><td>To change one</td><td>open the table: the row is on the sheet named here, with <em>local model</em> in its <em>Source</em> column. Type <em>yes</em> in <em>Reviewed</em> when you have put it right.</td></tr>' +
+          '<tr><td>Until they are reviewed</td><td>nothing is written for an outside AI to code (4d). The site does not wait.</td></tr></table>') +
+        infoDialog('p-2sug', 'Suggestions', '<p class="lead">One list from two places. <b>The model on this computer</b> reads the raw transcripts (step 1) and its rows show the wording as the raw transcript has it; they are kept in the locked store and shown on this screen only. <b>Claude\'s second look</b> (4a) reads the anonymised transcripts and writes its rows to a file in the project folder. For each row: the phrase exactly as it appears, the sheet of your table it belongs on, what to replace it with, and where it was seen.</p>' +
+          '<table><tr><td>From the model on this computer</td><td>the replacement is written by Qualcite, not by the model: a marker of its own for each person or thing, [third party 4], [council A], [place B], and the same one for every form of it. Forms the model or Qualcite tied together are marked <em>same person or thing</em>. A <em>normal form</em> is the full, correct name the row\'s wording stands for. A role has no replacement until you write one. Never paste this list into an AI, or show it a picture of it.</td></tr>' +
+          '<tr><td>Accept</td><td>adds the row to your table. The phrase goes in word for word as the transcript has it, even where that wording is a mishearing by Zoom: it is the original your table has to record. You can change the sheet and the replacement first. The row then leaves the list.</td></tr>' +
           '<tr><td>Changing the replacement</td><td>type in the row\'s <em>Replace with</em> box, for instance to swap a marker such as [third party 4] for a pseudonym of your choosing. Qualcite keeps the change when you leave the box. Where Claude marked other rows as the same person, Qualcite offers to give them the same replacement. Each change is recorded.</td></tr>' +
           '<tr><td>People (the Third parties sheet)</td><td>Claude cannot see your table, so it cannot know a person\'s pseudonym. It gives each person a marker of their own, [third party 1], [third party 2] and so on. Where it could not tell who is who, or wrote a general replacement such as [name], the row goes into your table as <b>[a name]</b>, the indefinite marker: a person, not said which. The recording is there to check a passage against when you quote it. To keep one person apart, type a marker or a pseudonym in the row. Qualcite still <b>refuses</b> a numbered marker or a pseudonym that two rows share when Claude marked them as different people. Where nothing says whether two rows are one person, <em>Accept</em> asks you; <em>Accept all</em> does not.</td></tr>' +
           '<tr><td>Ordinary or very short words</td><td>a phrase such as "act", "Star" or "Bill" may be a name in one place and an ordinary word in fifty others, and your table replaces every one. The row says how many times your table would replace it, and in how many of the raw transcripts. <em>Accept</em> asks you to confirm; <em>Accept all</em> does not ask.</td></tr>' +
@@ -456,10 +472,12 @@
       else if (!st.raw) { msg = 'Put your Zoom downloads (transcripts, recordings, chat) in the <code>inbox</code> of the locked store, and sort it.'; n = 'store'; }
       else if (!st.review && !st.table) { msg = 'Find the names in the Zoom transcripts.'; n = 1; }
       else if (!st.table) { msg = 'Fill in the review workbook in Excel, then build the table.'; n = 2; }
+      else if (st.draft && st.draft.running) { msg = 'The model on this computer is reading the raw transcripts (' + st.draft.done + ' of ' + st.draft.of + ').'; n = 1; }
+      else if (sg) { msg = plural(sg, 'suggestion waits', 'suggestions wait') + ' for your decision.'; n = 2; }
+      else if (st.unreviewed) { msg = plural(st.unreviewed, 'row the model put into your table waits', 'rows the model put into your table wait') + ' for your review. Until then nothing is written for an outside AI to code.'; n = 2; }
       else if (!nAnon) { msg = 'Anonymise the transcripts.'; n = 3; }
       else if (R.raw_without) { msg = plural(R.raw_without, 'raw transcript has', 'raw transcripts have') + ' no anonymised transcript yet. The usual cause is a speaker who is not in your table: find the names again, fill in the new speaker, build, and anonymise.'; n = 1; }
       else if (st.no_group) { msg = plural(st.no_group, 'interview has', 'interviews have') + ' no group. Step 3 says why and what to do.'; n = 3; }
-      else if (sg) { msg = plural(sg, 'suggestion from the second look waits', 'suggestions from the second look wait') + ' for your decision.'; n = 2; }
       else if ((st.held || []).length) { msg = plural(st.held.length, 'word in a correction you made on the site waits', 'words in corrections you made on the site wait') + ' for your decision. Until then the correction is not in the anonymised project.'; n = 2; }
       else if (st.route.review !== 'none' && R.review.n) { msg = plural(R.review.n, 'anonymised transcript has', 'anonymised transcripts have') + ' not had a second look in ' + (R.review.n === 1 ? 'its' : 'their') + ' present wording. Read them yourself first.'; n = '4a'; }
       else if (st.route.tidy !== 'none' && R.tidy.n) { msg = plural(R.tidy.n, 'transcript waits', 'transcripts wait') + ' to be tidied.'; n = '4b'; }
@@ -494,15 +512,19 @@
         : '<p class="small muted" style="margin:0">' + esc(st.why) + '</p>';
       /* 1 to 3 */
       $('#b1').innerHTML = '<p class="small muted">Qualcite lists every speaker and every likely name in an Excel workbook. You decide what each becomes' + (st.groups.length ? ', and which group each participant belongs to' : '') + '.</p>' +
-        '<p><button class="primary" data-act="scan"' + off + '>Find the names</button> <button data-open="review"' + off + '>Open the review workbook</button></p>';
+        '<p><button class="primary" data-act="scan"' + off + '>Find the names</button> <button data-open="review"' + off + '>Open the review workbook</button></p>' +
+        '<p class="small muted">Then, if the language model on this computer is set up: it reads the raw transcripts and adds what a scan cannot see. Nothing leaves this computer.</p>' +
+        '<p><button id="dr-go" data-draft="' + (st.draft.running ? 'stop' : 'start') + '"' + off + (st.draft.stopping ? ' disabled' : '') + '>' + (st.draft.running ? 'Stop the model' : 'Add what the model on this computer finds') + '</button> <span id="dr-state" class="small muted"></span></p><div id="dr-out"></div>';
+      drawDraft();
       state(1, st.review || st.table, st.review ? 'workbook written' : st.table ? 'done' : st.locked_known ? 'not started' : 'not available here');
       $('#b2').innerHTML = '<p class="small muted">Copies the decisions you made in the review workbook into your Anonymisation Table, and checks the table for clashes.</p>' +
         '<p><button class="primary" data-act="build"' + off + '>Build the table from my decisions</button> <button data-open="table"' + off + '>Open the table</button> <button data-open="check"' + off + '>Open the table check</button></p>';
       state(2, st.table, st.table ? 'table built' : st.locked_known ? 'not built' : 'not available here');
       $('#pa-add').disabled = !st.locked_known;
       $('#pg-open').disabled = !st.locked_known;
-      $('#sugwrap').hidden = rt.review === 'none' && !st.suggestions.rows.length && !st.suggestions.exists;
+      $('#sugwrap').hidden = rt.review === 'none' && !st.suggestions.rows.length && !st.suggestions.exists && !st.draft.last;
       drawSug();
+      drawMade();
       drawHeld();
       $('#pg-recn').textContent = !st.locked_known ? 'not available on this computer.' : st.decisions ? st.decisions + (st.decisions === 1 ? ' decision so far.' : ' decisions so far.') : 'none yet.';
       var unid = st.groups.length ? Math.min(st.not_identified || 0, st.no_group) : 0, blank = st.no_group - unid;
@@ -586,11 +608,14 @@
        on this computer: not raw wording (needs_raw), cannot be accepted as it stands (block),
        a replacement in use for another phrase (ask), an ordinary or very short word (check). */
     function sugNotes(r) {
-      return (r.certain ? '' : ' <span class="pill">judgement call</span>') +
-        (r.group > 1 ? ' <span class="pill" title="The AI marked these rows as one person">same person: ' + r.group + ' rows</span>' : '') +
+      return (r.origin === 'local' ? ' <span class="pill ok" title="Found by the language model on this computer, in the raw transcripts">model on this computer</span>' : '') +
+        (r.certain ? '' : ' <span class="pill">judgement call</span>') +
+        (r.group > 1 ? ' <span class="pill" title="These rows were marked as one person or thing">same ' + (r.origin === 'local' ? 'person or thing' : 'person') + ': ' + r.group + ' rows</span>' : '') +
+        (r.normal && r.normal !== r.term ? '<div class="small muted sg-normal">Normal form: <b>' + esc(r.normal) + '</b></div>' : '') +
+        (r.only ? '<div class="small sg-check sg-only">Also an ordinary word or name, so it is replaced only where it was found: ' + plural(r.only.split(';').length, 'cue') + '.</div>' : '') +
         (r.needs_raw === 'marker' ? ' <span class="pill warn">contains a replacement</span>'
           : r.needs_raw === 'pseudonym' ? ' <span class="pill warn">contains the pseudonym ' + esc(r.pseudonym) + '</span>'
-          : r.found_in ? '' : ' <span class="pill warn">not found in the transcripts now</span>') +
+          : r.found_in || r.origin === 'local' ? '' : ' <span class="pill warn">not found in the transcripts now</span>') +
         (r.needs_raw ? '<div class="small sg-ask">Not the wording of the raw transcript. Type the raw wording below, then Accept; or reject the row.</div>' : '') +
         (r.indefinite ? '<div class="small muted sg-indef">Goes in as <strong>[a name]</strong>, the indefinite marker: a person, not said which. To keep this person apart from others, type a marker or a pseudonym instead.</div>' : '') +
         (r.in_table === 'other' ? '<div class="small sg-block sg-intable">Already in your table, with a different replacement. Your table keeps its own, so this row adds nothing: reject it. If the table\'s replacement is the one that should change, edit the table by hand.</div>'
@@ -628,12 +653,45 @@
             '<td class="acts"><button type="button" data-sug="accept" data-id="' + r.id + '"' + offS + '>Accept</button> ' +
             '<button type="button" data-sug="reject" data-id="' + r.id + '"' + offS + '>Reject</button></td></tr>';
         }).join('') + '</table>'
-          : '<p class="small muted" id="pg-none">' + (sg.exists ? 'No suggestions are waiting for a decision.' : 'Claude has not written any suggestions yet.') +
+          : '<p class="small muted" id="pg-none">' + (sg.exists || st.draft.last ? 'No suggestions are waiting for a decision.' : 'Nothing has been suggested yet: neither by the model on this computer (step 1) nor by Claude (4a).') +
             (sg.accepted ? ' ' + sg.accepted + ' accepted so far.' : '') + '</p>') +
         (sg.rejected_before ? '<p class="small muted">' + sg.rejected_before + ' suggestion' + (sg.rejected_before === 1 ? '' : 's') + ' you rejected before ' + (sg.rejected_before === 1 ? 'is' : 'are') + ' not shown again.</p>' : '');
     }
     /* Step 2: a correction made on the site that brings in a word the table does not know. The word
        comes from the locked store for this screen; nothing of it is written to the project folder. */
+    function drawMade() {
+      var rows = st.made || [], offS = st.locked_known ? '' : ' disabled';
+      $('#madewrap').hidden = !rows.length;
+      $('#pm').innerHTML = rows.length ? '<p class="small muted">Each is a wording the model judged to be a mishearing of a name your table holds. It is in your table now and step 3 applies it. Mark it as reviewed if it is right; remove it if it is not. Until you have, nothing is written for an outside AI to code.</p>' +
+        '<p><button type="button" data-made="review-all"' + offS + '>Mark all ' + rows.length + ' as reviewed</button></p>' +
+        '<table class="sug made"><tr><th>Wording, as Zoom wrote it</th><th>The name that was meant</th><th>Sheet, and what replaces it</th><th>Where</th><th></th></tr>' + rows.map(function (r) {
+          return '<tr data-maderow="' + esc(r.id) + '"><td><b>' + esc(r.term) + '</b></td><td>' + esc(r.normal) + '</td>' +
+            '<td class="small">' + esc(r.sheet) + ': ' + (r.substitution ? esc(r.substitution) : '<em>nothing replaces it; its normal form is kept</em>') + '</td>' +
+            '<td class="small muted">' + (r.cues === null ? 'everywhere' : 'only at ' + plural(r.cues, 'cue')) + '</td>' +
+            '<td class="acts"><button type="button" data-made="review"' + offS + '>Reviewed</button> <button type="button" data-made="remove"' + offS + '>Remove</button></td></tr>';
+        }).join('') + '</table>' : '';
+    }
+    /* Step 1: the model on this computer reading the raw transcripts. The page is told how far it has
+       got, and counts; nothing from a transcript. */
+    var draftTimer = null;
+    function drawDraft() {
+      var d = st.draft, e = $('#dr-state'), o = $('#dr-out');
+      if (!e) return;
+      e.textContent = d.running ? (d.stopping ? 'Stopping after this question…' : 'Reading: ' + d.done + ' of ' + d.of + ' (' + (d.what === 'mishearings' ? 'looking for mishearings' : 'finding') + '). You can leave this page; do not close Qualcite.')
+        : d.error ? '' : d.last ? 'Last run ' + esc(String(d.last.when).replace('T', ' ').slice(0, 16)) + (d.last.stopped ? ' (stopped part-way)' : '') + '.' : 'Not run yet.';
+      var c = d.counts || (d.last && d.last.counts);
+      o.innerHTML = (d.error ? '<div class="error" id="dr-err">' + esc(d.error) + '</div>' : '') +
+        (c && !d.running ? '<details id="dr-counts"><summary class="small">What the last run counted</summary><table class="small">' + Object.keys(c).sort().map(function (k) { return '<tr><td>' + esc(k) + '</td><td class="num">' + c[k] + '</td></tr>'; }).join('') + '</table></details>' : '');
+      clearTimeout(draftTimer);
+      if (d.running) draftTimer = setTimeout(function () {
+        api(P('prep/draft')).then(function (r) {
+          var was = st.draft.running; st.draft = r;
+          if (was && !r.running) return load(true).then(function () { toast(r.error ? 'The model stopped' : 'The model has finished', !!r.error); });
+          var b = $('#dr-go'); if (b) { b.dataset.draft = r.running ? 'stop' : 'start'; b.disabled = !!r.stopping; }
+          drawDraft();
+        }, function () {});
+      }, 2500);
+    }
     var HELD_SHEETS = ['Third parties', 'Organisations', 'Places', 'Roles and descriptions', 'Dates', 'Contacts'];
     function drawHeld() {
       var rows = st.held || [];
@@ -974,6 +1032,24 @@
         api(P('prep/suggest'), { action: 'reject-in-table', rows: $$('#pg tr[data-row]').map(function (tr) { return { id: tr.dataset.row, sheet: $('select', tr).value, substitution: $('input[data-sub]', tr).value }; }) }).then(function (r) {
           return load(true).then(function () { sugSay(counts(r.counts)); });
         }).catch(function () { sgt.disabled = false; });
+        return;
+      }
+      var db = e.target.closest('[data-draft]');
+      if (db) {
+        if (db.dataset.draft === 'start' && !confirm('Have the language model on this computer read the raw transcripts?\n\nIt takes a few minutes for each interview and can be stopped. Nothing leaves this computer. Its suggestions come to step 2 for your decision; a mishearing of a name your table already holds goes into the table at once, marked for your review.')) return;
+        db.disabled = true;
+        api(P('prep/draft'), { action: db.dataset.draft }).then(function (r) { st.draft = r; db.disabled = false; db.dataset.draft = r.running ? 'stop' : 'start'; db.textContent = r.running ? 'Stop the model' : 'Add what the model on this computer finds'; drawDraft(); now(); }, function () { db.disabled = false; });
+        return;
+      }
+      var mb = e.target.closest('[data-made]');
+      if (mb) {
+        var mtr = mb.closest('tr'), what = mb.dataset.made;
+        if (what === 'remove' && !confirm('Take this row out of your table?\n\nA backup of the table is kept, and the model will not make this row again. Run step 3 again afterwards.')) return;
+        if (what === 'review-all' && !confirm('Mark every row on this list as reviewed?\n\nDo this only when you have read each one. They stay in your table.')) return;
+        mb.disabled = true;
+        api(P('prep/made'), { id: mtr ? mtr.dataset.maderow : '', action: what }).then(function (r) {
+          return load(true).then(function () { toast(r.ok === false ? 'Not done' : what === 'remove' ? 'Removed. Run step 3 again.' : 'Marked as reviewed', r.ok === false); });
+        }).catch(function () { mb.disabled = false; });
         return;
       }
       var hb = e.target.closest('[data-held]');

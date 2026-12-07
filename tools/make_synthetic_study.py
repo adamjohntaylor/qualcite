@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """make_synthetic_study.py - build the synthetic study that Qualcite is tested on.
 
-    make_synthetic_study.py [--out FOLDER] [--stage raw|table|anonymised]
+    make_synthetic_study.py [--out FOLDER] [--stage raw|table|anonymised] [--harder]
 
 Everything in the study is INVENTED: four short Zoom interviews about two
 community gardens, with invented people, organisations and places. No real
@@ -40,6 +40,16 @@ names, a file name that starts with a participant code, and two public
 names that are to be kept.
 
 Recordings are .m4a when ffmpeg is on the PATH and .wav otherwise.
+
+--harder (build(..., hard=True)) adds two more interviews, kept beside the four so that
+the checks written on the four are undisturbed. They hold what a scan cannot see and what
+a language model on this computer is there to find (docs/DESIGN.md section 16, build
+step 2): names Zoom wrote without a capital, a nickname, a phone number spoken as words, a
+role that fits one person (the harder interview of Phase 0, moved here from
+tools/phase0_model_test.py); and mishearings: an organisation named rightly and then
+misheard two ways, a mishearing that is also an ordinary first name and is borne by a real
+neighbour in the same interview, an acronym wrong only in its capitals, and a term that is
+not a name. The key gains "hard", "mishearings" and "terms".
 """
 import argparse
 import json
@@ -188,6 +198,62 @@ INTERVIEWS = [
     },
 ]
 
+# ---- the harder study: two more interviews, beside the four (--harder) -----
+HARD_INTERVIEWS = [
+    {
+        "stem": "GMT20260316-020000_Recording",
+        "group": "VOL",
+        "participant": "Leopold Marchetti",
+        "cues": [
+            (R1, "Thanks for joining, Leopold. Where do you volunteer?"),
+            ("Leopold Marchetti", "At Wattlebrook Community Garden, mostly. And I sit on the QGA, the Quillfeather Gardens Alliance."),
+            (R1, "How did you come to Wattlebrook?"),
+            ("Leopold Marchetti", "My neighbour Heather waters my plot when I'm away, and she told me about it."),
+            ("Leopold Marchetti", "When I started at Walter Brook nobody explained the roster."),
+            ("Leopold Marchetti", "The people at Wattle Brooke are kind, though."),
+            (R1, "And the council?"),
+            ("Leopold Marchetti", "The letter from Heather said the lease was safe, so the Qga wrote back to thank them."),
+            ("Leopold Marchetti", "We built a hugelkultur bed last spring."),
+            ("Leopold Marchetti", "The hoogle culture bed is the best thing we ever did."),
+            (R1, "Thank you, Leopold."),
+        ],
+    },
+    {
+        "stem": "GMT20260401-000000_Recording",
+        "group": "VOL",
+        "participant": "",                           # generic labels: nobody is named by them
+        "cues": [
+            ("Speaker 1", "Thanks for this. Who else is on the committee?"),
+            ("Speaker 2", "Well, i asked ottoline about that, she keeps the list."),
+            ("Speaker 2", "Ottie has been there longest. And then grace from the council rang me."),
+            ("Speaker 1", "How do people reach you?"),
+            ("Speaker 2", "They ring oh four nine one, five seven oh, one five six, or they come by Tarragon Lane."),
+            ("Speaker 2", "I'm the only beekeeper on the committee, so everybody knows who to ask."),
+            ("Speaker 1", "And the other group?"),
+            ("Speaker 2", "That's the saltbush collective. We don't have much to do with them, not since the fence."),
+            ("Speaker 1", "Thank you."),
+        ],
+    },
+]
+HARD_SPEAKERS = {"Leopold Marchetti": ("participant", "", "", "Edwin")}
+# what a scan cannot see: (the words, which person or thing)
+HARD_KEY = [("ottoline", "p1"), ("Ottie", "p1"), ("grace", "p2"), ("Tarragon Lane", "pl1"),
+            ("oh four nine one, five seven oh, one five six", "c1"), ("the only beekeeper on the committee", "r1"),
+            ("saltbush collective", "o1")]
+# (raw file, cue, the words Zoom wrote, the name or term that was meant, also an ordinary word or name)
+MISHEARINGS = [
+    ("GMT20260302-010512_Recording.transcript.vtt", 22, "Alistair Fennick", "Alasdair Fenwick", False),
+    ("GMT20260316-020000_Recording.transcript.vtt", 5, "Walter Brook", "Wattlebrook", False),
+    ("GMT20260316-020000_Recording.transcript.vtt", 6, "Wattle Brooke", "Wattlebrook", False),
+    ("GMT20260316-020000_Recording.transcript.vtt", 8, "Heather", "Quillfeather", True),
+    ("GMT20260316-020000_Recording.transcript.vtt", 8, "Qga", "QGA", False),
+    ("GMT20260316-020000_Recording.transcript.vtt", 10, "hoogle culture", "hugelkultur", False),
+]
+HARD_REPLACE = [("Third parties", "Heather", "[neighbour]"), ("Organisations", "QGA", "[gardens alliance A]"),
+                ("Organisations", "Quillfeather Gardens Alliance", "[gardens alliance A]")]
+TERMS = ["hugelkultur"]                               # kept as they are: a normal form and nothing to replace them
+HARD_LEAKS = ["Leopold", "Marchetti", "Heather", "Tarragon", "ottoline", "Ottie", "saltbush", "beekeeper"]
+
 # ---- the answer key: the decisions a researcher would make in Excel -------
 SPEAKERS = {
     # label: (role, same person as, participant code, pseudonym or code)
@@ -298,26 +364,34 @@ def paths(out):
             "key": os.path.join(out, "SYNTHETIC_KEY.json")}
 
 
-def fill_review(review):
+def fill_review(review, hard=False, candidates=True):
     """Enter the answer key in the review workbook, as the researcher would
-    in Excel. Anything the scan lists that the key does not name is ignored."""
+    in Excel. Anything the scan lists that the key does not name is ignored.
+    With candidates=False only the Speakers sheet is filled in: the table then
+    holds the speakers and nothing else, which is where drafting by the model starts."""
     import openpyxl
     wb = openpyxl.load_workbook(review)
     ws = wb["Speakers"]
     col = {c.value: c.column for c in ws[1]}
+    speakers = dict(SPEAKERS, **(HARD_SPEAKERS if hard else {}))
     for r in range(2, ws.max_row + 1):
         label = ws.cell(r, col["Speaker label"]).value
-        if label in SPEAKERS:
-            role, same, code, pseud = SPEAKERS[label]
+        if label in ("Speaker 1", "Speaker 2"):
+            ws.cell(r, col["Role"]).value = "generic"
+        if label in speakers:
+            role, same, code, pseud = speakers[label]
             ws.cell(r, col["Role"]).value = role
             ws.cell(r, col["Same person as"]).value = same
             ws.cell(r, col["Participant code"]).value = code
             ws.cell(r, col["Pseudonym or code"]).value = pseud
             if "Group" in col:
                 ws.cell(r, col["Group"]).value = group_of(label)
+    if not candidates:
+        wb.save(review)
+        return
     ws = wb["Candidates"]
     col = {c.value: c.column for c in ws[1]}
-    rep = {t.lower(): (s, sub) for s, t, sub in REPLACE}
+    rep = {t.lower(): (s, sub) for s, t, sub in REPLACE + (HARD_REPLACE if hard else [])}
     keep = {k.lower() for k in KEEP}
     for r in range(2, ws.max_row + 1):
         term = str(ws.cell(r, col["Term"]).value or "")
@@ -334,12 +408,16 @@ def fill_review(review):
 
 def group_of(label):
     """The group of the participant behind a speaker label, or '' for a researcher."""
-    role, same = SPEAKERS[label][0], SPEAKERS[label][1] or label
-    return next((iv["group"] for iv in INTERVIEWS if iv["participant"] == same), "") if role == "participant" else ""
+    sp = dict(SPEAKERS, **HARD_SPEAKERS)
+    role, same = sp[label][0], sp[label][1] or label
+    return next((iv["group"] for iv in INTERVIEWS + HARD_INTERVIEWS if iv["participant"] == same), "") \
+        if role == "participant" else ""
 
 
-def build(out, stage="anonymised", quiet=False, groups=True):
-    """Build the study under `out` up to `stage`. Returns the paths used."""
+def build(out, stage="anonymised", quiet=False, groups=True, hard=False, speakers_only=False):
+    """Build the study under `out` up to `stage`. Returns the paths used. `hard` adds the two
+    harder interviews; `speakers_only` (with stage "table") builds a table that holds the
+    speakers and nothing else."""
     def say(msg):
         if not quiet:
             print(msg)
@@ -356,20 +434,25 @@ def build(out, stage="anonymised", quiet=False, groups=True):
     machine = model.Machine(p["machine"])
     project, locked = model.create_project(p["root"], PROJECT, GROUPS if groups else [], machine, p["onedrive"])
     assert os.path.normcase(locked) == os.path.normcase(p["locked"])
-    key = {"project": PROJECT, "groups": GROUPS if groups else [], "interviews": [], "speakers": SPEAKERS,
-           "replace": REPLACE, "keep": KEEP, "leaks": LEAKS}
-    for iv in INTERVIEWS:
+    speakers = dict(SPEAKERS, **(HARD_SPEAKERS if hard else {}))
+    replace = REPLACE + (HARD_REPLACE if hard else [])
+    key = {"project": PROJECT, "groups": GROUPS if groups else [], "interviews": [], "speakers": speakers,
+           "replace": replace, "keep": KEEP, "leaks": LEAKS + (HARD_LEAKS if hard else [])}
+    if hard:
+        key.update(hard=HARD_KEY, mishearings=MISHEARINGS, terms=TERMS)
+    for iv in INTERVIEWS + (HARD_INTERVIEWS if hard else []):
         cues = timed(iv["cues"])
         write_vtt(os.path.join(p["raw"], iv["stem"] + ".transcript.vtt"), cues)
         rec = write_recording(os.path.join(p["recordings"], iv["stem"]), cues)
         key["interviews"].append({"raw": iv["stem"] + ".transcript.vtt", "recording": os.path.basename(rec),
                                   "group": iv["group"] if groups else None, "participant": iv["participant"],
-                                  "pseudonym": [v[3] for k, v in SPEAKERS.items()
-                                                if (v[1] or k) == iv["participant"]][0],
+                                  "pseudonym": ([v[3] for k, v in speakers.items()
+                                                 if (v[1] or k) == iv["participant"]] or [None])[0],
                                   "cues": len(cues), "seconds": round(cues[-1][1], 3)})
     with open(p["key"], "w", encoding="utf-8") as f:
         json.dump(key, f, indent=1)
-    say("raw: %d transcripts and %d recordings in the locked store" % (len(INTERVIEWS), len(INTERVIEWS)))
+    n_iv = len(key["interviews"])
+    say("raw: %d transcripts and %d recordings in the locked store" % (n_iv, n_iv))
     if stage == "raw":
         return p
     prep = model.Prepare(project, machine)
@@ -379,11 +462,16 @@ def build(out, stage="anonymised", quiet=False, groups=True):
             sys.exit("%s failed:\n%s" % (r["step"], r["out"]))
         return r
     step(prep.scan())
-    fill_review(p["review"])
+    fill_review(p["review"], hard, candidates=not speakers_only)
     step(prep.build())
+    if speakers_only:
+        for term in TERMS if hard else []:               # a term the researcher wants kept right
+            step(prep.add("Normal forms", term, "", "a term to keep right", normal=term))
+        say("table: the speakers only")
+        return p
     # what the scan did not list is added as the researcher would after review
     added = 0
-    for sheet, term, sub in REPLACE:
+    for sheet, term, sub in replace:
         added += step(prep.add(sheet, term, sub))["counts"]["rows added"]
     for term in KEEP:
         added += step(prep.add("Retained verbatim", term, term))["counts"]["rows added"]
@@ -393,8 +481,8 @@ def build(out, stage="anonymised", quiet=False, groups=True):
     r = step(prep.apply())
     n = len([f for f in os.listdir(p["anonymised"]) if f.endswith("_anon.vtt")])
     say("anonymised: %d transcripts in the project root" % n)
-    if n != len(INTERVIEWS):
-        sys.exit("Expected %d anonymised transcripts.\n%s" % (len(INTERVIEWS), r["out"]))
+    if n != n_iv:
+        sys.exit("Expected %d anonymised transcripts.\n%s" % (n_iv, r["out"]))
     return p
 
 
@@ -402,8 +490,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Build the synthetic study Qualcite is tested on.")
     ap.add_argument("--out", default=os.path.join(ROOT, "scratch", "synthetic"))
     ap.add_argument("--stage", choices=STAGES, default="anonymised")
+    ap.add_argument("--harder", action="store_true", help="add the two harder interviews (what a scan cannot "
+                    "see, and mishearings)")
     a = ap.parse_args(argv)
-    p = build(a.out, a.stage)
+    p = build(a.out, a.stage, hard=a.harder)
     print("Project root:  %s" % p["root"])
     print("Locked store:  %s" % p["locked"])
     return 0

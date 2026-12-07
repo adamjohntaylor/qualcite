@@ -327,7 +327,9 @@ def annotate(study, sg, shown=None, pseudonyms=None, third=None, counts=None, te
         if terms is not None and table_key(term) in terms:
             # the table already holds this phrase: with the same replacement ("same"), or with another ("other")
             row["in_table"] = "same" if terms[table_key(term)] == table_key(sub) else "other"
-        if row["marker"]:
+        if row.get("origin") == "local":
+            pass                                       # read from the raw transcripts: it is raw wording
+        elif row["marker"]:
             row["needs_raw"] = "marker"
         else:
             for w in pseudonyms or []:
@@ -753,9 +755,31 @@ dropped replacement in square brackets), which must be fixed in the rows, and wa
     return r
 
 
+def n_unreviewed(study):
+    """How many rows made by the local model wait for the researcher's review: a number
+    the Workflow steps write into the project's records (model.Prepare.note_unreviewed)."""
+    try:
+        return int(model.read_json(study.p.path("records", model.UNREVIEWED_NAME))["counts"][model.UNREVIEWED_COUNT])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
+
+
+def export_gate(study):
+    """Nothing goes out to be coded while the anonymised text depends on a row the local
+    model made and the researcher has not reviewed (Adam, 2026-12-07). The site does not wait."""
+    n = n_unreviewed(study)
+    if n:
+        raise ValueError("Not written. %d row%s of your table %s made by the language model on this computer and "
+                         "%s not been reviewed by you. Nothing is sent out to be coded while the anonymised text "
+                         "depends on such a row. In step 2 of the workflow, mark each as reviewed or remove it; "
+                         "then run step 3 again." % (n, "" if n == 1 else "s", "was" if n == 1 else "were",
+                                                     "has" if n == 1 else "have"))
+
+
 def ready_code(study, version=""):
     """Write the AI export, the instructions beside it, and the record that says whether
     the export still matches the project."""
+    export_gate(study)
     r = exchange.ai_export(study, version)
     coded = Counter(c["source"] for c in study.codings)
     todo = [s["name"] for s in study.readable() if not coded[s["id"]]]
