@@ -1,5 +1,11 @@
 # Qualcite: changes
 
+- 2.9.7: a large project opens faster, and says that it is being read (Adam, 2026-12-08: Governance took tens of seconds to load).
+  - **Faster.** Most of the wait was one thing: for every phrase on step 2's list, Qualcite ran the table's pattern over the whole of every raw transcript to count how often the phrase occurs. It now looks the phrase up as plain text first and puts the pattern only to the places found. The counts are the same (compared phrase by phrase on a study of Governance's size made from invented text: 941 phrases, none different). Each raw transcript is also read once where it was read twice, and its file is no longer looked at again for every row.
+  - **How much:** on that invented study the first reading fell from about 16 seconds to about 5 on the build machine. It has not been timed on the laptop. After the first reading the page already answered in a fraction of a second, and still does; the wait returns only after Qualcite is started again or a raw transcript or the table changes.
+  - **A line while it reads.** The Workflow page shows "Reading the project..." with a turning mark until everything it shows has arrived, when the line "Now: ..." takes its place. If the project cannot be read, the line says so.
+  - Code: `app/model.py` (`Prepare.raw_cues`, `raw_counts`), `app/qualcite.py` (`_contexts`, `_raw_cues`), `app/ui/app.js`, `app.css`, `tests/browser_check.py`. Checks: 305.
+
 - 2.9.6: *Accept* and *Reject* on step 2's list answer at once, and the last three can be undone (Adam, 2026-12-08: this was built for the list that 2.9.5 merged away, and was lost in the merging).
   - **The row leaves the screen the moment you click.** The decision is written behind the scenes, one after another; a line above the list says how many are still being written. Do not close the page until it has gone. Only that row is taken out of the page, so what you have typed in other rows stays.
   - **The last three decisions are listed above the rows, each with *Undo*.** A rejected row returns to the list, first on it. An accepted row is taken out of your table again (a backup is kept) and returns to the list. Each is recorded.

@@ -35,7 +35,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "2.9.6"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "2.9.7"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -57,6 +57,7 @@ DECISIONS_HEAD = ["when", "decision", "phrase", "sheet", "replace with", "where 
                   "why it was suggested", "decided by"]
 _TABLE_WORDS, _RAW_COUNTS = {}, {}           # kept in this process only: see Prepare.table_words, raw_counts
 _MODEL_ROWS = {}                             # likewise: table path -> (its stamp, the unreviewed rows the model made)
+_RAW_CUES = {}                               # likewise: raw transcript -> (its stamp, its cues). IDENTIFIABLE
 RECORDING_EXT = (".mp4", ".m4v", ".mov", ".webm", ".m4a", ".mp3", ".wav", ".ogg", ".aac", ".flac")
 GROUP_CODE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,11}$")
 
@@ -855,6 +856,25 @@ class Prepare:
         _TABLE_WORDS[self.table] = (stamp, words)
         return words
 
+    def raw_cues(self, files):
+        """{file: its cues} for these raw transcripts, each read again only when it has changed.
+        Reading and parsing thirty transcripts takes seconds; the Workflow page asks often.
+        IDENTIFIABLE: kept in this process and nowhere else."""
+        at = self._pipeline()
+        out = {}
+        for f in files:
+            path = os.path.join(self.raw, f)
+            try:
+                st = os.stat(path)
+                stamp = (st.st_mtime_ns, st.st_size)
+                hit = _RAW_CUES.get(path)
+                if not hit or hit[0] != stamp:
+                    hit = _RAW_CUES[path] = (stamp, at.read_vtt(path))
+                out[f] = hit[1]
+            except (OSError, ValueError):
+                continue
+        return out
+
     def raw_counts(self, terms):
         """For each phrase, numbers only: `n`, how many times the table would find it in the
         words spoken in the raw transcripts; `files`, in how many transcripts; `lower`, how
@@ -872,30 +892,40 @@ class Prepare:
         known = hit[1]
         todo = [t for t in dict.fromkeys(terms) if t and t not in known]
         if todo:
-            texts = []
-            for f in files:
-                try:
-                    texts.append(" ".join(c["text"] for c in at.read_vtt(os.path.join(self.raw, f))))
-                except (OSError, ValueError):
-                    continue
-            lowered = [t.lower() for t in texts]
+            if "texts" not in hit[1]:                # one text for each transcript, spaces single, kept with the counts
+                cues = self.raw_cues(files)
+                hit[1]["texts"] = [" ".join(" ".join(c["text"] for c in cues[f]).split()) for f in files if f in cues]
+                hit[1]["lowered"] = [t.lower().replace("\u2019", "'") for t in hit[1]["texts"]]
+            texts, lowered = hit[1]["texts"], hit[1]["lowered"]
             for term in todo:
-                first = term.lower().split()[0]
+                words = term.lower().split()
+                # as the table's pattern reads a term: either apostrophe, and a leading "the" may be absent
+                plain = " ".join(words[1:] if len(words) > 1 and words[0] == "the" else words).replace("\u2019", "'")
                 rx = at.compile_terms([(term, not term[:1].isupper())])
                 low = None
                 if term != term.lower():
-                    low = re.compile(r"(?<![\w@])%s(?![\w@])" % r"\s+".join(re.escape(w) for w in term.lower().split()))
+                    low = re.compile(r"(?<![\w@])%s(?![\w@])" % r"\s+".join(re.escape(w) for w in words))
                 n = nfiles = nlow = 0
                 for text, lw in zip(texts, lowered):
-                    if first not in lw:
+                    if plain not in lw:
                         continue
-                    k = len(rx.findall(text))
+                    if len(lw) != len(text):             # a letter whose lower case is longer: count the slow way
+                        k = len(rx.findall(text))
+                        nlow += len(low.findall(text)) if low is not None else 0
+                    else:
+                        # Look the wording up as plain text first, then put the table's own pattern to each
+                        # place with the letter either side of it. Running the pattern over a whole
+                        # transcript for every phrase took tens of seconds on a real study.
+                        k, at_char = 0, lw.find(plain)
+                        while at_char >= 0:
+                            piece = text[max(0, at_char - 5):at_char + len(plain) + 1]       # room for "the "
+                            k += 1 if rx.search(piece) else 0
+                            nlow += 1 if low is not None and low.search(piece) else 0
+                            at_char = lw.find(plain, at_char + len(plain))
                     n += k
                     nfiles += 1 if k else 0
-                    if low is not None:
-                        nlow += len(low.findall(text))
                 known[term] = {"n": n, "files": nfiles, "lower": nlow, "of": len(texts)}
-        return {t: known[t] for t in terms if t in known}
+        return {t: known[t] for t in terms if t in known and t not in ("texts", "lowered")}
 
     # -- the record of the second look: kept here, in the locked store ------------
     def decisions_file(self):

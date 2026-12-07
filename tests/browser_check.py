@@ -131,6 +131,8 @@ def main():
             page.click('[data-act="build"]')
             done(2)
             check("2 Build makes the table", state(2) == "table built", state(2))
+            check("the line shown while the project was being read has gone", page.locator("#wf-loading").count() == 0
+                  and page.locator("#now").count() == 1)
 
             # ---- the model on this computer adds to the scan (version 3, build step 2) ----
             page.click("#dr-go")

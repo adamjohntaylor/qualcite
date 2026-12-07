@@ -1174,7 +1174,13 @@
         });
       }).catch(function () { b.disabled = false; b.textContent = label; });
     };
-    load(false);
+    /* Until the first answer comes: say that the project is being read. It is replaced by the line
+       "Now: ..." when everything the page shows has arrived. */
+    $('#wf-now').innerHTML = '<div class="now loading" id="wf-loading" role="status"><span class="spin" aria-hidden="true"></span> <b>Reading the project\u2026</b> <span class="small muted">A large study takes a little while the first time after Qualcite starts. The steps below fill in when this line has gone.</span></div>';
+    load(false).catch(function () {
+      var w = $('#wf-loading');
+      if (w) w.innerHTML = '<b>The project could not be read.</b> <span class="small">The message at the foot of the page says why. Reload the page to try again.</span>';
+    });
   }
 
   function settings() {

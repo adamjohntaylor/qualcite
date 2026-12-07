@@ -545,8 +545,9 @@ def suggestions_view(st, shown=None):
         try:
             prep = model.Prepare(st.p, m)
             at = prep._pipeline()
+            texts = _raw_cues(prep, at)
             for r in local:
-                r["context"], r["places"] = _contexts(prep, at, r["term"], at.parse_only(r["only"]))
+                r["context"], r["places"] = _contexts(prep, at, r["term"], at.parse_only(r["only"]), texts)
         except (ModelError, OSError):
             pass
     if sg["rows"] and m.locked_for(st.p) and have_module("openpyxl"):
@@ -755,8 +756,9 @@ def made_rows(st):
         return []
     at = prep._pipeline()
     out = []
+    texts = _raw_cues(prep, at) if rows else {}
     for r in rows:
-        seen, n = _contexts(prep, at, r["term"], r["only"])
+        seen, n = _contexts(prep, at, r["term"], r["only"], texts)
         out.append({"id": draft.row_id(r["term"], r["normal"]), "sheet": r["sheet"], "term": r["term"],
                     "normal": r["normal"], "substitution": r["repl"],
                     "cues": None if r["only"] is None else len(r["only"]),
@@ -765,11 +767,11 @@ def made_rows(st):
     return out
 
 
-def _contexts(prep, at, term, only):
+def _contexts(prep, at, term, only, texts=None):
     """(the first three sentences a wording stands in, how many places in all), in the raw
     transcripts; for a row limited to certain cues, at those cues only. Found once and kept
     while the raw transcripts are unchanged. IDENTIFIABLE: for the researcher's own screen."""
-    texts = _raw_cues(prep, at)
+    texts = texts if texts is not None else _raw_cues(prep, at)       # handed in when many rows are asked for at once
     sig = (prep.raw, tuple(sorted((f, len(c)) for f, c in texts.items())))
     if _CONTEXTS.get("sig") != sig:                      # the raw transcripts have changed: look again
         _CONTEXTS.clear()
@@ -781,13 +783,14 @@ def _contexts(prep, at, term, only):
             starts, parts, at_char = [], [], 0
             for c in cues:
                 starts.append(at_char)
-                parts.append(c["text"].lower())
+                parts.append(c["text"].lower().replace("\u2019", "'"))
                 at_char += len(parts[-1]) + 1
             _CONTEXTS["index"][f] = ("\n".join(parts), starts)
     key = (term, only)
     if key not in _CONTEXTS:
         rx = at.compile_terms([(term, not term[:1].isupper())])
-        low = " ".join(term.split()).lower()
+        words = term.lower().replace("\u2019", "'").split()   # as the table's pattern reads a term
+        low = " ".join(words[1:] if len(words) > 1 and words[0] == "the" else words)
         seen, n = [], 0
         for f in sorted(texts):
             joined, starts = _CONTEXTS["index"][f]
@@ -811,7 +814,6 @@ def _contexts(prep, at, term, only):
     return _CONTEXTS[key]
 
 
-_RAW_CUES = {}                                    # raw transcript -> (its stamp, its cues); this process only
 _CONTEXTS = {}                                    # (wording, its cues) -> (the sentences it stands in, how many places)
 
 
@@ -826,19 +828,7 @@ def _made_plain(st, prep):
 
 def _raw_cues(prep, at):
     """The cues of every raw transcript, read again only when a file has changed. IDENTIFIABLE."""
-    out = {}
-    for f in draft.raw_files(prep):
-        path = os.path.join(prep.raw, f)
-        try:
-            st = os.stat(path)
-            stamp = (st.st_mtime_ns, st.st_size)
-            hit = _RAW_CUES.get(path)
-            if not hit or hit[0] != stamp:
-                hit = _RAW_CUES[path] = (stamp, at.read_vtt(path))
-            out[f] = hit[1]
-        except OSError:
-            continue
-    return out
+    return prep.raw_cues(draft.raw_files(prep))
 
 
 def undo_rows(st):

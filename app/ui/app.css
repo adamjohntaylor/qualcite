@@ -290,3 +290,9 @@ table.sug input[data-raw]{margin-top:6px;min-width:260px}
 .wf details summary{cursor:pointer;font-weight:600}
 .wf details label{display:block;margin-top:8px}
 #wf-store .stat.hot{border-color:#fde68a;background:#fffbeb}
+
+/* the line shown while a project is being read (2.9.7) */
+.now.loading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--muted);border-radius:50%;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
