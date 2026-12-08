@@ -35,7 +35,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "2.9.13"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "2.9.14"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -45,12 +45,13 @@ ROOT_DIRS = ("anonymised", "work", "qdpx", "ai_export", "records", "backups")
 SITE_NAME = "web"                            # the site's folder, in the locked store (since 2.0.0)
 SITE_MARKER = "qualcite-site.json"           # in a site's folder: says the folder is Qualcite's to replace, and whose it is
 LOCKED_DIRS = ("inbox", "raw", "recordings", "audio", "chat", "audit", "backups", "restore", "edits", "nvivo", "draft",
-               "normalised", "tidied")
+               "normalised", "tidied", "twin")
 # inbox: where new Zoom downloads are dropped; "Sort the inbox" files each by its kind.
 # raw: transcripts (.vtt). recordings: video. audio: Zoom's audio-only files, played where
 # an interview has no video. chat: Zoom's chat files, kept and not read by Qualcite.
 # normalised (since 2.9.8): each raw transcript with the table's wordings set to their normal form.
 # tidied (since 2.9.13): each interview as tidied by the model on this computer, and the model's answers.
+# twin (since 2.9.14): for each anonymised twin, its real wording and exactly what was replaced where.
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 UNREVIEWED_COUNT = "rows made by the local model, not yet reviewed"

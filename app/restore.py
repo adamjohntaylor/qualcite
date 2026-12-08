@@ -68,11 +68,12 @@ def stamp(locked, files):
     """One number for the records of these transcripts as they are now."""
     h = hashlib.sha1()
     for name in sorted(files):
-        try:
-            with open(record_path(locked, name), "rb") as f:
-                h.update(name.encode("utf-8") + b"\0" + hashlib.sha1(f.read()).digest())
-        except OSError:
-            h.update(name.encode("utf-8") + b"\0none")
+        for path in (record_path(locked, name), twin_path(locked, name)):    # the twin's map, since 2.9.14
+            try:
+                with open(path, "rb") as f:
+                    h.update(name.encode("utf-8") + b"\0" + hashlib.sha1(f.read()).digest())
+            except OSError:
+                h.update(name.encode("utf-8") + b"\0none")
     return h.hexdigest()
 
 
@@ -131,6 +132,69 @@ class Map:
 
     def span_to_anon(self, start, end):
         return self.to_anon(start, False), self.to_anon(end, True)
+
+
+TWIN = "twin"                                       # in the locked store: each twin's real wording and its map
+
+
+def twin_path(locked, file_name):
+    return os.path.join(locked, TWIN, file_name + ".json")
+
+
+def load_twin(locked, file_name):
+    """The rows of one twin's map, or None where no twin has been made (app/twin.py).
+    IDENTIFIABLE: each row holds the real wording beside the anonymised."""
+    if not locked or not file_name:
+        return None
+    try:
+        with open(twin_path(locked, file_name), encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return None
+    rows = d.get("rows") if isinstance(d, dict) else None
+    return rows if isinstance(rows, list) else None
+
+
+def pieces_from(anon, subs):
+    """The map between an anonymised wording and the real one, from what was replaced:
+    `subs` is [[position in the anonymised wording, what was found, what was written]]."""
+    out, a, r = [], 0, 0
+    for pos, found, written in sorted(subs, key=lambda s: s[0]):
+        if pos > a:
+            out.append((a, pos, r, r + pos - a, True))
+            r += pos - a
+        out.append((pos, pos + len(written), r, r + len(found), False))
+        r += len(found)
+        a = pos + len(written)
+    out.append((a, len(anon), r, r + len(anon) - a, True))
+    return [p for p in out if p[1] > p[0] or p[3] > p[2]]
+
+
+class Twin:
+    """One twin's map, arranged by the time of each turn (docs/DESIGN.md section 16,
+    step 5). The twin was made by anonymising the tidied wording forward, and every
+    replacement was written down as it was made, so nothing here is matched or guessed:
+    a turn of the project's text that is word for word the twin's is restored exactly,
+    and one that is not is left as it is and counted."""
+
+    def __init__(self, rows):
+        self.rows = {}
+        for r in rows:
+            if isinstance(r, dict) and r.get("time"):
+                self.rows.setdefault(r["time"], r)
+        self.labels = sorted({r.get("speaker") or "" for r in self.rows.values()} - {""})
+
+    def speaker(self, time):
+        return (self.rows.get(time) or {}).get("speaker") or ""
+
+    def body(self, time, body):
+        """(real wording, pieces, places restored, places left) for one turn's words."""
+        r = self.rows.get(time)
+        if r is None or r.get("anon") != body:
+            left = len(re.findall(r"\[[^\]\n]{1,80}\]", body))
+            return body, [(0, len(body), 0, len(body), True)], 0, left
+        subs = [s for s in (r.get("subs") or []) if s[1] != s[2]]
+        return r.get("text") or "", pieces_from(body, subs), len(subs), 0
 
 
 class Record:
@@ -228,16 +292,17 @@ def cue_ranges(turns, anon_cues, rows=None):
     return out
 
 
-def source(text, anon_cues, record_cues, rows=None, edited=None):
-    """One interview restored. Returns {"text", "map", "speakers", "restored", "left",
+def source(text, anon_cues, record_cues, rows=None, edited=None, twin=None):
+    """One interview restored. With `twin` (a Twin) the wording and the map come from the
+    twin's own replacements and the record of step 3 is not used. Returns {"text", "map", "speakers", "restored", "left",
     "edited"}: `speakers` pairs each anonymised speaker label with the labels it
     was restored to; `edited` maps a turn's time to True where the researcher's
     own wording is shown. `edited` given: {time: {"text": as typed, "pieces": ...}}."""
     turns = parse_turns(text)
-    if record_cues is None or len(turns) < 3:
+    if twin is None and (record_cues is None or len(turns) < 3):
         return {"text": text, "map": Map.same(len(text)), "speakers": {}, "restored": 0, "left": 0, "edited": {}}
-    rec = Record(record_cues, anon_cues)
-    ranges = cue_ranges(turns, anon_cues, rows)
+    rec = Record(record_cues, anon_cues) if twin is None else None
+    ranges = cue_ranges(turns, anon_cues, rows) if twin is None else [(0, 0)] * len(turns)
     out, pieces, at, r_at = [], [], 0, 0
     speakers, restored, left, shown = {}, 0, 0, {}
 
@@ -258,7 +323,7 @@ def source(text, anon_cues, record_cues, rows=None, edited=None):
 
     for t, (first, last) in zip(turns, ranges):
         label = t["speaker"]
-        real = rec.speaker(first) if last >= first else ""
+        real = twin.speaker(t["tsf"]) if twin is not None else rec.speaker(first) if last >= first else ""
         sp_at = text.rfind(label + ":", t["start"], t["body"])
         if real and real != label and sp_at >= 0:
             keep(sp_at)
@@ -270,6 +335,10 @@ def source(text, anon_cues, record_cues, rows=None, edited=None):
         if mine is not None:
             new, part = mine["text"], mine["pieces"]
             shown[t["tsf"]] = mine.get("state") or True
+        elif twin is not None:
+            new, part, n, m = twin.body(t["tsf"], body)
+            restored += n
+            left += m
         else:
             new, part, n, m = rec.body(body, first, last) if last >= first else (body, [(0, len(body), 0, len(body), True)], 0, 0)
             restored += n
@@ -284,6 +353,14 @@ def source(text, anon_cues, record_cues, rows=None, edited=None):
     whole = "".join(out)
     return {"text": whole, "map": Map(pieces, len(text), len(whole)), "speakers": speakers,
             "restored": restored, "left": left, "edited": shown}
+
+
+def twin_of(src, locked):
+    """The Twin of a source whose text was built from a twin, else None."""
+    if (src.get("built") or {}).get("mode") != "model" or not src.get("file"):
+        return None
+    rows = load_twin(locked, src["file"])
+    return Twin(rows) if rows is not None else None
 
 
 def parts(study, src, text, locked):
@@ -320,10 +397,11 @@ def picture(study, pic, locked, edits_of=None):
     more = set()
     for s in pic["sources"]:
         src = study.source(s["id"]) or {}
-        cues, rec, rows = parts(study, src, s["text"], locked)
-        if rec is None:
+        tw = twin_of(src, locked)
+        cues, rec, rows = ([], None, None) if tw else parts(study, src, s["text"], locked)
+        if rec is None and tw is None:
             counts["interviews without a record"] += 1
-        r = source(s["text"], cues, rec, rows, edits_of(s["id"], s["text"]) if edits_of else None)
+        r = source(s["text"], cues, rec, rows, edits_of(s["id"], s["text"]) if edits_of else None, tw)
         maps[s["id"]] = r["map"]
         counts["restored"] += r["restored"]
         counts["not restored"] += r["left"]

@@ -6,8 +6,10 @@ transcript in the project root.
     <root>/work/tidy/<name>/              chunks for Claude, and the rows it writes back
     <root>/work/text/<source id>.txt      the working text: what is read, coded and searched
 
-A source's text is made from the tidied rows where Claude has finished tidying
-that transcript, and from Zoom's own turns otherwise. When a transcript has
+A source's text is made from its twin where the interview has one (since 2.9.14: the
+wording tidied by the model on this computer and then anonymised, app/twin.py); else from
+the tidied rows where Claude has finished tidying that transcript; and from Zoom's own
+turns otherwise. When a transcript has
 been anonymised again or tidied since its text was built, the text is replaced:
 the codings are carried across to the new wording, the old text goes to
 backups/texts/, and any coding that cannot be placed is listed in backups/.
@@ -145,8 +147,12 @@ def files_status(study):
         built = s.get("built") or {}
         has_text = study.text(s) is not None
         stale = has_text and os.path.isfile(path) and built.get("vtt") != file_sha(path)
-        if has_text and not stale and t["tidied"] and built.get("mode") != "tidied":
+        if has_text and not stale and t["tidied"] and built.get("mode") not in ("tidied", "model"):
             stale = True                       # tidied since its text was built
+        import twin as _twin
+        tw_rows, tw_sha = _twin.rows_for(study, s)
+        if has_text and not stale and tw_rows and (built.get("mode") != _twin.HOW or built.get("twin") != tw_sha):
+            stale = True                       # a twin made, or made again, since its text was built
         out.append(dict(t, name=s["name"], group=s.get("group"), in_project=has_text,
                         wording=built.get("mode") if has_text else None, stale=bool(stale)))
     return out
@@ -161,6 +167,10 @@ def rows_for(study, src, mode):
         return None, "", ["the anonymised transcript is empty"]
     note = []
     if mode != "zoom":
+        import twin as _twin                   # here, not above: twin.py reads this module's neighbours
+        got, _sha = _twin.rows_for(study, src)
+        if got:
+            return got, _twin.HOW, []
         t = tidy_state(study, src)
         if t["tidied"]:
             rows, _files = m.load_rows(os.path.join(tidy_dir(study), stem(src)))
@@ -316,7 +326,7 @@ def bring_in(study, mode="auto"):
             counts["corrections set aside"] = counts.get("corrections set aside", 0) + aside
             notes = ["%d correction(s) you made on the site were set aside, because the transcript has been "
                      "anonymised or tidied again since: the site marks each one" % aside] + notes
-        label = "tidied wording" if how == "tidied" else "Zoom's turns"
+        label = {"tidied": "tidied wording", "model": "its twin: tidied on this computer"}.get(how, "Zoom's turns")
         if old == new:
             counts["unchanged"] += 1
             line = "%s: %d turns (%s), unchanged" % (src["name"], len(rows), label)
@@ -343,6 +353,9 @@ def bring_in(study, mode="auto"):
             study._texts.clear()               # the text has changed, whatever the disk says of its time
             study._units.clear()
         src["built"] = {"vtt": file_sha(path), "mode": how, "turns": len(rows), "when": model.now()}
+        if how == "model":
+            import twin as _twin
+            src["built"]["twin"] = _twin.rows_for(study, src)[1]
         lines.append(line + ("; " + notes[0] if notes else ""))
     study.save()
     done = counts["new"] + counts["replaced"] + counts["unchanged"]

@@ -311,7 +311,7 @@ def run(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pause=10, on
             save()
             draft._save(tidied_path(locked, f), {
                 "_about": "IDENTIFIABLE: real names. One interview, tidied piece by piece. Never open with an AI.",
-                "raw": f, "made": model.now(), "prompt": PROMPT, "model file": state["model_file"],
+                "raw": f, "raw sha": localmodel.sha256_of(path), "made": model.now(), "prompt": PROMPT, "model file": state["model_file"],
                 "piece words": budget, "rows": rows})
             facts["transcripts"] += 1
     facts.update(tidier.facts)

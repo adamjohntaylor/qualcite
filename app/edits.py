@@ -207,18 +207,23 @@ class Place:
         if len(ts) > 1:
             raise ValueError("Two turns of this interview carry the same time, so Qualcite cannot tell which "
                              "one a correction belongs to. This turn cannot be corrected here.")
-        cues, rec_cues, rows = restore.parts(study, src, text, locked)
+        self.twin = restore.twin_of(src, locked)       # since 2.9.14: a source built from its twin
+        cues, rec_cues, rows = ([], [], None) if self.twin else restore.parts(study, src, text, locked)
         if rec_cues is None:
             raise ModelError("This interview was anonymised before Qualcite 2 and has no record of what was "
                              "replaced. Run step 3 (Anonymise the transcripts) once, then correct the turn.")
         self.study, self.locked, self.src, self.text, self.t, self.time = study, locked, src, text, ts[0], time
         self.body = text[ts[0]["body"]:ts[0]["end"]]
-        turns = parse_turns(text)
-        ranges = restore.cue_ranges(turns, cues, rows)
-        self.first, self.last = ranges[[t["start"] for t in turns].index(ts[0]["start"])]
-        self.rec = restore.Record(rec_cues, cues)
-        self.labels = sorted({c.get("speaker") or "" for c in rec_cues} - {""})
-        self.speaker = self.rec.speaker(self.first) if self.last >= self.first else ""
+        if self.twin:
+            self.first = self.last = 0
+            self.rec, self.labels, self.speaker = None, self.twin.labels, self.twin.speaker(time)
+        else:
+            turns = parse_turns(text)
+            ranges = restore.cue_ranges(turns, cues, rows)
+            self.first, self.last = ranges[[t["start"] for t in turns].index(ts[0]["start"])]
+            self.rec = restore.Record(rec_cues, cues)
+            self.labels = sorted({c.get("speaker") or "" for c in rec_cues} - {""})
+            self.speaker = self.rec.speaker(self.first) if self.last >= self.first else ""
         self.code = ""
         try:
             raw = model.read_json(os.path.join(locked, "audit", "manifest.json")).get(src["file"], {}).get("raw", "")
@@ -228,6 +233,8 @@ class Place:
 
     def spoken(self, body):
         """An anonymised wording of this turn with the spoken wording put back."""
+        if self.twin:
+            return self.twin.body(self.time, body)[0]
         if self.last < self.first:
             return body
         return self.rec.body(body, self.first, self.last)[0]

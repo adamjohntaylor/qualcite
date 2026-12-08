@@ -91,6 +91,7 @@ import qdpx                                       # noqa: E402
 import sitebuild                                  # noqa: E402
 import sources                                    # noqa: E402
 import tidying                                    # noqa: E402
+import twin                                       # noqa: E402
 from model import ModelError                      # noqa: E402
 from study import Study                  # noqa: E402
 
@@ -1696,6 +1697,9 @@ def main(argv=None):
     s.add_argument("project")
     s.add_argument("--piece-words", type=int, default=tidying.PIECE_WORDS,
                    help="about how many words go to the model at a time (default %d)" % tidying.PIECE_WORDS)
+    sub.add_parser("twin", help="make the anonymised twin of each interview from its tidied wording, and build "
+                                "the project's text from the twins; codings are carried across (version 3, "
+                                "step 5)").add_argument("project")
     s = sub.add_parser("add", help="add one row to the table")
     s.add_argument("project")
     s.add_argument("--sheet", required=True)
@@ -1821,6 +1825,16 @@ def main(argv=None):
             print("[ok] tidied wording is in the locked store" if r["ok"]
                   else "Stopped part-way. What was answered is kept: run it again to go on.")
             return 0 if r["ok"] else 1
+        if a.cmd == "twin":
+            if not DESK.locked(st):
+                raise ModelError(NO_STORE)
+            code = show("twin", twin.make(model.Prepare(st.p, machine)))
+            if code:
+                print("No twin was made. Run 'apply' and then 'tidy' first.")
+                return code
+            st.fresh()
+            code = show("sources", prep_do(st, "finish", {"mode": "auto"}))
+            return keep_qdpx(st) or code
         if a.cmd == "ai-export":
             export_gate(st)
             print("[ok] %s" % json.dumps(handover.ready_code(st, VERSION), sort_keys=True))

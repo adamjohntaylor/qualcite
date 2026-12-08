@@ -578,7 +578,7 @@
         (nAnon ? '<table id="pf"><tr><th>Anonymised transcript</th><th class="num">Pieces</th><th class="num">Tidied</th><th>In the project</th></tr>' +
           fs.map(function (f) {
             return '<tr><td>' + esc(f.name) + '</td><td class="num">' + f.chunks + '</td><td class="num">' + f.rows + (f.outdated ? ' <span class="pill warn">anonymised again: tidy again</span>' : '') + '</td><td>' +
-              (f.in_project ? (f.wording === 'tidied' ? 'yes, tidied wording' : 'yes, Zoom\'s turns') + (f.stale ? ' <span class="pill warn">changed since: build again</span>' : '') : 'no') + '</td></tr>';
+              (f.in_project ? (f.wording === 'model' ? 'yes, tidied on this computer' : f.wording === 'tidied' ? 'yes, tidied wording' : 'yes, Zoom\'s turns') + (f.stale ? ' <span class="pill warn">changed since: build again</span>' : '') : 'no') + '</td></tr>';
           }).join('') + '</table>' : '') +
         (gone.length ? '<p class="small" id="gone">In the project, but no longer among the anonymised transcripts: ' + gone.map(function (x) {
           return '<b>' + esc(x.name) + '</b> <button class="link" data-rmsrc="' + x.id + '">remove it and its codings</button>';
