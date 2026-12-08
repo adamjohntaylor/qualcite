@@ -383,7 +383,7 @@
           '<tr><td>ambiguous</td><td>a first name shared by a researcher and the interviewee. Qualcite decided by who said it; check the audit file.</td></tr>' +
           '<tr><td>possible leftovers</td><td>a term from your table still appears in another form, often an ordinary word such as "mark". Check the audit file.</td></tr>' +
           '<tr><td>interviewee not identified</td><td>no speaker label in the transcript is one of the names on a row of the Participants sheet. The transcript is still anonymised, but it is named <code>Interview</code> and has no group. The note under the buttons says how to fix it.</td></tr>' +
-          '<tr><td>Names of the files</td><td>each anonymised transcript is named from the table, <code>Group_Pseudonym</code>, never after the Zoom file.</td></tr>' +
+          '<tr><td>Names of the files</td><td>each anonymised transcript is named from the table by the code of its participant (<code>P3</code>, <code>SL2</code>), never after the Zoom file.</td></tr>' +
           '<tr><td>Phrases worth a look</td><td>a list made by this step from the anonymised text: capitalised phrases that were not replaced.</td></tr></table>' +
           '<p><b>Read the anonymised transcripts yourself before anything goes to an AI.</b> Whatever the table missed is still in them. The audit folder is in the locked store and holds real names; it is never shown to an AI.</p>') +
         infoDialog('p-4', 'Step 4: Hand over', '<p class="lead">Four jobs, done in this order, on anonymised text only. Three of them can be given to an AI, and for each you choose how it is done: with Claude, by copy and paste, or with no AI.</p>' +
@@ -538,7 +538,7 @@
           'This is not about the Group column. In ' + (unid === 1 ? 'this transcript' : 'each of these transcripts') + ' no speaker label is one of the names on a row of the <b>Participants</b> sheet, ' +
           'so Qualcite cannot tell whose interview it is and has named it <code>Interview</code>. To fix it: click <em>Open the audit folder</em>; the audit file of each such transcript says <em>Interviewee: not identified</em> and lists its speaker labels. ' +
           'Open the table (step 2), go to the <b>Participants</b> sheet, and add the participant\'s label, exactly as the audit file writes it, to that participant\'s row in the <b>Real-name variants</b> column (after a semicolon if the cell already has something). ' +
-          'Save and close Excel, then anonymise again. The transcript is renamed <code>Group_Pseudonym</code> and keeps its coding.</div>' : '');
+          'Save and close Excel, then anonymise again. The transcript is renamed by the code of its participant and keeps its coding.</div>' : '');
       state(3, nAnon && !st.no_group, nAnon ? nAnon + ' anonymised' + (blank ? '; ' + blank + ' with no group' : '') + (unid ? '; ' + unid + ' not matched to a participant' : '') : 'not done');
       /* 4: the folder, then the four jobs */
       $('#b4').innerHTML = '<p class="small muted">The folder an AI is given: the project folder, and nothing else. It holds anonymised material only. <strong>Never connect</strong> the OneDrive folder, a drive that stands for it (such as O:), or <code>Qualcite-locked</code>.</p>' +

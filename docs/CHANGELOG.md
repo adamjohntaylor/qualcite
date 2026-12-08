@@ -1,5 +1,13 @@
 # Qualcite: changes
 
+- 2.9.11: a participant is known by a code, not a pseudonym (Adam, 2026-12-08: "the use of pseudonyms is not helpful, participant codes would be much better, distinctive by numbers, which would not confuse them with other names, and prefixed by role, so that it offers guidance to the researcher").
+  - **The code** is the code of the participant's group and a number: `P1`, `P2`, `SL1`, `O3`. In a project without groups it is `P` and a number. It stands in the text bare, without brackets, and names the anonymised transcript (`SL2_anon.vtt`, where it was `SL_Name_anon.vtt`).
+  - **Qualcite gives the codes.** In the review workbook, leave *Pseudonym or code* blank for a participant: when you build the table each gets the next number in their group, in the order of the interviews. A number once given is never changed or given again. A participant with no group, in a project that has groups, gets none until they have a group; the build counts them. Something you type in that cell is still used as it stands.
+  - **A table made with pseudonyms** is changed over once: `py -3 -B app\qualcite.py codes "the project folder"`. It keeps a backup, prints numbers only, and also changes any row on another sheet whose replacement was a participant's pseudonym. Step 3 then writes every anonymised transcript again under its new name; coding is kept, as when a group is changed.
+  - **Pseudonyms for a paper** are yours to keep in a list of your own; Qualcite no longer asks for them.
+  - Not changed: researchers are still `[Researcher 1]`; third parties still have bracketed markers. A code is not changed when a participant's group is changed afterwards.
+  - Code: `app/pipeline/anon_table.py` 2.9.0 (`cmd_build`, `cmd_codes`, `next_participant_code`), `app/pipeline/anonymise_vtt.py` (`source_base`), `app/model.py` (`Prepare.codes`), `app/qualcite.py`, `tests/test_codes.py` (3 checks). Checks: 328.
+
 - 2.9.10: *Open the table check* shows the check of the table as it is now (Adam, 2026-12-08: he opened it for the section 2.9.9 pointed him to, and the section was not there).
   - The table check was written only when the table was built in step 2, so the file could be days older than the table, and older than Qualcite: a check written before 2.9.8 has no section *Normal forms with a row of their own that has a different substitution*. It is now written afresh each time you click *Open the table check*. If the table cannot be read at that moment, the check as last written is opened.
   - Code: `app/qualcite.py` (`open_here`), `app/ui/app.js`, `tests/test_normal.py`. Checks: 325.

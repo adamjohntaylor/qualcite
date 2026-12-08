@@ -456,10 +456,12 @@ def normal_name(outname):
 
 def source_base(who):
     """The name of an anonymised source, without '_anon.vtt', from its participant's
-    row in the table: Group_Pseudonym, Pseudonym, or Interview."""
+    row in the table: the participant's code where it already begins with the group
+    (P3, SL2; since Qualcite 2.9.11), else Group_Pseudonym, Pseudonym, or Interview."""
     if not who:
         return "Interview"
-    base = "_".join(p for p in (who.get("group") or "", who.get("pseudonym") or "") if p)
+    group, code = who.get("group") or "", who.get("pseudonym") or ""
+    base = code if group and re.fullmatch(re.escape(group) + r"\d+", code) else "_".join(p for p in (group, code) if p)
     return re.sub(r"[^A-Za-z0-9_-]+", "-", base).strip("-") or "Interview"
 
 

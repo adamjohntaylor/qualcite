@@ -35,7 +35,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "2.9.10"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "2.9.11"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -753,6 +753,18 @@ class Prepare:
     def build(self):
         return self.run("build", "anon_table.py", ["build", "--table", self.table, "--review", self.review]
                         + self.groups_arg(), self._build_counts)
+
+    def codes(self):
+        """Give every participant a code in place of a pseudonym, once, in a table made before
+        2.9.11 (anon_table.py codes). Step 3 then renames the anonymised transcripts."""
+        if not os.path.isfile(self.table):
+            raise ModelError("There is no Anonymisation Table yet.")
+        return self.run("codes", "anon_table.py", ["codes", "--table", self.table] + self.groups_arg(),
+                        self._numbers([("participants given a code", r"^Participant codes: (\d+) given"),
+                                       ("participants who had a code already", r"had a code already\s+(\d+)"),
+                                       ("participants with no group, left as they are", r"with no group \(left as they are\)\s+(\d+)"),
+                                       ("substitutions on other sheets changed to the code", r"changed to the code\s+(\d+)"),
+                                       ("pseudonyms shared by several participants", r"shared by several participants.*?\s(\d+)\s*$")]))
 
     def check(self):
         return self.run("check", "anon_table.py", ["check", "--table", self.table], self._numbers(

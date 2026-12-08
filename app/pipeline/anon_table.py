@@ -63,6 +63,15 @@ tables carry over:
                          anonymised to the same replacements as the raw text);
                        - check reports a normal form that has a row of its own with a
                          different substitution.
+                     Since 2.9.0 (Qualcite 2.9.11) a participant is known by a code, not a
+                     pseudonym: the group's code and a number (P1, SL2), or P and a number
+                     in a project without groups. A code cannot be mistaken for a name and
+                     says which group is speaking. build gives one to each participant
+                     whose "Pseudonym or code" cell is blank, in the order of the interviews
+                     within each group; a number once given is never given again or changed.
+                     codes does the same once for a table made with pseudonyms. The column
+                     of the Participants sheet keeps its heading, and a value typed there
+                     by the researcher is still used as it stands.
   Retained verbatim  Name | Rationale   (a sheet with no substitution column
                      protects its terms: they are never changed)
   Summary            ignored
@@ -100,7 +109,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.8.0"
+VERSION = "2.9.0"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -945,7 +954,8 @@ def cmd_scan(a):
         "",
         "1. Speakers sheet: for every speaker label, set Role to researcher, participant, other or generic.",
         "   researcher: Code is filled in automatically ([Researcher 1], [Researcher 2]...) unless you type one.",
-        "   participant: give the Participant code (from the file name, e.g. AR) and the Pseudonym.",
+        "   participant: give the Group. Leave 'Pseudonym or code' blank: Qualcite gives each participant a code,",
+        "     the group's code and a number in the order of the interviews (P1, P2, SL1 ...).",
         "   other: give the Pseudonym (substitution) for this speaker.",
         "   generic: labels like 'Speaker 1' that identify nobody; left as they are.",
         "   Same person as: the person's full real name, when the label is a user name or partial name.",
@@ -1121,6 +1131,97 @@ def ensure_column(ws, title):
     ws.cell(hr, len(header) + 1, title).font = Font(bold=True)
 
 
+CODE_OF = re.compile(r"^([A-Za-z][A-Za-z_-]*?)(\d+)$")
+
+
+def participant_codes_used(ws_p):
+    """{prefix: the numbers already given} from the Participants sheet. A number is never
+    given twice, so a code that has been used stays that participant's."""
+    hr, header = find_header(ws_p)
+    ci = col_index(header, "pseudonym", "substitution")
+    used = defaultdict(set)
+    if hr and ci is not None:
+        for r in range(hr + 1, ws_p.max_row + 1):
+            m = CODE_OF.match(_cell(ws_p.cell(r, ci + 1).value))
+            if m:
+                used[m.group(1)].add(int(m.group(2)))
+    return used
+
+
+def next_participant_code(group, used):
+    """The next code in a group: the group's code and a number (P1, SL2). In a project
+    without groups the prefix is P."""
+    prefix = group or "P"
+    n = max(used[prefix] or [0]) + 1
+    used[prefix].add(n)
+    return "%s%d" % (prefix, n)
+
+
+def cmd_codes(a):
+    """Give every participant in a table made with pseudonyms a code (2.9.0), once.
+
+    A participant whose cell already holds a code of their own group keeps it. The others
+    get the next numbers in their group, in the order of their interviews. Wherever the
+    pseudonym stood as a substitution on another sheet (a mishearing of the participant's
+    name, say), the code is written in its place. A backup of the table is kept. Prints
+    counts only."""
+    import openpyxl
+    if not os.path.exists(a.table):
+        sys.exit("No table at %s." % a.table)
+    groups = parse_groups(getattr(a, "groups", ""))
+    backup(a.table)
+    wb = openpyxl.load_workbook(a.table)
+    ws_p = _sheet(wb, "Participants")
+    hr, header = find_header(ws_p)
+    ci_code, ci_can = col_index(header, "participant code"), col_index(header, "canonical")
+    ci_ps, ci_date, ci_gr = col_index(header, "pseudonym", "substitution"), col_index(header, "interview date"), \
+        col_index(header, "group", "cohort")
+    counts = Counter()
+    if not hr or ci_ps is None:
+        sys.exit("The Participants sheet has no column for a pseudonym or code.")
+    cell = lambda r, ci: _cell(ws_p.cell(r, ci + 1).value) if ci is not None else ""
+    rows = [r for r in range(hr + 1, ws_p.max_row + 1) if cell(r, ci_code) or cell(r, ci_can)]
+    used, todo = defaultdict(set), []
+    for r in rows:
+        group = norm_group(cell(r, ci_gr), groups)
+        if groups and not group:
+            counts["participants with no group (left as they are)"] += 1
+            continue
+        m = CODE_OF.match(cell(r, ci_ps))
+        if m and m.group(1) == (group or "P"):
+            used[m.group(1)].add(int(m.group(2)))
+            counts["participants who had a code already"] += 1
+        else:
+            todo.append((group, cell(r, ci_date) or "9999", r))
+    old_of, seen = {}, Counter(cell(r, ci_ps) for r in rows if cell(r, ci_ps))
+    for group, _when, r in sorted(todo):
+        old, new = cell(r, ci_ps), next_participant_code(group, used)
+        ws_p.cell(r, ci_ps + 1).value = new
+        counts["participants given a code"] += 1
+        if old and seen[old] == 1:
+            old_of[old] = new
+        elif old:
+            counts["pseudonyms shared by several participants (other sheets left as they are)"] += 1
+    for ws in wb.worksheets:
+        if ws.title.lower().startswith(("participant", "researcher", "summary")):
+            continue
+        h, head = find_header(ws)
+        ci = col_index(head, "substitution", "descriptor", "replacement", "pseudonym", "anonymised") if h else None
+        if ci is None:
+            continue
+        for r in range(h + 1, ws.max_row + 1):
+            v = _cell(ws.cell(r, ci + 1).value)
+            if v in old_of:
+                ws.cell(r, ci + 1).value = old_of[v]
+                counts["substitutions on other sheets changed to the code"] += 1
+    wb.save(a.table)
+    print("Participant codes: %d given" % counts["participants given a code"])
+    for k in ("participants who had a code already", "participants with no group (left as they are)",
+              "substitutions on other sheets changed to the code",
+              "pseudonyms shared by several participants (other sheets left as they are)"):
+        print("  %-48s %d" % (k, counts[k]))
+
+
 def backup(path):
     if os.path.exists(path):
         stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -1240,11 +1341,28 @@ def cmd_build(a):
         if code or can:
             p_rows[(code or can).lower()] = r
     all_known = table.all_terms()
+    waiting = []                                   # participants with nothing typed for a code
     if "Speakers" in rv.sheetnames:
         ws = rv["Speakers"]
         hdr = [_cell(c.value) for c in ws[1]]
-        for row in ws.iter_rows(min_row=2, values_only=True):
-            d = dict(zip(hdr, [_cell(v) for v in row]))
+
+        def speakers():
+            for row in ws.iter_rows(min_row=2, values_only=True):
+                yield dict(zip(hdr, [_cell(v) for v in row]))
+            # Every speaker has been read. A participant with no code gets one now: the group's
+            # code and the next number, in the order of the interviews within the group. Each then
+            # goes through the lines below like a speaker whose code had been typed.
+            used, given = participant_codes_used(ws_p), {}
+            for group, _when, _label, key, d in sorted(waiting, key=lambda x: x[:4]):
+                if key not in given:
+                    if groups and not group:
+                        counts["participants with no group (given no code)"] += 1
+                        continue
+                    given[key] = next_participant_code(group, used)
+                    counts["participants given a code"] += 1
+                yield dict(d, **{"Pseudonym or code": given[key]})
+
+        for d in speakers():
             label, role = d.get("Speaker label", ""), d.get("Role", "").lower()
             if not label:
                 continue
@@ -1271,10 +1389,12 @@ def cmd_build(a):
                 counts["researchers"] += 1
             elif role == "participant":
                 pcode = d.get("Participant code", "").split(";")[0].strip()
-                if not val:
-                    counts["participants without a pseudonym (skipped)"] += 1
-                    continue
                 key = (pcode or same).lower()
+                if not val and key not in p_rows:
+                    # nothing typed: Qualcite gives a code once every speaker has been read
+                    waiting.append((norm_group(d.get("Group", ""), groups), interview_date(d.get("Files", "")) or "9999",
+                                    label.lower(), key, d))
+                    continue
                 when = interview_date(d.get("Files", ""))
                 group = norm_group(d.get("Group", ""), groups)
                 if groups and d.get("Group", "") and not group:
@@ -1360,7 +1480,7 @@ def cmd_build(a):
               "researchers", "participants", "participant name forms added", "interview dates added",
               "third parties", "replacements",
               "retained verbatim", "already in table", "speakers undecided", "candidates undecided",
-              "participants without a pseudonym (skipped)", "other speakers without a pseudonym (skipped)",
+              "participants given a code", "participants with no group (given no code)", "other speakers without a pseudonym (skipped)",
               "replacements without a substitution (skipped)"):
         if counts[k]:
             print("  %-48s %d" % (k, counts[k]))
@@ -1630,6 +1750,9 @@ def main(argv=None):
     d.add_argument("--only", default="", help="'file#cue; file#cue': apply the row at these cues only")
     d.add_argument("--reviewed", action="store_true", help="with --source 'local model': the researcher has "
                    "already looked at this row (it was accepted from the list)")
+    k = sub.add_parser("codes", help="give every participant a code in place of a pseudonym")
+    k.add_argument("--table", required=True)
+    k.add_argument("--groups", default="")
     r = sub.add_parser("review", help="mark a row the local model made as reviewed")
     common(r, review=False)
     r.add_argument("--sheet", default="")
@@ -1645,7 +1768,7 @@ def main(argv=None):
     if a.cmd == "scan":
         list_vtt.__defaults__ = (a.pattern,)
     {"scan": cmd_scan, "build": cmd_build, "check": cmd_check, "add": cmd_add, "review": cmd_review,
-     "remove": cmd_remove}[a.cmd](a)
+     "remove": cmd_remove, "codes": cmd_codes}[a.cmd](a)
 
 
 if __name__ == "__main__":

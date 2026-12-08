@@ -1089,7 +1089,7 @@ def prep_do(st, action, d):
         if locked:
             r["recordings"] = media.build_record(st.p, locked)
         return r
-    if action not in ("sort", "scan", "build", "check", "apply", "add"):
+    if action not in ("sort", "scan", "build", "check", "apply", "add", "codes"):
         raise KeyError(action)
     if not have_module("openpyxl"):
         raise ValueError("This step needs the Python package openpyxl. Double-click "
@@ -1677,6 +1677,7 @@ def main(argv=None):
     s.add_argument("locked", nargs="?", default="")
     for name, text in (("status", "counts for the project and its locked store"),
                        ("scan", "find the names"), ("build", "build the table"), ("check", "check the table"),
+                       ("codes", "give every participant a code in place of a pseudonym (once, for an older table)"),
                        ("apply", "anonymise the transcripts"),
                        ("tidy-prepare", "cut the anonymised transcripts into pieces for Claude"),
                        ("tidy-check", "check the rows Claude wrote"),
@@ -1761,7 +1762,7 @@ def main(argv=None):
             print("Hand-over: %s" % json.dumps(handover.counts(handover.report(st, raw_without(st))), sort_keys=True))
             return 0
         st.backup()
-        if a.cmd in ("scan", "build", "check", "apply", "tidy-prepare", "tidy-check"):
+        if a.cmd in ("scan", "build", "check", "codes", "apply", "tidy-prepare", "tidy-check"):
             code = show(a.cmd, prep_do(st, a.cmd, {}))
             if a.cmd == "apply":
                 st.fresh()
