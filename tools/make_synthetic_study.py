@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """make_synthetic_study.py - build the synthetic study that Qualcite is tested on.
 
-    make_synthetic_study.py [--out FOLDER] [--stage raw|table|anonymised] [--harder]
+    make_synthetic_study.py [--out FOLDER] [--stage raw|table|anonymised] [--harder] [--long]
 
 Everything in the study is INVENTED: four short Zoom interviews about two
 community gardens, with invented people, organisations and places. No real
@@ -50,6 +50,9 @@ tools/phase0_model_test.py); and mishearings: an organisation named rightly and 
 misheard two ways, a mishearing that is also an ordinary first name and is borne by a real
 neighbour in the same interview, an acronym wrong only in its capitals, and a term that is
 not a name. The key gains "hard", "mishearings" and "terms".
+
+--long (build(..., long=True)) adds one more, with turns of a hundred to three hundred
+words, for tidying in pieces shorter than a turn (build step 4).
 """
 import argparse
 import json
@@ -254,6 +257,81 @@ HARD_REPLACE = [("Third parties", "Heather", "[neighbour]"), ("Organisations", "
 TERMS = ["hugelkultur"]                               # kept as they are: a normal form and nothing to replace them
 HARD_LEAKS = ["Leopold", "Marchetti", "Heather", "Tarragon", "ottoline", "Ottie", "saltbush", "beekeeper"]
 
+# ---- an interview with long turns, beside the others (--long) ---------------
+# The four interviews average fourteen words a turn; a real one averages over a hundred
+# (docs/PHASE-0.md section 7). This one has turns of a hundred to three hundred words, in
+# cues as Zoom breaks them, so that tidying in pieces shorter than a turn can be tested and
+# measured (docs/DESIGN.md section 16, build step 4). Everything in it is invented.
+LP = "Cornelius Thistlewood"
+LONG_INTERVIEWS = [
+    {
+        "stem": "GMT20260420-030000_Recording",
+        "group": "COORD",
+        "participant": LP,
+        "cues": [
+            (R1, "Thanks for making the time, Cornelius. Could you start by telling me how the garden at Wattlebrook"),
+            (R1, "came to be, um, and what your part in it was?"),
+            (LP, "Sure. So, um, it it goes back a fair way. The land was a tip, basically, a council tip,"),
+            (LP, "and when Quillfeather Shire Council closed it in in nineteen ninety eight nobody knew what to do with it."),
+            (LP, "There were, you know, three or four of us who lived along the creek and we we used to walk past it"),
+            (LP, "every morning and it was just weeds and broken glass and and a couple of old fridges."),
+            (LP, "And Alasdair Fenwick, who you'll have heard about, he said one day why don't we just ask."),
+            (LP, "So we asked. We wrote a letter. I think it took, um, eleven months to get an answer"),
+            (LP, "and the answer was no, not without insurance, and we didn't have insurance, we didn't have anything."),
+            (LP, "We weren't even a a committee at that point, we were just neighbours with with a wheelbarrow."),
+            (LP, "so that was the first year gone and I I remember thinking it would never happen"),
+            (LP, "but Alasdair is not a man who gives up, he went to every single council meeting for a year,"),
+            (LP, "every one, and he sat at the back and he never said a word until question time."),
+            (LP, "And then he'd stand up and ask the same question. When can we have the land."),
+            (LP, "In the end I think they gave it to us to to make him stop. That's that's what I tell people anyway."),
+            (LP, "My part was the the boring part. I did the forms. I'm an accountant, or I was,"),
+            (LP, "so I knew how to set up an association and and how to keep the books so nobody could say"),
+            (LP, "we'd lost track of the money. We had forty dollars in the first account. Forty."),
+            (R1, "And how did it grow from there? What what changed?"),
+            (LP, "Slowly. I mean it was like watching paint dry for the first three years."),
+            (LP, "We had twelve plots and nine of them were were ours, the same four families, so it wasn't"),
+            (LP, "really a community garden, it was our garden with a sign on it."),
+            (LP, "what changed was the school. The primary school at Lower Marrowby lost its its oval"),
+            (LP, "when they built the new classrooms and the principal rang me, I don't know how she got my number,"),
+            (LP, "and she said could the grade fours come down on a Thursday. And I said yes before I'd asked anyone"),
+            (LP, "which you should never do. Never. The committee was furious, well, two of them were."),
+            (LP, "But the kids came, thirty of them, and then the parents came to see what the kids were doing"),
+            (LP, "and half of those parents had never grown anything in their lives. They didn't know a a carrot"),
+            (LP, "came out of the ground. I'm not exaggerating. One father asked me which tree the potatoes were on."),
+            (LP, "And by the end of that summer we had a waiting list. We'd never had a waiting list."),
+            (LP, "We went from twelve plots to to forty in about eighteen months, and then the trouble started"),
+            (LP, "because forty plots need water and we had one tap."),
+            (R1, "Tell me about the trouble."),
+            (LP, "Well, um, the water was the the first thing. One tap, forty plots, and a hot summer."),
+            (LP, "People were getting up at five in the morning to to be first at the tap, and then somebody,"),
+            (LP, "and I won't say who, somebody put a padlock on it. A padlock. On a community tap."),
+            (LP, "So I had to call a meeting and it was the worst meeting I have ever chaired in my life."),
+            (LP, "There was shouting. Somebody's sign said do not touch these tomatoes or else, and and somebody else"),
+            (LP, "had moved it, and that came up, and then the compost came up, and then it was nine o'clock at night"),
+            (LP, "and nothing had been decided about the tap at all. Nothing."),
+            (LP, "I went home and I said to Marguerite I'm resigning, I can't do this, I'm seventy one."),
+            (LP, "And she said you're not resigning, you're sulking, which was was true."),
+            (LP, "What fixed it in the end was not a meeting. It was Ingrid Vasquez-Moreau from Kestrel Ridge,"),
+            (LP, "she came down with a plumber she knew and he put in four more taps in a single Saturday"),
+            (LP, "and didn't charge us for the labour, only the pipe. Two hundred and sixty dollars."),
+            (LP, "and after that, you know, people stopped fighting about water and started fighting about paths,"),
+            (LP, "but paths I can live with."),
+            (R1, "What would you say to someone starting a garden now?"),
+            (LP, "Don't. No, I'm joking. I'd say, um, get the lease in writing before you plant a single thing."),
+            (LP, "We didn't, not for six years, and every time the council changed we had to start again"),
+            (LP, "with with people who had never heard of us. And don't let one person hold all the keys."),
+            (LP, "I held all the keys, literally, I had eleven keys on a ring, and when I was in hospital"),
+            (LP, "for a fortnight nobody could get into the shed. Not the tools, not the hose, nothing."),
+            (LP, "That's not a garden, that's that's one man's hobby with other people standing outside it."),
+            (LP, "So share it out. And write things down. Nobody writes anything down anymore."),
+            (R1, "Thank you, Cornelius. That's been wonderful."),
+            (LP, "Yeah. No, thank you."),
+        ],
+    },
+]
+LONG_SPEAKERS = {LP: ("participant", "", "", "Ambrose")}
+LONG_LEAKS = ["Cornelius", "Thistlewood"]
+
 # ---- the answer key: the decisions a researcher would make in Excel -------
 SPEAKERS = {
     # label: (role, same person as, participant code, pseudonym or code)
@@ -364,7 +442,7 @@ def paths(out):
             "key": os.path.join(out, "SYNTHETIC_KEY.json")}
 
 
-def fill_review(review, hard=False, candidates=True):
+def fill_review(review, hard=False, candidates=True, long=False):
     """Enter the answer key in the review workbook, as the researcher would
     in Excel. Anything the scan lists that the key does not name is ignored.
     With candidates=False only the Speakers sheet is filled in: the table then
@@ -374,6 +452,7 @@ def fill_review(review, hard=False, candidates=True):
     ws = wb["Speakers"]
     col = {c.value: c.column for c in ws[1]}
     speakers = dict(SPEAKERS, **(HARD_SPEAKERS if hard else {}))
+    speakers.update(LONG_SPEAKERS if long else {})
     for r in range(2, ws.max_row + 1):
         label = ws.cell(r, col["Speaker label"]).value
         if label in ("Speaker 1", "Speaker 2"):
@@ -409,14 +488,16 @@ def fill_review(review, hard=False, candidates=True):
 def group_of(label):
     """The group of the participant behind a speaker label, or '' for a researcher."""
     sp = dict(SPEAKERS, **HARD_SPEAKERS)
+    sp.update(LONG_SPEAKERS)
     role, same = sp[label][0], sp[label][1] or label
-    return next((iv["group"] for iv in INTERVIEWS + HARD_INTERVIEWS if iv["participant"] == same), "") \
+    return next((iv["group"] for iv in INTERVIEWS + HARD_INTERVIEWS + LONG_INTERVIEWS if iv["participant"] == same), "") \
         if role == "participant" else ""
 
 
-def build(out, stage="anonymised", quiet=False, groups=True, hard=False, speakers_only=False):
+def build(out, stage="anonymised", quiet=False, groups=True, hard=False, speakers_only=False, long=False):
     """Build the study under `out` up to `stage`. Returns the paths used. `hard` adds the two
-    harder interviews; `speakers_only` (with stage "table") builds a table that holds the
+    harder interviews; `long` adds the interview with long turns; `speakers_only` (with stage
+    "table") builds a table that holds the
     speakers and nothing else."""
     def say(msg):
         if not quiet:
@@ -435,12 +516,13 @@ def build(out, stage="anonymised", quiet=False, groups=True, hard=False, speaker
     project, locked = model.create_project(p["root"], PROJECT, GROUPS if groups else [], machine, p["onedrive"])
     assert os.path.normcase(locked) == os.path.normcase(p["locked"])
     speakers = dict(SPEAKERS, **(HARD_SPEAKERS if hard else {}))
+    speakers.update(LONG_SPEAKERS if long else {})
     replace = REPLACE + (HARD_REPLACE if hard else [])
     key = {"project": PROJECT, "groups": GROUPS if groups else [], "interviews": [], "speakers": speakers,
-           "replace": replace, "keep": KEEP, "leaks": LEAKS + (HARD_LEAKS if hard else [])}
+           "replace": replace, "keep": KEEP, "leaks": LEAKS + (HARD_LEAKS if hard else []) + (LONG_LEAKS if long else [])}
     if hard:
         key.update(hard=HARD_KEY, mishearings=MISHEARINGS, terms=TERMS)
-    for iv in INTERVIEWS + (HARD_INTERVIEWS if hard else []):
+    for iv in INTERVIEWS + (HARD_INTERVIEWS if hard else []) + (LONG_INTERVIEWS if long else []):
         cues = timed(iv["cues"])
         write_vtt(os.path.join(p["raw"], iv["stem"] + ".transcript.vtt"), cues)
         rec = write_recording(os.path.join(p["recordings"], iv["stem"]), cues)
@@ -462,7 +544,7 @@ def build(out, stage="anonymised", quiet=False, groups=True, hard=False, speaker
             sys.exit("%s failed:\n%s" % (r["step"], r["out"]))
         return r
     step(prep.scan())
-    fill_review(p["review"], hard, candidates=not speakers_only)
+    fill_review(p["review"], hard, candidates=not speakers_only, long=long)
     step(prep.build())
     if speakers_only:
         for term in TERMS if hard else []:               # a term the researcher wants kept right
@@ -492,8 +574,10 @@ def main(argv=None):
     ap.add_argument("--stage", choices=STAGES, default="anonymised")
     ap.add_argument("--harder", action="store_true", help="add the two harder interviews (what a scan cannot "
                     "see, and mishearings)")
+    ap.add_argument("--long", action="store_true", help="add the interview with long turns (for tidying in "
+                    "pieces shorter than a turn)")
     a = ap.parse_args(argv)
-    p = build(a.out, a.stage, hard=a.harder)
+    p = build(a.out, a.stage, hard=a.harder, long=a.long)
     print("Project root:  %s" % p["root"])
     print("Locked store:  %s" % p["locked"])
     return 0

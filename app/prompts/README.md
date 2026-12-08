@@ -9,8 +9,9 @@ can always be traced to the exact words that produced it. A file is never edited
 | `find-1.txt` | Finding what identifies, a piece of a raw transcript at a time (`app/draft.py`) | Word for word the finding prompt of Phase 0, version `phase0-3` (`docs/PHASE-0.md`) |
 | `mishear-1.txt` | The second pass: which words in a piece are mishearings of names already known (`app/draft.py`) | New in 2.9.1; not yet measured on the laptop |
 | `mishear-2.txt` | The same, with one more worked case: a mishearing that came out as an ordinary first name, told from a person of that name by what the words are said to do | 2.9.2, after the first measurement (2026-12-07: five of six mishearings found; the one missed was of this kind) |
+| `tidy-1.txt` | Tidying the wording, one piece of a speaker's turn at a time (`app/tidying.py`) | Build step 4 (2.9.13). The rules of Phase 0's `phase0-3` turn prompt, changed in three ways after Adam's reading of one real interview (`docs/PHASE-0.md` section 7): every call says which tokens the passage holds, or that it holds none; a name or acronym written out in the passage is copied letter for letter and never turned into a token; and the rules themselves show no token that could be copied. Not yet measured on the laptop (`tools/measure_tidy.py`) |
 | `twin-note-1.txt` | Put before `find-1` when an anonymised twin is read (build step 7; `tools/phase0_model_test.py` uses it now) | Phase 0, `phase0-3` |
 
 The first line of a prompt names its job (`JOB: find`). Temperature 0, a fixed seed and thinking off are
-the program's own (`app/localmodel.py`) and are not written in a prompt. The tidying prompt joins these
-files at build step 4; until then it is in `tools/phase0_model_test.py`.
+the program's own (`app/localmodel.py`) and are not written in a prompt. The prompts still in
+`tools/phase0_model_test.py` are Phase 0's own, kept so that its measurements can be repeated.

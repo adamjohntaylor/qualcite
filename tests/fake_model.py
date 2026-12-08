@@ -27,6 +27,9 @@ check in app/tidy.py must catch (tests/test_localmodel.py):
     token        a token written where a name or acronym stood in plain sight (Phase 0, one
                  real interview: docs/PHASE-0.md section 7)
 
+Fake(script={words: answer}) answers a passage that holds those words with that answer,
+whatever the mode: a way for a test to make one piece of a transcript go wrong.
+
 The second pass of drafting the table (JOB: mishear, build step 2) is answered from a script
 handed in by the test, Fake(mishearings=[(wrong words, the name meant, ordinary, a word the
 line must also hold or "")]): each is listed on every line that holds the wrong words (and
@@ -72,8 +75,11 @@ def tidy(user, bad):
     return {"rows": rows}
 
 
+PASSAGE_RX = re.compile(r"^(?:Tokens in this passage: [^\n]*\n)?Passage: ")   # tidy-1 says which tokens first
+
+
 def turn(user, bad):
-    user = re.sub(r"^Passage: ", "", user)
+    user = PASSAGE_RX.sub("", user)
     text = re.sub(r"\b(\w+)(\s+\1\b)+", r"\1", FILLER_RX.sub("", user), flags=re.I)
     return re.sub(r"@@M\d+@@", "someone", text) + " Zebedee did not agree." if bad else text
 
@@ -87,7 +93,6 @@ SWAPS = {"we": "the team", "started": "commenced", "really": "truly", "worked": 
 
 def case(mode, user):
     """One passage answered in the way `mode` names. Returns (wording, why the model stopped)."""
-    passage = re.sub(r"^Passage: ", "", user)
     good = turn(user, False)
     if mode == "paraphrase":
         return " ".join(SWAPS.get(w.lower().strip(".,?!"), "matter" if len(w) > 6 and "@@" not in w else w)
@@ -151,8 +156,9 @@ def find(user, bad, more=(), kinds=None):
 
 
 class Fake:
-    def __init__(self, mode="good", key="", mishearings=(), finds=(), kinds=None):
+    def __init__(self, mode="good", key="", mishearings=(), finds=(), kinds=None, script=None):
         fake = self
+        self.script = dict(script or {})
         self.mode, self.asked, self.key, self.refused = mode, [], key, 0
         self.mishearings, self.finds, self.kinds = list(mishearings), list(finds), dict(kinds or {})
         self.model_path = "fake.gguf"
@@ -199,7 +205,10 @@ class Fake:
                 fake.asked.append(body)
                 system, user = body["messages"][0]["content"], body["messages"][1]["content"]
                 bad, finish = fake.mode == "bad", "stop"
-                if system.startswith("JOB: turn") and fake.mode in CASES:
+                said = next((v for k, v in fake.script.items() if k in user), None)
+                if system.startswith("JOB: turn") and said is not None:
+                    text = said
+                elif system.startswith("JOB: turn") and fake.mode in CASES:
                     text, finish = case(fake.mode, user)
                 elif system.startswith("JOB: turn"):
                     text = turn(user, bad)

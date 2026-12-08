@@ -90,6 +90,7 @@ import paste                                      # noqa: E402
 import qdpx                                       # noqa: E402
 import sitebuild                                  # noqa: E402
 import sources                                    # noqa: E402
+import tidying                                    # noqa: E402
 from model import ModelError                      # noqa: E402
 from study import Study                  # noqa: E402
 
@@ -1690,6 +1691,11 @@ def main(argv=None):
                        ("build-site", "build the site into its own folder, beside the project folder unless "
                                       "another was chosen")):
         sub.add_parser(name, help=text).add_argument("project")
+    s = sub.add_parser("tidy", help="the language model on this computer tidies the wording of every raw "
+                                    "transcript, a piece at a time, into the locked store (version 3, step 4)")
+    s.add_argument("project")
+    s.add_argument("--piece-words", type=int, default=tidying.PIECE_WORDS,
+                   help="about how many words go to the model at a time (default %d)" % tidying.PIECE_WORDS)
     s = sub.add_parser("add", help="add one row to the table")
     s.add_argument("project")
     s.add_argument("--sheet", required=True)
@@ -1795,6 +1801,25 @@ def main(argv=None):
             for k in sorted(r["counts"]):
                 print("  %-70s %d" % (k, r["counts"][k]))
             print("[ok] the list is in step 2 of the Workflow page" if r["ok"] else "Stopped part-way.")
+            return 0 if r["ok"] else 1
+        if a.cmd == "tidy":
+            if not DESK.locked(st):
+                raise ModelError(NO_STORE)
+            prep = model.Prepare(st.p, machine)
+            prep.no_chat_in_raw()
+
+            def say(done, of, what):
+                print("  %d of %d (%s)" % (done, of, what), flush=True)
+            try:
+                r = tidying.run(prep, model_config(), say, None, max(20, a.piece_words))
+            except localmodel.Refused as err:
+                raise ModelError("%s Nothing was sent to it." % err)
+            for k in sorted(r["counts"]):
+                print("  %-70s %d" % (k, r["counts"][k]))
+            if r["why"]:
+                print("The model server stopped answering: %s" % r["why"])
+            print("[ok] tidied wording is in the locked store" if r["ok"]
+                  else "Stopped part-way. What was answered is kept: run it again to go on.")
             return 0 if r["ok"] else 1
         if a.cmd == "ai-export":
             export_gate(st)

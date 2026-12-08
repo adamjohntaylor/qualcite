@@ -19,10 +19,17 @@ name is what the report of a run counts by:
     no new capitalised word        no capitalised word that was not in the passage (a name)
     alignment with the recording   the order of the words is close enough to the passage's
                                    to keep the transcript in step with its recording
+    no run of new words            no more than three words in a row that the passage does not
+                                   have at that place (a share cannot see one sentence added
+                                   to a long passage; this counts)
+    a short passage kept as said   in a passage under eight words, where a share means
+                                   nothing: no more than one new word, and at least half
+                                   of its words still there, in order
 
 Built in step 1 of version 3 from the checks measured in Phase 0
 (tools/phase0_model_test.py, which now uses these). The tidying itself, its
-prompt and the pieces it works in are step 4. Nothing here speaks to a model.
+prompt and the pieces it works in are step 4 (app/tidying.py). Nothing here speaks
+to a model.
 
 Since step 3 (2.9.8) the placeholders are made and taken off here as well:
 
@@ -53,10 +60,14 @@ seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninet
 dozen double twice""".split())
 CODE_RX = re.compile(r"@@M\d+@@")
 SHRINK, ALIGN, LONG_ENOUGH = 0.6, 0.6, 8     # the bounds measured in Phase 0; a passage under 8 words is too short for a share
+# Added in step 4 (2.9.13), settled on the answers the real models gave in Phase 0 (docs/DESIGN.md section 16,
+# "Step 4 as built"): in 269 faithful answers the longest run of new words was 1; the one answered question had 27.
+RUN, SHORT_NEW = 3, 1
+NEW_RUN, SHORT = "no run of new words", "a short passage kept as said"
 UNUSABLE, CUT_OFF = "an answer that can be used", "answer within its length"
 CHECKS = (UNUSABLE, CUT_OFF, "cues accounted for", "placeholders intact", "shrinkage within bound", "nothing left out",
           "nothing added", "negations kept", "numbers and quantities kept", "no new capitalised word",
-          "alignment with the recording")
+          "alignment with the recording", NEW_RUN, SHORT)
 _NB = []
 
 
@@ -133,7 +144,10 @@ def check_rows(chunk, rows):
     the piece). Returns (rows judged, why the whole piece fails or '')."""
     m = nb()
     local = [dict(c, n=k) for k, c in enumerate(chunk, 1)]
-    built, errors, warnings = m.validate(local, rows if isinstance(rows, list) else [])
+    # the wording is judged with words repeated straight away taken out (since 2.9.13): taking a stutter
+    # out is what tidying is for, and a passage with many was failing "nothing left out" for doing it
+    built, errors, warnings = m.validate([dict(c, text=m.destutter(c["text"])) for c in local],
+                                         rows if isinstance(rows, list) else [])
     if not built:
         return [], (errors or ["no rows"])[0]
     out = []
@@ -164,8 +178,13 @@ def check_rows(chunk, rows):
         same = sum(b.size for b in sm.get_matching_blocks())
         if len(src) >= LONG_ENOUGH and sm.ratio() < ALIGN:
             fails.append("alignment with the recording")
+        new = [j2 - j1 for tag, _i1, _i2, j1, j2 in sm.get_opcodes() if tag != "equal"]
+        if max(new or [0]) > RUN:
+            fails.append(NEW_RUN)
+        if len(src) < LONG_ENOUGH and (sum(new) > SHORT_NEW or 2 * same < len(src)):
+            fails.append(SHORT)
         out.append({"cue": r["cue"], "last": r["last"], "content": r["content"], "source": src_text,
-                    "words": len(src), "same": same, "fails": fails})
+                    "words": len(src), "same": same, "run": max(new or [0]), "fails": fails})
     return out, ""
 
 
@@ -173,13 +192,13 @@ def check_turn(cues, reply, finish="stop"):
     """One passage tidied as plain wording: `cues` are the cues it was made from, `reply`
     what the model wrote, `finish` why the model stopped ('length' means it was cut off).
 
-    Returns {"text", "kept", "fails", "source", "words", "same"}. `text` is the wording
+    Returns {"text", "kept", "fails", "source", "words", "same", "run"}. `text` is the wording
     that stands: the model's where every check passed (`kept` True), otherwise the
     passage exactly as it was sent, joined from its cues. The model's wording is never
     partly used."""
     source = " ".join(c["text"] for c in cues)
     reply = " ".join(str(reply or "").split())
-    out = {"text": source, "kept": False, "fails": [], "source": source, "words": len(words(source)), "same": 0}
+    out = {"text": source, "kept": False, "fails": [], "source": source, "words": len(words(source)), "same": 0, "run": 0}
     if not reply:
         out["fails"] = [UNUSABLE]
     else:
@@ -187,7 +206,7 @@ def check_turn(cues, reply, finish="stop"):
         if why:
             out["fails"] = [UNUSABLE]
         else:
-            out["fails"], out["same"] = list(rows[0]["fails"]), rows[0]["same"]
+            out["fails"], out["same"], out["run"] = list(rows[0]["fails"]), rows[0]["same"], rows[0]["run"]
     if finish == "length":
         out["fails"].append(CUT_OFF)
     if not out["fails"]:
