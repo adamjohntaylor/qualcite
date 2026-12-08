@@ -106,6 +106,23 @@ class Normalising(unittest.TestCase):
         changed = [c["n"] for c, d in zip(raw, norm) if c["text"] != d["text"]]
         self.assertEqual(changed, [5, 6, 8, 10])
 
+    def test_01b_opening_the_table_check_writes_it_afresh_from_the_table(self):
+        import qualcite
+        was = qualcite.DESK.machine_file
+        qualcite.DESK.machine_file = self.p["machine"]
+        try:
+            path = os.path.join(self.p["audit"], "table_check.md")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("# Table check, long ago\n")
+            st = qualcite.Study(self.p["root"])
+            self.assertIn("opened", qualcite.open_here(st, "check"))
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            self.assertNotIn("long ago", text)
+            self.assertIn("## Normal forms with a row of their own that has a different substitution", text)
+        finally:
+            qualcite.DESK.machine_file = was
+
     # ---- the wordings
     def test_03_a_mishearing_is_set_to_the_normal_form_of_its_row(self):
         t = self.leo()

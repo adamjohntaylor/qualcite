@@ -1038,6 +1038,13 @@ def open_here(st, what):
         target = st.p.path(inside_root[what]) if inside_root[what] else st.root
     else:
         raise KeyError(what)
+    if what == "check" and os.path.isfile(j(locked, model.TABLE_NAME)) and have_module("openpyxl"):
+        # The check is written afresh from the table as it is now (2.9.10). Before, it was written
+        # only when the table was built, so it could be older than the table and than Qualcite.
+        try:
+            model.Prepare(st.p, DESK.machine()).check()
+        except Exception:
+            pass                                   # the check as it was last written is opened
     if not os.path.exists(target):
         raise ValueError("That has not been made yet.")
     if hasattr(os, "startfile"):

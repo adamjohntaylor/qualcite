@@ -519,7 +519,8 @@
       drawDraft();
       state(1, st.review || st.table, st.review ? 'workbook written' : st.table ? 'done' : st.locked_known ? 'not started' : 'not available here');
       $('#b2').innerHTML = '<p class="small muted">Copies the decisions you made in the review workbook into your Anonymisation Table, and checks the table for clashes.</p>' +
-        '<p><button class="primary" data-act="build"' + off + '>Build the table from my decisions</button> <button data-open="table"' + off + '>Open the table</button> <button data-open="check"' + off + '>Open the table check</button></p>';
+        '<p><button class="primary" data-act="build"' + off + '>Build the table from my decisions</button> <button data-open="table"' + off + '>Open the table</button> <button data-open="check"' + off + '>Open the table check</button></p>' +
+        '<p class="small muted">The table check is written afresh from your table each time you open it. It shows real wording.</p>';
       state(2, st.table, st.table ? 'table built' : st.locked_known ? 'not built' : 'not available here');
       $('#pa-add').disabled = !st.locked_known;
       $('#pg-open').disabled = !st.locked_known;

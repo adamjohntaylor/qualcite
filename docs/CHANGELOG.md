@@ -1,5 +1,9 @@
 # Qualcite: changes
 
+- 2.9.10: *Open the table check* shows the check of the table as it is now (Adam, 2026-12-08: he opened it for the section 2.9.9 pointed him to, and the section was not there).
+  - The table check was written only when the table was built in step 2, so the file could be days older than the table, and older than Qualcite: a check written before 2.9.8 has no section *Normal forms with a row of their own that has a different substitution*. It is now written afresh each time you click *Open the table check*. If the table cannot be read at that moment, the check as last written is opened.
+  - Code: `app/qualcite.py` (`open_here`), `app/ui/app.js`, `tests/test_normal.py`. Checks: 325.
+
 - 2.9.9: step 3 says how many normal forms have a row of their own with a different replacement (Adam, 2026-12-08: the number 2.9.8 asked him for could only be had from a file of real wording).
   - Step 3's result on the Workflow page gains the number *normal forms whose own row has a different substitution*. It should be 0. Where it is not, a wording is replaced by one thing as Zoom wrote it and by another once it is set to its normal form; the rows are listed in the table check, which you open from step 2 (*Open the table check*; it shows real wording).
   - `python app\qualcite.py check` now prints the table check's numbers too (it printed none).
