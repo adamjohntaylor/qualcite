@@ -56,8 +56,9 @@ import localmodel                          # noqa: E402
 import model                               # noqa: E402
 import tidy                                # noqa: E402
 
-PROMPT = "tidy-1"                          # the working prompt: a file, and a new file for each change
-PIECE_WORDS = 80                           # provisional: to be settled by tools/measure_tidy.py on the laptop
+PROMPT = "tidy-2"                          # the working prompt: a file, and a new file for each change
+PIECE_WORDS = 40                           # measured 2026-12-08 (section 16, "Step 4 measured"): 40, 80 and 150 took the
+                                           # same time, and a failed check costs the piece, so the smaller loses less
 LEAVE = 4                                  # a piece of fewer words than this is not sent (Phase 0)
 SMALL_TAIL = 8                             # the end of a turn shorter than this stays with the piece before it
 SAVE_EVERY = 10                            # answers are written to disk at least this often

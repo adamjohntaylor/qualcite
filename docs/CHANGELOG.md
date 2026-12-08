@@ -1,5 +1,11 @@
 # Qualcite: changes
 
+- 2.9.15: tidying after its first measurement with the real model (Adam ran `tools\measure_tidy.py` on 2026-12-08; `docs/DESIGN.md` section 16, "Step 4 measured").
+  - **A piece is now about 40 words** (it was 80, provisionally). Pieces of 40, 80 and 150 words took the same time, and a piece that fails a check is lost whole: the one failure cost 4.6% of the words at 40, 5.4% at 80 and 10.7% at 150.
+  - **Prompt `tidy-2`.** The one piece reverted in every run was a year said in words ("nineteen ninety eight") that the model wrote in figures. The rule on numbers now says so in as many words, with a worked example. Not yet measured.
+  - Nothing else changed: no piece failed either of the two new checks, and no answer had more than one new word in a row.
+  - Code: `app/tidying.py`, `app/prompts/tidy-2.txt`. Checks: 369.
+
 - 2.9.14: version 3, step 5: the anonymised twin made from the tidied wording, its exact map, and the project built from twins (the fifth of the ten steps; `docs/DESIGN.md` section 16, "Step 5 as built"). Run from the command line until the unattended run is built (step 6).
   - **The order is turned round.** Until now: anonymise Zoom's wording, tidy the anonymised text, put the real wording back at the site by matching. Now the real wording is tidied first (2.9.13), and `py -3 -B app\qualcite.py twin "the project folder"` makes each interview's anonymised twin from it, by step 3's own function, then builds the project's text from the twins. Your coding is carried across to the new wording, as always.
   - **The map is exact.** Every replacement is written down as it is made (in the locked store, `twin`), so the site puts the real wording back from that list and matches nothing. For an interview built from its twin, the site therefore already shows the tidied wording with names set to their normal form: a mishearing your table knows reads as the name that was meant.
