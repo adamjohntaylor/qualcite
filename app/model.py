@@ -35,7 +35,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "2.9.8"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "2.9.9"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -755,7 +755,10 @@ class Prepare:
                         + self.groups_arg(), self._build_counts)
 
     def check(self):
-        return self.run("check", "anon_table.py", ["check", "--table", self.table], lambda out: {})
+        return self.run("check", "anon_table.py", ["check", "--table", self.table], self._numbers(
+                            [("terms", r"^Table check: (\d+) term"), ("conflicts", r"^Table check: .*?(\d+) conflict"),
+                                  ("normal forms whose own row has a different substitution",
+                                   r"^Normal forms with a row of their own that has a different substitution: (\d+)")]))
 
     def add(self, sheet, term, substitution, form="", note="", normal="", source="", only="", reviewed=False):
         """One row into the table. `term` goes in exactly as given: it is the original wording.
@@ -997,7 +1000,9 @@ class Prepare:
                          (UNREVIEWED_COUNT, r"^Rows made by the local model and not yet reviewed: (\d+)"),
                          ("review candidates", r"^Review candidates \(anonymised text\): (\d+)"),
                          ("wordings set to their normal form", r"^Normal forms written: (\d+)"),
-                         ("transcripts with a wording set to its normal form", r"^Normal forms written: \d+, in (\d+)")]))
+                         ("transcripts with a wording set to its normal form", r"^Normal forms written: \d+, in (\d+)"),
+                         ("normal forms whose own row has a different substitution",
+                          r"^Normal forms with a row of their own that has a different substitution: (\d+)")]))
         if r.get("ok"):
             self.note_unreviewed(r["counts"].get(UNREVIEWED_COUNT, 0))
         if os.path.isfile(self.sources_file):

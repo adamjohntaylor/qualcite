@@ -630,6 +630,7 @@ def main(argv=None):
           % (totals["subs"], totals["amb"], totals["left"], totals["generic"]))
     print("Review candidates (anonymised text): %d phrase(s) in %s" % (n_cand, cand_path))
     if nor:
+        print("Normal forms with a row of their own that has a different substitution: %d" % len(table.normal_clashes()))
         print("Normal forms written: %d, in %d of the normalised transcript(s) (IDENTIFIABLE, not for AI): %s"
               % (totals["normal"], totals["normal files"], nor))
     if totals["renamed"]:

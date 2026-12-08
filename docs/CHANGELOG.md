@@ -1,5 +1,10 @@
 # Qualcite: changes
 
+- 2.9.9: step 3 says how many normal forms have a row of their own with a different replacement (Adam, 2026-12-08: the number 2.9.8 asked him for could only be had from a file of real wording).
+  - Step 3's result on the Workflow page gains the number *normal forms whose own row has a different substitution*. It should be 0. Where it is not, a wording is replaced by one thing as Zoom wrote it and by another once it is set to its normal form; the rows are listed in the table check, which you open from step 2 (*Open the table check*; it shows real wording).
+  - `python app\qualcite.py check` now prints the table check's numbers too (it printed none).
+  - Code: `app/pipeline/anonymise_vtt.py`, `app/model.py`, `tests/test_normal.py`. Checks: 324.
+
 - 2.9.8: version 3, step 3: names set to their normal form (the third of the ten steps; `docs/DESIGN.md` section 16, "Step 3 as built").
   - **A normalised transcript for each interview.** Step 3 of the Workflow page writes one more thing, in the locked store (`normalised`): each raw transcript with every wording your table knows set to its normal form, and nothing else changed. A mishearing reads as the name that was meant; an acronym with the wrong capitals is put right by its row. It holds real names and is never in the project folder. Nothing reads it yet: it is what the model on this computer will tidy (step 4 of the build) and what the site will show (step 8). Step 3's result gains two numbers, and each transcript's audit lists what was set to what.
   - **Your anonymised transcripts are not changed by this** (compared byte for byte on the invented study), with one exception that closes a gap: a normal form is now replaced by its row's replacement even where the table has no row for the normal form itself.

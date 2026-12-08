@@ -89,6 +89,11 @@ class Normalising(unittest.TestCase):
         self.assertEqual(c["transcripts with a wording set to its normal form"],
                          len([r for r in self.norm.values() if r["changed"]]))
         self.assertTrue(all(isinstance(v, int) for v in c.values()))
+        self.assertEqual(c["normal forms whose own row has a different substitution"], 0)
+        k = self.prep.check()
+        self.assertTrue(k["ok"], k["out"])
+        self.assertEqual(k["counts"]["normal forms whose own row has a different substitution"], 0)
+        self.assertGreater(k["counts"]["terms"], 20)
         self.assertFalse([n for n in os.listdir(self.p["root"]) if "norm" in n.lower()])
         self.assertEqual(model.find_identifiable(self.p["root"]), {})
 
