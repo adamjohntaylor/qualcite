@@ -35,7 +35,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "2.9.7"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "2.9.8"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -44,10 +44,12 @@ STORE_FILE = "qualcite-store.json"           # in the locked store: which projec
 ROOT_DIRS = ("anonymised", "work", "qdpx", "ai_export", "records", "backups")
 SITE_NAME = "web"                            # the site's folder, in the locked store (since 2.0.0)
 SITE_MARKER = "qualcite-site.json"           # in a site's folder: says the folder is Qualcite's to replace, and whose it is
-LOCKED_DIRS = ("inbox", "raw", "recordings", "audio", "chat", "audit", "backups", "restore", "edits", "nvivo", "draft")
+LOCKED_DIRS = ("inbox", "raw", "recordings", "audio", "chat", "audit", "backups", "restore", "edits", "nvivo", "draft",
+               "normalised")
 # inbox: where new Zoom downloads are dropped; "Sort the inbox" files each by its kind.
 # raw: transcripts (.vtt). recordings: video. audio: Zoom's audio-only files, played where
 # an interview has no video. chat: Zoom's chat files, kept and not read by Qualcite.
+# normalised (since 2.9.8): each raw transcript with the table's wordings set to their normal form.
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 UNREVIEWED_COUNT = "rows made by the local model, not yet reviewed"
@@ -982,7 +984,8 @@ class Prepare:
         r = self.run("apply", "anonymise_vtt.py",
                      [self.raw, "--table", self.table, "--out", self.anon, "--audit", self.audit,
                       "--name-by-pseudonym", "--sources-out", self.sources_file, "--candidates", self.candidates,
-                      "--restore", os.path.join(self.locked, "restore")]
+                      "--restore", os.path.join(self.locked, "restore"),
+                      "--normalised", os.path.join(self.locked, "normalised")]
                      + self.groups_arg(), self._numbers([
                          ("transcripts written", r"^Written: (\d+) file"),
                          ("transcripts not written", r"^NOT written: (\d+) file"),
@@ -992,7 +995,9 @@ class Prepare:
                          ("renamed", r"^Renamed: (\d+)"),
                          ("interviewee not identified", r"^Interviewee not identified: (\d+)"),
                          (UNREVIEWED_COUNT, r"^Rows made by the local model and not yet reviewed: (\d+)"),
-                         ("review candidates", r"^Review candidates \(anonymised text\): (\d+)")]))
+                         ("review candidates", r"^Review candidates \(anonymised text\): (\d+)"),
+                         ("wordings set to their normal form", r"^Normal forms written: (\d+)"),
+                         ("transcripts with a wording set to its normal form", r"^Normal forms written: \d+, in (\d+)")]))
         if r.get("ok"):
             self.note_unreviewed(r["counts"].get(UNREVIEWED_COUNT, 0))
         if os.path.isfile(self.sources_file):

@@ -4,7 +4,7 @@ Anonymisation_Table.xlsx to raw Zoom .vtt transcripts.
 
     anonymise_vtt.py <vtt_folder> [--table T] [--out DIR] [--audit DIR] [--pattern GLOB]
                      [--groups A,B] [--name-by-pseudonym] [--sources-out FILE] [--candidates FILE]
-                     [--restore DIR]
+                     [--restore DIR] [--normalised DIR]
 
 For every .vtt in <vtt_folder> (not recursive; *_anon.vtt skipped) it writes
 <out>/<name>_anon.vtt: the same cues with the same times, speaker labels and
@@ -42,7 +42,14 @@ Written alongside:
 - <out>/_review/candidates.md (from the ANONYMISED text only: capitalised
   words that are not replacements, for the review in step 2b)
 
-Qualcite runs it with five more options:
+Qualcite runs it with six more options:
+--normalised DIR     (since Qualcite 2.9.8, build step 3 of version 3) IDENTIFIABLE: for
+                     each output, <DIR>/<output name, _norm for _anon>.vtt: the raw
+                     transcript with each wording of the table set to its normal form
+                     (normalise_cues below), and nothing else changed: the same cues,
+                     times and speaker labels, real names and all. It is the wording the
+                     model on this computer will tidy and the site will show. It changes
+                     nothing in the anonymised output.
 --restore DIR        (since Qualcite 2.0.0) IDENTIFIABLE: for each output, a record
                      <DIR>/<output name>.json of every substitution made, cue by cue:
                      the cue's start, its speaker label as Zoom gave it, and for each
@@ -89,7 +96,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from anon_table import (Table, read_vtt, write_vtt, list_vtt, compile_terms, norm_key, parse_groups,  # noqa: E402
                         participant_code_from_filename, GENERIC_SPEAKER, capital_sequences, STOP,
-                        audit_dir, context, TABLE_NAME, VERSION, EMAIL_RE, URL_RE, PHONE_RE, DATE_RE)
+                        audit_dir, context, TABLE_NAME, VERSION, EMAIL_RE, URL_RE, PHONE_RE, DATE_RE,
+                        case_fits, normal_of)
 
 
 def resolve_file(table, kept, shared, cues, code, regex=None):
@@ -144,6 +152,11 @@ def anonymise_cues(cues, code, table, kept, shared, regex, terms_any, name=""):
     counts = Counter()
     name = str(name or "").casefold()
     limited = table.limited() if hasattr(table, "limited") else {}
+    general = defaultdict(list)                  # the rows for a wording that apply everywhere
+    if limited:
+        for x in table.entries:
+            if x.get("only") is None:
+                general[norm_key(x["term"])].append(x)
 
     def speaker_entry(label):
         return lookup.get(norm_key(label)) if label else None
@@ -173,7 +186,10 @@ def anonymise_cues(cues, code, table, kept, shared, regex, terms_any, name=""):
             k = norm_key(found)
             here = next((x for x in limited.get(k, ()) if (name, n) in x["only"]), None)
             e = here or lookup.get(k)
-            if e is None:
+            if e is not None and here is None and k in limited and \
+                    not any(case_fits(x["term"], x["any_case"], found) for x in general.get(k, ())):
+                e = None                         # found by the pattern of a row limited to other cues: the
+            if e is None:                        # row that applies everywhere must match its own capital
                 if k in limited:
                     elsewhere.append(found)      # a row limited to other cues: here the wording is not the table's
                 return found
@@ -243,6 +259,74 @@ def anonymise_cues(cues, code, table, kept, shared, regex, terms_any, name=""):
             "passed": passed}
 
 
+def normal_terms(table):
+    """Every wording normalising looks for, as compile_terms takes them: the table's terms,
+    and the wordings that are kept with a normal form and replaced by nothing."""
+    return [(e["term"], e["any_case"]) for e in table.entries] + \
+           [(n["term"], not n["term"][:1].isupper()) for n in table.normals]
+
+
+def normalise_cues(cues, code, table, kept, shared, regex, name="", regex_n=None):
+    """The cues of one raw transcript with each wording of the table set to its normal form
+    (Qualcite 2.9.8; docs/DESIGN.md section 16, step 3). IDENTIFIABLE in and out: nothing is
+    anonymised here. `regex` is the pattern of the table's terms, as anonymise_cues takes it.
+
+    A wording is found and its row chosen exactly as anonymise_cues does it (the same
+    pattern, the interviewee's own forms first, a row limited to certain cues first at its
+    cues and nowhere else), so what is normalised is what would have been replaced; and the
+    wordings that are kept with a normal form (the table's `normals`) are found as well.
+    What is written is anon_table.normal_of: the row's normal form, or the row's own wording
+    where it has none. A first name shared by a researcher and the interviewee is left as
+    it was said.
+
+    Returns {"cues": the cues with their new text, "marks": for each cue [[position in the
+    new text, what was found, what was written]] for every wording of the table in it,
+    changed or not, "changed": how many were changed, "log": [(time, found, written)] for
+    those}. `marks` is what the placeholders are made from (app/tidy.py, hide)."""
+    name = str(name or "").casefold()
+    _interviewee, lookup = resolve_file(table, kept, shared, cues, code, regex)
+    rx = regex_n or compile_terms(normal_terms(table))
+    limited, general = table.limited(), defaultdict(list)
+    for x in table.entries:
+        if x.get("only") is None:
+            general[norm_key(x["term"])].append(x)
+    kept_n, limited_n = {}, defaultdict(list)
+    for n in table.normals:
+        x = {"term": n["term"], "normal": n["normal"], "any_case": not n["term"][:1].isupper(), "derived": False,
+             "only": n.get("only"), "kind": "normal"}
+        if x["only"] is None:
+            kept_n.setdefault(norm_key(x["term"]), x)
+        else:
+            limited_n[norm_key(x["term"])].append(x)
+    out, marks, log = [], [], []
+    for c in cues:
+        text, parts, spans, last, at = c["text"], [], [], 0, 0
+        for m in (rx.finditer(text) if rx else ()):
+            found = m.group(0)
+            k = norm_key(found)
+            here = next((x for x in limited.get(k, []) + limited_n.get(k, []) if (name, c.get("n")) in x["only"]), None)
+            e = here
+            if e is None and k in lookup and any(case_fits(x["term"], x["any_case"], found) for x in general.get(k, ())):
+                e = lookup[k]
+            if e is None and k in kept_n and case_fits(kept_n[k]["term"], kept_n[k]["any_case"], found):
+                e = kept_n[k]
+            if e is None:
+                continue                         # not the table's wording at this cue
+            new = found if (here is None and k in shared) else normal_of(e, found)
+            parts.append(text[last:m.start()])
+            at += m.start() - last
+            spans.append([at, found, new])
+            if new != found:
+                log.append((c["start"], found, new))
+            parts.append(new)
+            at += len(new)
+            last = m.end()
+        parts.append(text[last:])
+        out.append(dict(c, text="".join(parts)))
+        marks.append(spans)
+    return {"cues": out, "marks": marks, "changed": len(log), "log": log}
+
+
 class Turns:
     """The table, held ready to anonymise one turn at a time exactly as step 3 does
     (Qualcite 2: a turn corrected on the site). IDENTIFIABLE in what it is given;
@@ -253,6 +337,12 @@ class Turns:
         self.kept, _conflicts, self.shared = self.table.conflicts()
         self.terms_any = [(e["term"], e["any_case"]) for e in self.table.entries]
         self.regex = compile_terms(self.terms_any)
+        self.regex_n = compile_terms(normal_terms(self.table))
+
+    def normalise(self, cues, code, name=""):
+        """A raw transcript's cues with each wording of the table set to its normal form
+        (normalise_cues). IDENTIFIABLE."""
+        return normalise_cues(cues, code, self.table, self.kept, self.shared, self.regex, name, self.regex_n)
 
     def turn(self, labels, code, speaker, start, text):
         """One turn of a transcript whose speaker labels (as Zoom gave them) are `labels`
@@ -293,6 +383,10 @@ def write_audit(path, raw, outname, r, conflicts):
         f.write("\n## Possible leftovers (a table term still present, e.g. in another case)\n\n")
         for ts, found, term, sheet in r["leftovers"]:
             f.write("- %s '%s' (table: %s, %s)\n" % (ts, found, term, sheet))
+        f.write("\n## Set to its normal form in the normalised transcript\n\n")
+        for (found, new), n in sorted(Counter((x[1], x[2]) for x in r.get("normalised") or []).items(),
+                                      key=lambda x: (-x[1], x[0])):
+            f.write("- '%s' -> '%s' (%d)\n" % (found, new, n))
         f.write("\n## Table conflicts in force\n\n")
         for k, es in conflicts:
             f.write("- %s: %s wins\n" % (k, es[0]["repl"]))
@@ -355,6 +449,11 @@ def review_candidates(outputs, path, replacements):
     return len(found)
 
 
+def normal_name(outname):
+    """The name of a normalised transcript, from the name of its anonymised twin."""
+    return (outname[:-len("_anon.vtt")] if outname.endswith("_anon.vtt") else os.path.splitext(outname)[0]) + "_norm.vtt"
+
+
 def source_base(who):
     """The name of an anonymised source, without '_anon.vtt', from its participant's
     row in the table: Group_Pseudonym, Pseudonym, or Interview."""
@@ -378,6 +477,8 @@ def main(argv=None):
     p.add_argument("--candidates", default=None, help="default: _review/candidates.md in --out")
     p.add_argument("--restore", default=None, help="IDENTIFIABLE: write a record of every substitution, "
                                                    "cue by cue, for each output here")
+    p.add_argument("--normalised", default=None, help="IDENTIFIABLE: write each raw transcript here with the "
+                                                      "table's wordings set to their normal form")
     a = p.parse_args(argv)
     folder = os.path.abspath(a.folder)
     parent = os.path.dirname(folder)
@@ -401,11 +502,18 @@ def main(argv=None):
         if res == out or res.startswith(out + os.sep):
             sys.exit("--restore must not be the folder of anonymised transcripts, or inside it.")
         os.makedirs(res, exist_ok=True)
+    nor = os.path.abspath(a.normalised) if a.normalised else None
+    if nor:
+        if nor == out or nor.startswith(out + os.sep) or nor == folder:
+            sys.exit("--normalised must not be the folder of raw transcripts, nor the folder of anonymised "
+                     "transcripts or inside it.")
+        os.makedirs(nor, exist_ok=True)
 
     table = Table(a.table, parse_groups(a.groups))
     kept, conflicts, shared = table.conflicts()
     terms_any = [(e["term"], e["any_case"]) for e in table.entries]
     regex = compile_terms(terms_any)
+    regex_n = compile_terms(normal_terms(table)) if nor else None
     files = list_vtt(folder, a.pattern)
     if not files:
         sys.exit("No .vtt files in %s" % folder)
@@ -430,6 +538,11 @@ def main(argv=None):
         raw_name = os.path.basename(path)
         stem = os.path.splitext(raw_name)[0]
         r = anonymise_file(path, table, kept, shared, regex, terms_any)
+        normal = None
+        if nor and not r["skipped"]:
+            normal = normalise_cues(read_vtt(path), participant_code_from_filename(path), table, kept, shared,
+                                    regex, raw_name, regex_n)
+            r["normalised"] = normal["log"]
         who = table.participants.get(r["interviewee"]) if r.get("interviewee") else None
         old = next((k for k, v in manifest.items() if os.path.basename(v.get("raw", "")) == raw_name), None)
         if a.name_by_pseudonym:
@@ -458,6 +571,8 @@ def main(argv=None):
                 os.remove(os.path.join(out, old))
             if res and os.path.exists(os.path.join(res, old + ".json")):
                 os.remove(os.path.join(res, old + ".json"))
+            if nor and os.path.exists(os.path.join(nor, normal_name(old))):
+                os.remove(os.path.join(nor, normal_name(old)))
             manifest.pop(old, None)
             sources.pop(old, None)
             totals["renamed"] += 1
@@ -468,6 +583,10 @@ def main(argv=None):
                                      "cue by cue. Keep in the locked store; never share; never open with an AI.",
                            "output": outname, "cues": r["restore"]}, f, ensure_ascii=False)
                 f.write("\n")
+        if normal is not None:
+            write_vtt(os.path.join(nor, normal_name(outname)), normal["cues"])
+            totals["normal"] += normal["changed"]
+            totals["normal files"] += 1 if normal["changed"] else 0
         outputs.append((outname, r["cues"]))
         sources[outname] = {"group": (who or {}).get("group") or None, "pseudonym": (who or {}).get("pseudonym") or None,
                             "cues": r["n"]}
@@ -510,6 +629,9 @@ def main(argv=None):
     print("Substitutions %d, ambiguous %d, possible leftovers %d, generic speaker labels %d."
           % (totals["subs"], totals["amb"], totals["left"], totals["generic"]))
     print("Review candidates (anonymised text): %d phrase(s) in %s" % (n_cand, cand_path))
+    if nor:
+        print("Normal forms written: %d, in %d of the normalised transcript(s) (IDENTIFIABLE, not for AI): %s"
+              % (totals["normal"], totals["normal files"], nor))
     if totals["renamed"]:
         print("Renamed: %d transcript(s) whose group or pseudonym changed." % totals["renamed"])
     if totals["unidentified"]:

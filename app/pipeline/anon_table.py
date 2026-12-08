@@ -51,6 +51,18 @@ tables carry over:
                        Only at      file#cue; file#cue ...: the row is applied at those cues
                                     of those raw transcripts and nowhere else (a wording that
                                     is also an ordinary word or name). Blank: everywhere.
+                     Since 2.8.0 (Qualcite 2.9.8, build step 3) the normal form is used:
+                       - anonymise_vtt.py writes a normalised transcript in which each
+                         wording of the table is set to its normal form (normal_of below);
+                         where a row has no normal form, that is the row's own wording as
+                         the table writes it, so a wording wrong only in its capitals is
+                         put right;
+                       - a normal form is itself a wording of its row: it is replaced by
+                         the row's substitution wherever it stands, whether or not it has
+                         a row of its own (so a text that has been normalised is
+                         anonymised to the same replacements as the raw text);
+                       - check reports a normal form that has a row of its own with a
+                         different substitution.
   Retained verbatim  Name | Rationale   (a sheet with no substitution column
                      protects its terms: they are never changed)
   Summary            ignored
@@ -88,7 +100,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.7.0"
+VERSION = "2.8.0"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -405,6 +417,8 @@ class Table:
     Since 2.7.0 an entry from another sheet may also carry: only (the cues it
     is limited to, or None), normal (its normal form), source, reviewed.
     `normals` holds the rows that have a normal form and no substitution.
+    Since 2.8.0 a normal form that no row lists as a wording is an entry too
+    (implied: True), with the replacement of the row that names it.
     """
 
     def __init__(self, path, groups=()):
@@ -507,6 +521,16 @@ class Table:
                         for t in expand_term(name):
                             self._add(t, sub, "other", title, extra=extra)
         wb.close()
+        # A normal form is itself a wording of its row (2.8.0). Once a mishearing has been set
+        # to its normal form, the normal form must still get the row's replacement, even where
+        # the researcher has no row for it (or has taken that row out).
+        have = {norm_key(e["term"]) for e in self.entries if e.get("only") is None}
+        for e in list(self.entries):
+            n = " ".join(str(e.get("normal") or "").split())
+            if e["kind"] == "other" and n and norm_key(n) not in have:
+                have.add(norm_key(n))
+                self._add(n, e["repl"], "other", e["sheet"],
+                          extra={"normal": n, "source": "", "reviewed": True, "only": None, "implied": True})
 
     def all_terms(self):
         """Every term the table replaces or keeps, wherever it stands. A row limited to
@@ -520,6 +544,26 @@ class Table:
         for e in self.entries:
             if e.get("only") is not None:
                 out[norm_key(e["term"])].append(e)
+        return out
+
+    def normal_clashes(self):
+        """Rows whose normal form has a row of its own with a different substitution:
+        [(wording, normal form, its substitution, the normal form's own substitution)].
+        Such a wording is anonymised to one thing as Zoom wrote it and to another once it
+        has been set to its normal form. IDENTIFIABLE."""
+        own = {}
+        for e in sorted((e for e in self.entries if e.get("only") is None),
+                        key=lambda e: (PRECEDENCE[e["kind"]], e["derived"])):
+            own.setdefault(norm_key(e["term"]), e)
+        out = []
+        for e in self.entries:
+            n = norm_key(e.get("normal") or "")
+            if e["kind"] != "other" or not n or n == norm_key(e["term"]) or n not in own:
+                continue
+            o = own[n]
+            theirs = o["term"] if o["kind"] == "retained" else o["repl"]
+            if theirs != e["repl"]:
+                out.append((e["term"], e["normal"], e["repl"], theirs))
         return out
 
     def model_rows(self, unreviewed_only=True):
@@ -589,6 +633,44 @@ def compile_terms(terms_any_case):
     alt = "|".join(term_pattern(t, a) for t, a in items)
     # whole words; a possessive ("Matt's") still matches "Matt"
     return re.compile(r"(?<![\w@])(?:%s)(?![\w@])" % alt, re.I)
+
+
+THE_RX = re.compile(r"^(the)(\s+)", re.I)
+
+
+def case_fits(term, any_case, found):
+    """True if `found` is written with the capital this term must match (term_pattern):
+    a term that starts with a capital matches that capital, so "Cross" does not catch
+    "cross". The rest of a term matches in any case."""
+    if any_case:
+        return True
+    words = term.replace("\u2019", "'").split()
+    if len(words) > 1 and words[0].lower() == "the":
+        words = words[1:]
+        found = THE_RX.sub("", found.lstrip(), count=1)
+    first = words[0][:1] if words else ""
+    return not first.isupper() or found.lstrip()[:1] == first
+
+
+def normal_of(e, found):
+    """What normalising writes where the wording `found` matched the entry `e` (2.8.0).
+
+    The row's normal form where it has one. Where it has none, the normal form is the
+    row's own wording as the table writes it, which puts right a wording that is wrong
+    only in its capitals ("Qga" for a row "QGA"). A wording is left exactly as found where
+    the table does not say how it is written: a first name worked out from a canonical
+    name, and a row typed without a capital (it matches in any case). A leading "the",
+    which a term may or may not carry in the text, stays as the speaker said it."""
+    normal = " ".join(str(e.get("normal") or "").split())
+    if not normal:
+        if e.get("derived") or e.get("any_case"):
+            return found
+        normal = e["term"]
+    m = THE_RX.match(found)
+    if THE_RX.match(e["term"]) and len(e["term"].split()) > 1:
+        body = THE_RX.sub("", normal, count=1) if len(normal.split()) > 1 else normal
+        return (m.group(0) + body) if m else body
+    return normal
 
 
 # --------------------------------------------------------------------------
@@ -1333,6 +1415,7 @@ def cmd_check(a):
     real = table.all_terms()
     leaky = sorted({e["repl"] for e in table.entries if e["kind"] != "retained" and norm_key(e["repl"]) in real
                     and norm_key(e["repl"]) != norm_key(e["term"])})
+    clashes = table.normal_clashes()
     path = os.path.join(audit_dir(a.table), "table_check.md")
     with open(path, "w", encoding="utf-8") as f:
         f.write("# Table check, %s\n\nIDENTIFIABLE.\n\n" % _dt.datetime.now().strftime("%Y-%m-%d %H:%M"))
@@ -1348,9 +1431,15 @@ def cmd_check(a):
         f.write("\n## Substitutions that are themselves real names in the table\n\n")
         for s in leaky:
             f.write("- %s\n" % s)
+        f.write("\n## Normal forms with a row of their own that has a different substitution\n\n"
+                "The wording is replaced by one thing as Zoom wrote it and by another once it has been set "
+                "to its normal form. Give both rows the same substitution.\n\n")
+        for term, normal, repl, theirs in clashes:
+            f.write("- %s -> %s, normal form %s -> %s\n" % (term, repl, normal, theirs))
     print("Table check: %d term(s), %d conflict(s), %d shared first name(s), %d pseudonym collision(s), "
           "%d substitution(s) that are also real names in the table."
           % (len(kept), len(conflicts), len(shared), len(collisions), len(leaky)))
+    print("Normal forms with a row of their own that has a different substitution: %d" % len(clashes))
     print("Details (identifiable): %s" % path)
 
 
@@ -1394,11 +1483,15 @@ def cmd_add(a):
                     return
     elif k in kept:
         e = kept[k]
-        if e["repl"] == a.substitution:
+        # The same wording but for its capitals, where the row there must match its own capital
+        # and so does not catch this one ("nesa" beside "NESA"), is a row of its own.
+        if e["repl"] == a.substitution and any(case_fits(x["term"], x["any_case"], a.term) for x in table.entries
+                                               if x.get("only") is None and norm_key(x["term"]) == k):
             print("Already in the table: %s" % a.term)
             return
-        sys.exit("Not added: '%s' is already in the table with a different substitution (sheet %s). "
-                 "Edit the table by hand if it should change." % (a.term, e["sheet"]))
+        if e["repl"] != a.substitution:
+            sys.exit("Not added: '%s' is already in the table with a different substitution (sheet %s). "
+                     "Edit the table by hand if it should change." % (a.term, e["sheet"]))
     if not a.substitution and any(norm_key(n["term"]) == k for n in table.normals):
         print("Already in the table: %s" % a.term)
         return

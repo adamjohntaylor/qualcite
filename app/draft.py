@@ -601,6 +601,7 @@ def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(
             c = cases.setdefault((nk(it["text"]), nk(it["meant"])), {"text": it["text"], "places": [], "ordinary": False,
                                                                      "meant": it["meant"]})
             c["places"].append((f, it["cue"]))
+            c.setdefault("by", {}).setdefault(it["text"], []).append((f, it["cue"]))
             c["ordinary"] = c["ordinary"] or it["ordinary"]
     for k, normal in mis_of.items():
         c = cases.setdefault((k, normal), {"text": forms[k]["texts"].most_common(1)[0][0], "places": [],
@@ -612,10 +613,27 @@ def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(
     for (k, right), c in sorted(cases.items(), key=lambda x: sorted(x[1]["places"])[:1]):
         facts["mishearings found"] += 1
         text = c["text"]
+        case_only = False
         if letters_only(k) == letters_only(right):
             facts["of them wrong only in capitals or spacing"] += 1
             if k == right:
-                continue                               # the table's row matches it whatever its capitals
+                # The row for the name matches this wording unless the row begins with a capital and
+                # the wording does not ("nesa" for "NESA": a capital is what tells "Cross" from
+                # "cross"). Where the row matches, it also writes the right capitals when the
+                # transcript is normalised (step 3 of the build), so nothing more is needed here.
+                there = [x for x in entries if nk(x["term"]) == k]
+                if not there and k in forms:
+                    t = forms[k]["texts"].most_common(1)[0][0]
+                    there = [{"term": t, "any_case": not t[:1].isupper()}]
+                by = c.get("by") or {text: c["places"]}
+                missed = {t: pl for t, pl in by.items()
+                          if there and not any(at.case_fits(x["term"], x["any_case"], t) for x in there)}
+                if not missed:
+                    continue
+                text = sorted(missed)[0]               # as it is written where its row does not catch it
+                c = dict(c, text=text, places=[pl for t in sorted(missed) for pl in missed[t]])
+                case_only = True
+                facts["of them without the capital their row must match (given a row of their own)"] += 1
         if stands_in(k, right):
             facts["of them a shorter form, not a mishearing (left out)"] += 1
             continue
@@ -623,7 +641,8 @@ def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(
             facts["of them not alike enough to be a mishearing (left out)"] += 1
             continue
         places = sorted(set(c["places"]))
-        rx = at.compile_terms([(text, not text[:1].isupper())])
+        rx = re.compile(r"(?<![\w@])%s(?![\w@])" % re.escape(text)) if case_only else \
+            at.compile_terms([(text, not text[:1].isupper())])
         elsewhere = sum(1 for f, cues in texts.items() for cu in cues
                         if (f, cu["n"]) not in places and rx.search(cu["text"]))
         words = text.split()
@@ -633,7 +652,7 @@ def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(
         # written elsewhere as, an ordinary word.
         if not elsewhere and not c["ordinary"]:
             whole.add(k)                               # everywhere it stands it is a mishearing: not a name of its own
-        limited = c["ordinary"] or elsewhere > 0 or k in kept or \
+        limited = c["ordinary"] or elsewhere > 0 or (k in kept and not case_only) or \
             all(w.casefold() in at.STOP for w in words) or (len(words) == 1 and lower_words[text.casefold()] > 0)
         only = at.format_only(places) if limited else ""
         e = kept.get(right)
@@ -644,7 +663,7 @@ def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(
             canon = e.get("normal") or (table.participants.get(e["person"], {}).get("canonical")
                                         if e["kind"] == "participant" else "") or e["term"]
             rid = row_id(text, canon)
-            if (k in kept and kept[k]["repl"] == e["repl"]) or (k, nk(canon)) in held or any(x["repl"] == e["repl"] and {(f.casefold(), n) for f, n in places}
+            if (not case_only and k in kept and kept[k]["repl"] == e["repl"]) or (k, nk(canon)) in held or any(x["repl"] == e["repl"] and {(f.casefold(), n) for f, n in places}
                                              <= set(x["only"]) for x in table.limited().get(k, [])):
                 facts["forms your table already holds"] += 1
                 continue

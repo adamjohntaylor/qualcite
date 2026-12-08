@@ -24,6 +24,14 @@ Built in step 1 of version 3 from the checks measured in Phase 0
 (tools/phase0_model_test.py, which now uses these). The tidying itself, its
 prompt and the pieces it works in are step 4. Nothing here speaks to a model.
 
+Since step 3 (2.9.8) the placeholders are made and taken off here as well:
+
+    hide    every wording of the table in a normalised passage goes behind a token
+            (@@M3@@) before the passage is shown to the model, so the model cannot
+            respell, drop or "correct" a name the researcher has settled;
+    show    the tokens of an answer that passed the checks are put back as the
+            wordings they stood for.
+
 Standard library only; app/pipeline/nvivo_build.py, which it uses, needs no package.
 """
 import difflib
@@ -77,6 +85,46 @@ def mark_of(cues):
     """One number over everything in a piece that the model must not be able to change:
     each cue's number, time, speaker and wording as it was sent."""
     return hashlib.sha256(json.dumps([[c["n"], c["start"], c["speaker"], c["text"]] for c in cues]).encode()).hexdigest()
+
+
+def hide(cues, marks, codes=None):
+    """The cues of a normalised passage with every wording of the table behind a token.
+
+    `cues` and `marks` are what anonymise_vtt.normalise_cues returns: for each cue, where
+    each wording of the table stands in its text ([position, what was found, what was
+    written]). One token stands for one wording: wherever the same wording stands, in
+    this passage or a later one of the same transcript, it gets the same token, and two
+    wordings never share one. Since the passage is normalised first, the forms of one
+    name are one wording by now, and so one token. `codes` ({wording: token}) carries
+    the numbering on from an earlier passage of the transcript and is added to.
+
+    Returns (the cues as the model is to see them, {token: wording} for the tokens in
+    these cues). A passage that already holds something written like a token cannot be
+    hidden safely and raises ValueError."""
+    codes = {} if codes is None else codes
+    out, used = [], {}
+    for c, spans in zip(cues, marks):
+        text, shift = c["text"], 0
+        if CODE_RX.search(text):
+            raise ValueError("The passage holds wording written like a placeholder.")
+        for pos, _found, written in sorted(spans, key=lambda x: x[0]):
+            if text[pos + shift:pos + shift + len(written)] != written:
+                raise ValueError("The marks do not belong to this passage.")
+            code = codes.setdefault(written, "@@M%d@@" % (len(codes) + 1))
+            used[code] = written
+            text = text[:pos + shift] + code + text[pos + shift + len(written):]
+            shift += len(code) - len(written)
+        out.append(dict(c, text=text))
+    return out, used
+
+
+def show(text, tokens):
+    """A wording with its tokens put back as what they stood for ({token: wording}).
+    None where it holds a token that was not given: such a wording is never used."""
+    found = set(CODE_RX.findall(text))
+    if not found <= set(tokens):
+        return None
+    return CODE_RX.sub(lambda m: tokens[m.group(0)], text)
 
 
 def check_rows(chunk, rows):
