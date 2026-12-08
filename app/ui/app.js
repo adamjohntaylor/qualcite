@@ -404,6 +404,13 @@
           '<tr><td>The folder an AI is given</td><td>the project folder, and only that. It holds anonymised material and nothing else. <strong>Never connect</strong> your OneDrive folder, a drive letter that stands for it, or <code>Qualcite-locked</code>.</td></tr>' +
           '<tr><td>It waits for your review</td><td>nothing is written for an outside AI while a row the model put into your table during the run is unreviewed (step 2).</td></tr></table>' +
           '<p>Qualcite itself never contacts an outside AI, and cannot check what you connect to one. Anonymised is not the same as unidentifiable: check that your ethics approval allows anonymised text to go to the AI you use.</p>') +
+        infoDialog('p-look', 'A second look at the twins, on this computer', '<p class="lead">Your table can only replace what is in it. Before an interview\'s twin is written out for an outside AI, the language model on this computer reads the twin and lists anything in it that could still identify someone. This takes the place of the second look an outside AI used to take: nothing leaves this computer.</p>' +
+          '<table><tr><td>What it reads</td><td>the anonymised twins, a piece at a time, with the same finding prompt as drafting the table and a note that the text is already anonymised.</td></tr>' +
+          '<tr><td>What Qualcite takes off its list</td><td>everything Qualcite itself wrote: replacements in square brackets, participants\' codes, researchers\' labels. The model lists many of those; you never see them.</td></tr>' +
+          '<tr><td>What comes of it</td><td>suggestions in step 2\'s list, in the wording of the raw transcript and with a replacement written by Qualcite. Nothing goes into your table until you accept it. After accepting, start the run again and take the second look again: only the twins that changed are read.</td></tr>' +
+          '<tr><td>Wording it cannot place</td><td>where tidying reworded a passage, the model\'s words may not be in the raw transcript as written. Those are counted and listed in the project folder (<code>work/twin/second-look.json</code>, anonymised wording) for you to look at.</td></tr>' +
+          '<tr><td>The export waits</td><td>nothing is written for an outside AI for an interview whose twin has not had this second look in its present wording.</td></tr>' +
+          '<tr><td>What it is not</td><td>a guarantee. When it was measured the model found every name put back into a twin, and missed a role that fitted one person. Read the twins yourself too: step 3 opens the anonymised transcripts.</td></tr></table>') +
         infoDialog('p-report', 'The report', '<p class="lead">What the last run did, in numbers, and the record of what made it. No wording from an interview is in it.</p>' +
           '<table><tr><td>Kept and reverted</td><td>a piece is <em>kept</em> where the model\'s tidied wording passed every check. It is <em>reverted</em>, put back exactly as it was, where any check failed; the list says which check, and how often.</td></tr>' +
           '<tr><td>Share of words changed</td><td>within the kept pieces, how much of the wording differs from what Zoom wrote: stutters and fillers taken out, punctuation set right.</td></tr>' +
@@ -492,6 +499,8 @@
       else if (st.no_group) { msg = plural(st.no_group, 'interview has', 'interviews have') + ' no group. Step 3 says why and what to do.'; n = 3; }
       else if (SI && !SI.exists) { msg = 'The site has not been built yet.'; n = 5; }
       else if (SI && SI.stale) { msg = 'The pages in the site\'s folder are older than the project.'; n = 5; }
+      else if (st.look && st.look.running) { msg = 'The model on this computer is taking a second look at the twins.'; n = 'side'; }
+      else if (st.route.code !== 'none' && st.look.state.twins > st.look.state['looked at in their present wording']) { msg = 'The main line is done. On the side line, ' + plural(st.look.state.twins - st.look.state['looked at in their present wording'], 'twin has', 'twins have') + ' not had a second look on this computer yet; until then nothing is written for an outside AI.'; n = 'side'; }
       else if (st.route.code !== 'none' && R.code.n) { msg = 'The main line is done. On the side line, ' + plural(R.code.n, 'interview has', 'interviews have') + ' no coding yet.'; n = 'side'; }
       else { msg = 'Nothing is waiting. The project, its NVivo file and its site are up to date.'; n = null; }
       $('#wf-now').innerHTML = '<div class="now' + (n === null ? ' done' : '') + '" id="now"><b>Now:</b> <span id="now-text">' + msg + '</span>' +
@@ -556,7 +565,11 @@
       /* the side line: the folder an outside AI is given */
       $('#bside').innerHTML = '<p class="small muted">The folder an outside AI is given: the project folder, and nothing else. It holds anonymised material only. <strong>Never connect</strong> the OneDrive folder, a drive that stands for it (such as O:), or <code>Qualcite-locked</code>.</p>' +
         '<div class="row"><div class="locked-line" style="flex:1"><code id="ho-path">' + esc(S.sum.folder) + '</code></div>' + copyBtn('ho-path', 'Copy the path') + '</div>' +
+        '<h3>A second look at the twins, on this computer' + info('p-look', 'About the second look') + '</h3>' +
+        '<p class="small muted">Before a twin goes out, the language model on this computer reads it and lists anything in it that could still identify someone. What it finds comes to step 2 for your decision. Nothing leaves this computer.</p>' +
+        '<p><button id="look-go" data-look="' + (st.look.running ? 'stop' : 'start') + '"' + ((st.locked_known && st.look.state.twins && !st.run.running && !st.draft.running) || st.look.running ? '' : ' disabled title="Needs twins: start the run (step 3) first"') + (st.look.stopping ? ' disabled' : '') + '>' + (st.look.running ? 'Stop the second look' : 'Take a second look at the twins') + '</button> <span id="look-state" class="small muted"></span></p><div id="look-out"></div>' +
         (st.unreviewed ? '<div class="notice" id="side-waits">' + plural(st.unreviewed, 'row the model put into your table waits', 'rows the model put into your table wait') + ' for your review (step 2). Until then nothing is written for an outside AI.</div>' : '');
+      drawLook();
       /* 4c */
       var gone = S.sum.sources.filter(function (x) { return x.missing; });
       $('#jr-c').innerHTML = '';
@@ -725,6 +738,27 @@
           var b = $('#run-go'); if (b) { b.dataset.run = r.running ? 'stop' : 'start'; b.disabled = !!r.stopping; }
           drawRun(); now();
         }, function () { drawRun(); });
+      }, 2500);
+    }
+    var lookTimer = null;
+    function drawLook() {
+      var d = st.look, e = $('#look-state'), o = $('#look-out');
+      if (!e) return;
+      var s = d.state || {}, n = s.twins || 0, done = s['looked at in their present wording'] || 0, left = s['left for you to find in the transcript'] || 0;
+      e.textContent = d.running ? (d.stopping ? 'Stopping after this question\u2026' : 'Reading twin ' + Math.min(d.done + 1, d.of) + ' of ' + d.of + '. You can leave this page; do not close Qualcite.')
+        : !n ? 'There are no twins yet: the run (step 3) makes them.' : done + ' of ' + n + (n === 1 ? ' twin has' : ' twins have') + ' had a second look in ' + (n === 1 ? 'its' : 'their') + ' present wording.';
+      var c = d.last && d.last.counts;
+      o.innerHTML = (d.error && !d.running ? '<div class="error" id="look-err">' + esc(d.error) + '</div>' : '') +
+        (left && !d.running ? '<div class="notice" id="look-left">' + plural(left, 'wording the model pointed to is', 'wordings the model pointed to are') + ' not in the raw transcript as written, so Qualcite could not make a suggestion of ' + (left === 1 ? 'it' : 'them') + '. ' + (left === 1 ? 'It is' : 'They are') + ' listed, in anonymised wording with the interview and the time, in <code>work/twin/second-look.json</code> in the project folder. Look at each place; if it identifies someone, add the raw wording with <em>A row of your own</em> (step 2).</div>' : '') +
+        (c && !d.running ? '<details id="look-counts"><summary class="small">What the last second look counted (' + when(d.last.when) + ')</summary><table class="small">' + rowsOf(c) + '</table></details>' : '');
+      clearTimeout(lookTimer);
+      if (d.running) lookTimer = setTimeout(function () {
+        if (!alive || !$('#look-state')) return;
+        api(P('prep/look'), null, true).then(function (r) {
+          var was = st.look.running; st.look = r;
+          if (was && !r.running) return load(true).then(function () { toast(r.error ? 'The second look stopped' : 'The second look has finished', !!r.error); });
+          drawLook();
+        }, function () { drawLook(); });
       }, 2500);
     }
     function rowsOf(o) { return Object.keys(o || {}).map(function (k) { var v = o[k]; return '<tr><td>' + esc(k) + '</td><td class="num">' + esc(v !== null && typeof v === 'object' ? JSON.stringify(v) : v) + '</td></tr>'; }).join(''); }
@@ -1093,6 +1127,12 @@
         if (rb.dataset.run === 'start' && !confirm('Start the run?\n\nIt goes from your table to the built site by itself: mishearings, anonymising, tidying, twins, the project, the site. It can take hours for a whole study; Windows is kept awake, and you can stop it and start it again without losing what was done.\n\nWhere the model finds a mishearing of a name in your table, the row goes into your table at once and is applied; you review those rows afterwards, in step 2.\n\nNothing leaves this computer.')) return;
         rb.disabled = true;
         api(P('prep/run'), { action: rb.dataset.run }).then(function (r) { st.run = r; draw(); }, function () { rb.disabled = false; });
+        return;
+      }
+      var lb = e.target.closest('[data-look]');
+      if (lb) {
+        lb.disabled = true;
+        api(P('prep/look'), { action: lb.dataset.look }).then(function (r) { st.look = r; draw(); }, function () { lb.disabled = false; });
         return;
       }
       var db = e.target.closest('[data-draft]');

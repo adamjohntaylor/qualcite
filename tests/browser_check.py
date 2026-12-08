@@ -516,6 +516,16 @@ def main():
                 check("the server it found running was left running", lm.status(rcfg)["answering"])
                 files = text("#pf")
                 check("every interview is in the project from its twin", files.count("tidied on this computer") >= 4 and "Zoom's turns" not in files, files)
+                # ---- the side line: the local second look at the twins (build step 7) ----------
+                n_twins = files.count("tidied on this computer")
+                check("the side line says no twin has had its second look yet",
+                      text("#look-state").startswith("0 of %d twins" % n_twins) and not page.locator("#look-go").is_disabled(), text("#look-state"))
+                page.click("#look-go")
+                page.wait_for_function("document.querySelector('#look-state').textContent.indexOf('%d of %d twins') === 0" % (n_twins, n_twins), timeout=300000)
+                check("the model on this computer reads every twin, and the page counts it", page.locator("#look-counts").count() == 1
+                      and "twins read" in page.locator("#look-counts").inner_html(), text("#look-out"))
+                check("what Qualcite itself wrote into a twin is not offered as a find",
+                      not [t for t in (page.locator("#pg").inner_text() if page.locator("#pg").count() else "").split() if t.startswith("[Researcher")])
                 shot(page, "04-workflow-run")
                 check("no name reached the project folder in the run", leaks_in(p["root"], leaks) == [], str(leaks_in(p["root"], leaks)[:3]))
             finally:

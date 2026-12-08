@@ -163,6 +163,15 @@ Each row says why, in its first column.</li>
 
 <h2 id="handover">The side line: coding by an outside AI</h2>
 <p>The main line needs no outside AI. One job can be given to one, and it is optional: a first pass at coding. The AI reads the anonymised twins and your codebook, and what it sends back is put onto the site through each twin's list of replacements. Qualcite itself never contacts an outside AI: handing over is something you do, in one of two ways. Nothing is written for an outside AI while a row the model put into your table during the run is unreviewed.</p>
+<h3 id="look">A second look at the twins, on this computer</h3>
+<p>Your table can only replace what is in it. So before a twin goes out, click <strong>Take a second look at the twins</strong> on the side line: the language model on this computer reads each twin and lists anything that could still identify someone. It takes the place of the second look an outside AI used to take, and nothing leaves this computer. It starts the model server itself if none is running, as the run does.</p>
+<ul>
+<li><strong>What Qualcite takes off the list</strong> before you see it: everything Qualcite itself wrote into the twin, that is replacements in square brackets, participants' codes and researchers' labels.</li>
+<li><strong>What comes of it:</strong> suggestions in step 2's list, in the raw transcript's wording, each with a replacement written by Qualcite. Nothing goes into your table until you accept it. After accepting any, start the run again, then take the second look again: only the twins that changed are read.</li>
+<li><strong>Wording it cannot place.</strong> Where tidying reworded a passage, what the model pointed to may not be in the raw transcript as written. Such places are counted on the page and listed, in anonymised wording with the interview and the time, in <code>work/twin/second-look.json</code> in the project folder. Look at each; if it identifies someone, add the raw wording with <em>A row of your own</em>.</li>
+<li><strong>The export waits for it.</strong> Nothing is written for an outside AI for an interview whose twin has not had this second look in its present wording.</li>
+<li><strong>From the command line:</strong> <code>py -3 -B app\qualcite.py look "the project folder"</code>.</li>
+</ul>
 <h3>With Claude</h3>
 <ol>
 <li><strong>Write the AI export.</strong> The button writes, into the project folder, every interview as numbered turns, your codebook and a plain set of instructions.</li>

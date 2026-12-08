@@ -1,5 +1,12 @@
 # Qualcite: changes
 
+- 2.9.17: version 3, step 7: the second look at the anonymised twins, by the model on this computer (the seventh of the ten steps; `docs/DESIGN.md` section 16, "Step 7 as built"). Scripted model only; not yet run with the real model or on Windows.
+  - **On the side line: *Take a second look at the twins*.** Before a twin goes to an outside AI, the language model on this computer reads it and lists what could still identify someone. It takes the place of the outside second look; nothing leaves this computer. Also `py -3 -B app\qualcite.py look "the project folder"`.
+  - **Qualcite's own replacements are taken off the list** before you see it (square brackets, participants' codes, researchers' labels). What is left comes to step 2's list in the raw transcript's wording, with a replacement written by Qualcite. Nothing goes into your table until you accept it.
+  - **The export waits for it.** Nothing is written for an outside AI for an interview whose twin has not had this second look in its present wording.
+  - Wording the model points to that is not in the raw transcript as written (tidying reworded it) is counted and listed in `work/twin/second-look.json` in the project folder.
+  - Code: `app/secondlook.py` (new); `app/draft.py` (`Reader.find(system=)`), `app/qualcite.py` (`look`, `Looking`, the gate), `app/ui/app.js`, `app/ui/help.html`. Checks: 405 (`tests/test_look.py`, 11); browser checks 111.
+
 - 2.9.16: version 3, step 6: the unattended run, its report and record; Qualcite starts and stops the model server itself; the Workflow page in two lines (the sixth of the ten steps; `docs/DESIGN.md` section 16, "Step 6 as built"). Tested with the scripted model and a stand-in for the server's program; not yet run with the real server or on Windows.
   - **The Workflow page has two lines.** The main line, with no outside AI: the inbox, 1 Draft the table, 2 Check the table, 3 The run, 4 The report, 5 Site, 6 NVivo file. Behind the lock, the side line: coding by an outside AI. The outside second look (4a) and tidying by Claude or by copy and paste (4b) are gone from the page: the only job of an outside AI is coding.
   - **Step 3, The run.** *Start the run* takes your table to a built site by itself: the model server started if none is running; mishearings of the names in your table; anonymising and normalising; tidying; twins; the project's text and its `.qdpx`; the site. It can be stopped, and started again from where it stopped. Also `py -3 -B app\qualcite.py run "the project folder"`.

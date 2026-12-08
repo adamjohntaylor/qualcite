@@ -195,11 +195,13 @@ class Reader:
         return self._piece(system, shown, head, schema, name, piece[:half], 1) + \
             self._piece(system, shown, head, schema, name, piece[half:], 1)
 
-    def find(self, cues):
-        """[{text, kind, group, normal_form, public, cues: [n, ...], label: bool}]"""
+    def find(self, cues, system=None):
+        """[{text, kind, group, normal_form, public, cues: [n, ...], label: bool}]. `system` is
+        the prompt to use in place of the finding prompt alone (the second look at a twin puts
+        a note before it: app/secondlook.py)."""
         out = []
         for k, piece in enumerate(pieces_of(cues, self.budget)):
-            got = self._piece(prompt(FIND), lambda c: ("%s: %s" % (c["speaker"], c["text"])) if c["speaker"]
+            got = self._piece(system or prompt(FIND), lambda c: ("%s: %s" % (c["speaker"], c["text"])) if c["speaker"]
                               else c["text"], "", FIND_SCHEMA, "identifiers", piece)
             for it in got:
                 text = re.sub(r"['\u2019]s$", "", " ".join(str(it.get("text") or "").split()).strip(" .,;:"))

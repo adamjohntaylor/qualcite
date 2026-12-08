@@ -88,6 +88,7 @@ import media                                      # noqa: E402
 import model                                      # noqa: E402
 import modelserver                                # noqa: E402
 import paste                                      # noqa: E402
+import secondlook                                 # noqa: E402
 import qdpx                                       # noqa: E402
 import sitebuild                                  # noqa: E402
 import sources                                    # noqa: E402
@@ -283,8 +284,8 @@ class Drafting:
             raise ModelError("%s Nothing was sent to it. The Settings page says how the language model on this "
                              "computer stands." % err)
         first = handover.next_marker(st)
-        if RUNNING.status(st)["running"]:
-            raise ValueError("The run is going for this project. Wait for it to finish, or stop it.")
+        if RUNNING.is_running(st) or LOOKING.is_running(st):
+            raise ValueError("The model is already at work on this project. Wait for it to finish, or stop it.")
         with self.guard:
             if (self.jobs.get(st.p.id) or {}).get("running"):
                 raise ValueError("The model is already reading this project's transcripts.")
@@ -403,11 +404,23 @@ class Running:
         self.guard = threading.Lock()
         self.jobs = {}
 
+    def last(self, locked):
+        return unattended.last_run(locked)
+
+    def do(self, st, prep, say, stop):
+        """The work itself, in the background thread. Returns (finished, why not)."""
+        r = unattended.run(prep, model_config(), run_parts(st), say, stop, VERSION, machine=DESK.machine())
+        return r["ok"], r["why"]
+
+    def is_running(self, st):
+        with self.guard:
+            return bool((self.jobs.get(st.p.id) or {}).get("running"))
+
     def status(self, st):
         with self.guard:
             j = dict(self.jobs.get(st.p.id) or {})
         locked = DESK.locked(st)
-        last = unattended.last_run(locked) if locked else None
+        last = self.last(locked) if locked else None
         return {"running": bool(j.get("running")), "done": j.get("done", 0), "of": j.get("of", 0),
                 "what": j.get("what", ""), "error": j.get("error", ""), "stopping": bool(j.get("stopping")),
                 "last": {k: last[k] for k in self.KEEP if k in last} if last else None}
@@ -415,11 +428,14 @@ class Running:
     def start(self, st):
         if DRAFTING.status(st)["running"]:
             raise ValueError("The model is reading this project's transcripts to draft the table. Wait for it "
-                             "to finish, or stop it, then start the run.")
+                             "to finish, or stop it.")
+        for other in (RUNNING, LOOKING):
+            if other is not self and other.is_running(st):
+                raise ValueError("The model is already at work on this project. Wait for it to finish, or stop it.")
         prep = run_check(st)
         with self.guard:
             if (self.jobs.get(st.p.id) or {}).get("running"):
-                raise ValueError("The run is already going for this project.")
+                raise ValueError("That is already going for this project.")
             stop = threading.Event()
             job = self.jobs[st.p.id] = {"running": True, "done": 0, "of": len(unattended.PARTS), "what": "starting",
                                         "error": "", "stop": stop, "stopping": False}
@@ -429,9 +445,8 @@ class Running:
 
         def work():
             try:
-                r = unattended.run(prep, model_config(), run_parts(st), say, stop.is_set, VERSION,
-                                   machine=DESK.machine())
-                job.update(what="finished" if r["ok"] else "stopped", error=r["why"])
+                ok, why = self.do(st, prep, say, stop.is_set)
+                job.update(what="finished" if ok else "stopped", error=why)
             except (localmodel.Refused, ModelError, ValueError, OSError) as err:
                 job.update(error=str(err))
             except Exception as err:                     # the background must not die silently
@@ -458,7 +473,35 @@ class Running:
             j["thread"].join(timeout)
 
 
+def look_now(st, prep, say=None, stop=None):
+    """The second look at the twins, in this thread: the model server is used as found or
+    started and stopped by Qualcite, as in the run. Counts come back."""
+    with modelserver.Running(model_config(), DESK.machine()):
+        with st.lock:
+            st.fresh()
+            first = handover.next_marker(st)
+        return secondlook.run(prep, st, model_config(), say, stop, first)
+
+
+class Looking(Running):
+    """The second look at the twins by the model on this computer, in the background
+    (app/secondlook.py). Counts only are kept and told."""
+    KEEP = ("when", "stopped", "model file", "counts")
+
+    def last(self, locked):
+        return secondlook.last_run(locked)
+
+    def do(self, st, prep, say, stop):
+        try:
+            look_now(st, prep, say, stop)
+        except draft.Stopped:
+            return False, ""
+        st.mtime = st.stamp()
+        return True, ""
+
+
 RUNNING = Running()
+LOOKING = Looking()
 
 
 class Keeper:
@@ -607,7 +650,8 @@ def prep_status(st):
          "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
                    "tidy": os.path.isfile(st.p.path(*handover.TIDY_BRIEF))},
          "suggestions": suggestions_view(st), "held": [], "made": [], "undo": [], "draft": DRAFTING.status(st),
-         "run": RUNNING.status(st), "tidied": {}, "unreviewed": handover.n_unreviewed(st)}
+         "run": RUNNING.status(st), "tidied": {}, "unreviewed": handover.n_unreviewed(st),
+         "look": dict(LOOKING.status(st), state=secondlook.state(st))}
     if not locked:
         d["why"] = NO_STORE
         return d
@@ -1054,6 +1098,7 @@ def export_gate(st):
     computer has the table, then refuse while a model-made row is unreviewed."""
     made_rows(st)
     handover.export_gate(st)
+    secondlook.gate(st)
 
 
 def suggest_all(st, d):
@@ -1238,6 +1283,9 @@ def prep_do(st, action, d):
         return DRAFTING.stop(st) if d.get("action") == "stop" else DRAFTING.start(st)
     if action == "run":
         return RUNNING.stop(st) if d.get("action") == "stop" else RUNNING.start(st)
+    if action == "look":
+        r = LOOKING.stop(st) if d.get("action") == "stop" else LOOKING.start(st)
+        return dict(r, state=secondlook.state(st))
     if action == "review-ready":
         return handover.ready_review(st, VERSION)
     if action == "tidy-prepare":
@@ -1529,6 +1577,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(DRAFTING.status(st))
         if what == "prep/run":
             return self.send_json(RUNNING.status(st))
+        if what == "prep/look":
+            return self.send_json(dict(LOOKING.status(st), state=secondlook.state(st)))
         if what == "qdpx/status":
             return self.send_json(AUTO.status(st))
         if what == "handover":
@@ -1865,6 +1915,9 @@ def main(argv=None):
                                    "tidying, twins, the project's text and .qdpx, the site (version 3, step 6). "
                                    "Stop it with Ctrl+C; run it again to go on")
     s.add_argument("project")
+    sub.add_parser("look", help="the language model on this computer takes a second look at the anonymised "
+                                "twins, before they go to an outside AI to be coded; what it finds comes to step 2 "
+                                "(version 3, step 7)").add_argument("project")
     sub.add_parser("twin", help="make the anonymised twin of each interview from its tidied wording, and build "
                                 "the project's text from the twins; codings are carried across (version 3, "
                                 "step 5)").add_argument("project")
@@ -2021,6 +2074,19 @@ def main(argv=None):
                   "Stopped%s. What was done is kept: run it again to go on."
                   % (" at '%s'" % r["at"] if r["at"] else ""))
             return 0 if r["ok"] else 1
+        if a.cmd == "look":
+            prep = run_check(st)
+
+            def say(done, of, what):
+                print("  %d of %d (%s)" % (done, of, what), flush=True)
+            try:
+                r = look_now(st, prep, say)
+            except localmodel.Refused as err:
+                raise ModelError("%s What was read is kept: run it again to go on." % err)
+            for k in sorted(r["counts"]):
+                print("  %-70s %d" % (k, r["counts"][k]))
+            print("[ok] what was found is in step 2 of the Workflow page")
+            return 0
         if a.cmd == "twin":
             if not DESK.locked(st):
                 raise ModelError(NO_STORE)
