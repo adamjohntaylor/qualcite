@@ -109,7 +109,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.9.0"
+VERSION = "2.9.1"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -1160,14 +1160,43 @@ def next_participant_code(group, used):
 def cmd_codes(a):
     """Give every participant in a table made with pseudonyms a code (2.9.0), once.
 
-    A participant whose cell already holds a code of their own group keeps it. The others
-    get the next numbers in their group, in the order of their interviews. Wherever the
-    pseudonym stood as a substitution on another sheet (a mishearing of the participant's
-    name, say), the code is written in its place. A backup of the table is kept. Prints
-    counts only."""
+    **Rows of the Participants sheet that share a pseudonym are one participant** (2.9.1):
+    the anonymised transcripts have always written them as one name, so they get one code.
+    (2.9.0 gave each row a code of its own, which split one person into several.) A
+    participant's place in their group is the date of their earliest interview, and their
+    group is that row's, or the first row's that has one. A participant whose cell already
+    holds a code of their own group keeps it. Wherever a pseudonym stood as a substitution
+    on another sheet (a mishearing of the participant's name, say), the code is written in
+    its place. A backup of the table is kept. Prints counts only.
+
+    --undo puts back the newest backup of the table in which no participant has a code yet
+    (keeping a copy of the table as it is). Anything put into the table after that backup
+    was made is not in it."""
     import openpyxl
     if not os.path.exists(a.table):
         sys.exit("No table at %s." % a.table)
+    if getattr(a, "undo", False):
+        folder = os.path.join(os.path.dirname(a.table), "backups")
+        stem = os.path.basename(a.table)[:-5] + "."
+        found = sorted(n for n in (os.listdir(folder) if os.path.isdir(folder) else [])
+                       if n.startswith(stem) and n.endswith(".xlsx"))
+        newest = None
+        for n in reversed(found):                  # the newest backup made before any code was given
+            ws_b = _sheet(openpyxl.load_workbook(os.path.join(folder, n)), "Participants")
+            if not any(participant_codes_used(ws_b).values()):
+                newest = os.path.join(folder, n)
+                break
+        if not newest:
+            sys.exit("There is no backup of the table from before the participants were given codes.")
+        keep = os.path.join(folder, os.path.basename(a.table)[:-5] + ".before-undo-%s.xlsx"
+                            % _dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+        shutil.copy2(a.table, keep)
+        shutil.copy2(newest, a.table)
+        used = participant_codes_used(_sheet(openpyxl.load_workbook(a.table), "Participants"))
+        print("Table put back from its newest backup: 1")
+        print("Backups of the table kept: %d" % (len(found) + 1))
+        print("Participant codes in the table now: %d" % sum(len(v) for v in used.values()))
+        return
     groups = parse_groups(getattr(a, "groups", ""))
     backup(a.table)
     wb = openpyxl.load_workbook(a.table)
@@ -1181,27 +1210,36 @@ def cmd_codes(a):
         sys.exit("The Participants sheet has no column for a pseudonym or code.")
     cell = lambda r, ci: _cell(ws_p.cell(r, ci + 1).value) if ci is not None else ""
     rows = [r for r in range(hr + 1, ws_p.max_row + 1) if cell(r, ci_code) or cell(r, ci_can)]
-    used, todo = defaultdict(set), []
+    people = {}                                    # one participant: the rows that share a pseudonym
     for r in rows:
-        group = norm_group(cell(r, ci_gr), groups)
+        people.setdefault(cell(r, ci_ps) or ("\0row %d" % r), []).append(r)
+    used, todo = defaultdict(set), []
+    for old, rs in people.items():
+        rs = sorted(rs, key=lambda r: (cell(r, ci_date) or "9999", r))
+        with_group = [norm_group(cell(r, ci_gr), groups) for r in rs if norm_group(cell(r, ci_gr), groups)]
+        group = with_group[0] if with_group else ""
+        if len(set(with_group)) > 1:
+            counts["participants whose rows have different groups (the earliest is used)"] += 1
+        if len(rs) > 1:
+            counts["participants with more than one row"] += 1
         if groups and not group:
             counts["participants with no group (left as they are)"] += 1
             continue
-        m = CODE_OF.match(cell(r, ci_ps))
+        m = CODE_OF.match(old)
         if m and m.group(1) == (group or "P"):
             used[m.group(1)].add(int(m.group(2)))
             counts["participants who had a code already"] += 1
         else:
-            todo.append((group, cell(r, ci_date) or "9999", r))
-    old_of, seen = {}, Counter(cell(r, ci_ps) for r in rows if cell(r, ci_ps))
-    for group, _when, r in sorted(todo):
-        old, new = cell(r, ci_ps), next_participant_code(group, used)
-        ws_p.cell(r, ci_ps + 1).value = new
+            todo.append((group, cell(rs[0], ci_date) or "9999", rs[0], old, rs))
+    old_of = {}
+    for group, _when, _r, old, rs in sorted(todo, key=lambda x: x[:3]):
+        new = next_participant_code(group, used)
+        for r in rs:
+            ws_p.cell(r, ci_ps + 1).value = new
+            counts["rows of the Participants sheet given a code"] += 1
         counts["participants given a code"] += 1
-        if old and seen[old] == 1:
+        if not old.startswith("\0"):
             old_of[old] = new
-        elif old:
-            counts["pseudonyms shared by several participants (other sheets left as they are)"] += 1
     for ws in wb.worksheets:
         if ws.title.lower().startswith(("participant", "researcher", "summary")):
             continue
@@ -1216,9 +1254,10 @@ def cmd_codes(a):
                 counts["substitutions on other sheets changed to the code"] += 1
     wb.save(a.table)
     print("Participant codes: %d given" % counts["participants given a code"])
-    for k in ("participants who had a code already", "participants with no group (left as they are)",
-              "substitutions on other sheets changed to the code",
-              "pseudonyms shared by several participants (other sheets left as they are)"):
+    for k in ("rows of the Participants sheet given a code", "participants with more than one row",
+              "participants whose rows have different groups (the earliest is used)",
+              "participants who had a code already", "participants with no group (left as they are)",
+              "substitutions on other sheets changed to the code"):
         print("  %-48s %d" % (k, counts[k]))
 
 
@@ -1227,7 +1266,9 @@ def backup(path):
         stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         b = os.path.join(os.path.dirname(path), "backups")
         os.makedirs(b, exist_ok=True)
-        shutil.copy2(path, os.path.join(b, os.path.basename(path)[:-5] + ".%s.xlsx" % stamp))
+        to = os.path.join(b, os.path.basename(path)[:-5] + ".%s.xlsx" % stamp)
+        if not os.path.exists(to):                 # two changes in one second: the earlier state is the backup
+            shutil.copy2(path, to)
 
 
 def interview_date(files_cell):
@@ -1753,6 +1794,7 @@ def main(argv=None):
     k = sub.add_parser("codes", help="give every participant a code in place of a pseudonym")
     k.add_argument("--table", required=True)
     k.add_argument("--groups", default="")
+    k.add_argument("--undo", action="store_true", help="put back the newest backup of the table")
     r = sub.add_parser("review", help="mark a row the local model made as reviewed")
     common(r, review=False)
     r.add_argument("--sheet", default="")

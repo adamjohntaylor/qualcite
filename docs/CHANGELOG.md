@@ -1,5 +1,12 @@
 # Qualcite: changes
 
+- 2.9.12: the change-over to participant codes gave one person several codes; put right, with an undo (Adam ran 2.9.11's `codes` on Governance, 2026-12-08: 49 rows given a code, 31 of them sharing a pseudonym with another row).
+  - **The fault.** A participant can have more than one row on the Participants sheet (one for each speaker label, where *Same person as* was not filled in), all with the same pseudonym. 2.9.11 gave each row a code of its own, so one person became two or three, and left alone the rows on other sheets that carried such a pseudonym.
+  - **Now:** rows that share a pseudonym are one participant and get one code, placed by the date of their earliest interview. The other sheets follow. The command reports how many participants and how many rows, and how many participants have more than one row.
+  - **Undo:** `py -3 -B app\qualcite.py codes-undo "the project folder"` puts back the newest backup of the table in which nobody has a code yet, and keeps a copy of the table as it was. Anything put into the table after that backup was made is not in it. Then run `codes` again.
+  - A backup made in the same second as another no longer replaces it.
+  - Code: `app/pipeline/anon_table.py` 2.9.1, `app/model.py`, `app/qualcite.py`, `tests/test_codes.py`. Checks: 328.
+
 - 2.9.11: a participant is known by a code, not a pseudonym (Adam, 2026-12-08: "the use of pseudonyms is not helpful, participant codes would be much better, distinctive by numbers, which would not confuse them with other names, and prefixed by role, so that it offers guidance to the researcher").
   - **The code** is the code of the participant's group and a number: `P1`, `P2`, `SL1`, `O3`. In a project without groups it is `P` and a number. It stands in the text bare, without brackets, and names the anonymised transcript (`SL2_anon.vtt`, where it was `SL_Name_anon.vtt`).
   - **Qualcite gives the codes.** In the review workbook, leave *Pseudonym or code* blank for a participant: when you build the table each gets the next number in their group, in the order of the interviews. A number once given is never changed or given again. A participant with no group, in a project that has groups, gets none until they have a group; the build counts them. Something you type in that cell is still used as it stands.

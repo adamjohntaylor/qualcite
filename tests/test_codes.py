@@ -104,10 +104,38 @@ class Codes(unittest.TestCase):
         self.assertIn("COORD_Helena_anon.vtt", before)
         r = prep.add("Third parties", "Dorothy Pemberton", "Helena", "a mishearing of a participant")
         self.assertTrue(r["ok"], r["out"])
+        # one participant with two rows that share the pseudonym, as a table built from two speaker
+        # labels has it: one person, so one code (2.9.11 gave each row its own)
+        import openpyxl
+        wb = openpyxl.load_workbook(p["table"])
+        at.append_row(wb["Participants"], {"canonical real name": "Dot Pemberton", "real-name variants": "Dot Pemberton",
+                                           "pseudonym": "Helena", "interview date": "2026-09-09", "group": "COORD"})
+        wb.save(p["table"])
+        import time
+        time.sleep(1.1)                                  # backups are named to the second
         r = prep.codes()
         self.assertTrue(r["ok"], r["out"])
         self.assertEqual(r["counts"]["participants given a code"], 4)
+        self.assertEqual(r["counts"]["rows of the Participants sheet given a code"], 5)
+        self.assertEqual(r["counts"]["participants with more than one row"], 1)
         self.assertEqual(r["counts"]["substitutions on other sheets changed to the code"], 1)
+        t = av.Turns(p["table"], [g["code"] for g in syn.GROUPS])
+        self.assertEqual({e["repl"] for e in t.table.entries if e["term"] == "Dot Pemberton"},
+                         {e["repl"] for e in t.table.entries if e["term"] == "Dorothea Pemberton"})
+        coded = sorted(c for _g, _w, c in participants(p["table"]))
+        self.assertEqual(len(set(coded)), 4)
+        # undone: the table as it was before any code was given, however often codes has been run since
+        self.assertEqual(prep.codes()["counts"]["participants given a code"], 0)
+        u = prep.codes(undo=True)
+        self.assertTrue(u["ok"], u["out"])
+        self.assertEqual(u["counts"]["participant codes in the table now"], 0)
+        self.assertIn("Helena", [c for _g, _w, c in participants(p["table"])])
+        r = prep.codes()
+        self.assertEqual(sorted(c for _g, _w, c in participants(p["table"])), coded)
+        wb = openpyxl.load_workbook(p["table"])
+        ws = wb["Participants"]
+        ws.delete_rows(ws.max_row)                       # (the second row is not part of what follows)
+        wb.save(p["table"])
         self.assertTrue(all(isinstance(v, int) for v in r["counts"].values()))
         self.assertNotIn("Helena", r["out"])
         by = self.in_order(p["table"])
@@ -128,6 +156,7 @@ class Codes(unittest.TestCase):
         r = prep.codes()
         self.assertEqual((r["counts"]["participants given a code"], r["counts"]["participants who had a code already"]),
                          (0, 4))
+        self.assertTrue(all(isinstance(v, int) for v in r["counts"].values()))
 
     def test_03_a_number_is_never_given_twice_and_a_project_without_groups_uses_P(self):
         used = defaultdict(set, {"SL": {1, 3}})

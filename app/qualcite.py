@@ -1678,6 +1678,8 @@ def main(argv=None):
     for name, text in (("status", "counts for the project and its locked store"),
                        ("scan", "find the names"), ("build", "build the table"), ("check", "check the table"),
                        ("codes", "give every participant a code in place of a pseudonym (once, for an older table)"),
+                       ("codes-undo", "put back the newest backup of the table (undoes 'codes' if nothing else "
+                                      "has changed the table since)"),
                        ("apply", "anonymise the transcripts"),
                        ("tidy-prepare", "cut the anonymised transcripts into pieces for Claude"),
                        ("tidy-check", "check the rows Claude wrote"),
@@ -1768,6 +1770,10 @@ def main(argv=None):
                 st.fresh()
                 keep_qdpx(st)
             return code
+        if a.cmd == "codes-undo":
+            if not DESK.locked(st):
+                raise ModelError(NO_STORE)
+            return show("codes-undo", model.Prepare(st.p, machine).codes(undo=True))
         if a.cmd == "add":
             return show("add", prep_do(st, "add", {"sheet": a.sheet, "term": a.term, "substitution": a.substitution,
                                                    "form": a.form}))
