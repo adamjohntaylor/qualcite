@@ -458,6 +458,36 @@ class WhenItGoesWrong(unittest.TestCase):
         self.assertIn("run", qualcite.prep_status(self.st))
 
 
+class TheMeasuringTool(unittest.TestCase):
+    def test_measure_run_goes_through_with_the_stand_in_and_prints_counts_only(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import measure_run
+        tmp = tempfile.mkdtemp(prefix="qualcite-measure-")
+        before = list(modelserver.BEFORE)
+        modelserver.BEFORE[:] = [STAND_IN]
+        try:
+            cfg = config_at(tmp)
+            out = io.StringIO()
+            with Env(QUALCITE_FAKE_SERVER_MISHEARINGS=json.dumps(MISHEARD)), redirect_stdout(out):
+                code = measure_run.main(["--label", "test", "--config", cfg.path, "--out", os.path.join(tmp, "out")])
+            text = out.getvalue()
+            self.assertEqual(code, 0, text)
+            self.assertIn("the server was started by Qualcite", text)
+            self.assertIn("twins read", text)
+            self.assertNotIn(cfg.key, text)
+            for leak in syn.LEAKS + ["Leopold", "Walter Brook"]:
+                self.assertNotIn(leak, text)
+            rec = [f for f in os.listdir(os.path.join(tmp, "out")) if f.endswith(".json")]
+            self.assertEqual(len(rec), 1)
+            d = json.load(open(os.path.join(tmp, "out", rec[0]), encoding="utf-8"))
+            self.assertEqual(d["summary"]["rows the model made for mishearings"], 3)
+            self.assertEqual(d["summary"]["a server is answering after the run (0 if Qualcite started it and stopped it)"], 0)
+            self.assertNotIn(cfg.key, json.dumps(d))
+        finally:
+            modelserver.BEFORE[:] = before
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class ManyRows(unittest.TestCase):
     def test_rows_go_into_the_table_together_with_one_backup_and_the_same_refusals(self):
         tmp = tempfile.mkdtemp(prefix="qualcite-many-")
