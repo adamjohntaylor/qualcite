@@ -156,7 +156,7 @@ def find(user, bad, more=(), kinds=None):
 
 
 class Fake:
-    def __init__(self, mode="good", key="", mishearings=(), finds=(), kinds=None, script=None):
+    def __init__(self, mode="good", key="", mishearings=(), finds=(), kinds=None, script=None, port=0):
         fake = self
         self.script = dict(script or {})
         self.mode, self.asked, self.key, self.refused = mode, [], key, 0
@@ -223,7 +223,7 @@ class Fake:
                                              "finish_reason": finish}],
                                 "timings": {"prompt_n": len(user.split()), "prompt_ms": 50.0,
                                             "predicted_n": len(text.split()), "predicted_ms": 100.0}})
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
         self.port = self.httpd.server_address[1]
         self.url = "http://127.0.0.1:%d" % self.port
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)

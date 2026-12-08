@@ -86,12 +86,14 @@ import handover                                   # noqa: E402
 import localmodel                                 # noqa: E402
 import media                                      # noqa: E402
 import model                                      # noqa: E402
+import modelserver                                # noqa: E402
 import paste                                      # noqa: E402
 import qdpx                                       # noqa: E402
 import sitebuild                                  # noqa: E402
 import sources                                    # noqa: E402
 import tidying                                    # noqa: E402
 import twin                                       # noqa: E402
+import unattended                                 # noqa: E402
 from model import ModelError                      # noqa: E402
 from study import Study                  # noqa: E402
 
@@ -183,15 +185,30 @@ def model_config():
 
 
 def model_status(digest=False):
-    """Facts about the model server, for the Settings page. The key is never among them."""
-    return localmodel.status(model_config(), digest)
+    """Facts about the model server, for the Settings page. The key is never among them.
+    `can_start` is '' where Qualcite could start the server itself for a run, otherwise why not."""
+    cfg = model_config()
+    st = localmodel.status(cfg, digest)
+    st["can_start"] = modelserver.can_start(cfg, DESK.machine()) if st["set_up"] else ""
+    st["start_command"] = modelserver.shown(cfg) if st["set_up"] and cfg.server_program and cfg.model_file else ""
+    return st
 
 
 def model_setup(d):
     """Make config/model.json and the key file, or change the address. Refuses, in
     plain words, any address that is not this computer."""
     try:
-        model_config().setup((d.get("url") or "").strip() or None, bool(d.get("new_key")))
+        cfg = model_config()
+        for k, what in (("server", "the model server's program"), ("model_file", "the model file")):
+            path = (d.get(k) or "").strip().strip('"') if isinstance(d.get(k), str) else ""
+            if path and not os.path.isfile(path):
+                raise ModelError("There is no file at the place given for %s." % what)
+            if path and modelserver.in_onedrive(path, DESK.machine()):
+                raise ModelError("Not kept: %s is in a OneDrive folder. The server and the model are kept "
+                                 "outside OneDrive." % what)
+        cfg.setup((d.get("url") or "").strip() or None, bool(d.get("new_key")),
+                  d.get("server") if isinstance(d.get("server"), str) else None,
+                  d.get("model_file") if isinstance(d.get("model_file"), str) else None)
     except localmodel.Refused as err:
         raise ModelError(str(err))
     return model_status()
@@ -204,10 +221,10 @@ MODEL_LINES = (("set_up", "set up on this computer"), ("answering", "the server 
 def cmd_model(a):
     """qualcite.py model: set up, and say how things stand. Facts only; never the key."""
     try:
-        if a.setup or a.new_key or a.url:
-            model_config().setup(a.url or None, a.new_key)
+        if a.setup or a.new_key or a.url or a.server is not None or a.model_file is not None:
+            model_setup({"url": a.url, "new_key": a.new_key, "server": a.server, "model_file": a.model_file})
         st = model_status(a.digest)
-    except localmodel.Refused as err:
+    except (localmodel.Refused, ModelError) as err:
         print("Not done. %s" % err)
         return 1
     yes = {True: "yes", False: "NO", None: "not known"}
@@ -224,6 +241,8 @@ def cmd_model(a):
     if st["why"]:
         print("  " + st["why"])
     if st["set_up"]:
+        print("  %-40s %s" % ("Qualcite can start the server itself", "yes" if not st["can_start"] else
+                              "NO. " + st["can_start"]))
         print("Start the model server with these words added to its command:\n  --api-key-file \"%s\"" % st["key_file"])
     else:
         print("Not set up yet. Run:  qualcite.py model --setup")
@@ -264,6 +283,8 @@ class Drafting:
             raise ModelError("%s Nothing was sent to it. The Settings page says how the language model on this "
                              "computer stands." % err)
         first = handover.next_marker(st)
+        if RUNNING.status(st)["running"]:
+            raise ValueError("The run is going for this project. Wait for it to finish, or stop it.")
         with self.guard:
             if (self.jobs.get(st.p.id) or {}).get("running"):
                 raise ValueError("The model is already reading this project's transcripts.")
@@ -304,6 +325,140 @@ class Drafting:
 
 
 DRAFTING = Drafting()
+
+
+def run_parts(st):
+    """What the unattended run does on the project itself (app/unattended.py), each part
+    under the project's lock and each giving back {ok, counts}."""
+    def apply():
+        with st.lock:
+            st.fresh()
+            return prep_do(st, "apply", {})
+
+    def project():
+        with st.lock:
+            st.fresh()
+            r = prep_do(st, "finish", {"mode": "auto"})
+            st.mtime = st.stamp()
+            return r
+
+    def the_qdpx():
+        r = qdpx.write(st, VERSION)
+        return {"ok": not r.get("error") and bool(r.get("file")), "counts": r.get("counts") or {}}
+
+    def site():
+        with st.lock:
+            st.fresh()
+        r = site_build(st)
+        return {"ok": True, "counts": r.get("counts") or {}}
+    return {"apply": apply, "project": project, "qdpx": the_qdpx, "site": site}
+
+
+def run_check(st):
+    """Said at once, in plain words, if the run cannot start. Returns the Prepare to run with."""
+    if not DESK.locked(st):
+        raise ModelError(NO_STORE)
+    if not have_module("openpyxl"):
+        raise ValueError(NEEDS_OPENPYXL)
+    prep = model.Prepare(st.p, DESK.machine())
+    prep.no_chat_in_raw()
+    if not prep.n_raw():
+        raise ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")
+    if not os.path.isfile(prep.table):
+        raise ModelError("There is no Anonymisation Table yet. Draft the table and check it first.")
+    cfg = model_config()
+    st_ = localmodel.status(cfg)
+    if st_["answering"]:
+        try:
+            localmodel.ready(cfg)
+        except localmodel.Refused as err:
+            raise ModelError("%s Nothing was sent to it. The Settings page says how the language model on this "
+                             "computer stands." % err)
+    else:
+        why = modelserver.can_start(cfg, DESK.machine())
+        if why:
+            raise ModelError("%s Nothing was sent anywhere. The Settings page says how the language model on this "
+                             "computer stands." % why)
+    return prep
+
+
+def run_now(st, say=None, stop=None, budget=None):
+    """The unattended run, in this thread. Counts and plain words come back."""
+    prep = run_check(st)
+    return unattended.run(prep, model_config(), run_parts(st), say, stop, VERSION, budget, machine=DESK.machine())
+
+
+class Running:
+    """The unattended run of one project, in the background (app/unattended.py): from the
+    table as the researcher settled it to a built site. One at a time for each project, and
+    never while the model is drafting the table. What is kept here, and what the page is
+    told, is how far it has got and counts: nothing from a transcript."""
+    KEEP = ("when", "ok", "stopped", "stopped at", "why", "seconds", "seconds for each part", "qualcite",
+            "model file", "chosen in Phase 0", "model file sha256", "sha256 of the model chosen in Phase 0",
+            "server build", "context", "server started by Qualcite", "server started again",
+            "server command (the key is read from a file and is not in it)", "prompts", "seed", "temperature",
+            "piece words", "bounds", "report", "parts")
+
+    def __init__(self):
+        self.guard = threading.Lock()
+        self.jobs = {}
+
+    def status(self, st):
+        with self.guard:
+            j = dict(self.jobs.get(st.p.id) or {})
+        locked = DESK.locked(st)
+        last = unattended.last_run(locked) if locked else None
+        return {"running": bool(j.get("running")), "done": j.get("done", 0), "of": j.get("of", 0),
+                "what": j.get("what", ""), "error": j.get("error", ""), "stopping": bool(j.get("stopping")),
+                "last": {k: last[k] for k in self.KEEP if k in last} if last else None}
+
+    def start(self, st):
+        if DRAFTING.status(st)["running"]:
+            raise ValueError("The model is reading this project's transcripts to draft the table. Wait for it "
+                             "to finish, or stop it, then start the run.")
+        prep = run_check(st)
+        with self.guard:
+            if (self.jobs.get(st.p.id) or {}).get("running"):
+                raise ValueError("The run is already going for this project.")
+            stop = threading.Event()
+            job = self.jobs[st.p.id] = {"running": True, "done": 0, "of": len(unattended.PARTS), "what": "starting",
+                                        "error": "", "stop": stop, "stopping": False}
+
+        def say(done, of, what):
+            job.update(done=done, of=of, what=what)
+
+        def work():
+            try:
+                r = unattended.run(prep, model_config(), run_parts(st), say, stop.is_set, VERSION,
+                                   machine=DESK.machine())
+                job.update(what="finished" if r["ok"] else "stopped", error=r["why"])
+            except (localmodel.Refused, ModelError, ValueError, OSError) as err:
+                job.update(error=str(err))
+            except Exception as err:                     # the background must not die silently
+                job.update(error="Stopped by a fault in Qualcite (%s). What was done is kept: run again to go on."
+                                 % type(err).__name__)
+            finally:
+                job.update(running=False, stopping=False)
+        t = threading.Thread(target=work, daemon=True)
+        job["thread"] = t
+        t.start()
+        return self.status(st)
+
+    def stop(self, st):
+        with self.guard:
+            j = self.jobs.get(st.p.id)
+            if j and j.get("running"):
+                j["stop"].set()
+                j["stopping"] = True
+        return self.status(st)
+
+    def wait(self, st, timeout=None):
+        j = self.jobs.get(st.p.id)
+        if j and j.get("thread"):
+            j["thread"].join(timeout)
+
+
+RUNNING = Running()
 
 
 class Keeper:
@@ -452,7 +607,7 @@ def prep_status(st):
          "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
                    "tidy": os.path.isfile(st.p.path(*handover.TIDY_BRIEF))},
          "suggestions": suggestions_view(st), "held": [], "made": [], "undo": [], "draft": DRAFTING.status(st),
-         "unreviewed": handover.n_unreviewed(st)}
+         "run": RUNNING.status(st), "tidied": {}, "unreviewed": handover.n_unreviewed(st)}
     if not locked:
         d["why"] = NO_STORE
         return d
@@ -461,7 +616,9 @@ def prep_status(st):
     d["undo"] = undo_rows(st)
     d["unreviewed"] = len(d["made"])
     try:
-        s = model.Prepare(st.p, m).status()
+        prep = model.Prepare(st.p, m)
+        s = prep.status()
+        d["tidied"] = tidying.state(prep)            # two numbers: raw transcripts, and those tidied with the table as it is
     except ModelError as err:
         d.update(locked_known=False, why=str(err))
         return d
@@ -1079,6 +1236,8 @@ def prep_do(st, action, d):
         return made_do(st, d)
     if action == "draft":
         return DRAFTING.stop(st) if d.get("action") == "stop" else DRAFTING.start(st)
+    if action == "run":
+        return RUNNING.stop(st) if d.get("action") == "stop" else RUNNING.start(st)
     if action == "review-ready":
         return handover.ready_review(st, VERSION)
     if action == "tidy-prepare":
@@ -1311,6 +1470,8 @@ class Handler(BaseHTTPRequestHandler):
             m = re.match(r"/api/p/(\w+)/(.*)$", path)
             if m:
                 st = DESK.study(m.group(1))
+                if m.group(2) == "prep/run":             # how far the run has got: asked while a part of the
+                    return self.send_json(RUNNING.status(st))        # run holds the project, so it does not wait
                 with st.lock:
                     return self.project_get(st, m.group(2), qs)
             return self.fail(404, "Not found")
@@ -1366,6 +1527,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(prep_status(st))
         if what == "prep/draft":
             return self.send_json(DRAFTING.status(st))
+        if what == "prep/run":
+            return self.send_json(RUNNING.status(st))
         if what == "qdpx/status":
             return self.send_json(AUTO.status(st))
         if what == "handover":
@@ -1697,6 +1860,11 @@ def main(argv=None):
     s.add_argument("project")
     s.add_argument("--piece-words", type=int, default=tidying.PIECE_WORDS,
                    help="about how many words go to the model at a time (default %d)" % tidying.PIECE_WORDS)
+    s = sub.add_parser("run", help="the unattended run, after you have checked the table: the model server "
+                                   "started if none is running, mishearings of names in the table, step 3, "
+                                   "tidying, twins, the project's text and .qdpx, the site (version 3, step 6). "
+                                   "Stop it with Ctrl+C; run it again to go on")
+    s.add_argument("project")
     sub.add_parser("twin", help="make the anonymised twin of each interview from its tidied wording, and build "
                                 "the project's text from the twins; codings are carried across (version 3, "
                                 "step 5)").add_argument("project")
@@ -1728,6 +1896,10 @@ def main(argv=None):
     s.add_argument("--url", default="", help="where the model server is; this computer only (default %s)"
                                               % localmodel.DEFAULT_URL)
     s.add_argument("--digest", action="store_true", help="also compare the model file's SHA-256 with Phase 0's")
+    s.add_argument("--server", default=None, metavar="FILE", help="where the model server's program (llama-server) "
+                   "is on this computer, so that Qualcite can start it for a run; not in a OneDrive folder")
+    s.add_argument("--model-file", default=None, metavar="FILE", help="where the model file (.gguf) is on this "
+                   "computer; not in a OneDrive folder")
     a = ap.parse_args(argv)
     DESK.machine_file = a.machine
     if a.cmd == "serve":
@@ -1824,6 +1996,30 @@ def main(argv=None):
                 print("The model server stopped answering: %s" % r["why"])
             print("[ok] tidied wording is in the locked store" if r["ok"]
                   else "Stopped part-way. What was answered is kept: run it again to go on.")
+            return 0 if r["ok"] else 1
+        if a.cmd == "run":
+            stopping = threading.Event()
+
+            def say(done, of, what):
+                print("  part %d of %d: %s" % (done + 1, of, what), flush=True)
+            import signal
+            old = signal.signal(signal.SIGINT, lambda *x: (stopping.set(), print(
+                "  Stopping after the question now being asked...", flush=True)))
+            try:
+                r = run_now(st, say, stopping.is_set)
+            finally:
+                signal.signal(signal.SIGINT, old)
+            for name in unattended.PARTS:
+                for k in sorted(r["parts"].get(name) or {}):
+                    print("  %-12s %-66s %s" % (name, k, r["parts"][name][k]))
+            print("The report:")
+            for k, v in r["report"].items():
+                print("  %-78s %s" % (k, v))
+            if r["why"]:
+                print(r["why"])
+            print("[ok] the run is finished and the site is built" if r["ok"] else
+                  "Stopped%s. What was done is kept: run it again to go on."
+                  % (" at '%s'" % r["at"] if r["at"] else ""))
             return 0 if r["ok"] else 1
         if a.cmd == "twin":
             if not DESK.locked(st):

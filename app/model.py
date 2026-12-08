@@ -35,7 +35,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "2.9.15"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "2.9.16"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -794,6 +794,26 @@ class Prepare:
                         + (["--source=" + source] if source else []) + (["--only=" + only] if only else [])
                         + (["--reviewed"] if reviewed else []),
                         lambda out: {"rows added": 1 if out.startswith("Added") else 0})
+
+    def add_many(self, rows):
+        """Rows into the table together, each as `add` adds one (anon_table.py add-many), with
+        one backup of the table. The list is written to the locked store for the script to
+        read and taken away again. Counts only come back."""
+        path = os.path.join(self.locked, "draft", "rows-to-add.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(rows, f, ensure_ascii=False)
+        try:
+            return self.run("add-many", "anon_table.py", ["add-many", "--table", self.table, "--rows", path],
+                            self._numbers([("rows added", r"^Rows added: (\d+)"),
+                                           ("rows already there given more cues", r"given more cues: (\d+)"),
+                                           ("rows already in the table", r"^Rows already in the table: (\d+)"),
+                                           ("rows not added (a clash with the table)", r"^Rows not added .*: (\d+)")]))
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
     # -- rows the local model made (docs/DESIGN.md section 16). What is read here is for
     #    the researcher's own screen; only numbers go to the project folder.

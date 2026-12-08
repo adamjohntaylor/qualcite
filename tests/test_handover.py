@@ -188,12 +188,13 @@ class HandOver(unittest.TestCase):
     def test_04c_a_sentence_is_offered_only_when_its_file_is_there_and_each_job_in_one_place(self):
         with open(os.path.join(ROOT, "app", "ui", "app.js"), encoding="utf-8") as f:
             js = f.read()
-        self.assertIn('data-act="review-ready"', js)
         self.assertIn("function sentence(jobId, ready, notYet)", js)
         self.assertIn("if (!ready) return", js)
-        self.assertEqual(js.count('data-act="review-ready"'), 1)        # each job is made ready in one place only
-        self.assertEqual(js.count('data-act="tidy-prepare"'), 1)
-        self.assertEqual(js.count('data-act="ai-export"'), 1)
+        # since 2.9.16 (version 3, step 6) the only job of an outside AI is coding: the outside second
+        # look and tidying by an outside AI are no longer on the page
+        self.assertEqual(js.count('data-act="review-ready"'), 0)
+        self.assertEqual(js.count('data-act="tidy-prepare"'), 0)
+        self.assertEqual(js.count('data-act="ai-export"'), 1)           # the job is made ready in one place only
         self.assertNotIn("esc(st.say.review)", js)                      # the sentences are drawn in one place only
         self.assertNotIn("esc(st.say.tidy)", js)
         self.assertNotIn("First make it ready for Claude on the", js)   # no step of Prepare sends you to another page first

@@ -417,7 +417,8 @@ class Sets:
             self.up[max(ra, rb)] = min(ra, rb)
 
 
-def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(), scan=(), first_third=1):
+def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(), scan=(), first_third=1,
+             at_once=False):
     """The model's items for the whole study turned into rows.
 
       at        the pipeline's anon_table module
@@ -427,6 +428,9 @@ def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(
       misheard  {raw file: items of Reader.mishear}
       old       the rows already on the list, by id: a replacement once given is kept
       scan      what the scan listed, as the table compares terms
+      at_once   the unattended run (build step 6): a mishearing of a name the table holds is
+                given back as a row for the table, to be applied at once and reviewed afterwards
+                (Adam, 2026-12-08), not as a suggestion for the list
 
     Returns (rows for the list, rows for the table at once, counts)."""
     nk = at.norm_key
@@ -673,6 +677,15 @@ def work_out(at, table, texts, found, misheard, old=None, rejected=(), removed=(
             sheet = NORMAL_SHEET if e["kind"] == "retained" else e["sheet"] if e["kind"] == "other" else "Third parties"
             was = old.get(rid) or {}
             sub = "" if e["kind"] == "retained" else e["repl"]
+            if at_once:
+                # The unattended run: nobody is there to ask, so the row goes into the table now, marked
+                # as the model's and not reviewed, within the three limits (this branch is limit 2: the
+                # right form is one the table holds; `only` is limit 1; the export's wait is limit 3).
+                now.append({"id": rid, "sheet": sheet, "term": text, "substitution": sub, "normal": canon,
+                            "only": only, "form": FORM_MISHEARD, "source": SOURCE})
+                facts["mishearings of a name your table holds, for the table at once"] += 1
+                facts["of them limited to the cues where they were found"] += 1 if only else 0
+                continue
             # Since 2.9.5 (Adam, 2026-12-08, after Governance: about a third of such rows were wrong) a
             # mishearing of a name the table holds is a suggestion like any other, beside the others for
             # that name. Nothing goes into the table until the researcher accepts it.
@@ -843,6 +856,83 @@ def run(prep, config=None, say=None, stop=None, first_third=1, budget=PIECE_WORD
                         "piece words": budget, "counts": counts})
     save_record(locked, rec)
     return {"ok": not stopped, "stopped": stopped, "counts": counts}
+
+
+def mishear_pass(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pause=10):
+    """The second pass alone, for the unattended run (docs/DESIGN.md section 16, "Step 6 as
+    built"): every raw transcript is read once more for mishearings of the names the table
+    holds, as the researcher settled it, and each one found is written into the table as a
+    row marked as the model's and not reviewed, within the three limits. The table is then
+    what tidying and the twins are made from; the export for outside coding waits on the
+    researcher's review of these rows, and the site does not.
+
+    Only names the table holds are asked about: a name still on the list is not in the
+    table, so nothing could be applied for it. A row the researcher removed or rejected
+    before is not made again. What the model returned for a transcript is kept, so a run
+    that was stopped takes up where it left off. Returns counts only. Raises Stopped, or
+    localmodel.Refused if the server stops answering (what was read is kept)."""
+    say = say or (lambda *a: None)
+    config = config or localmodel.Config()
+    state = localmodel.ready(config)                   # Refused, in plain words, unless it may be given real wording
+    server = config.server(timeout=1800)
+    at = prep._pipeline()
+    locked = prep.locked
+    d = folder(locked)
+    files = raw_files(prep)
+    if not files:
+        raise model.ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")
+    table = prep.table_object()
+    if table is None:
+        raise model.ModelError("There is no Anonymisation Table yet: build it in step 2 first.")
+    reader = Reader(server, budget, pause, stop, at)
+    facts, t0 = Counter(), time.time()
+    known = known_names(at, table, {})
+    facts["names of your table the model was given"] = len(known)
+    ksig = sha("\n".join(known))
+    stamp = "%s|%s" % (state["model_file"], budget)
+    texts, misheard = {}, {}
+    with awake():
+        for i, f in enumerate(files):
+            say(i, len(files), "mishearings")
+            path = os.path.join(prep.raw, f)
+            texts[f] = at.read_vtt(path)
+            sig = sha("%s|%s|%s|%s" % (localmodel.sha256_of(path), MISHEAR, stamp, ksig))
+            kept = _json(os.path.join(d, "read", f + ".mishear.json"), {})
+            if kept.get("sig") == sig:
+                misheard[f] = kept["items"]
+                facts["transcripts read before (not read again)"] += 1
+            else:
+                misheard[f] = reader.mishear(texts[f], known)
+                _save(os.path.join(d, "read", f + ".mishear.json"), {"sig": sig, "items": misheard[f]})
+    facts.update(reader.facts)
+    facts["transcripts"] = len(files)
+    rec = record(locked)
+    _rows, now, more = work_out(at, table, texts, {}, misheard, {}, set(rec["rejected"]), set(rec["removed"]),
+                                at_once=True)
+    for k in ("suggestions on the list", "listed by the scan and not by the model (still in the review workbook)"):
+        more.pop(k, None)
+    facts.update(more)
+    if now:
+        r = prep.add_many([{k: x[k] for k in ("sheet", "term", "substitution", "normal", "only", "form", "source")}
+                           for x in now])
+        if not r.get("ok"):
+            raise model.ModelError("The rows the model made could not be written into your table. Close the "
+                                   "table in Excel if it is open, and run again.")
+        for k, v in r["counts"].items():
+            facts["into your table: " + k] = v
+        waiting = {x["id"] for x in now}               # a row that is in the table now is no longer a suggestion
+        if any(isinstance(x, dict) and x.get("id") in waiting for x in _json(suggestions_path(locked), {}).get("rows", [])):
+            _change(locked, lambda r: None if r.get("id") in waiting else r)
+    facts[model.UNREVIEWED_COUNT] = prep.n_unreviewed()
+    facts["seconds"] = int(time.time() - t0)
+    counts = {k: int(v) for k, v in facts.items()}
+    rec = record(locked)
+    rec["runs"].append({"when": model.now(), "stopped": False, "pass": "mishearings, in the unattended run",
+                        "model file": state["model_file"], "chosen in Phase 0": state["chosen"],
+                        "context": state["context"], "build": state["build"], "mishear prompt": MISHEAR,
+                        "seed": localmodel.SEED, "temperature": 0, "piece words": budget, "counts": counts})
+    save_record(locked, rec)
+    return {"ok": True, "counts": counts}
 
 
 # --------------------------------------------------------------------------

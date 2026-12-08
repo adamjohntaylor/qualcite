@@ -169,19 +169,24 @@ class Config:
 
     def __init__(self, path=None):
         self.path = path or CONFIG_FILE
-        self.d = {"format": 1, "url": DEFAULT_URL, "key": ""}
+        self.d = {"format": 1, "url": DEFAULT_URL, "key": "", "server": "", "model": ""}
         self.exists = False
         try:
             with open(self.path, encoding="utf-8") as f:
                 d = json.load(f)
             if isinstance(d, dict):
-                self.d.update({k: d[k] for k in ("url", "key") if isinstance(d.get(k), str)})
+                self.d.update({k: d[k] for k in ("url", "key", "server", "model") if isinstance(d.get(k), str)})
                 self.exists = True
         except (OSError, ValueError):
             pass
 
     url = property(lambda self: self.d["url"])
     key = property(lambda self: self.d["key"])
+    # Since step 6: where the server's program and the model file are, so that Qualcite can start
+    # the server itself for an unattended run (app/modelserver.py). Empty until the researcher
+    # says, on the Settings page. Neither may be in a OneDrive folder; modelserver checks that.
+    server_program = property(lambda self: self.d["server"])
+    model_file = property(lambda self: self.d["model"])
 
     def key_file(self):
         return os.path.join(os.path.dirname(self.path), KEY_FILE_NAME)
@@ -199,10 +204,15 @@ class Config:
             os.replace(tmp, path)
         self.exists = True
 
-    def setup(self, url=None, new_key=False):
+    def setup(self, url=None, new_key=False, server=None, model_file=None):
         """Make the settings file and the key file. An address is checked by the
         connection rule before it is kept. A key already made is kept unless a new one
-        is asked for, since the server has to be started again with a new key."""
+        is asked for, since the server has to be started again with a new key. `server`
+        and `model_file`, where given (an empty string clears one), are the paths of the
+        server's program and the model file on this computer."""
+        for k, v in (("server", server), ("model", model_file)):
+            if v is not None:
+                self.d[k] = str(v).strip().strip('"')
         if url:
             loopback_address(url)                      # Refused, in plain words, if it is not this computer
             self.d["url"] = url.strip().rstrip("/")
@@ -242,7 +252,8 @@ def status(config=None, digest=False):
     config = config or Config()
     out = {"set_up": bool(config.exists and config.key), "address": config.url, "key_file": config.key_file(),
            "chosen_file": CHOSEN_FILE, "answering": False, "key_accepted": False, "asks_for_key": None,
-           "model_file": "", "chosen": None, "context": None, "slots": None, "build": "", "digest": "", "why": ""}
+           "model_file": "", "chosen": None, "context": None, "slots": None, "build": "", "digest": "", "why": "",
+           "server_program": config.server_program, "model_path": config.model_file}
     try:
         server = config.server(timeout=30)
         server.call("GET", "/health", timeout=10, key="")           # public on llama.cpp's server: no key is asked

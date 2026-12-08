@@ -109,7 +109,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.9.1"
+VERSION = "2.9.2"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -1261,8 +1261,11 @@ def cmd_codes(a):
         print("  %-48s %d" % (k, counts[k]))
 
 
+BACKUP = [True]          # add-many keeps one backup for the whole list, not one for each row
+
+
 def backup(path):
-    if os.path.exists(path):
+    if BACKUP[0] and os.path.exists(path):
         stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
         b = os.path.join(os.path.dirname(path), "backups")
         os.makedirs(b, exist_ok=True)
@@ -1691,6 +1694,45 @@ def cmd_add(a):
     print("Added to %s: %s -> %s" % (a.sheet, a.term, a.substitution or "(its normal form: nothing replaces it)"))
 
 
+def cmd_add_many(a):
+    """Many rows at once, from a JSON file ([{sheet, term, substitution, form, normal, source,
+    only, note}]): each is added exactly as `add` adds one, by the same code and the same
+    refusals, with one backup of the table for the whole list. Prints counts only: the file
+    and the table hold real wording, and what is printed here crosses to the project's records."""
+    import argparse as _ap
+    import contextlib
+    import io
+    import json
+    with open(a.rows, encoding="utf-8") as f:
+        rows = json.load(f)
+    counts = {"added": 0, "cues": 0, "already": 0, "refused": 0}
+    backup(a.table)
+    BACKUP[0] = False
+    try:
+        for r in rows:
+            one = _ap.Namespace(table=a.table, sheet=str(r.get("sheet") or ""), term=str(r.get("term") or ""),
+                                substitution=str(r.get("substitution") or ""), form=str(r.get("form") or ""),
+                                note=str(r.get("note") or ""), normal=str(r.get("normal") or ""),
+                                source=str(r.get("source") or ""), only=str(r.get("only") or ""),
+                                reviewed=bool(r.get("reviewed")))
+            said = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(said):
+                    cmd_add(one)
+            except SystemExit:
+                counts["refused"] += 1
+                continue
+            out = said.getvalue()
+            counts["cues" if "more cue(s) for a row already there" in out else
+                   "already" if out.startswith("Already") else "added"] += 1
+    finally:
+        BACKUP[0] = True
+    print("Rows added: %d" % counts["added"])
+    print("Rows already there given more cues: %d" % counts["cues"])
+    print("Rows already in the table: %d" % counts["already"])
+    print("Rows not added (a clash with the table): %d" % counts["refused"])
+
+
 def _model_row(ws, term):
     """(row number, header row, header) of the row the local model made for this term, or (None, ...)."""
     hr, header = find_header(ws)
@@ -1791,6 +1833,10 @@ def main(argv=None):
     d.add_argument("--only", default="", help="'file#cue; file#cue': apply the row at these cues only")
     d.add_argument("--reviewed", action="store_true", help="with --source 'local model': the researcher has "
                    "already looked at this row (it was accepted from the list)")
+    d = sub.add_parser("add-many", help="add the rows listed in a JSON file, as 'add' adds one; one backup; "
+                                        "prints counts only")
+    d.add_argument("--table", required=True)
+    d.add_argument("--rows", required=True)
     k = sub.add_parser("codes", help="give every participant a code in place of a pseudonym")
     k.add_argument("--table", required=True)
     k.add_argument("--groups", default="")
@@ -1809,7 +1855,7 @@ def main(argv=None):
         a.review = os.path.join(os.path.dirname(os.path.abspath(a.table)), REVIEW_NAME)
     if a.cmd == "scan":
         list_vtt.__defaults__ = (a.pattern,)
-    {"scan": cmd_scan, "build": cmd_build, "check": cmd_check, "add": cmd_add, "review": cmd_review,
+    {"scan": cmd_scan, "build": cmd_build, "check": cmd_check, "add": cmd_add, "add-many": cmd_add_many, "review": cmd_review,
      "remove": cmd_remove, "codes": cmd_codes}[a.cmd](a)
 
 

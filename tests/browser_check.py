@@ -97,11 +97,15 @@ def main():
             check("every old address of a project leads to the workflow", page.locator("#st-1").count() == 1)
             names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 7)]
             check("six steps, in order", [page.locator("#st-%d > h2 .num" % n).inner_text() for n in range(1, 7)] == list("123456")
-                  and page.locator(".card.wf").count() == 6, str(names))
+                  and page.locator(".card.wf").count() == 7, str(names))
             order = page.evaluate("""() => [...document.querySelectorAll('#main > .zone, #main > .card.wf')].map(e => e.id || e.className)""")
-            check("the lock lies between step 3 and step 4",
-                  order == ["zone yours", "st-1", "st-2", "st-3", "zone lock", "st-4", "zone yours", "st-5", "st-6"], str(order))
-            check("step 4 holds the four jobs", [page.locator("#job-%s .num" % k).inner_text() for k in "abcd"] == ["4a", "4b", "4c", "4d"])
+            check("two lines: the main line of six steps, then the side line behind the lock",
+                  order == ["zone yours", "st-1", "st-2", "st-3", "st-4", "st-5", "st-6", "zone lock", "st-side"], str(order))
+            check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in
+                  ((1, "Draft the table"), (2, "Check the table"), (3, "The run"), (4, "The report"), (5, "Site"), (6, "NVivo file"))), str(names))
+            check("the outside second look and tidying by an outside AI are gone from the page",
+                  page.locator("#job-a, #job-b, [data-act='review-ready'], [data-act='tidy-prepare'], [data-route='tidy'], [data-route='review']").count() == 0)
+            check("the run cannot be started before there is a table", page.locator("#run-go").is_disabled())
             check("the line at the top says what to do first", "Find the names" in text("#now") and "Go to step 1" in text("#now"), text("#now"))
             shot(page, "01-workflow-new")
 
@@ -174,8 +178,8 @@ def main():
                 made = text("#pm")
                 check("a row the model put into the table is listed for review, with where it applies",
                       "Kessel Rich" in made and "Kestrel Ridge" in made and "only at 1 cue" in made.lower(), made)
-                check("and the line at the top says nothing goes out to be coded until it is reviewed",
-                      "waits for your review" in text("#now") and "outside AI" in text("#now"), text("#now"))
+                check("and the side line says nothing goes out to be coded until it is reviewed",
+                      "for your review" in text("#side-waits") and "nothing is written for an outside AI" in text("#side-waits"), text("#side-waits"))
                 dialogs = []
                 page.on("dialog", lambda d: dialogs.append(d.message))
                 page.click('#pm [data-made="remove"]')
@@ -205,60 +209,29 @@ def main():
             page.click("#pa-add")
             page.wait_for_function("document.querySelector('#pa-term').value === ''", timeout=60000)
             check("a row of your own goes into the table from step 2", "rows added: 1" in text("#sc-2"), text("#sc-2"))
-            check("the line now asks for step 3", "Anonymise" in text("#now") and "step 3" in text("#now"), text("#now"))
+            check("the line now asks for the run, in step 3", "start the run" in text("#now") and "step 3" in text("#now"), text("#now"))
             page.click('[data-act="apply"]')
             check("3 Apply writes the anonymised transcripts", "transcripts written: 4" in done(3), text("#sc-3"))
-            check("and says so", state(3) == "4 anonymised", state(3))
+            check("and step 3 says the run has not been done", state(3) == "4 anonymised; not run yet", state(3))
             check("with nothing asked of the Group column", page.locator("#nogroup, #noperson").count() == 0)
 
-            # ---- 4 Hand over: each job in one place, done one way --------------------
-            check("after step 3 the line points across the lock, to 4a", "second look" in text("#now") and "Go to 4a" in text("#now"), text("#now"))
+            # ---- parts by themselves, and the side line ---------------------------------
+            check("one part by itself does not stand in for the run", "start the run" in text("#now"), text("#now"))
             check("the folder an AI is given is the project folder", text("#ho-path") == p["root"], text("#ho-path"))
-            once = page.evaluate("""() => ['review-ready','tidy-prepare','tidy-check','finish','ai-export','sort','scan','build','apply']
+            once = page.evaluate("""() => ['finish','ai-export','sort','scan','build','apply']
                 .map(a => a + ':' + document.querySelectorAll('[data-act="' + a + '"]').length).join(' ')""")
             check("every button of the workflow is there once", all(x.endswith(":1") for x in once.split()), once)
-            check("no sentence is offered before its instructions exist", page.locator("#nosay-review").count() == 1 and page.locator("#say-review").count() == 0)
-            page.click('[data-act="review-ready"]')
-            page.wait_for_selector("#say-review", timeout=60000)
-            check("4a made ready: the sentence names the instruction file",
-                  "HOW-TO-REVIEW.md" in text("#say-review") and p["root"] in text("#say-review"), text("#say-review"))
-            check("and the second look's suggestions are decided in step 2", page.locator("#st-2 #pg").count() == 1
-                  and "step 2" in text("#jb-a"))
-            page.check('input[data-route="review"][value="none"]')
-            page.wait_for_function("document.querySelector('#ss-4a').textContent === 'no AI'", timeout=60000)
-            check("4a set to no AI: nothing is offered, and the row of your own stays in step 2",
-                  page.locator('[data-act="review-ready"]').count() == 0 and page.locator("#pa-term").is_visible())
-            check("the line leaves the second look alone", "second look" not in text("#now"), text("#now"))
-            # tidying by copy and paste
-            page.check('input[data-route="tidy"][value="paste"]')
-            page.wait_for_selector("#pt-wrap:not([hidden])", timeout=60000)
-            page.click('[data-act="tidy-prepare"]')
-            check("4b: the transcripts are made ready", "transcripts made ready: 4" in done("4b"), text("#sc-4b"))
-            page.wait_for_function("document.querySelectorAll('#pt-src option').length === 5", timeout=60000)
-            options = [o.inner_text() for o in page.locator("#pt-src option").all()]
-            check("4b by copy and paste lists the transcripts", any("VOL_Agnes" in o and "0 of" in o for o in options), str(options))
-            page.select_option("#pt-src", label=next(o for o in options if o.startswith("VOL_Agnes")))
-            page.wait_for_selector("#pt-copy", timeout=60000)
-            copied = page.locator("#pt-text").input_value()
-            check("a piece to paste carries its own rules and anonymised text only",
-                  "Piece 1 of" in text("#pt-which") and len(copied) > 200 and not [w for w in syn.LEAKS if w in copied])
-            page.fill("#pt-reply", "half a reply, typed while thinking")
+            check("the report says there has been no run", page.locator("#rp-none").count() == 1 and state(4) == "no run yet", state(4))
             page.check('input[data-route="code"][value="none"]')
             page.wait_for_function("document.querySelector('#ss-4d').textContent === 'by hand'", timeout=60000)
-            check("what is being typed is not swept away when the page redraws",
-                  page.locator("#pt-reply").input_value() == "half a reply, typed while thinking")
-            page.check('input[data-route="tidy"][value="none"]')
-            page.wait_for_function("document.querySelector('#ss-4b').textContent === 'no AI'", timeout=60000)
-            check("4b set to no AI: the copy-and-paste box goes", page.locator("#pt-wrap").is_hidden())
-            check("the line asks for 4c", "Go to 4c" in text("#now"), text("#now"))
             page.click('[data-act="finish"]')
-            check("4c builds the interviews into the project", "new: 4" in done("4c"), text("#sc-4c"))
+            check("the project's text is built by itself", "new: 4" in done("4c"), text("#sc-4c"))
             check("and says so", state("4c") == "4 of 4 in the project", state("4c"))
-            check("4d by hand sends the researcher to the site", "site" in text("#jb-d") and page.locator('[data-act="ai-export"]').count() == 0)
+            check("coding by hand sends the researcher to the site", "site" in text("#jb-d") and page.locator('[data-act="ai-export"]').count() == 0)
             page.check('input[data-route="code"][value="claude"]')
             page.wait_for_selector('[data-act="ai-export"]', timeout=60000)
             page.click('[data-act="ai-export"]')
-            check("4d: the AI export is written from step 4", "4 interviews" in done("4d"), text("#sc-4d"))
+            check("the AI export is written from the side line", "4 interviews" in done("4d"), text("#sc-4d"))
             page.wait_for_selector("#say-code", timeout=60000)
             check("and its sentence names its instruction file", "HOW-TO-CODE.md" in text("#say-code"), text("#say-code"))
             spec = {"codebook": [{"code": "Being asked", "description": "consulted, or not, before a decision"}],
@@ -271,7 +244,7 @@ def main():
             page.click("#ai-im")
             page.wait_for_selector("#ai-done", timeout=60000)
             check("Claude's codings are imported in the same place", "1 codings added" in text("#ai-done").replace("\n", " "), text("#ai-done"))
-            check("the line asks for the interviews still uncoded", "3 interviews have no coding yet" in text("#now"), text("#now"))
+            check("the side line counts the interviews still uncoded", state("4d") == "3 waiting", state("4d"))
             page.check('input[data-route="code"][value="none"]')        # the rest will be coded by hand, on the site
             page.wait_for_function("document.querySelector('#ss-4d').textContent === 'by hand'", timeout=60000)
             shot(page, "02-workflow-step4")
@@ -294,7 +267,7 @@ def main():
                   and not os.path.exists(os.path.join(p["root"], "site"))
                   and not os.path.exists(os.path.join(os.path.dirname(p["root"]), "web")), str(os.listdir(os.path.dirname(p["root"]))))
             check("and step 5 counts the real wording put back", text("#si-restored").startswith("Real wording put back in 5") and "left" not in text("#si-restored"), text("#b5"))
-            check("and the line at the top has nothing left to ask", "Nothing is waiting" in text("#now"), text("#now"))
+            check("and the line at the top still asks for the run", "start the run" in text("#now"), text("#now"))
             other = browser.new_page()
             answer = other.goto(base + "site/%s/index.html" % pid)
             check("Qualcite itself serves no page of the site", answer.status in (403, 404), str(answer.status))
@@ -305,11 +278,11 @@ def main():
             page.goto(base + "#/help")
             page.wait_for_selector(".help h2#workflow")
             toc = text("#help-toc")
-            check("Help is about the workflow and the site", "The workflow: six steps" in toc and "The site" in toc
+            check("Help is about the two lines and the site", "The main line" in toc and "The side line" in toc and "The site" in toc
                   and not [w for w in ("Hand-over page", "Prepare page", "AI coding page", "Sources page") if w in page.content()])
             page.goto(base + "#/p/%s/settings" % pid)
             page.wait_for_selector("#st-pasteurl")
-            check("Settings opens", "step 4" in page.content())
+            check("Settings opens", "side line" in page.content())
             page.wait_for_selector("#sm-setup")
             check("the language model is not set up until asked", "Not set up on this computer yet" in text("#sm"))
             page.click("#sm-setup")
@@ -323,6 +296,17 @@ def main():
             page.click("#sm-check")
             page.wait_for_function("document.querySelector('#sm-table') && !document.querySelector('#sm-why')")
             check("with a server that wants the key the card says yes three times", text("#sm-table").count("yes") == 3, text("#sm-table"))
+            check("the card asks where the server's program and the model file are, and says Qualcite cannot start it yet",
+                  page.locator("#sm-server").count() == 1 and page.locator("#sm-model").count() == 1 and "cannot start" in text("#sm-start"), text("#sm-start"))
+            gguf = os.path.join(tmp, "stand-in.gguf")
+            open(gguf, "w").write("not a model")
+            page.fill("#sm-server", sys.executable)
+            page.fill("#sm-model", gguf)
+            page.click("#sm-paths")
+            page.wait_for_selector("#sm-cmd", timeout=60000)
+            check("with the two places saved it can, and shows the command without the key",
+                  "can start the server itself" in text("#sm-start") and "--offline" in page.locator("#sm-cmd").inner_html()
+                  and lm.Config(lm.config_path(server.machine)).key not in page.content(), text("#sm-start"))
             mfake.stop()
             mfake = Fake("faithful")
             lm.Config(lm.config_path(server.machine)).setup(mfake.url)
@@ -507,6 +491,36 @@ def main():
             check("from index.html the site is silent, says why, and offers no coding and no correcting",
                   "Open-site" in fp.locator("#player").inner_text() and fp.locator("#coding").is_hidden()
                   and fp.locator(".edbtn").count() == 0 and ferr == [], str(ferr))
+            fp.close()
+
+            # ---- the unattended run, from the page (version 3, build step 6) -------------
+            rcfg = lm.Config(lm.config_path(server.machine))
+            rfake = Fake("good", key=rcfg.key, mishearings=[("Kessel Rich", "Kestrel Ridge Neighbourhood House", False, "")])
+            rcfg.setup(rfake.url)
+            try:
+                page.goto(base + "#/p/" + pid)
+                page.wait_for_selector("#run-go:not([disabled])", timeout=60000)
+                page.click("#run-go")
+                page.wait_for_selector("#run-parts", timeout=60000)
+                check("the run starts from step 3 and shows its parts", page.locator("#run-parts li").count() == 8
+                      and page.locator("#run-go").inner_text() == "Stop the run", text("#run-state"))
+                page.wait_for_selector("#rp-table", timeout=300000)
+                page.wait_for_function("document.querySelector('#run-go').dataset.run === 'start'", timeout=300000)
+                check("it ends by itself, and step 3 says finished", state(3).startswith("finished"), state(3) + " | " + text("#run-out"))
+                rp = text("#rp-table")
+                check("the report counts what was kept, what was reverted and the twins",
+                      "interviews tidied" in rp and "pieces as the model tidied them (kept)" in rp and "twins made" in rp
+                      and "share of words changed" in rp, rp)
+                check("the record says what made it, and never the key", "tidy-2" in page.locator("#rp-made").inner_html()
+                      and "piece words" in page.locator("#rp-made").inner_html() and rcfg.key not in page.content())
+                check("the server it found running was left running", lm.status(rcfg)["answering"])
+                files = text("#pf")
+                check("every interview is in the project from its twin", files.count("tidied on this computer") >= 4 and "Zoom's turns" not in files, files)
+                shot(page, "04-workflow-run")
+                check("no name reached the project folder in the run", leaks_in(p["root"], leaks) == [], str(leaks_in(p["root"], leaks)[:3]))
+            finally:
+                rfake.stop()
+            check("no errors in the browser console after the run", errors == [], str(errors[:3]))
             browser.close()
     finally:
         if site:
