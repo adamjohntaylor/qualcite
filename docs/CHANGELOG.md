@@ -1,5 +1,13 @@
 # Qualcite: changes
 
+- 2.9.19: version 3, step 9: the NVivo file with synchronised recordings (the ninth of the ten steps; `docs/DESIGN.md` section 16, "Step 9 as built"). Not yet opened in NVivo, and not yet run on Windows.
+  - **Step 6 has a second file: *Write the NVivo file with recordings*.** Each interview is its recording with the transcript beside it, row by row in time, in the same wording as the site: tidied on this computer, real names, your corrections. Every coding is on its rows, under its coder's name. A Case for each interview with its group, a Set for each group, a memo about the file and a memo of the notes on each interview's codings.
+  - **It holds real names and is written in the locked store,** in the folder `nvivo`, and nowhere else. The recordings are linked where they lie, never copied. Never connect that folder to an AI.
+  - **It goes one way.** Qualcite never reads it back and replaces it each time you click. To bring coding done in NVivo into Qualcite, use the anonymised `.qdpx` as before.
+  - A turn is cut into separate rows wherever a coded passage begins or ends inside it (NVivo codes such a transcript by whole rows); a long transcript is stored in parts of at most 30,000 characters. An interview with no recording is written as an ordinary text.
+  - Also `py -3 -B app\qualcite.py nvivo "the project folder"`, which prints counts only.
+  - Code: `app/nvivo.py` (new); `app/qualcite.py` (`nvivo`, the routes `nvivo/status` and `nvivo/build`), `app/ui/app.js`, `app/ui/help.html`. Checks: 424 (`tests/test_nvivo.py`, 10); browser checks 114.
+
 - 2.9.18: version 3, step 8: a correction made on the site stays through every run (the eighth of the ten steps; `docs/DESIGN.md` section 16, "Step 8 as built"). Scripted model only; not yet run on Windows.
   - **A turn you correct on the site takes the place of the tidied turn in the interview's twin.** When the twin is made again, after a change to your table or a new run, your wording is still the turn, and it goes through your table again with the rest. Until now such a correction was set aside whenever the tidied wording under it changed.
   - **Back to the wording before any correction** returns to the model's tidying of that turn as it is now.
