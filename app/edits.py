@@ -239,8 +239,15 @@ class Place:
             return body
         return self.rec.body(body, self.first, self.last)[0]
 
+    def row(self):
+        """The row of the twin this turn is, for a source built from its twin."""
+        return (self.twin.rows.get(self.time) or {}) if self.twin else {}
+
     def base(self):
         """The turn as it was built into the project, before any correction."""
+        was = self.row().get("tidied")
+        if isinstance(was, dict) and self.row().get("anon") == self.body:
+            return was.get("anon") or ""              # the tidied wording the correction took the place of
         c = sources.corrections(self.study, self.src)["turns"].get(self.time)
         return c["was"] if c and c.get("now") == self.body else self.body
 
@@ -408,7 +415,7 @@ def cross(study, locked, sid, time, typed, by="", was_state=""):
         raise ModelError("The correction could not be matched to its anonymised form. Nothing has been changed.")
     d = load(locked, sid)
     old = d["turns"].get(time) or {}
-    entry = {"text": typed, "when": model.now(), "by": by,
+    entry = {"text": typed, "when": model.now(), "by": by, "cue": pl.row().get("cue"), "last": pl.row().get("last"),
              "history": (old.get("history") or []) + ([{"text": old["text"], "when": old.get("when")}]
                                                       if old.get("text") and old["text"] != typed else [])}
     others = "\n".join(study.text(x) or "" for x in study.sources if x["id"] != sid)
@@ -420,7 +427,12 @@ def cross(study, locked, sid, time, typed, by="", was_state=""):
         return {"state": entry["state"], "words": words, "kept": 0, "lost": []}
     base = pl.base()
     kept, lost = put(study, pl.src, pl.text, pl.t, anon)
-    sources.set_correction(study, pl.src, time, base, anon)
+    if pl.twin:                                      # since step 8: the correction takes the turn's place in
+        import twin as _twin                         # its twin, so it is there when the project is built again
+        _twin.set_row(study, locked, pl.src, time, typed, anon, got["subs"])
+        sources.set_correction(study, pl.src, time, base, base)
+    else:
+        sources.set_correction(study, pl.src, time, base, anon)
     entry.update(state="crossed", anon=sha(anon), pieces=pieces)
     d["turns"][time] = entry
     save(locked, sid, d)
@@ -442,6 +454,9 @@ def undo(study, locked, sid, time):
     pl = Place(study, locked, sid, time)
     base = pl.base()
     kept, lost = put(study, pl.src, pl.text, pl.t, base)
+    if pl.twin:
+        import twin as _twin
+        _twin.set_row(study, locked, pl.src, time)
     sources.set_correction(study, pl.src, time, base, base)
     d = load(locked, sid)
     old = d["turns"].pop(time, None)
@@ -512,7 +527,8 @@ def retry(study, locked, also_crossed=False):
                 if e.get("state") == "held":
                     r = cross(study, locked, src["id"], time, e["text"], e.get("by") or "")
                     n["corrections now in the project" if r["state"] == "crossed" else "corrections still held"] += 1
-                elif e.get("state") == "crossed" and also_crossed:
+                elif e.get("state") == "crossed" and also_crossed and (src.get("built") or {}).get("mode") != "model":
+                    # (a source built from its twin: the twin, made again, carries the correction through the table)
                     r = cross(study, locked, src["id"], time, e["text"], e.get("by") or "")
                     after = load(locked, src["id"])["turns"].get(time) or {}
                     if after.get("anon") != e.get("anon") or r["state"] != "crossed":

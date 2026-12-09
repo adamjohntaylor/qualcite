@@ -27,6 +27,12 @@ RESEARCHER_RX = re.compile(r"^\[?\s*(researcher|interviewer|moderator|facilitato
 BAD_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
+def natural(name):
+    """A key that sorts names as a reader expects: letters without regard to case, and a
+    number inside a name as a number, so P2 comes before P10 and SL9 before SL10."""
+    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", str(name).lower())]
+
+
 def secs(ts):
     h, m, s = ts.split(":")
     return int(h) * 3600 + int(m) * 60 + float(s)

@@ -41,8 +41,10 @@ from collections import Counter
 sys.dont_write_bytecode = True
 
 import draft                               # noqa: E402  (_json, _save)
+import edits                               # noqa: E402  (turns corrected on the site)
 import localmodel                          # noqa: E402  (sha256_of: no connection is made here)
 import model                               # noqa: E402
+from model import ModelError               # noqa: E402
 import restore                             # noqa: E402
 import tidying                             # noqa: E402
 
@@ -84,8 +86,127 @@ def times(starts):
     return out
 
 
+def exact(anon, subs, real):
+    """True if the real wording is exactly the anonymised wording with each replacement
+    taken back: the condition a correction has always had to meet before it crosses."""
+    out, at = [], 0
+    for pos, found, written in sorted(subs, key=lambda s: s[0]):
+        if pos < at or anon[pos:pos + len(written)] != written:
+            return False
+        out.append(anon[at:pos] + found)
+        at = pos + len(written)
+    return "".join(out) + anon[at:] == real
+
+
+def set_row(study, locked, src, time, real=None, anon=None, subs=None):
+    """A turn corrected on the site is written into its twin: the row at `time` takes the
+    typed wording (`real`), its anonymised form and what was replaced, and keeps the tidied
+    wording it replaced under 'tidied'. With `real` None the tidied wording is put back.
+    The project's copy of the twin gets the anonymised wording only. A correction made by
+    the researcher from the recording does not send the twin back for its second look
+    (docs/DESIGN.md section 15, choice d), so that mark is carried to the twin's new digest.
+    Returns False where the twin has no such row."""
+    path = restore.twin_path(locked, src["file"])
+    d = draft._json(path, {})
+    row = next((r for r in d.get("rows") or [] if isinstance(r, dict) and r.get("time") == time), None)
+    if row is None:
+        return False
+    if real is None:
+        was = row.pop("tidied", None)
+        row.pop("edited", None)
+        if not isinstance(was, dict):
+            return True
+        row.update(text=was["text"], anon=was["anon"], subs=was["subs"])
+    else:
+        row.setdefault("tidied", {"text": row.get("text") or "", "anon": row.get("anon") or "",
+                                  "subs": row.get("subs") or []})
+        row.update(text=real, anon=anon, subs=subs, edited=True)
+    draft._save(path, d)
+    mine = project_path(study.p, src["file"])
+    p = draft._json(mine, {})
+    theirs = next((r for r in p.get("rows") or [] if isinstance(r, dict) and r.get("time") == time), None)
+    if theirs is None or theirs.get("content") == row["anon"]:
+        return True
+    before = file_sha(mine)
+    theirs["content"] = row["anon"]
+    draft._save(mine, p)
+    after = file_sha(mine)
+    if (src.get("built") or {}).get("twin") == before:
+        src["built"]["twin"] = after
+        study.save()
+    import secondlook                              # here, not above: secondlook reads this module
+    looked = draft._json(secondlook.looked_path(study.p), {})
+    if looked.get(src["file"]) == before:
+        looked[src["file"]] = after
+        draft._save(secondlook.looked_path(study.p), looked)
+    return True
+
+
+def corrections_for(prep, sid, rows, when, cues):
+    """The turns of one interview that the researcher corrected on the site and that have
+    crossed, placed on the rows as tidying has cut them now: {row: (time, entry)}. A
+    correction belongs to the row that begins at its time and, where the correction knows
+    them, is made of the same cues. One that fits no row is counted and left out: the site
+    marks that turn and offers the typed wording again. IDENTIFIABLE."""
+    out, aside, entries = {}, 0, edits.load(prep.locked, sid) if sid else {"turns": {}}
+    at = {t: i for i, t in enumerate(when)}
+    for time, e in entries["turns"].items():
+        if e.get("state") != "crossed" or not e.get("text"):
+            continue
+        i = at.get(time)
+        if i is None or e.get("cue") not in (None, rows[i]["cue"]) or \
+                e.get("last") not in (None, rows[i]["last"]):
+            aside += 1
+            continue
+        out[i] = (time, e)
+    return out, aside, entries
+
+
+def _tidied_text(row, nb):
+    return row["text"] if row.get("kept") else nb.mechanical_text([row["text"]])
+
+
+def keep_in_step(prep, sid, entries, fixed, mine, when):
+    """After a twin is made: each correction's own record says how its turn now reads in
+    anonymised form (which is what the site asks before it shows the typed wording), and a
+    correction that is held or kept on the site only stays on the turn it was typed for.
+    The project's older note of a correction (work/edits) is dropped for a turn the twin
+    now carries."""
+    changed = False
+    for i, (time, e) in fixed.items():
+        new = {"anon": edits.sha(mine[i]["anon"]), "pieces": [list(p) for p in
+                                                             restore.pieces_from(mine[i]["anon"], mine[i]["subs"])],
+               "cue": mine[i]["cue"], "last": mine[i]["last"]}
+        if any((e.get(k) if k != "pieces" else [list(p) for p in e.get(k) or []]) != v for k, v in new.items()):
+            e.update(new)
+            changed = True
+    at = {t: i for i, t in enumerate(when)}
+    for time, e in entries["turns"].items():
+        i = at.get(time)
+        if e.get("state") in ("held", "ignored") and i is not None and \
+                e.get("cue") in (None, mine[i]["cue"]) and e.get("last") in (None, mine[i]["last"]):
+            base = edits.sha(mine[i]["anon"])
+            if e.get("base") != base:
+                e["base"] = base
+                changed = True
+    if changed:
+        edits.save(prep.locked, sid, entries)
+    note = prep.p.path("work", "edits", sid + ".json")
+    d = draft._json(note, {})
+    if isinstance(d.get("turns"), dict) and any(time in d["turns"] for time, _e in fixed.values()):
+        for time, _e in fixed.values():
+            d["turns"].pop(time, None)
+        if d["turns"] or d.get("aside"):
+            draft._save(note, d)
+        else:
+            os.remove(note)
+
+
 def make(prep):
-    """Make the twin of every raw transcript that has tidied wording. Returns counts only."""
+    """Make the twin of every raw transcript that has tidied wording. Returns counts only.
+    A turn the researcher corrected on the site takes the place of its tidied wording here,
+    and goes through the table with the rest, so a correction outlives every making of
+    the twin (docs/DESIGN.md section 16, "Step 8 as built")."""
     a = tidying.av()
     nb = tidying.tidy.nb()
     if not os.path.isfile(prep.table):
@@ -106,6 +227,10 @@ def make(prep):
                     "wording back on the site. Made by Qualcite (app/twin.py).\n"
                     "Keep in the locked store; never share; never open with an AI.\n")
     facts = Counter()
+    try:
+        ids = {s.get("file"): s["id"] for s in model.Project(prep.p.root).sources if s.get("file")}
+    except (ModelError, OSError, ValueError, KeyError):
+        ids = {}
     try:
         table_time = os.path.getmtime(prep.table)
     except OSError:
@@ -132,19 +257,46 @@ def make(prep):
         rows = t["rows"]
         cues = [{"start": r["start"], "end": r["start"], "speaker": r["speaker"],
                  "text": r["text"] if r.get("kept") else nb.mechanical_text([r["text"]])} for r in rows]
-        r = a.anonymise_cues(cues, a.participant_code_from_filename(raw), turns.table, turns.kept, turns.shared,
-                             turns.regex, turns.terms_any, "")
+        code = a.participant_code_from_filename(raw)
+
+        def through(these):
+            return a.anonymise_cues(these, code, turns.table, turns.kept, turns.shared, turns.regex,
+                                    turns.terms_any, "")
+        plain = r = through(cues)                      # the tidied wording, as it is without any correction
         if r["skipped"]:
             facts["transcripts with a speaker label the table does not cover (no twin made)"] += 1
             continue
         when = times([c["start"] for c in cues])
+        sid = ids.get(out_name)
+        fixed, aside, entries = corrections_for(prep, sid, rows, when, cues)
+        while fixed:                                   # the same rows with the corrected turns in their place
+            mended = [dict(c, text=fixed[i][1]["text"]) if i in fixed else c for i, c in enumerate(cues)]
+            r = through(mended)
+            bad = [i for i in fixed if r["skipped"] or
+                   not exact(r["cues"][i]["text"], r["restore"][i]["subs"], mended[i]["text"])]
+            if not bad:
+                cues = mended
+                break
+            for i in bad:                              # not exact: it does not cross, as at the time it was typed
+                del fixed[i]
+                aside += 1
+            r = plain
+        if aside:
+            facts["corrections set aside (the turn is no longer cut where it was)"] += aside
+        facts["corrections kept"] += len(fixed)
         mine, theirs = [], []
-        for row, cue, anon, rec, time in zip(rows, cues, r["cues"], r["restore"], when):
+        for i, (row, cue, anon, rec, time) in enumerate(zip(rows, cues, r["cues"], r["restore"], when)):
             mine.append({"cue": row["cue"], "last": row["last"], "time": time, "speaker": cue["speaker"],
                          "anon_speaker": anon["speaker"], "text": cue["text"], "anon": anon["text"],
                          "subs": rec["subs"], "kept": bool(row.get("kept"))})
+            if i in fixed:
+                mine[-1].update(edited=True, tidied={"text": _tidied_text(rows[i], nb),
+                                                     "anon": plain["cues"][i]["text"],
+                                                     "subs": plain["restore"][i]["subs"]})
             theirs.append({"cue": row["cue"], "last": row["last"], "time": time, "speaker": anon["speaker"],
                            "content": anon["text"]})
+        if sid:
+            keep_in_step(prep, sid, entries, fixed, mine, when)
         draft._save(restore.twin_path(prep.locked, out_name), {
             "_about": "IDENTIFIABLE: real names. One twin's map. Never open with an AI.",
             "raw": f, "made": model.now(), "rows": mine})

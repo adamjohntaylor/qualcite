@@ -24,7 +24,7 @@ sys.dont_write_bytecode = True
 
 import model                                        # noqa: E402
 from search import DATE_RX, SORTS, Unit, parse_query, positive_atoms     # noqa: E402
-from text import blocks_of, parse_turns             # noqa: E402
+from text import blocks_of, natural, parse_turns    # noqa: E402
 
 SEP = " > "
 AI_USER = "Claude (auto)"
@@ -429,7 +429,7 @@ class Study:
                 docs.append({"source": src["id"], "name": src["name"], "units": len(units), "hits": hits,
                              "best": max(h["score"] for h in hits), "date": "".join(m.groups()) if m else ""})
         if sort == "name":
-            docs.sort(key=lambda d: d["name"].lower())
+            docs.sort(key=lambda d: natural(d["name"]))
         elif sort == "hits":
             docs.sort(key=lambda d: -len(d["hits"]))
         elif sort == "date":

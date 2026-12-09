@@ -48,7 +48,7 @@ sys.dont_write_bytecode = True
 import model                                        # noqa: E402
 import qdpx                                         # noqa: E402
 import restore                                      # noqa: E402
-from text import PARA_RX, parse_turns               # noqa: E402
+from text import PARA_RX, natural, parse_turns      # noqa: E402
 
 FORMAT = 4                                          # raised when the pages themselves change, so a site built
                                                     # by an earlier Qualcite is shown as out of date
@@ -65,8 +65,9 @@ EDIT_TAG = {"crossed": ("corrected", "You corrected this turn against the record
                      "step 2 of Qualcite."),
             "ignored": ("corrected: on this site only", "Your correction is shown here and kept in the locked "
                         "store. You chose not to take it to the anonymised project."),
-            "aside": ("a correction was set aside", "You corrected this turn, and it has been anonymised or tidied "
-                      "again since. The turn is shown as the project has it now; click Correct to see your earlier "
+            "aside": ("a correction was set aside", "You corrected this turn, and it is no longer the turn it was: "
+                      "it has been cut differently since, or the run has not yet made this interview's twin "
+                      "again. The turn is shown as the project has it now; click Correct to see your earlier "
                       "wording and use it again.")}
 SEP = " > "
 RSEP = " &rsaquo; "
@@ -284,7 +285,7 @@ class Site:
         self.group = {g["code"]: g for g in self.groups}
 
         self.sources = [dict(s) for s in pic["sources"]]
-        self.sources.sort(key=lambda s: s["name"].lower())
+        self.sources.sort(key=lambda s: natural(s["name"]))
         unique_slugs(self.sources, lambda s: s["name"])
         self.source = {s["id"]: s for s in self.sources}
         for s in self.sources:
@@ -340,7 +341,7 @@ class Site:
                 continue
             self.codings.append({"id": str(c["id"]), "source": s, "code": code, "start": a, "end": b,
                                  "user": c.get("user") or "", "note": c.get("note") or ""})
-        self.codings.sort(key=lambda c: (c["source"]["name"].lower(), c["start"], -c["end"], SEP.join(c["code"]["path"]),
+        self.codings.sort(key=lambda c: (natural(c["source"]["name"]), c["start"], -c["end"], SEP.join(c["code"]["path"]),
                                          c["id"]))
         self.by_source, self.by_code = defaultdict(list), defaultdict(list)
         for c in self.codings:
@@ -1101,7 +1102,8 @@ def mark_of(study, pic, locked):
     whether the site is out of date; it is a number and says nothing of the text."""
     import edits
     files = [s.get("file") or "" for s in study.sources if s.get("file")]
-    what = fingerprint(pic) + restore.stamp(locked, files) + edits.stamp(locked)
+    twins = {s["file"] for s in study.sources if s.get("file") and (s.get("built") or {}).get("mode") == "model"}
+    what = fingerprint(pic) + restore.stamp(locked, files, twins) + edits.stamp(locked)
     return hashlib.sha1(what.encode("ascii")).hexdigest()
 
 
@@ -1114,7 +1116,8 @@ def status(study, site_dir, locked=""):
     d["stale"] = bool(d["exists"]) and mark != mark_of(study, picture(study), locked)
     d["not_built"] = len([s for s in study.sources if not s.get("missing") and study.text(s) is None])
     d["no_record"] = len([s for s in study.sources if not s.get("missing") and s.get("file")
-                          and study.text(s) is not None and restore.load(locked, s["file"]) is None]) if locked else 0
+                          and study.text(s) is not None and (s.get("built") or {}).get("mode") != "model"
+                          and restore.load(locked, s["file"]) is None]) if locked else 0
     d["text"] = {k: text[k] for k in DEFAULT_TEXT}
     d["text"]["title"] = text["title"] or study.p.name
     d["edited"], d["placeholders"] = text["edited"], text["placeholders"]

@@ -64,16 +64,17 @@ def load(locked, file_name):
     return cues if isinstance(cues, list) else None
 
 
-def stamp(locked, files):
-    """One number for the records of these transcripts as they are now."""
+def stamp(locked, files, from_twin=()):
+    """One number for what these transcripts are restored from, as it is now: the twin's
+    map for an interview built from its twin (`from_twin`), step 3's record for any other."""
     h = hashlib.sha1()
     for name in sorted(files):
-        for path in (record_path(locked, name), twin_path(locked, name)):    # the twin's map, since 2.9.14
-            try:
-                with open(path, "rb") as f:
-                    h.update(name.encode("utf-8") + b"\0" + hashlib.sha1(f.read()).digest())
-            except OSError:
-                h.update(name.encode("utf-8") + b"\0none")
+        path = twin_path(locked, name) if name in from_twin else record_path(locked, name)
+        try:
+            with open(path, "rb") as f:
+                h.update(name.encode("utf-8") + b"\0" + hashlib.sha1(f.read()).digest())
+        except OSError:
+            h.update(name.encode("utf-8") + b"\0none")
     return h.hexdigest()
 
 
@@ -190,6 +191,9 @@ class Twin:
     def body(self, time, body):
         """(real wording, pieces, places restored, places left) for one turn's words."""
         r = self.rows.get(time)
+        was = (r or {}).get("tidied")                 # a turn corrected on the site keeps the wording it replaced
+        if r is not None and r.get("anon") != body and isinstance(was, dict) and was.get("anon") == body:
+            r = was
         if r is None or r.get("anon") != body:
             left = len(re.findall(r"\[[^\]\n]{1,80}\]", body))
             return body, [(0, len(body), 0, len(body), True)], 0, left

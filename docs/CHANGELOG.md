@@ -1,5 +1,14 @@
 # Qualcite: changes
 
+- 2.9.18: version 3, step 8: a correction made on the site stays through every run (the eighth of the ten steps; `docs/DESIGN.md` section 16, "Step 8 as built"). Scripted model only; not yet run on Windows.
+  - **A turn you correct on the site takes the place of the tidied turn in the interview's twin.** When the twin is made again, after a change to your table or a new run, your wording is still the turn, and it goes through your table again with the rest. Until now such a correction was set aside whenever the tidied wording under it changed.
+  - **Back to the wording before any correction** returns to the model's tidying of that turn as it is now.
+  - **Set aside in one case only:** a change to the table has made tidying cut that stretch of speech at different places, so the turn you corrected is no longer one turn. The run counts it, the site marks it, and *Correct* offers your wording again.
+  - A correction does not send the interview back for its second look (as before); a twin made again from a changed table is read again (as before).
+  - **P2 now comes before P10** on the site, in searches sorted by name, and in the page's list of anonymised transcripts.
+  - For an interview built from its twin, nothing reads step 3's record of replacements (`restore` in the locked store) any more. It is still written and still used for an interview that has no twin yet. The outside second look's and outside tidying's code is still in the program, unreachable; both are left for step 10.
+  - Code: `app/twin.py` (`set_row`, `corrections_for`, `keep_in_step`), `app/edits.py`, `app/restore.py`, `app/sitebuild.py`, `app/sources.py`, `app/text.py` (`natural`), `app/model.py`, `app/study.py`, `app/sitekit/search/engine.js`, `app/ui/help.html`. Checks: 414 (`tests/test_corrections.py`, 8); browser checks 111.
+
 - 2.9.17: version 3, step 7: the second look at the anonymised twins, by the model on this computer (the seventh of the ten steps; `docs/DESIGN.md` section 16, "Step 7 as built"). Scripted model only; not yet run with the real model or on Windows.
   - **On the side line: *Take a second look at the twins*.** Before a twin goes to an outside AI, the language model on this computer reads it and lists what could still identify someone. It takes the place of the outside second look; nothing leaves this computer. Also `py -3 -B app\qualcite.py look "the project folder"`.
   - **Qualcite's own replacements are taken off the list** before you see it (square brackets, participants' codes, researchers' labels). What is left comes to step 2's list in the raw transcript's wording, with a replacement written by Qualcite. Nothing goes into your table until you accept it.

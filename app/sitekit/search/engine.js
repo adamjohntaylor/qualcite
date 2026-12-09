@@ -456,7 +456,7 @@
         if (sort === "year_asc") return (x.doc.year || 9999) - (y.doc.year || 9999) || y.hits.length - x.hits.length;
         if (sort === "date") return (y.doc.date).localeCompare(x.doc.date) || y.hits.length - x.hits.length;
         if (sort === "date_asc") return (x.doc.date).localeCompare(y.doc.date) || y.hits.length - x.hits.length;
-        if (sort === "name") return x.doc.n.toLowerCase().localeCompare(y.doc.n.toLowerCase());
+        if (sort === "name") return x.doc.n.toLowerCase().localeCompare(y.doc.n.toLowerCase(), undefined, { numeric: true });
         return y.hits.length - x.hits.length || y.matches - x.matches || x.doc.i - y.doc.i;
       });
       return { docs: result, hitTurns: hitTurns, ast: ast };

@@ -28,7 +28,7 @@ import sys
 sys.dont_write_bytecode = True
 
 import model                               # noqa: E402
-from text import Carry, as_text, parse_turns   # noqa: E402
+from text import Carry, as_text, natural, parse_turns   # noqa: E402
 
 PIPE = model.PIPE
 _NB = []
@@ -155,6 +155,7 @@ def files_status(study):
             stale = True                       # a twin made, or made again, since its text was built
         out.append(dict(t, name=s["name"], group=s.get("group"), in_project=has_text,
                         wording=built.get("mode") if has_text else None, stale=bool(stale)))
+    out.sort(key=lambda f: natural(f["name"]))         # P2 before P10
     return out
 
 

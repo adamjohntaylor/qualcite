@@ -35,7 +35,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "2.9.17"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "2.9.18"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -536,7 +536,8 @@ class Project:
         for s in gone:
             s["missing"] = True               # kept, with its codings, until the researcher removes it
             counts["missing"] += 1
-        self.d["sources"].sort(key=lambda s: s["name"].lower())
+        self.d["sources"].sort(key=lambda s: [int(x) if x.isdigit() else x for x in
+                                             re.split(r"(\d+)", s["name"].lower())])   # P2 before P10 (text.natural)
         self.save()
         return counts
 
