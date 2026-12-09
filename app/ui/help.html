@@ -212,6 +212,18 @@ Each row says why, in its first column.</li>
 <tr><td>Never included</td><td>Recordings, raw transcripts and the Anonymisation Table.</td></tr>
 </table>
 <p>Everything in the file keeps the same identity each time it is written, so another program recognises the same interviews, codes and passages when it sees the file again.</p>
+<h3 id="nvivo">A second file for NVivo, with the recordings</h3>
+<p>Step 6 can also write a file for working in NVivo against the recordings: <strong>Write the NVivo file with recordings</strong>. It holds real names, so it is written in the locked store, in the folder <code>nvivo</code>, and nowhere else. Never connect that folder to an AI. It is made when you click the button, not by itself, from the same wording as the site; step 6 says when it is out of date.</p>
+<table class="plain">
+<tr><td>Each interview</td><td>One video (or audio) item that points to its recording where it lies in the locked store. The recording is linked, never copied into the file, so NVivo must be used on a computer that has the locked store.</td></tr>
+<tr><td>Its transcript</td><td>Beside the recording: one row for each turn, each tied to its time, in the wording tidied on this computer, with real names and with the turns you corrected on the site. In NVivo, click a row to play from there.</td></tr>
+<tr><td>Coding</td><td>Every coding, under its coder's name. NVivo codes this kind of transcript by whole rows, so a turn is cut into separate rows wherever a coded passage begins or ends inside it; a passage that runs over several rows is coded on each. A row that begins inside a turn has a time worked out between that turn and the next, which is approximate.</td></tr>
+<tr><td>Also in it</td><td>The codebook; a Case for each interview, with its group; a Set for each group; a memo about the file; and for each interview a memo holding the notes on its codings.</td></tr>
+<tr><td>No recording</td><td>An interview with no recording is written as an ordinary text, coded by position.</td></tr>
+<tr><td>Long interviews</td><td>NVivo cannot code a row that begins beyond about 32,000 characters, so a long transcript is stored in parts of at most 30,000; NVivo shows them one after another under the one recording.</td></tr>
+</table>
+<p class="note">This file goes one way. Qualcite never reads it back, and replaces it each time you click the button: save your NVivo project under a name of its own. To bring coding done in NVivo back into Qualcite, work on the anonymised <code>.qdpx</code> and use <em>Bring codes and codings back</em>.</p>
+<p class="note">Not yet known: whether NVivo opens this file without complaint. It follows the layout that was tested with NVivo 15.7 in November 2026 and is checked against the REFI-QDA standard each time it is written; NVivo itself is the test. Also <code>py -3 -B app\qualcite.py nvivo "the project folder"</code>.</p>
 <h3>Step 6 of the workflow</h3>
 <ul>
 <li><strong>Last written</strong> says when the file was last rewritten. If nothing of substance has changed since, Qualcite leaves it alone.</li>

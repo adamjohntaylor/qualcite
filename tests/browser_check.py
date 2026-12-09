@@ -526,6 +526,18 @@ def main():
                       and "twins read" in page.locator("#look-counts").inner_html(), text("#look-out"))
                 check("what Qualcite itself wrote into a twin is not offered as a find",
                       not [t for t in (page.locator("#pg").inner_text() if page.locator("#pg").count() else "").split() if t.startswith("[Researcher")])
+                # ---- step 6: the identifiable NVivo file with recordings (build step 9) -------
+                page.wait_for_selector("#nv-build:not([disabled])", timeout=60000)
+                check("step 6 offers the NVivo file with recordings, not yet written",
+                      "Not written yet" in text("#nv-status") and page.locator("#nv-folder").is_disabled(), text("#nv-status"))
+                page.click("#nv-build")
+                page.wait_for_selector("#nv-fresh", timeout=120000)
+                nv = text("#nv-status")
+                made = [f for f in os.listdir(os.path.join(p["locked"], "nvivo")) if f.endswith("_NVivo_identifiable.qdpx")]
+                check("it is written into the locked store and the page counts it",
+                      len(made) == 1 and "with a recording" in nv and "rows" in nv and "locked" in text("#nv-path").lower(), nv)
+                check("no NVivo file with real names is in the project folder",
+                      not [f for _d, _s, fs in os.walk(p["root"]) for f in fs if f.endswith("identifiable.qdpx")])
                 shot(page, "04-workflow-run")
                 check("no name reached the project folder in the run", leaks_in(p["root"], leaks) == [], str(leaks_in(p["root"], leaks)[:3]))
             finally:

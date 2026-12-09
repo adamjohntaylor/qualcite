@@ -88,6 +88,7 @@ import media                                      # noqa: E402
 import model                                      # noqa: E402
 import modelserver                                # noqa: E402
 import paste                                      # noqa: E402
+import nvivo                                      # noqa: E402
 import secondlook                                 # noqa: E402
 import qdpx                                       # noqa: E402
 import sitebuild                                  # noqa: E402
@@ -593,6 +594,20 @@ def site_build(st):
     folder = m.site_for(st.p)
     model.check_site_place(st.p, folder, locked, m.onedrive_root())
     return sitebuild.build(st, folder, VERSION, DESK.machine_file, locked=locked)
+
+
+def nvivo_build(st):
+    """Step 6: the identifiable NVivo file with synchronised recordings, written in the
+    locked store (app/nvivo.py). What comes back is counts."""
+    locked = DESK.machine().locked_for(st.p)
+    if not locked:
+        raise ModelError(NO_STORE)
+    return nvivo.write(st, locked, VERSION)
+
+
+def nvivo_status(st):
+    with st.lock:
+        return nvivo.status(st, DESK.machine().locked_for(st.p))
 
 
 def site_status(st):
@@ -1229,7 +1244,7 @@ def open_here(st, what):
     inside_locked = {"locked": "", "inbox": "inbox", "raw": "raw", "recordings": "recordings", "audio": "audio",
                      "chat": "chat", "audit": "audit",
                      "review": model.REVIEW_NAME, "table": model.TABLE_NAME, "check": j("audit", "table_check.md"),
-                     "decisions": j("audit", model.DECISIONS_NAME)}
+                     "decisions": j("audit", model.DECISIONS_NAME), "nvivo": nvivo.FOLDER}
     inside_root = {"project": "", "anonymised": "anonymised", "candidates": j("work", "review", "candidates.md"),
                    "backups": "backups", "ai_export": "ai_export", "qdpx": "qdpx"}
     if what in inside_locked:
@@ -1557,7 +1572,7 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 st = DESK.study(m.group(1))
                 with st.lock:
-                    if m.group(2) not in ("qdpx/check", "site/build", "site/open", "site/folder"):
+                    if m.group(2) not in ("qdpx/check", "site/build", "site/open", "site/folder", "nvivo/build"):
                         AUTO.touch(st)                 # the .qdpx file follows, a moment after the change
                     return self.project_post(st, m.group(2), data)
             return self.fail(404, "Not found")
@@ -1594,6 +1609,8 @@ class Handler(BaseHTTPRequestHandler):
                                                                     for c, v in codebook.items()]})
         if what == "site/status":
             return self.send_json(site_status(st))
+        if what == "nvivo/status":
+            return self.send_json(nvivo_status(st))
         if what == "export.qdpx":                       # the same file the project keeps, made current first
             AUTO.flush(st)
             d = AUTO.status(st)
@@ -1654,6 +1671,9 @@ class Handler(BaseHTTPRequestHandler):
         if what == "site/build":
             site_build(st)
             return self.send_json(site_status(st))
+        if what == "nvivo/build":                       # real names: into the locked store, counts back
+            nvivo_build(st)
+            return self.send_json(nvivo_status(st))
         if what == "site/text":
             sitebuild.set_text(st, d)
             return self.send_json(site_status(st))
@@ -1921,6 +1941,9 @@ def main(argv=None):
     sub.add_parser("twin", help="make the anonymised twin of each interview from its tidied wording, and build "
                                 "the project's text from the twins; codings are carried across (version 3, "
                                 "step 5)").add_argument("project")
+    sub.add_parser("nvivo", help="write the identifiable NVivo file with synchronised recordings into the "
+                                 "locked store (step 6; version 3, step 9); prints counts only"
+                   ).add_argument("project")
     s = sub.add_parser("add", help="add one row to the table")
     s.add_argument("project")
     s.add_argument("--sheet", required=True)
@@ -2097,6 +2120,13 @@ def main(argv=None):
             st.fresh()
             code = show("sources", prep_do(st, "finish", {"mode": "auto"}))
             return keep_qdpx(st) or code
+        if a.cmd == "nvivo":
+            r = nvivo_build(st)
+            for k in sorted(r["counts"]):
+                print("  %s: %d" % (k, r["counts"][k]))
+            print("[ok] the NVivo file with recordings is in the folder 'nvivo' of the locked store "
+                  "(checked against the standard: %s)" % r["validated"])
+            return 0
         if a.cmd == "ai-export":
             export_gate(st)
             print("[ok] %s" % json.dumps(handover.ready_code(st, VERSION), sort_keys=True))

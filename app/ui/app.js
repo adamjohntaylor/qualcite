@@ -313,6 +313,10 @@
         '<p style="margin-bottom:0"><button class="primary" id="si-save">Save the words</button> <button id="si-reset">Put the template back</button></p></details>') +
       card(6, 'NVivo file', 'The project as a .qdpx, kept up to date by itself', 'p-6', '<div id="qx-status"><p class="muted small">Looking&hellip;</p></div>' +
         '<p><a id="qx-dl" href="' + keyed(P('export.qdpx')) + '"><button>Download .qdpx</button></a> <button data-open="qdpx">Open the folder it is kept in</button></p>' +
+        '<h3>For NVivo, with the recordings' + info('i-nv', 'About the NVivo file with recordings') + '</h3>' +
+        '<div id="nv-status"><p class="muted small">Looking&hellip;</p></div>' +
+        '<p><button class="primary" id="nv-build">Write the NVivo file with recordings</button> <button data-open="nvivo" id="nv-folder">Open the folder it is kept in</button></p>' +
+        '<p class="small muted">A second file, with real names: each interview as its recording with the transcript beside it, row by row in time, in the same wording as the site. It is written to the folder <code>nvivo</code> of the locked store: never connect that to an AI.</p>' +
         '<h3>Bring codes and codings back from a .qdpx' + info('i-qin', 'About bringing codes and codings back') + '</h3>' +
         '<p class="small muted">For a .qdpx you have worked on in NVivo or another program. Only its codebook and its codings come in, and only onto interviews already in this project whose text is unchanged.</p>' +
         '<div class="row"><input type="text" id="qi-path" spellcheck="false" placeholder="The .qdpx file">' + browse('qi-path', 'file', '.qdpx') + '<button class="primary" id="qi-check">Check the file</button></div><div id="qi-out"></div>') +
@@ -453,6 +457,14 @@
           '<tr><td>Never included</td><td>recordings, raw transcripts, the Anonymisation Table</td></tr>' +
           '<tr><td>Checked against the standard</td><td><b>valid</b>: the file follows the REFI-QDA schema. <b>not validated</b>: the add-on that does the check is not installed; the file is written all the same. <b>not valid</b>: something is wrong with the file and Qualcite lists what.</td></tr>' +
           '<tr><td>Download</td><td>gives you this same file, brought up to date first</td></tr></table>') +
+        infoDialog('i-nv', 'The NVivo file with recordings', '<p class="lead">For working in NVivo against the recordings. It holds real names, so it is written in the locked store (the folder <code>nvivo</code>) and nowhere else. It is made when you click the button, from the same wording as the site.</p>' +
+          '<table><tr><td>Each interview</td><td>one video (or audio) item that points to its recording where it lies in the locked store. The recording is linked, never copied into the file.</td></tr>' +
+          '<tr><td>Its transcript</td><td>beside the recording, one row for each turn, each row tied to its time, in the wording tidied on this computer with real names, and with your corrections. Click a row in NVivo to play from there.</td></tr>' +
+          '<tr><td>Coding</td><td>every coding, under its coder\'s name. NVivo codes this kind of transcript by whole rows, so a turn is cut into separate rows wherever a coded passage begins or ends inside it. The time of a row that begins inside a turn is worked out and is approximate.</td></tr>' +
+          '<tr><td>Also in it</td><td>the codebook; a Case for each interview with its group; a Set for each group; a memo about the file; and for each interview a memo of the notes on its codings.</td></tr>' +
+          '<tr><td>No recording</td><td>an interview with no recording is written as an ordinary text, coded by position.</td></tr>' +
+          '<tr><td>One way only</td><td>Qualcite never reads this file back. To bring coding done in NVivo into Qualcite, work on the anonymised <code>.qdpx</code> above. Qualcite replaces this file each time you click the button, so save your NVivo project under its own name.</td></tr>' +
+          '<tr><td>Not yet known</td><td>whether NVivo opens it without complaint. It follows the layout that was tested with NVivo 15.7 in November 2026 and it is checked against the REFI-QDA standard, but NVivo itself is the test.</td></tr></table>') +
         infoDialog('i-qin', 'Bring codes and codings back', '<p class="lead">You can code in NVivo, export the project from there as a <code>.qdpx</code>, and bring the result back. Qualcite reads two things from the file: its codebook and its codings.</p>' +
           '<table><tr><td>Interviews</td><td>each interview in the file is matched to the same interview here, and its words in the file must be exactly the words here. If they differ at all, that interview is left out and counted as refused. An interview that is not in this project is never added.</td></tr>' +
           '<tr><td>Codes</td><td>a code this project does not have is added. A code this project already has is left exactly as it is here; differences are listed. Rename codes on the site, not in NVivo: a code renamed there comes back as a new code.</td></tr>' +
@@ -939,6 +951,28 @@
       state(6, d.exists && !d.pending && !d.error && d.validated !== 'invalid', !d.exists ? 'not written yet' : d.pending ? 'being written' : d.validated === 'valid' ? 'current, valid' : d.validated === 'invalid' ? 'not valid' : 'current');
     }
     function loadStatus() { return api(P('qdpx/status'), null, true).then(showStatus, function () {}); }
+    function showNvivo(d) {
+      var box = $('#nv-status');
+      if (!box) return;
+      var c = d.counts || {}, html = '<div class="locked-line"><code id="nv-path">' + esc(d.folder || '') + '</code></div>';
+      if (!d.store) html += '<div class="notice" id="nv-nostore">This computer does not know where the locked store is. This file holds real names and is written there, so it cannot be written here until the store is confirmed (Settings).</div>';
+      else if (!d.exists) html += '<p class="muted" id="nv-written">Not written yet.</p>';
+      else html += '<p id="nv-written"><b>Last written:</b> ' + esc(when(d.built)) + ' ' + (d.stale ? '<span class="pill warn" id="nv-stale">out of date</span>' : '<span class="pill ok" id="nv-fresh">up to date</span>') +
+        '<br><span class="small muted">' + esc(d.file) + ' &middot; ' + (c.interviews || 0) + ' interviews, ' + (c['interviews with a recording'] || 0) + ' with a recording, ' + (c.rows || 0) + ' rows, ' + (c.codes || 0) + ' codes, ' + (c.codings || 0) + ' codings on ' + (c['coded rows'] || 0) + ' rows' +
+        (c['passages not placed'] ? '; <b>' + plural(c['passages not placed'], 'coded passage') + ' could not be placed</b>' : '') + '</span>' +
+        (d.validated === 'invalid' ? '<br><span class="pill warn">not valid</span> <span class="small">against the REFI-QDA standard; the file was written all the same.</span>' : d.validated === 'valid' ? '<br><span class="small muted">Checked against the REFI-QDA standard: valid. Not yet known: whether NVivo opens it.</span>' : '') + '</p>';
+      box.innerHTML = html;
+      $('#nv-build').disabled = !d.store || !d.built_in;
+      $('#nv-folder').disabled = !d.exists;
+    }
+    function loadNvivo() { return api(P('nvivo/status'), null, true).then(showNvivo, function () {}); }
+    loadNvivo();
+    $('#nv-build').onclick = function () {
+      var b = this, label = b.textContent;
+      b.disabled = true; b.textContent = 'Writing…';
+      api(P('nvivo/build'), {}).then(function (d) { toast('The NVivo file with recordings is written'); showNvivo(d); }, function () { b.disabled = false; })
+        .then(function () { b.textContent = label; });
+    };
     loadStatus();
     var timer = setInterval(function () { if (!$('#qx-status')) { clearInterval(timer); return; } loadStatus(); }, 2000);
     function table(title, o) {
