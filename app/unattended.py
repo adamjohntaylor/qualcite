@@ -149,6 +149,10 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
     out = {"ok": False, "stopped": False, "why": "", "at": ""}
     server = modelserver.Running(config, machine, **({"wait": wait} if wait else {}))
     state = {}
+    try:
+        model.thin_backups(prep.locked)                # older backups of the table go to backups/archive
+    except OSError:
+        pass
 
     class Halt(Exception):
         pass

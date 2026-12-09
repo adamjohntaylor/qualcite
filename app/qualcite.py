@@ -1925,6 +1925,14 @@ def main(argv=None):
                        ("build-site", "build the site into its own folder, beside the project folder unless "
                                       "another was chosen")):
         sub.add_parser(name, help=text).add_argument("project")
+    s = sub.add_parser("carry", help="bring a study forward into this new project from an older project's "
+                                     "locked store: raw transcripts, chat, the table, the review workbook and "
+                                     "your decisions are copied; recordings and audio are moved")
+    s.add_argument("project")
+    s.add_argument("--from", dest="old", required=True, metavar="FOLDER", help="the older locked store")
+    s.add_argument("--copy-recordings", action="store_true", help="copy the recordings and audio, not move them")
+    sub.add_parser("backups", help="thin the backups of the table: older ones are moved to backups/archive, "
+                                   "never deleted").add_argument("project")
     s = sub.add_parser("tidy", help="the language model on this computer tidies the wording of every raw "
                                     "transcript, a piece at a time, into the locked store (version 3, step 4)")
     s.add_argument("project")
@@ -2021,6 +2029,13 @@ def main(argv=None):
         if a.cmd == "handover":
             print("Hand-over: %s" % json.dumps(handover.counts(handover.report(st, raw_without(st))), sort_keys=True))
             return 0
+        if a.cmd in ("carry", "backups"):
+            if not DESK.locked(st):
+                raise ModelError(NO_STORE)
+            prep = model.Prepare(st.p, machine)
+            if a.cmd == "backups":
+                return show("backups", {"ok": True, "counts": model.thin_backups(prep.locked)})
+            return show("carry", model.carry(prep, a.old, not a.copy_recordings))
         st.backup()
         if a.cmd in ("scan", "build", "check", "codes", "apply", "tidy-prepare", "tidy-check"):
             code = show(a.cmd, prep_do(st, a.cmd, {}))

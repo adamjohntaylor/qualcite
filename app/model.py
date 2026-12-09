@@ -596,6 +596,136 @@ def create_project(root, name, groups=None, machine=None, onedrive_root=None):
 
 
 # --------------------------------------------------------------------------
+# Backups of the table: thinned, never deleted (Adam, 2026-12-09)
+# --------------------------------------------------------------------------
+BACKUP_NAME = re.compile(r"^(.+)\.(\d{8})-(\d{6})\.xlsx$")
+KEEP_ALL_DAYS, KEEP_DAILY_DAYS = 7, 90
+
+
+def thin_backups(locked, today=None):
+    """Every change to the table leaves a copy in <locked>/backups (1,595 on one study).
+    Kept there: every backup of the last 7 days; before that the last of each day; beyond
+    90 days the last of each month. The rest are MOVED to backups/archive, never deleted.
+    A copy kept by 'codes-undo' (before-undo) is not a dated backup and stays. Counts only."""
+    folder = os.path.join(locked, "backups")
+    counts = {"backups kept": 0, "backups moved to the archive": 0, "could not be moved": 0}
+    if not os.path.isdir(folder):
+        return counts
+    today = today or datetime.date.today()
+    last = {}                                      # (workbook, day or month) -> the newest name in it
+    names = []
+    for name in sorted(os.listdir(folder)):
+        m = BACKUP_NAME.match(name)
+        if not m or not os.path.isfile(os.path.join(folder, name)) or ".before-undo-" in name:
+            continue
+        try:
+            day = datetime.datetime.strptime(m.group(2), "%Y%m%d").date()
+        except ValueError:
+            continue
+        age = (today - day).days
+        slot = None if age <= KEEP_ALL_DAYS else (m.group(1), m.group(2) if age <= KEEP_DAILY_DAYS else m.group(2)[:6])
+        names.append((name, slot))
+        if slot:
+            last[slot] = name                      # sorted by name, so by time: the last one stands
+    for name, slot in names:
+        if slot is None or last[slot] == name:
+            counts["backups kept"] += 1
+            continue
+        dest = os.path.join(folder, "archive", name)
+        try:
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            if os.path.exists(dest):
+                raise OSError("one of that name is already archived")
+            os.replace(os.path.join(folder, name), dest)
+            counts["backups moved to the archive"] += 1
+        except OSError:
+            counts["could not be moved"] += 1
+    return counts
+
+
+# --------------------------------------------------------------------------
+# A study brought forward: a new project from an older project's locked store
+# (docs/DESIGN.md sections 6 and 16, "Governance built again")
+# --------------------------------------------------------------------------
+CARRY_COPY_DIRS = ("raw", "chat", "draft")         # draft: what the model read, and the rows rejected or removed
+CARRY_COPY_FILES = (TABLE_NAME, REVIEW_NAME, os.path.join("audit", DECISIONS_NAME),
+                    os.path.join("edits", "_kept-words.json"))
+CARRY_MOVE_DIRS = ("recordings", "audio")
+CARRY_SKIP = ("rows-to-add.json",)
+
+
+def carry(prep, old, move_recordings=True):
+    """Bring what the researcher gave and decided from an older project's locked store into
+    this project's new one. COPIED: the raw transcripts, the chat files, the Anonymisation
+    Table, the review workbook (it alone holds 'ignore'), the folder draft (what the model
+    read, and which of its rows were rejected or removed), the record of the second look,
+    the words kept in corrections. MOVED (or copied): recordings and audio. NOT brought:
+    everything Qualcite makes again (audit, restore, normalised, tidied, twin, run, edits,
+    web, nvivo, backups, the inbox). Nothing in the new store is ever replaced, and the old
+    store loses nothing but the recordings that were moved. Counts only."""
+    import shutil
+    old = os.path.abspath(os.path.expanduser(str(old).strip().strip('"')))
+    new = prep.locked
+    if not os.path.isdir(old):
+        raise ModelError("That folder was not found. If it is on OneDrive, wait for it to appear here.")
+    if not os.path.isfile(os.path.join(old, STORE_FILE)):
+        raise ModelError("That folder is not a locked store made by Qualcite.")
+    if inside(old, new) or inside(new, old) or inside(old, prep.p.root) or inside(prep.p.root, old):
+        raise ModelError("The older locked store must be a different folder from this project's own locked "
+                         "store and from the project folder.")
+    if os.path.isfile(prep.table) or prep.n_raw():
+        raise ModelError("This project's locked store already has a table or raw transcripts. A study is "
+                         "brought forward into a new project only, so that nothing is replaced.")
+    counts = {}
+
+    def put(label, src, dest, move=False):
+        base = os.path.basename(src)
+        if base.lower() == "desktop.ini" or base.startswith("~$") or base in CARRY_SKIP or base.endswith(".tmp"):
+            return
+        if os.path.exists(dest):
+            counts["left where they were: one of that name is already there"] = \
+                counts.get("left where they were: one of that name is already there", 0) + 1
+            return
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        try:
+            if move:
+                shutil.move(src, dest)
+            else:
+                shutil.copy2(src, dest)
+                if os.path.getsize(src) != os.path.getsize(dest):
+                    raise OSError("not the same size")
+            counts[label] = counts.get(label, 0) + 1
+        except OSError:
+            counts["could not be brought"] = counts.get("could not be brought", 0) + 1
+
+    for name in CARRY_COPY_FILES:
+        if os.path.isfile(os.path.join(old, name)):
+            put({TABLE_NAME: "table copied", REVIEW_NAME: "review workbook copied"}.get(name, "records of decisions copied"),
+                os.path.join(old, name), os.path.join(new, name))
+    for sub in CARRY_COPY_DIRS:
+        for d, _dirs, files in os.walk(os.path.join(old, sub)):
+            for f in sorted(files):
+                src = os.path.join(d, f)
+                put({"raw": "raw transcripts copied", "chat": "chat files copied"}.get(sub, "files of the model's reading copied"),
+                    src, os.path.join(new, os.path.relpath(src, old)))
+    for sub in CARRY_MOVE_DIRS:
+        for f in (sorted(os.listdir(os.path.join(old, sub))) if os.path.isdir(os.path.join(old, sub)) else []):
+            src = os.path.join(old, sub, f)
+            if os.path.isfile(src):
+                put("%s %s" % ("recordings" if sub == "recordings" else "audio files", "moved" if move_recordings else "copied"),
+                    src, os.path.join(new, sub, f), move=move_recordings)
+    inbox = os.path.join(old, "inbox")
+    waiting = len([f for f in os.listdir(inbox) if f.lower() != "desktop.ini"]) if os.path.isdir(inbox) else 0
+    if waiting:
+        counts["files still in the older store's inbox (not brought)"] = waiting
+    ok = not counts.get("could not be brought")
+    result = {"step": "carry", "ok": ok, "counts": counts}
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    write_json(prep.p.path("records", "%s_carry.json" % stamp), dict(result, when=now()))
+    return result
+
+
+# --------------------------------------------------------------------------
 # Prepare: the pipeline, run between the two places
 # --------------------------------------------------------------------------
 class Prepare:
@@ -754,8 +884,10 @@ class Prepare:
                             ("speaker labels still to decide", r"^Speaker labels still to decide: (\d+)")]))
 
     def build(self):
-        return self.run("build", "anon_table.py", ["build", "--table", self.table, "--review", self.review]
-                        + self.groups_arg(), self._build_counts)
+        r = self.run("build", "anon_table.py", ["build", "--table", self.table, "--review", self.review]
+                     + self.groups_arg(), self._build_counts)
+        thin_backups(self.locked)                  # older backups of the table go to backups/archive
+        return r
 
     def codes(self, undo=False):
         """Give every participant a code in place of a pseudonym, once, in a table made before
