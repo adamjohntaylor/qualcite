@@ -33,7 +33,7 @@
 <ul>
 <li>Nothing identifiable is ever written into the project folder. If a raw transcript, a recording or an anonymisation workbook turns up there, Qualcite stops and tells you to move it to the locked store.</li>
 <li>The project folder says nothing about where the locked store is. Each computer remembers that for itself.</li>
-<li>Qualcite makes three identifiable things, all in the locked store and nowhere else: the <strong>Anonymisation Table</strong>, which is the audit key for the study (it lets anonymised data be traced back to the raw data; you open it in Excel); a <strong>record of what step 3 replaced</strong>, cue by cue (<code>restore</code>), with, since 2.9.8, each raw transcript with its names set to their normal form (<code>normalised</code>); and <strong>the site</strong> (<code>web</code>), which is made from the anonymised project with that record. Qualcite's own Workflow page never shows a transcript.</li>
+<li>What Qualcite itself makes that is identifiable is all in the locked store and nowhere else: the <strong>Anonymisation Table</strong>, which is the audit key for the study (it lets anonymised data be traced back to the raw data; you open it in Excel); what the model on this computer read and suggested (<code>draft</code>); each transcript with its names set to their normal form (<code>normalised</code>) and as tidied (<code>tidied</code>); for each anonymised twin, the exact list of what was replaced where (<code>twin</code>); your corrections as typed (<code>edits</code>); the record of each run (<code>run</code>); <strong>the site</strong> (<code>web</code>); and the <strong>NVivo file with recordings</strong> (<code>nvivo</code>). Qualcite's own Workflow page never shows a transcript.</li>
 <li>Recordings are never copied. Qualcite plays them from the locked store.</li>
 </ul>
 <h3>What must never be connected to an AI</h3>
@@ -51,6 +51,21 @@
 <li><strong>Open an existing project</strong> takes the folder of a project that is not in the list, such as one made on another computer.</li>
 <li>"Remove from list" only takes the project off the list. It deletes nothing.</li>
 <li><strong>Projects from Qualcite 0.6.2 or earlier are not opened</strong>, and nothing in them is changed. To bring such a study forward, start a new project, put its raw Zoom transcripts and recordings in the new locked store, and prepare them afresh. An Anonymisation Table you already have can be reused: put it in the new locked store before step 1.</li>
+</ul>
+<h3 id="again">Building a study again as a new project</h3>
+<p>For a study that was prepared with an earlier version and is to be run afresh from its raw transcripts, with the table you have already built. The older project and its locked store are kept; nothing in them is deleted.</p>
+<ol>
+<li>Close Qualcite. In File Explorer, rename the older project folder and the older locked store (in <code>Qualcite-locked</code>) by adding a date to each name, so that the new project can have the study's name.</li>
+<li>Make the new project: <strong>New project</strong> on the Projects page, or <code>py -3 -B app\qualcite.py new "the new project folder" --name "the name" --group P=Principal</code> (one <code>--group</code> for each group).</li>
+<li>Before anything else is done in the new project, from a PowerShell window in the Qualcite folder: <code>py -3 -B app\qualcite.py carry "the new project folder" --from "the older locked store"</code>. It prints numbers only.</li>
+<li>Then work down the Workflow page as usual: <strong>Find the names</strong>, <strong>Build the table from my decisions</strong>, read the table, <strong>Start the run</strong>.</li>
+</ol>
+<ul>
+<li><strong>Copied</strong> into the new locked store: the raw transcripts, the chat files, the Anonymisation Table, the review workbook (it alone holds what you marked <em>ignore</em> and which speaker labels name nobody), what the model on this computer has already read and which of its rows you rejected or removed (<code>draft</code>), the record of decisions, and the words you kept in corrections. So nothing you decided is asked again, and a transcript the model has read is not read again.</li>
+<li><strong>Moved</strong>: the recordings and the audio files, because a second copy would double the space they take in OneDrive. Add <code>--copy-recordings</code> to copy them instead.</li>
+<li><strong>Not brought</strong>, because the run makes them again: the audit, the anonymised, normalised and tidied transcripts, the twins, corrections made on the older site, coding done in the older project, the site, the NVivo file, and the backups of the table.</li>
+<li>Nothing in the new locked store is ever replaced: <code>carry</code> refuses a project that already has a table or raw transcripts.</li>
+<li>A row of your table limited to certain cues (<em>Only at</em>) still fits, because a cue is named by its transcript's file name and its number, and the files are the same files.</li>
 </ul>
 <h3>On a second computer</h3>
 <p>A project opened on a computer that has not used it before can use steps 4 and 6 straight away. Steps 1 to 3, deciding a second-look suggestion, and the site (step 5: building it, reading it, coding by hand, playing recordings) need the locked store, and Qualcite says so. Once OneDrive has brought <code>Qualcite-locked</code> down to that computer, go to <strong>Settings</strong> and click <strong>Confirm the locked store</strong>. Qualcite checks the folder belongs to this project before accepting it.</p>
@@ -270,9 +285,9 @@ Each row says why, in its first column.</li>
 <ul>
 <li>Since version 2 the site shows each interview <strong>as it was spoken</strong>: the names of people, organisations and places are the real ones.</li>
 <li>The project folder does not change. It still holds anonymised text only, and that is all an AI is ever given. Tidying and coding by an AI are done on that text.</li>
-<li>When the site is built, Qualcite itself puts back what step 3 replaced, using a record that step 3 keeps in the locked store (<code>restore</code>). No AI takes part. Nothing that is put back is written to the project folder; what Qualcite records there about a build is numbers.</li>
+<li>The site shows the wording as tidied on this computer. When it is built, Qualcite itself puts the real wording back from the list kept with each interview's twin in the locked store (<code>twin</code>): exactly what was replaced where. No outside AI takes part. Nothing that is put back is written to the project folder; what Qualcite records there about a build is numbers.</li>
 <li>Where a marker cannot be traced with certainty (tidying dropped, moved or doubled it, and it stood for more than one thing in that interview), it is <strong>left in square brackets</strong>, and step 5 counts how many. Check those against the recording.</li>
-<li>An interview anonymised before version 2 has no record yet, and is shown as it is in the project until the run (step 3) has been done once. That run writes the same anonymised transcripts as before, so nothing already tidied or coded is disturbed.</li>
+<li>An interview that has not been through the run yet has no twin. It is shown in Zoom's own turns, with the real wording put back from a record that <em>Anonymise the transcripts</em> keeps (<code>restore</code>), until the run (step 3) has been done once.</li>
 <li>Every page says at its top that it holds real names.</li>
 </ul>
 <h3>Where it is</h3>
@@ -376,7 +391,7 @@ Each row says why, in its first column.</li>
 <li>Each time Qualcite opens a project it saves a copy of <code>qualcite-project.json</code> in the project's <code>backups</code> folder. The last 40 copies are kept. To go back, close Qualcite and copy one over <code>qualcite-project.json</code>.</li>
 <li>Before codes and codings are imported from a <code>.qdpx</code> file, a copy of the project file is saved there in the same way.</li>
 <li>When a transcript's text is replaced, the earlier text is kept in <code>backups/texts</code>, and codings that could not be carried across are listed in <code>backups</code>.</li>
-<li>The Anonymisation Table is backed up in the locked store each time it is built.</li>
+<li>The Anonymisation Table is backed up in the locked store (<code>backups</code>) before every change to it: each build, each row added, reviewed or removed. On a large study that is many hundreds of files, so Qualcite thins them when the table is built and when a run starts: every backup of the last 7 days stays; before that, the last of each day; beyond 90 days, the last of each month. <strong>The rest are moved to <code>backups\archive</code>, never deleted.</strong> From the command line: <code>py -3 -B app\qualcite.py backups "the project folder"</code>.</li>
 <li>The locked store is on OneDrive, which keeps its own history. The project folder is backed up by whatever backs up the place you keep it.</li>
 </ul>
 
