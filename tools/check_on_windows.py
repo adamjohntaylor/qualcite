@@ -20,11 +20,26 @@ sys.path.insert(0, os.path.join(ROOT, "app"))
 import model      # noqa: E402
 
 
+def awake(on):
+    """Keep Windows from sleeping while the checks run. The screen may still turn off, and a
+    closed lid still sleeps. Elsewhere this does nothing."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x00000001 if on else 0))
+        except Exception:
+            pass
+
+
 def main():
     print("Python %s on %s" % (platform.python_version(), platform.system()))
     stream = io.StringIO()
     suite = unittest.defaultTestLoader.discover(os.path.join(ROOT, "tests"), top_level_dir=os.path.join(ROOT, "tests"))
-    result = unittest.TextTestRunner(stream=stream, verbosity=1).run(suite)
+    awake(True)                                    # a check cut off by sleep reads as a failure (2026-12-10)
+    try:
+        result = unittest.TextTestRunner(stream=stream, verbosity=1).run(suite)
+    finally:
+        awake(False)
     bad = len(result.failures) + len(result.errors)
     print("Checks: %d passed, %d failed, %d skipped" % (result.testsRun - bad - len(result.skipped), bad,
                                                         len(result.skipped)))
