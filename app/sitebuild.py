@@ -1184,6 +1184,21 @@ def _gone(path, patience=None):
         pause = min(pause * 1.6, 3.0)
 
 
+def leftovers(site_dir):
+    """Clear the working folders earlier builds left beside the site, those that will go.
+    Returns how many would not: they are tried again at the next build."""
+    parent, base = os.path.dirname(site_dir), os.path.basename(site_dir)
+    try:
+        names = os.listdir(parent)
+    except OSError:
+        return 0
+    n = 0
+    for name in sorted(names):
+        if name.startswith((base + BUILDING, base + PREVIOUS)) and os.path.isdir(os.path.join(parent, name)):
+            n += 0 if _gone(os.path.join(parent, name), patience=1.0) else 1
+    return n
+
+
 def _move(src, dst):
     """Rename a folder, with the same patience as _gone and for the same reason."""
     waited, pause = 0.0, 0.4
@@ -1215,15 +1230,17 @@ def build(study, site_dir, version="", machine_file=None, locked=None):
 def write(project, pic, site_dir, version="", machine_file=None, locked="", mark=None, restoring=None):
     site_dir = os.path.abspath(site_dir)
     model.check_site_place(project, site_dir, locked)
-    new, old = site_dir + BUILDING, site_dir + PREVIOUS
     with _lock_for(site_dir):
         site = Site(pic, version)
         pages, counts = site.files(), site.counts()
         when = model.now()
-        if not _gone(new) or not _gone(old):
-            raise ValueError("An earlier build's working folder could not be cleared. OneDrive may still be "
-                             "uploading the last build: wait until it shows it is up to date, close any program "
-                             "that has a file of the site open, then build again.")
+        # A working folder of its own for every build (2.9.27). Until then the two had fixed names
+        # and a build stopped if one left by an earlier build could not be cleared, which on
+        # OneDrive it sometimes cannot be, for hours. What an earlier build left is cleared if it
+        # will go, and otherwise left for a later build: it never stops this one.
+        left = leftovers(site_dir)
+        stamp = time.strftime("%Y%m%d-%H%M%S") + "-%d" % (time.time() * 1000 % 1000)
+        new, old = site_dir + BUILDING + "-" + stamp, site_dir + PREVIOUS + "-" + stamp
         for name in sorted(pages):
             path = os.path.join(new, *name.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1257,7 +1274,9 @@ def write(project, pic, site_dir, version="", machine_file=None, locked="", mark
             raise ValueError("The site folder could not be replaced. Another program may have one of its files "
                              "open, or OneDrive may be busy with it. If the site is open in its own window, close "
                              "that window, then build again. The earlier site is left as it was.")
-        _gone(old, patience=3.0)                     # the next build clears what is left, with full patience
+        _gone(old, patience=3.0)                     # a later build clears what is left
+        if left or os.path.exists(old):
+            counts = dict(counts, **{"working folders of earlier builds not yet cleared": left + int(os.path.exists(old))})
         rec = {"built": when, "version": version, "counts": counts, "restoring": restoring or {},
                "fingerprint": mark or fingerprint(pic)}
         model.write_json(project.path("records", RECORD), rec)

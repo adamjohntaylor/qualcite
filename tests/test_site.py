@@ -154,6 +154,30 @@ class Built(unittest.TestCase):
         self.assertEqual(highlighted(read(self.st, "sources", "VOL-Omar.html"))[new["id"]],
                          ["I stayed for the tomatoes.", "Do you feel"])
 
+    def test_a_working_folder_an_earlier_build_left_never_stops_a_build(self):
+        """On OneDrive a folder an earlier build left can be held for hours. Until 2.9.27 the
+        next build stopped at it ("An earlier build's working folder could not be cleared")."""
+        site = site_of(self.st)
+        held = [site + sitebuild.BUILDING, site + sitebuild.PREVIOUS + "-20261213-040800-1"]
+        for h in held:
+            os.makedirs(h)
+            with open(os.path.join(h, "index.html"), "w") as f:
+                f.write("held")
+        real = sitebuild._gone
+        sitebuild._gone = lambda path, patience=None: False if path in held else real(path, patience)
+        try:
+            r = sitebuild.build(self.st, site, locked=locked_of(self.st))
+        finally:
+            sitebuild._gone = real
+        self.assertTrue(r["exists"])
+        self.assertIn("Overview", read(self.st, "index.html"))
+        self.assertEqual(r["counts"]["working folders of earlier builds not yet cleared"], 2)
+        self.assertTrue(all(os.path.isdir(h) for h in held))                 # left, for a later build
+        r = sitebuild.build(self.st, site, locked=locked_of(self.st))        # and when they will go, they go
+        self.assertNotIn("working folders of earlier builds not yet cleared", r["counts"])
+        beside = [n for n in os.listdir(os.path.dirname(site)) if n.startswith(os.path.basename(site) + ".")]
+        self.assertEqual(beside, [])
+
     def test_a_code_page_lists_its_passages_with_a_way_back(self):
         sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
         page = read(self.st, "codes", "Council.html")
