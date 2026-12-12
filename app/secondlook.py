@@ -98,10 +98,9 @@ def gate(study):
         if not digest or looked.get(src["file"]) != digest:
             n += 1
     if n:
-        raise ValueError("Not written. %d interview%s not had a second look, in %s present wording, by the "
-                         "language model on this computer. On the side line of the Workflow page, click 'Take a "
-                         "second look at the twins' first; what it finds comes to step 2 for your decision."
-                         % (n, " has" if n == 1 else "s have", "its" if n == 1 else "their"))
+        raise ValueError("Not written. %d interview%s not had a second look since %s wording last changed. "
+                         "Click 'Take a second look' first (under 'Coding by an outside AI'). What it finds "
+                         "appears in step 2." % (n, " has" if n == 1 else "s have", "its" if n == 1 else "their"))
 
 
 def own_words(table):

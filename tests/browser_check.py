@@ -116,7 +116,7 @@ def main():
                     f.write("x")
             page.click("[data-reload]")
             page.wait_for_function("document.querySelector('#n-inbox').textContent === '3'", timeout=60000)
-            check("new downloads in the inbox come first", "3 new downloads wait in the inbox" in text("#now") and "Go to the inbox" in text("#now"), text("#now"))
+            check("new downloads in the inbox come first", "3 new files are in the inbox" in text("#now") and "Go to Zoom files" in text("#now"), text("#now"))
             page.click('[data-act="sort"]')
             said = done(0)
             check("Sort the inbox files each by its kind", "chat to chat: 1" in said and "video to recordings: 1" in said and "transcripts to raw: 0" in said, said)
@@ -161,7 +161,7 @@ def main():
                 role = page.locator("#pg tr[data-row]", has_text="the hired help").first
                 check("a role is listed with no replacement: only you can word it",
                       role.locator("input[data-sub]").input_value() == "" and "say what replaces it" in role.inner_text())
-                check("the line at the top asks for a decision in step 2", "wait" in text("#now") and "step 2" in text("#now"), text("#now"))
+                check("the line at the top asks for a decision in step 2", "need a decision" in text("#now") and "step 2" in text("#now"), text("#now"))
                 check("step 1 says when it last ran, and what it counted", "Last run" in text("#dr-state")
                       and page.locator("#dr-counts").count() == 1, text("#dr-state"))
                 check("no row was put into the table unasked", page.locator("#madewrap").is_hidden())
@@ -179,7 +179,7 @@ def main():
                 check("a row the model put into the table is listed for review, with where it applies",
                       "Kessel Rich" in made and "Kestrel Ridge" in made and "only at 1 cue" in made.lower(), made)
                 check("and the side line says nothing goes out to be coded until it is reviewed",
-                      "for your review" in text("#side-waits") and "nothing is written for an outside AI" in text("#side-waits"), text("#side-waits"))
+                      "needs checking" in text("#side-waits") and "Nothing is exported for an outside AI" in text("#side-waits"), text("#side-waits"))
                 dialogs = []
                 page.on("dialog", lambda d: dialogs.append(d.message))
                 page.click('#pm [data-made="remove"]')
@@ -190,6 +190,18 @@ def main():
                 page.click('#pm [data-made="undo"]')
                 page.wait_for_selector("#pm tr[data-maderow]", timeout=60000)
                 check("Undo puts it back", "Kessel Rich" in text("#pm") and page.locator('#pm [data-made="undo"]').count() == 0)
+                # a change that cannot be made says why (2.9.25): here the row has gone from the table
+                # since the page drew its list
+                prep.remove_row("Organisations", "Kessel Rich")
+                page.click('#pm [data-made="review"]')
+                page.wait_for_function("document.querySelector('#toast') && !document.querySelector('#toast').hidden && /out of date/.test(document.querySelector('#toast').textContent)", timeout=60000)
+                said = text("#toast")
+                check("a Reviewed that could not be done says why and what to do, and the row is back on the list",
+                      "back on the list" in said and "Reload the page" in said and "Kessel Rich" in text("#pm"), said)
+                prep.add("Organisations", "Kessel Rich", "[neighbourhood house A]", "Local model: a mishearing, from context",
+                         normal="Kestrel Ridge", source="local model", only="MC20260309_Recording.transcript.vtt#4")
+                page.click("[data-reload]")
+                page.wait_for_selector("#pm tr[data-maderow]", timeout=60000)
                 page.click('#pm [data-made="remove"]')
                 page.wait_for_selector('#pm [data-made="undo"]', timeout=60000)
             finally:
@@ -278,11 +290,11 @@ def main():
             page.goto(base + "#/help")
             page.wait_for_selector(".help h2#workflow")
             toc = text("#help-toc")
-            check("Help is about the two lines and the site", "The main line" in toc and "The side line" in toc and "The site" in toc
+            check("Help is about the main workflow, outside coding and the site", "The main workflow" in toc and "Coding by an outside AI" in toc and "The site" in toc
                   and not [w for w in ("Hand-over page", "Prepare page", "AI coding page", "Sources page") if w in page.content()])
             page.goto(base + "#/p/%s/settings" % pid)
             page.wait_for_selector("#st-pasteurl")
-            check("Settings opens", "side line" in page.content())
+            check("Settings opens", "The local model" in page.content())
             page.wait_for_selector("#sm-setup")
             check("the language model is not set up until asked", "Not set up on this computer yet" in text("#sm"))
             page.click("#sm-setup")
@@ -455,7 +467,7 @@ def main():
             row = page.locator("tr[data-heldrow]")
             check("step 2 lists the held word, with the word itself, the interview and the time",
                   row.count() == 1 and "Brunswick Hall" in row.inner_text() and "COORD_Helena, 00:00:22" in row.inner_text(), row.inner_text())
-            check("and the line at the top asks for the decision", "correction you made on the site waits" in text("#now"), text("#now"))
+            check("and the line at the top asks for the decision", "correction you made on the site needs a decision" in text("#now"), text("#now"))
             row.locator("select").select_option("Places")
             row.locator("input[data-heldsub]").fill("[hall A]")
             row.locator('button[data-held="replace"]').click()
@@ -519,9 +531,9 @@ def main():
                 # ---- the side line: the local second look at the twins (build step 7) ----------
                 n_twins = files.count("tidied on this computer")
                 check("the side line says no twin has had its second look yet",
-                      text("#look-state").startswith("0 of %d twins" % n_twins) and not page.locator("#look-go").is_disabled(), text("#look-state"))
+                      text("#look-state").startswith("0 of %d anonymised copies" % n_twins) and not page.locator("#look-go").is_disabled(), text("#look-state"))
                 page.click("#look-go")
-                page.wait_for_function("document.querySelector('#look-state').textContent.indexOf('%d of %d twins') === 0" % (n_twins, n_twins), timeout=300000)
+                page.wait_for_function("document.querySelector('#look-state').textContent.indexOf('%d of %d anonymised cop') === 0" % (n_twins, n_twins), timeout=300000)
                 check("the model on this computer reads every twin, and the page counts it", page.locator("#look-counts").count() == 1
                       and "twins read" in page.locator("#look-counts").inner_html(), text("#look-out"))
                 check("what Qualcite itself wrote into a twin is not offered as a find",

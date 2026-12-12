@@ -771,11 +771,9 @@ def export_gate(study):
     model made and the researcher has not reviewed (Adam, 2026-12-07). The site does not wait."""
     n = n_unreviewed(study)
     if n:
-        raise ValueError("Not written. %d row%s of your table %s made by the language model on this computer and "
-                         "%s not been reviewed by you. Nothing is sent out to be coded while the anonymised text "
-                         "depends on such a row. In step 2 of the workflow, mark each as reviewed or remove it; "
-                         "then run step 3 again." % (n, "" if n == 1 else "s", "was" if n == 1 else "were",
-                                                     "has" if n == 1 else "have"))
+        raise ValueError("Not written. %d row%s the local model added to the table still need%s checking. "
+                         "In step 2, mark each as Reviewed or Remove it. If you remove any, start the run again."
+                         % (n, "" if n == 1 else "s", "s" if n == 1 else ""))
 
 
 def ready_code(study, version=""):

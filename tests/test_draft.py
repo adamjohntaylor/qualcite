@@ -351,7 +351,7 @@ class ThroughThePage(unittest.TestCase):
         self.prep.add("Organisations", "Kessel Rich", "[organisation A]", draft.FORM_MISHEARD, normal="Kestrel Ridge",
                       source="local model")
         d = self.s.post(self.P + "ai/export", {}, ok=400)
-        self.assertIn("has not been reviewed by you", json.dumps(d))
+        self.assertIn("still needs checking", json.dumps(d))
         made = self.s.get(self.P + "prep/status")["made"]
         r = self.s.post(self.P + "prep/made", {"id": made[0]["id"], "action": "review"})
         self.assertEqual((self.s.get(self.P + "prep/status")["made"], r["unreviewed"]), ([], 0))

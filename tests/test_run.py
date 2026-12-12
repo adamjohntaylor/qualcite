@@ -284,7 +284,7 @@ class TheRun(unittest.TestCase):
     def test_04_the_export_for_outside_coding_waits_on_the_review_and_the_site_did_not(self):
         with self.assertRaises(ValueError) as e:
             qualcite.export_gate(Study(self.p["root"]))
-        self.assertIn("not been reviewed", str(e.exception))
+        self.assertIn("still need checking", str(e.exception))
         self.assertTrue(os.path.isfile(os.path.join(self.L, "web", "index.html")))
 
     def test_05_the_twin_reads_the_mishearing_as_the_name_it_was_and_the_neighbour_keeps_hers(self):
