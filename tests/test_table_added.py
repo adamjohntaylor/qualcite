@@ -140,8 +140,68 @@ class TheBuildAndASheetThatCannotHoldAReplacement(unittest.TestCase):
             for _ in range(2):
                 r = prep.build()
                 self.assertTrue(r["ok"], r.get("out"))
-                self.assertEqual(r["counts"].get("replacements on a sheet that cannot hold one (skipped)"), 3)
+                # Retained verbatim and Summary cannot hold it; on Participants the wording, which the
+                # table already holds on another sheet, is counted as already there (2.9.23)
+                self.assertEqual(r["counts"].get("replacements on a sheet that cannot hold one (skipped)"), 2)
                 self.assertNotIn("replacements", r["counts"])
                 self.assertEqual(shape(), before)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class ACandidateThatIsAFormOfAParticipantsName(unittest.TestCase):
+    """The scan offers the sheet Participants, and the participant's code as the substitution,
+    for a wording that is like a participant's name. Marked 'replace' as offered, it becomes
+    one of that participant's name forms (2.9.23)."""
+
+    def test_it_joins_the_participants_name_forms_once_and_is_replaced_by_the_code(self):
+        import openpyxl
+        import anon_table as at
+        import model
+        tmp = tempfile.mkdtemp(prefix="qualcite-form-")
+        try:
+            p = syn.build(os.path.join(tmp, "study"), "table", quiet=True)
+            prep = model.Prepare(model.Project(p["root"]), model.Machine(p["machine"]))
+            wb = openpyxl.load_workbook(p["table"])
+            ws = wb["Participants"]
+            hr, header = at.find_header(ws)
+            ci_ps, ci_var = at.col_index(header, "pseudonym"), at.col_index(header, "real-name variants")
+            code = at._cell(ws.cell(hr + 1, ci_ps + 1).value)
+            was = at._cell(ws.cell(hr + 1, ci_var + 1).value)
+            rows_before = ws.max_row
+            wb.close()
+            self.assertTrue(code and was)
+            rv = openpyxl.load_workbook(p["review"])
+            rv["Candidates"].append(["Zebulon Quartersteff", "replace", code, "Participants"])
+            rv["Candidates"].append(["Nobody Atall", "replace", "[no such participant]", "Participants"])
+            # filled in before the change-over to codes: a pseudonym the table no longer has, and
+            # the scan's note of which name the wording is like
+            word = [w for w in was.replace(";", " ").split() if len(w) >= 5][0]
+            rv["Candidates"].append(["Quillon Oldname", "replace", "Bartholomew", "Participants",
+                                     "similar to %s (Participants)" % word.lower()])
+            rv["Candidates"].append(["Quillon Noname", "replace", "Bartholomew", "Participants",
+                                     "similar to nobodysname (Participants)"])
+            rv.save(p["review"])
+
+            r = prep.build()
+            self.assertTrue(r["ok"], r.get("out"))
+            self.assertEqual(r["counts"].get("participant name forms added"), 2)
+            self.assertEqual(r["counts"].get("replacements on a sheet that cannot hold one (skipped)"), 2)
+            self.assertNotIn("replacements", r["counts"])
+            wb = openpyxl.load_workbook(p["table"])
+            ws = wb["Participants"]
+            self.assertEqual(ws.max_row, rows_before)
+            self.assertEqual(at._cell(ws.cell(hr + 1, ci_var + 1).value), was + "; Zebulon Quartersteff; Quillon Oldname")
+            wb.close()
+            table = at.Table(p["table"])
+            hit = [e for e in table.entries if at.norm_key(e["term"]) == at.norm_key("Zebulon Quartersteff")]
+            self.assertTrue(hit and all(e["repl"] == code for e in hit))
+
+            r = prep.build()                               # again: nothing more
+            self.assertNotIn("participant name forms added", r["counts"])
+            wb = openpyxl.load_workbook(p["table"])
+            self.assertEqual(at._cell(wb["Participants"].cell(hr + 1, ci_var + 1).value),
+                             was + "; Zebulon Quartersteff; Quillon Oldname")
+            wb.close()
         finally:
             shutil.rmtree(tmp, ignore_errors=True)

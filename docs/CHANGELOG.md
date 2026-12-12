@@ -1,5 +1,11 @@
 # Qualcite: changes
 
+- 2.9.23: a wording that is another form of a participant's name, decided in the review workbook, now reaches the table.
+  - **The scan offers the sheet Participants, with the participant's code as the substitution, for a candidate that is like a participant's name.** Marked *replace* as offered, such a candidate is now added to that participant's name forms (the cell *Real-name variants* on the Participants sheet), so it is replaced by the participant's code like every other form of the name. It is counted as *participant name forms added*. Until 2.9.22 the build added an empty row and nothing replaced the wording; 2.9.22 skipped it.
+  - **A review workbook filled in before the change-over to codes** still carries a pseudonym as the substitution, which the table no longer has. The build then goes by the scan's own note on the row (*similar to ... (Participants)*): where exactly one participant has that name, the wording joins that participant's name forms.
+  - Where neither finds a participant, it is still skipped and counted (*replacements on a sheet that cannot hold one*). Where the table already holds the wording, on any sheet, it is counted as already there.
+  - Code: `app/pipeline/anon_table.py` 2.9.4 (`cmd_build`), `app/ui/help.html`. Checks: 439 (`tests/test_table_added.py`, 7); browser checks 114.
+
 - 2.9.22: a fault in the build of the table, found on the first real study built again (2026-12-12).
   - **A candidate marked *replace* whose Sheet cell names a sheet that cannot hold a replacement is now skipped and counted,** as *replacements on a sheet that cannot hold one (skipped)*. Such sheets are Participants, Retained verbatim and Summary: they have no column for a wording and what replaces it. Until now the build added a quite empty row to that sheet every time it ran, counted it under *replacements*, and the wording was replaced by nothing. To put one right: in the review workbook, on the Candidates sheet, give that row another sheet (Third parties, for a person), and build again.
   - Empty rows already added by earlier builds are left where they are; they do nothing.

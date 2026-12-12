@@ -109,7 +109,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.9.3"
+VERSION = "2.9.4"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -1504,6 +1504,48 @@ def cmd_build(a):
                     counts["replacements without a substitution (skipped)"] += 1
                     continue
                 ws_s = _sheet(wb, sheet)
+                if ws_s is ws_p and ci_var is not None:
+                    # The scan itself offers this sheet for a wording that is like a participant's
+                    # name, with that participant's code as the substitution. Such a wording is
+                    # another form of the participant's name: it goes into that participant's
+                    # name forms (2.9.23). Until 2.9.22 an empty row was added and nothing replaced it.
+                    if norm_key(term) in all_known:
+                        counts["already in table"] += 1
+                        continue
+                    hr_p, head_p = find_header(ws_p)
+                    ci_ps = col_index(head_p, "pseudonym")
+                    row_p = None
+                    for r in range(hr_p + 1, ws_p.max_row + 1):
+                        if ci_ps is not None and _cell(ws_p.cell(r, ci_ps + 1).value).lower() == sub.lower():
+                            row_p = r
+                            break
+                    like = re.match(r"similar to (.+) \(participants\)$", d.get("Form / notes", ""), re.I)
+                    if row_p is None and like:
+                        # The substitution may be a pseudonym the table no longer has (a review
+                        # workbook filled in before the change-over to codes). The scan wrote down
+                        # which name the wording is like: the participant who has that name, if
+                        # it is one participant and no more.
+                        word, found = norm_key(like.group(1)), {}
+                        for r in range(hr_p + 1, ws_p.max_row + 1):
+                            names = " ".join(_cell(ws_p.cell(r, ci + 1).value) for ci in (ci_can, ci_var) if ci is not None)
+                            toks = " %s " % " ".join(norm_key(w) for w in re.split(r"[^\w'\u2019-]+", names) if w)
+                            if " %s " % " ".join(norm_key(w) for w in re.split(r"[^\w'\u2019-]+", word) if w) in toks:
+                                who = _cell(ws_p.cell(r, ci_ps + 1).value).lower() if ci_ps is not None else str(r)
+                                found.setdefault(who or str(r), r)
+                        if len(found) == 1:
+                            row_p = list(found.values())[0]
+                    if row_p is None:
+                        counts["replacements on a sheet that cannot hold one (skipped)"] += 1
+                        continue
+                    cur = _cell(ws_p.cell(row_p, ci_var + 1).value)
+                    forms = [x.strip() for x in cur.split(";") if x.strip()]
+                    if term.lower() in [x.lower() for x in forms]:
+                        counts["already in table"] += 1
+                        continue
+                    forms.append(term)
+                    ws_p.cell(row_p, ci_var + 1).value = "; ".join(forms)
+                    counts["participant name forms added"] += 1
+                    continue
                 head = find_header(ws_s)[1]
                 if col_index(head, "name in transcripts") is None or \
                         (col_index(head, "substitution") is None and col_index(head, "descriptor") is None):
