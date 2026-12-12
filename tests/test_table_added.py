@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests on tools/table_added.py: what a change added to the Anonymisation Table, said in
-numbers and yes/no, with no wording printed.
+numbers and yes/no, with no wording printed; and on the fault it found in the build (2.9.22).
 
     python -B -m unittest tests.test_table_added -v
 
@@ -50,6 +50,9 @@ class WhatWasAdded(unittest.TestCase):
         cls.first_new = ws.max_row + 1
         ws.append([NEW, "", NEW_SUB])                    # a row that is new everywhere
         ws.append([THERE, "", OTHER_SUB])                # a wording another sheet already holds, replaced differently
+        cls.participants = names.index("Participants") + 1
+        for _ in range(3):                               # what the build wrote until 2.9.22: rows with nothing in them
+            wb["Participants"].append([""])
         wb.save(table)
         wb.close()
 
@@ -84,6 +87,17 @@ class WhatWasAdded(unittest.TestCase):
                      "Third parties", "Organisations"):
             self.assertNotIn(word, text)
 
+    def test_5_empty_rows_on_a_sheet_that_cannot_hold_a_replacement_are_counted(self):
+        r = table_added.compare(self.p["table"], self.backup)
+        g = {x["sheet"]: x for x in r["sheets that changed"]}
+        self.assertEqual(sorted(g), sorted([self.other, self.participants]))
+        part = g[self.participants]
+        self.assertEqual(part["empty rows now"] - part["empty rows in the backup"], 3)
+        self.assertEqual(part["rows now"] - part["rows in the backup"], 3)
+        self.assertFalse(part["takes a replacement"])
+        self.assertTrue(g[self.other]["takes a replacement"])
+        self.assertEqual(g[self.other]["empty rows now"], g[self.other]["empty rows in the backup"])
+
     def test_4_no_such_backup_is_said(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -94,3 +108,40 @@ class WhatWasAdded(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheBuildAndASheetThatCannotHoldAReplacement(unittest.TestCase):
+    """A candidate marked 'replace' whose Sheet cell names Participants, Retained verbatim or
+    Summary. Until 2.9.22 the build added an empty row there every time, counted it as a
+    replacement, and the wording was replaced by nothing (seen on a real study, 2026-12-12)."""
+
+    def test_it_is_counted_as_skipped_and_no_row_is_written_however_often(self):
+        import openpyxl
+        import model
+        tmp = tempfile.mkdtemp(prefix="qualcite-sheet-")
+        try:
+            p = syn.build(os.path.join(tmp, "study"), "table", quiet=True)
+            prep = model.Prepare(model.Project(p["root"]), model.Machine(p["machine"]))
+            rv = openpyxl.load_workbook(p["review"])
+            ws = rv["Candidates"]
+            hdr = [c.value for c in ws[1]]
+            di, shi = hdr.index("Decision") + 1, hdr.index("Sheet") + 1
+            wrong = ["Participants", "Retained verbatim", "Summary"]
+            for r in range(2, ws.max_row + 1):
+                if (ws.cell(r, di).value or "").lower() == "replace" and wrong:
+                    ws.cell(r, shi).value = wrong.pop()
+            rv.save(p["review"])
+            self.assertEqual(wrong, [])
+
+            def shape():
+                wb = openpyxl.load_workbook(p["table"])
+                return {w.title: w.max_row for w in wb.worksheets}
+            before = shape()
+            for _ in range(2):
+                r = prep.build()
+                self.assertTrue(r["ok"], r.get("out"))
+                self.assertEqual(r["counts"].get("replacements on a sheet that cannot hold one (skipped)"), 3)
+                self.assertNotIn("replacements", r["counts"])
+                self.assertEqual(shape(), before)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)

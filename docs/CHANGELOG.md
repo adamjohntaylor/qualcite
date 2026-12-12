@@ -1,5 +1,11 @@
 # Qualcite: changes
 
+- 2.9.22: a fault in the build of the table, found on the first real study built again (2026-12-12).
+  - **A candidate marked *replace* whose Sheet cell names a sheet that cannot hold a replacement is now skipped and counted,** as *replacements on a sheet that cannot hold one (skipped)*. Such sheets are Participants, Retained verbatim and Summary: they have no column for a wording and what replaces it. Until now the build added a quite empty row to that sheet every time it ran, counted it under *replacements*, and the wording was replaced by nothing. To put one right: in the review workbook, on the Candidates sheet, give that row another sheet (Third parties, for a person), and build again.
+  - Empty rows already added by earlier builds are left where they are; they do nothing.
+  - `tools\table_added.py` also prints, for each sheet whose rows changed: how many rows it has now and had in the backup, how many are quite empty, and whether the sheet can hold a replacement. Still no wording.
+  - Code: `app/pipeline/anon_table.py` (`cmd_build`), `tools/table_added.py`, `app/ui/help.html`. Checks: 438 (`tests/test_table_added.py`, 6); browser checks 114.
+
 - 2.9.21: two tools, made while Governance was being built again. Nothing in the workflow has changed.
   - **`tools\table_added.py`: what a change added to the Anonymisation Table, in numbers and yes or no.** `py -3 -B tools\table_added.py "the project folder"` compares the table with its newest backup (the table as it was just before the last change) and prints, for each row the table has and the backup has not: the number of its sheet (the first tab is 1), the number of its row, where the row came from, and whether the same wording was already on another sheet, with the same substitution or not. It prints no wording: no term, no substitution, no sheet's name. It reads only. `--back 2` compares with the backup before the newest.
   - **The Windows check keeps Windows awake while it runs.** A check that ran while the laptop slept was stopped by a time limit and read as two failures (2026-12-10). The screen may still turn off; a closed lid still sleeps.

@@ -7,7 +7,9 @@
 Compares the table in the project's locked store with a backup of it (the newest by
 default: the table as it was just before the last change) and prints, for each row that
 the table has and the backup has not: the number of its sheet (the first tab is 1), the
-number of its row, and facts answered yes or no. NO WORDING IS PRINTED: not a term, not a
+number of its row, and facts answered yes or no; and for each sheet whose rows have changed,
+how many rows it has, how many are quite empty, and whether it can hold a replacement at
+all (a wording and what replaces it). NO WORDING IS PRINTED: not a term, not a
 substitution, not a sheet's name. It is for working out, with a session that must not see
 the table, why a build added rows to a table that was complete.
 
@@ -34,15 +36,25 @@ def rows_of(path):
     """[{sheet (number from 1), row, keys (the wordings of the cell, folded), sub, normal, source}]"""
     import openpyxl
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    out = []
+    out, shape = [], {}
     for n, ws in enumerate(wb.worksheets, 1):
         header_row, header = None, []
+        shape[n] = {"rows": 0, "empty": 0, "no name": 0, "header": False}
         for r, row in enumerate(ws.iter_rows(values_only=True), 1):
             vals = [at._cell(v) for v in row]
+            shape[n]["rows"] = r
+            if header_row is not None:
+                if not any(vals):
+                    shape[n]["empty"] += 1
+                elif not (lambda i: vals[i] if i is not None and i < len(vals) else "")(at.col_index(header, *NAME)):
+                    shape[n]["no name"] += 1
             if header_row is None:
                 low = [v.lower() for v in vals]
                 if r <= 15 and any(v in NAME for v in low):
                     header_row, header = r, low
+                    shape[n]["header"] = True
+                    shape[n]["takes a replacement"] = at.col_index(low, "name in transcripts") is not None and (
+                        at.col_index(low, "substitution") is not None or at.col_index(low, "descriptor") is not None)
                 continue
             ci, si = at.col_index(header, *NAME), at.col_index(header, *SUB)
             ni, oi = at.col_index(header, "normal form"), at.col_index(header, "source")
@@ -54,9 +66,8 @@ def rows_of(path):
             out.append({"sheet": n, "row": r, "keys": {at.norm_key(t) for t in at.expand_term(get(ci))},
                         "sub": get(si), "normal": at.norm_key(get(ni)) if get(ni) else "",
                         "source": get(oi).lower()})
-    sheets = len(wb.worksheets)
     wb.close()
-    return out, sheets
+    return out, shape
 
 
 def backups_of(table):
@@ -70,8 +81,17 @@ def backups_of(table):
 
 def compare(table, backup):
     """Counts and, for each added row, numbers and yes/no. Nothing in it is wording."""
-    now, sheets_now = rows_of(table)
-    was, sheets_was = rows_of(backup)
+    now, shape_now = rows_of(table)
+    was, shape_was = rows_of(backup)
+    sheets_now, sheets_was = len(shape_now), len(shape_was)
+    grown = []
+    for n in sorted(shape_now):
+        a, b = shape_now[n], shape_was.get(n, {"rows": 0, "empty": 0, "no name": 0})
+        if a["rows"] != b["rows"] or a["empty"] != b["empty"] or a["no name"] != b["no name"]:
+            grown.append({"sheet": n, "rows now": a["rows"], "rows in the backup": b["rows"],
+                          "empty rows now": a["empty"], "empty rows in the backup": b["empty"],
+                          "rows with no name now": a["no name"], "rows with no name in the backup": b["no name"],
+                          "has a heading row": a["header"], "takes a replacement": bool(a.get("takes a replacement"))})
     was_by_sheet = {}
     for r in was:
         was_by_sheet.setdefault(r["sheet"], set()).update(r["keys"])
@@ -98,7 +118,7 @@ def compare(table, backup):
             "that row's substitution is the same": bool(named) and all(w["sub"] == r["sub"] for w in named),
         })
     return {"sheets now": sheets_now, "sheets in the backup": sheets_was, "rows now": len(now),
-            "rows in the backup": len(was), "rows added": len(added), "rows gone": len(gone), "added": out}
+            "rows in the backup": len(was), "rows added": len(added), "rows gone": len(gone), "added": out, "sheets that changed": grown}
 
 
 def yn(v):
@@ -132,6 +152,13 @@ def main(argv=None):
     print("Sheets: %d now, %d in the backup" % (r["sheets now"], r["sheets in the backup"]))
     print("Rows: %d now, %d in the backup; added %d; gone %d"
           % (r["rows now"], r["rows in the backup"], r["rows added"], r["rows gone"]))
+    for g in r["sheets that changed"]:
+        print("  sheet %d: %d rows of any kind now, %d in the backup; quite empty rows %d now, %d in the backup; "
+              "rows with something but no name %d now, %d in the backup; has a heading row %s; can hold a "
+              "replacement %s"
+              % (g["sheet"], g["rows now"], g["rows in the backup"], g["empty rows now"], g["empty rows in the backup"],
+                 g["rows with no name now"], g["rows with no name in the backup"], yn(g["has a heading row"]),
+                 yn(g["takes a replacement"])))
     for x in r["added"]:
         print("  sheet %d, row %d: source %s; substitution %s; normal form %s; same wording was on another "
               "sheet %s%s; twice on its own sheet now %s; is the normal form of another row %s%s"

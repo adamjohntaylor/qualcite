@@ -109,7 +109,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.9.2"
+VERSION = "2.9.3"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -1504,6 +1504,14 @@ def cmd_build(a):
                     counts["replacements without a substitution (skipped)"] += 1
                     continue
                 ws_s = _sheet(wb, sheet)
+                head = find_header(ws_s)[1]
+                if col_index(head, "name in transcripts") is None or \
+                        (col_index(head, "substitution") is None and col_index(head, "descriptor") is None):
+                    # Participants, Retained verbatim, Summary: no column for a wording and what
+                    # replaces it. Until 2.9.22 an EMPTY row was added there at every build and
+                    # counted as a replacement, and the wording was replaced by nothing.
+                    counts["replacements on a sheet that cannot hold one (skipped)"] += 1
+                    continue
                 if norm_key(term) in _sheet_terms(ws_s)[0]:
                     counts["already in table"] += 1
                     continue
@@ -1525,7 +1533,8 @@ def cmd_build(a):
               "third parties", "replacements",
               "retained verbatim", "already in table", "speakers undecided", "candidates undecided",
               "participants given a code", "participants with no group (given no code)", "other speakers without a pseudonym (skipped)",
-              "replacements without a substitution (skipped)"):
+              "replacements without a substitution (skipped)",
+              "replacements on a sheet that cannot hold one (skipped)"):
         if counts[k]:
             print("  %-48s %d" % (k, counts[k]))
     if not any(counts.values()):
