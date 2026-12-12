@@ -755,8 +755,20 @@ def known_names(at, table, found):
             seen.add(nk(name))
             out.append(name)
     if table:
-        for rec in table.participants.values():
-            add(rec.get("canonical"))
+        # In an order that does not depend on where a row stands on its sheet (2.9.24: the
+        # table's sheets are kept in alphabetical order, and a row typed in Excel is out of
+        # place until the table is next written): the sheets as they come, each by its
+        # wording. The list is part of the question, so its order decides whether a
+        # transcript read before is read again.
+        def by_wording(text):
+            s = " ".join(str(text or "").replace("\u2019", "'").split()).casefold()
+            return s[4:] if s.startswith("the ") and len(s) > 4 else s
+        place = {}
+        for e in table.entries:
+            place.setdefault(e["sheet"], len(place))
+        for name in sorted((rec.get("canonical") or "" for rec in table.participants.values()), key=by_wording):
+            add(name)
+        own, named = [], []
         for e in table.entries:
             sheet = e["sheet"].strip().lower()
             if e["derived"] or e.get("only") is not None or sheet.startswith(("contact", "date", "role")):
@@ -766,10 +778,14 @@ def known_names(at, table, found):
                     and not re.search(r"[._']", e["term"])):
                 continue                               # a user name or a device's label is not a name to hear
             if e.get("normal") and nk(e["normal"]) != nk(e["term"]):
-                add(e["normal"])
-                continue
-            add(e["term"])
-        for n in table.normals:
+                named.append(e["normal"])              # a mishearing's row: its right form, after the rows
+                continue                               # that are names themselves, so that a row added for
+            own.append((place[e["sheet"]], by_wording(e["term"]), e["term"]))   # a mishearing moves nothing
+        for _p, _k, term in sorted(own):
+            add(term)
+        for name in sorted(named, key=by_wording):
+            add(name)
+        for n in sorted(table.normals, key=lambda n: by_wording(n["normal"])):
             add(n["normal"])
     for items in found.values():
         for it in items:

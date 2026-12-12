@@ -380,5 +380,32 @@ class EveryFaultIsCaughtByANamedCheck(unittest.TestCase):
         self.assertEqual(r["text"], "Mm. Yeah.")
 
 
+class AnAnswerCutOff(unittest.TestCase):
+    """A server that goes away part-way through its answer (it has said how long the answer
+    is and sent none of it) has given no answer: Refused, which a run answers by starting
+    its server again. Until 2.9.24 this was an error that ended the run."""
+
+    def test_a_server_that_dies_mid_answer_is_no_answer(self):
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        s.listen(1)
+        port = s.getsockname()[1]
+
+        def serve():
+            c, _a = s.accept()
+            c.recv(65536)
+            c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 202\r\n\r\n")
+            c.close()
+        t = threading.Thread(target=serve, daemon=True)
+        t.start()
+        try:
+            with self.assertRaises(lm.Refused) as cm:
+                lm.Server("http://127.0.0.1:%d" % port, key="k").call("POST", "/v1/chat/completions", {"a": 1})
+            self.assertIn("No answer from the model server", str(cm.exception))
+        finally:
+            t.join(5)
+            s.close()
+
+
 if __name__ == "__main__":
     unittest.main()

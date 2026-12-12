@@ -109,7 +109,7 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-VERSION = "2.9.4"
+VERSION = "2.9.5"
 TABLE_NAME = "Anonymisation_Table.xlsx"
 REVIEW_NAME = "Anonymisation_Review.xlsx"
 
@@ -1131,6 +1131,136 @@ def ensure_column(ws, title):
     ws.cell(hr, len(header) + 1, title).font = Font(bold=True)
 
 
+# --------------------------------------------------------------------------
+# Every sheet in alphabetical order (Adam, 2026-12-12): a row is found by eye
+# --------------------------------------------------------------------------
+SORT = [True]            # add-many sorts once, at its end
+
+
+def _sort_key(text):
+    s = " ".join(str(text or "").replace("\u2019", "'").split()).casefold()
+    return s[4:] if s.startswith("the ") and len(s) > 4 else s
+
+
+def sort_sheet(ws):
+    """Put the rows under the heading row in alphabetical order of the wording (on the
+    Participants sheet, of the real name), capitals and a leading 'the' aside. Whole rows
+    move, with their colours, links and notes. Rows that say the same keep their order.
+    Rows with something in them but no wording follow, as they stood; quite empty rows are
+    left out. Returns True if anything moved. A sheet with no heading row, with merged
+    cells or with a formula under the heading is left exactly as it is."""
+    from copy import copy
+    hr, header = find_header(ws)
+    if hr is None or ws.max_row <= hr:
+        return False
+    if any(rng.max_row > hr for rng in ws.merged_cells.ranges):
+        return False
+    is_p = ws.title.strip().lower() == "participants"
+    ci = col_index(header, "canonical") if is_p else None
+    if ci is None:
+        ci = col_index(header, "name in transcripts", "name", "term", "participant code")
+    if ci is None:
+        return False
+    width = ws.max_column
+    rows = []
+    for r in range(hr + 1, ws.max_row + 1):
+        cells = [ws.cell(r, c) for c in range(1, width + 1)]
+        vals = [_cell(c.value) for c in cells]
+        if any(isinstance(c.value, str) and c.value.startswith("=") for c in cells):
+            return False
+        if not any(vals):
+            continue                                   # a quite empty row: nothing to keep
+        name = vals[ci] if ci < len(vals) else ""
+        if is_p and not name:                          # a participant with no real name typed: by any name there is
+            name = next((v for v in vals if v), "")
+            named = 1
+        else:
+            named = 0 if name else 1
+        rows.append(((named, _sort_key(name) if not named else "", len(rows)), r,
+                     [(c.value, copy(c._style), c.hyperlink, c.comment) for c in cells],
+                     ws.row_dimensions[r].height if r in ws.row_dimensions else None))
+    order = sorted(rows, key=lambda x: x[0])
+    last = hr + len(order)
+    if [x[1] for x in order] == list(range(hr + 1, last + 1)) and ws.max_row == last:
+        return False
+    for i, (_k, _r, cells, height) in enumerate(order):
+        r = hr + 1 + i
+        for c, (value, style, link, comment) in enumerate(cells, 1):
+            cell = ws.cell(r, c)
+            cell.value = value
+            cell._style = style
+            cell.hyperlink = link
+            cell.comment = comment
+        ws.row_dimensions[r].height = height
+    if ws.max_row > last:
+        ws.delete_rows(last + 1, ws.max_row - last)
+    return True
+
+
+def _reading(path):
+    """What a table says, however its rows are ordered, and which row wins where two
+    disagree: for telling whether sorting has changed anything."""
+    def only(e):                                   # a set of cues: said in one order, whatever order it holds them in
+        return None if e.get("only") is None else sorted(e["only"])
+    t = Table(path)
+    kept = t.conflicts()[0]
+    rows = sorted(repr((e["kind"], e["sheet"], e["term"], e["repl"], e["derived"], e["any_case"], str(e.get("person")),
+                        only(e), e.get("normal"), e.get("source"), e.get("reviewed"), e.get("implied")))
+                  for e in t.entries)
+    wins = sorted((k, e["repl"], e["kind"], e["sheet"], e["term"]) for k, e in kept.items())
+    limited = sorted((k, [(e["repl"], only(e)) for e in es]) for k, es in t.limited().items())
+    normals = sorted(repr((n.get("sheet"), n.get("term"), n.get("normal"), only(n))) for n in t.normals)
+    return rows, wins, limited, normals
+
+
+def sort_table(path):
+    """Sort every sheet of the table, and keep the result only where the table then says
+    exactly what it said: the same rows, and the same row winning wherever two rows disagree
+    (the first listed wins, so order can decide). Where sorting all the sheets together
+    would change that, each sheet is tried by itself and one whose order decides something
+    is left as it stands. Returns (sheets sorted, sheets left because their order decides)."""
+    if not SORT[0] or not os.path.exists(path):
+        return 0, 0
+    openpyxl = need_openpyxl()
+    before = _reading(path)
+    tmp = path[:-5] + ".sorting.tmp.xlsx"             # openpyxl reads a file only by this ending
+
+    def attempt(only=None):
+        wb = openpyxl.load_workbook(path)
+        moved = [ws.title for ws in wb.worksheets if (only is None or ws.title == only) and sort_sheet(ws)]
+        if not moved:
+            return 0, True
+        wb.save(tmp)
+        try:
+            same = _reading(tmp) == before
+        except (Exception, SystemExit):
+            same = False
+        if same:
+            os.replace(tmp, path)
+        else:
+            os.remove(tmp)
+        return len(moved), same
+    try:
+        n, same = attempt()
+        if same:
+            return n, 0
+        done = left = 0
+        for title in [ws.title for ws in openpyxl.load_workbook(path, read_only=True).worksheets]:
+            n, same = attempt(title)
+            done += n if same else 0
+            left += 0 if same else 1
+        return done, left
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def _sorted_and_said(path):
+    done, left = sort_table(path)
+    if left:
+        print("Sheets left in the order they had (their order decides which of two rows applies): %d" % left)
+
+
 CODE_OF = re.compile(r"^([A-Za-z][A-Za-z_-]*?)(\d+)$")
 
 
@@ -1253,6 +1383,7 @@ def cmd_codes(a):
                 ws.cell(r, ci + 1).value = old_of[v]
                 counts["substitutions on other sheets changed to the code"] += 1
     wb.save(a.table)
+    _sorted_and_said(a.table)
     print("Participant codes: %d given" % counts["participants given a code"])
     for k in ("rows of the Participants sheet given a code", "participants with more than one row",
               "participants whose rows have different groups (the earliest is used)",
@@ -1568,6 +1699,7 @@ def cmd_build(a):
             if named and not norm_group(ws_p.cell(r, ci_gr + 1).value, groups):
                 counts["participants with no group"] += 1
     wb.save(a.table)
+    _sorted_and_said(a.table)
     print("Table: %s" % a.table)
     for k in ("group column added", "group drop-down list set", "groups added", "groups not recognised (left blank)",
               "participants with no group",
@@ -1743,6 +1875,7 @@ def cmd_add(a):
                              "substitution": a.substitution, "descriptor": a.substitution}, **dict(more, **note)))
     wb.save(a.table)
     print("Added to %s: %s -> %s" % (a.sheet, a.term, a.substitution or "(its normal form: nothing replaces it)"))
+    _sorted_and_said(a.table)
 
 
 def cmd_add_many(a):
@@ -1759,6 +1892,7 @@ def cmd_add_many(a):
     counts = {"added": 0, "cues": 0, "already": 0, "refused": 0}
     backup(a.table)
     BACKUP[0] = False
+    SORT[0] = False
     try:
         for r in rows:
             one = _ap.Namespace(table=a.table, sheet=str(r.get("sheet") or ""), term=str(r.get("term") or ""),
@@ -1778,6 +1912,9 @@ def cmd_add_many(a):
                    "already" if out.startswith("Already") else "added"] += 1
     finally:
         BACKUP[0] = True
+        SORT[0] = True
+    if counts["added"]:
+        _sorted_and_said(a.table)
     print("Rows added: %d" % counts["added"])
     print("Rows already there given more cues: %d" % counts["cues"])
     print("Rows already in the table: %d" % counts["already"])

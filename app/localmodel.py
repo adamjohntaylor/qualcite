@@ -118,7 +118,10 @@ class Server:
             if r.status != 200:
                 raise Refused("The model server answered %d: %s" % (r.status, raw[:300].decode("utf-8", "replace")))
             return json.loads(raw.decode("utf-8"))
-        except (OSError, ValueError) as err:
+        except (OSError, ValueError, http.client.HTTPException) as err:
+            # HTTPException: the server went away part-way through its answer (IncompleteRead).
+            # Until 2.9.24 that was not caught, and a run ended in an error where it should
+            # have started the server again.
             raise Refused("No answer from the model server at %s: %s" % (self.url, err))
         finally:
             conn.close()

@@ -54,7 +54,10 @@ def main():
     die, died = int(os.environ.get("QUALCITE_FAKE_SERVER_DIE") or 0), os.environ.get("QUALCITE_FAKE_SERVER_DIED") or ""
     try:
         while True:
-            time.sleep(0.05)
+            # Looked at often: the stand-in answers in well under a millisecond, and at a look
+            # every 0.05 s a whole part of a run (54 questions) could be over before the fall,
+            # so that nothing was left to start it again for (one run in four, 2026-12-12).
+            time.sleep(0.001)
             if die and len(fake.asked) >= die and died and not os.path.exists(died):
                 open(died, "w").close()
                 os._exit(3)

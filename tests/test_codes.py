@@ -134,7 +134,12 @@ class Codes(unittest.TestCase):
         self.assertEqual(sorted(c for _g, _w, c in participants(p["table"])), coded)
         wb = openpyxl.load_workbook(p["table"])
         ws = wb["Participants"]
-        ws.delete_rows(ws.max_row)                       # (the second row is not part of what follows)
+        hr, header = at.find_header(ws)                  # (the second row is not part of what follows;
+        ci = at.col_index(header, "canonical")           #  since 2.9.24 the sheet is in order of real name,
+        dot = [r for r in range(hr + 1, ws.max_row + 1)  #  so it is found by its name, not by being last)
+               if at._cell(ws.cell(r, ci + 1).value) == "Dot Pemberton"]
+        self.assertEqual(len(dot), 1)
+        ws.delete_rows(dot[0])
         wb.save(p["table"])
         self.assertTrue(all(isinstance(v, int) for v in r["counts"].values()))
         self.assertNotIn("Helena", r["out"])
