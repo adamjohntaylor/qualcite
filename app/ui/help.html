@@ -68,6 +68,21 @@
 <li><strong>Each participant is known by a code</strong>, such as <code>P3</code> or <code>SL2</code>: the code of their group and a number. Qualcite gives the codes when you build the table, in order of interview date within each group. A number, once given, does not change.</li>
 <li>If you want pseudonyms in a paper, keep your own list of codes and pseudonyms outside Qualcite.</li>
 </ul>
+<h3 id="codes">Changing a participant's code</h3>
+<p>Qualcite gives a code only to a participant for whom nothing was typed in <em>Pseudonym or code</em> on the Speakers sheet of the review workbook. Anything typed there, such as a name, is used as it stands. A code, once given, is never changed when you build the table, even if you change the participant's group.</p>
+<p>So you may see a name among the codes on the Participants sheet, or an interview named in two parts, such as <code>O_P14</code> (the row's group is <code>O</code> but its code is <code>P14</code>). The <code>codes</code> command puts both right. There is no button for it: you run it in PowerShell.</p>
+<ol>
+<li>If you are moving a participant to another group, open the table, and on the Participants sheet set <em>Group</em> on every row of that participant. Leave the code as it is. Save and close Excel.</li>
+<li>Close Qualcite. Open PowerShell in the Qualcite folder and run:<br><code>py -3 -B app\qualcite.py codes "the project folder"</code></li>
+<li>It prints counts. <em>participants given a code</em> is how many changed.</li>
+<li>Start Qualcite and start the run (step 3). The run rewrites the anonymised copies and the site with the new codes.</li>
+</ol>
+<ul>
+<li>A participant with a name in place of a code, or a code of the wrong group, is given the next unused number of their group. A number is never given twice.</li>
+<li>The new code is written on every row of that participant and wherever the old one stood on the other sheets. The table is backed up first.</li>
+<li>It changes every participant who does not fit, not only the one you have in mind. If the count is higher than you expected, undo it straight away: <code>py -3 -B app\qualcite.py codes-undo "the project folder"</code></li>
+</ul>
+<p class="small muted">The full note is <code>docs\HOWTO-participant-codes.md</code> in the Qualcite folder.</p>
 
 <h2 id="workflow">The main workflow</h2>
 <p>Work down the Workflow page. Each step shows where it stands on the right, the numbers it counted, and an <span class="i">i</span> button with more detail.</p>
@@ -325,6 +340,7 @@
 <tr><td>The browser says the page cannot be reached</td><td>The blue window was closed. Start Qualcite again.</td></tr>
 <tr><td><code>Qualcite.cmd</code> shows an error about Python</td><td>Install Python 3 from python.org and tick "Add Python to PATH".</td></tr>
 <tr><td>More recordings than transcripts, or the other way round</td><td>This need not be a fault. Zoom often saves more than one video of a meeting, and a video may have no transcript. To see which recordings go with no transcript, which transcripts have several, and which have none, open PowerShell in the Qualcite folder and run:<br><code>py -3 -B tools\recordings_check.py "the project folder"</code><br>It changes nothing. It shows file names, so read it on your own screen.</td></tr>
+<tr><td>An interview is named in two parts, such as <code>O_P14</code>, or a name appears among the codes</td><td>The participant's code does not fit their group, or a name was typed where a code belongs. See <a href="#/help/codes">Changing a participant's code</a>.</td></tr>
 <tr><td>An interview is missing, or a recording never plays</td><td>It may have no Zoom transcript: a video with no transcript, or a transcript that is a Word file. Qualcite does not use either. See <a href="#/help/word">An interview with no Zoom transcript</a>.</td></tr>
 <tr><td>"No OneDrive folder was found"</td><td>Sign in to OneDrive, or choose the OneDrive folder in the New project box.</td></tr>
 <tr><td>A red message at the bottom of the window</td><td>It says what went wrong. Nothing has been changed.</td></tr>
