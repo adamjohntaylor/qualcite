@@ -90,6 +90,14 @@
 <li>Do not rename Zoom files. A recording is matched to its transcript by the start of its name.</li>
 <li>Chat files are kept but never read. Audio is used only for an interview with no video.</li>
 </ul>
+<h3 id="word">An interview with a Word transcript and no Zoom file</h3>
+<p>Qualcite reads only <code>.vtt</code> transcripts. For an interview transcribed in Word (a line with a time and <em>Speaker 1</em>, then what was said), a converter writes the <code>.vtt</code> for you. It runs on your computer and shows the file to no one.</p>
+<ol>
+<li>Put the Word file in the <code>raw</code> folder of the locked store. Give its audio or video the same name before the file type, and put that in <code>audio</code> or <code>recordings</code>.</li>
+<li>Open PowerShell in the Qualcite folder and run, with the real name of each speaker as it should appear:<br><code>py -3 -B tools\word_to_vtt.py "the Word file" --speaker "Speaker 1=Real Name" --speaker "Speaker 2=Real Name"</code></li>
+<li>It writes a <code>.vtt</code> beside the Word file and never replaces one that is there. Then do steps 1 to 3 as for any new interview.</li>
+</ol>
+<p class="small muted">Word gives each turn a start time to the second. A turn ends where the next begins.</p>
 
 <h3>The review workbook (step 1)</h3>
 <ul>
