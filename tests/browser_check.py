@@ -549,10 +549,28 @@ def main():
             try:
                 fresh(base + "#/p/" + pid)
                 page.wait_for_selector("#run-go:not([disabled])", timeout=60000)
+                told = []                       # the first time the page asks how far the run is, it is told this
+
+                def part_way(route):
+                    if route.request.method == "GET" and not told:
+                        told.append(1)
+                        return route.fulfill(json={"running": True, "done": 3, "of": 8, "what": "tidying the wording, 3 of 5",
+                                                   "error": "", "stopping": False, "inner": 2, "inner_of": 5, "piece": 3,
+                                                   "pieces": 10, "last": None})
+                    route.continue_()
+                page.route("**/prep/run", part_way)
                 page.click("#run-go")
-                page.wait_for_selector("#run-parts", timeout=60000)
+                page.wait_for_selector("#run-items li", timeout=60000)
                 check("the run starts from step 3 and shows its parts", page.locator("#run-parts li").count() == 8
                       and page.locator("#run-go").inner_text() == "Stop the run", text("#run-state"))
+                check("the run shows a bar of segments for its parts and one for the interviews",
+                      page.locator("#run-parts li .seg i").count() == 8 and page.locator("#run-items li").count() == 5
+                      and page.locator("#run-parts li.done").count() == 3 and page.locator("#run-items li.done").count() == 2
+                      and page.locator("#run-items li.doing .seg i").get_attribute("style") == "width:30%"
+                      and page.locator("#run-parts li.doing .seg i").get_attribute("style") == "width:46%"
+                      and text("#run-count") == "Interviews in this part: 2 of 5 finished. The one in hand: 30% tidied.",
+                      text("#run-count"))
+                page.unroute("**/prep/run")
                 page.wait_for_selector("#rp-table", timeout=300000)
                 page.wait_for_function("document.querySelector('#run-go').dataset.run === 'start'", timeout=300000)
                 check("it ends by itself, and step 3 says finished", state(3).startswith("finished"), state(3) + " | " + text("#run-out"))

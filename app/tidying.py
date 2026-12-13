@@ -170,6 +170,7 @@ class Tidier:
     def __init__(self, server, stamp, budget=PIECE_WORDS, pause=10, stop=None, prompt_name=PROMPT):
         self.server, self.stamp, self.budget, self.pause = server, stamp, budget, pause
         self.stop = stop or (lambda: False)
+        self.tell = None                       # tell(done, of): pieces of the transcript in hand
         self.prompt_name = prompt_name
         self.system = draft.prompt(prompt_name)
         self.facts = Counter()
@@ -199,7 +200,10 @@ class Tidier:
         `cue` and `last` being cue numbers as Zoom numbered them, `text` the wording that
         stands (tokens put back)."""
         rows, used, since = [], set(), 0
-        for a, b in pieces_of(cues, self.budget):
+        pieces = list(pieces_of(cues, self.budget))
+        for j, (a, b) in enumerate(pieces):
+            if self.tell:
+                self.tell(j, len(pieces))
             part = cues[a:b + 1]
             source = " ".join(c["text"] for c in part)
             row = {"cue": part[0]["n"], "last": part[-1]["n"], "start": part[0]["start"],
@@ -262,10 +266,12 @@ def raw_files(prep):
                   and not f.lower().endswith("_anon.vtt") and not model.is_chat(f))
 
 
-def run(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pause=10, only=None):
+def run(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pause=10, only=None, piece=None):
     """Tidy every raw transcript with the model on this computer. Returns counts only.
     `say(done, of, what)` is told how far it has got; `stop()` true ends it between
-    questions, keeping what has been answered. `only` limits it to those raw file names."""
+    questions, keeping what has been answered. `only` limits it to those raw file names.
+    `piece(done, of)` is told how far it is through the pieces of the transcript in hand
+    (two numbers, for the page's progress bar)."""
     say = say or (lambda *a: None)
     config = config or localmodel.Config()
     state = localmodel.ready(config)                   # Refused, in plain words, unless it may be given real wording
@@ -280,6 +286,7 @@ def run(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pause=10, on
     locked = prep.locked
     d = folder(locked)
     tidier = Tidier(server, "%s|%s" % (state["model_file"], budget), budget, pause, stop)
+    tidier.tell = piece
     facts, t0, stopped, why = Counter(), time.time(), False, ""
     with draft.awake():
         for i, f in enumerate(files):

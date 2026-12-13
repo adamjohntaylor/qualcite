@@ -646,7 +646,23 @@
       if (!e) return;
       e.textContent = d.running ? (d.stopping ? 'Stopping\u2026' : 'Part ' + Math.min(d.done + 1, d.of) + ' of ' + d.of + ': ' + d.what + '. Do not close Qualcite.')
         : d.last ? 'Last run ' + when(d.last.when) + (d.last.ok ? ', finished' : d.last.stopped ? ', stopped part-way' : ', not finished') + '.' : 'Not run yet.';
-      o.innerHTML = (d.running ? '<ol class="parts" id="run-parts">' + PART_NAMES.map(function (k, i) { return '<li class="' + (i < d.done ? 'done' : i === d.done ? 'doing' : '') + '">' + k + '</li>'; }).join('') + '</ol>' : '') +
+      /* 2.9.36: a bar of eight segments, one for each part, filled as each part ends; the part in hand
+         fills as it goes through the interviews. Under it, while a part goes interview by interview,
+         a bar with one segment for each interview; the one being tidied fills piece by piece. */
+      var n = d.inner_of || 0, at = Math.min(d.inner || 0, n), bit = d.pieces ? Math.min(d.piece / d.pieces, 1) : 0;
+      var share = n ? Math.min((at + bit) / n, 1) : 0;
+      function seg(cls, fill, label, tip) { return '<li class="' + cls + '"' + (tip ? ' title="' + tip + '"' : '') + '><span class="seg"><i style="width:' + Math.round(fill * 100) + '%"></i></span>' + (label ? '<span class="lab">' + label + '</span>' : '') + '</li>'; }
+      var bars = '';
+      if (d.running) {
+        bars = '<ol class="segs" id="run-parts" aria-label="Parts of the run: ' + d.done + ' of ' + d.of + ' finished">' + PART_NAMES.map(function (k, i) { return seg(i < d.done ? 'done' : i === d.done ? 'doing' : '', i < d.done ? 1 : i === d.done ? share : 0, k); }).join('') + '</ol>';
+        if (n) {
+          var items = [];
+          for (var i = 0; i < n; i++) items.push(seg(i < at ? 'done' : i === at ? 'doing' : '', i < at ? 1 : i === at ? bit : 0, '', 'Interview ' + (i + 1) + ' of ' + n));
+          bars += '<p class="small muted" id="run-count">Interviews in this part: ' + at + ' of ' + n + ' finished' + (d.pieces ? '. The one in hand: ' + Math.round(bit * 100) + '% tidied' : '') + '.</p>' +
+            '<ol class="segs thin" id="run-items" aria-label="Interviews: ' + at + ' of ' + n + ' finished">' + items.join('') + '</ol>';
+        }
+      }
+      o.innerHTML = bars +
         (!d.running && (d.error || (d.last && d.last.why)) ? '<div class="error" id="run-err">' + esc(d.error || d.last.why) + '</div>' : '');
       clearTimeout(runTimer);
       if (d.running) runTimer = setTimeout(function () {

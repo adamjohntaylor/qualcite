@@ -384,10 +384,11 @@ def run_check(st):
     return prep
 
 
-def run_now(st, say=None, stop=None, budget=None):
+def run_now(st, say=None, stop=None, budget=None, within=None):
     """The unattended run, in this thread. Counts and plain words come back."""
     prep = run_check(st)
-    return unattended.run(prep, model_config(), run_parts(st), say, stop, VERSION, budget, machine=DESK.machine())
+    return unattended.run(prep, model_config(), run_parts(st), say, stop, VERSION, budget, machine=DESK.machine(),
+                          within=within)
 
 
 class Running:
@@ -408,9 +409,10 @@ class Running:
     def last(self, locked):
         return unattended.last_run(locked)
 
-    def do(self, st, prep, say, stop):
+    def do(self, st, prep, say, stop, within=None):
         """The work itself, in the background thread. Returns (finished, why not)."""
-        r = unattended.run(prep, model_config(), run_parts(st), say, stop, VERSION, machine=DESK.machine())
+        r = unattended.run(prep, model_config(), run_parts(st), say, stop, VERSION, machine=DESK.machine(),
+                           within=within)
         return r["ok"], r["why"]
 
     def is_running(self, st):
@@ -424,6 +426,8 @@ class Running:
         last = self.last(locked) if locked else None
         return {"running": bool(j.get("running")), "done": j.get("done", 0), "of": j.get("of", 0),
                 "what": j.get("what", ""), "error": j.get("error", ""), "stopping": bool(j.get("stopping")),
+                "inner": j.get("inner", 0), "inner_of": j.get("inner_of", 0), "piece": j.get("piece", 0),
+                "pieces": j.get("pieces", 0),      # for the progress bar: interviews, and pieces of one
                 "last": {k: last[k] for k in self.KEEP if k in last} if last else None}
 
     def start(self, st):
@@ -444,9 +448,12 @@ class Running:
         def say(done, of, what):
             job.update(done=done, of=of, what=what)
 
+        def within(i, n, piece, pieces):
+            job.update(inner=i, inner_of=n, piece=piece, pieces=pieces)
+
         def work():
             try:
-                ok, why = self.do(st, prep, say, stop.is_set)
+                ok, why = self.do(st, prep, say, stop.is_set, within)
                 job.update(what="finished" if ok else "stopped", error=why)
             except (localmodel.Refused, ModelError, ValueError, OSError) as err:
                 job.update(error=str(err))
@@ -510,7 +517,7 @@ class Looking(Running):
         d = d or Running.status(self, st)
         return dict(d, for_export=st.p.id in self.then and d["running"], exported=bool(self.wrote.get(st.p.id)))
 
-    def do(self, st, prep, say, stop):
+    def do(self, st, prep, say, stop, within=None):
         then = st.p.id in self.then
         try:
             look_now(st, prep, say, stop)

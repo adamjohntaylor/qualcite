@@ -135,14 +135,19 @@ def report(parts):
     return out
 
 
-def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10, machine=None, wait=None):
+def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10, machine=None, wait=None,
+        within=None):
     """The run. `do` holds what the caller does on the project itself, each returning
     {ok, counts}: do["apply"](), do["project"](), do["qdpx"](), do["site"]().
     `say(done, of, what)` is told how far it has got; `stop()` true ends it between
-    questions and between parts. Returns {ok, stopped, why, at, parts, report, seconds}:
+    questions and between parts. `within(done, of, piece, pieces)` is told how far the part
+    in hand is through the interviews, and tidying through the pieces of one interview:
+    four numbers, for the page's progress bar (all 0 for a part with no such count). Returns {ok, stopped, why, at, parts, report, seconds}:
     counts and plain words about the program, nothing from a transcript."""
     say = say or (lambda *a: None)
     stop = stop or (lambda: False)
+    within = within or (lambda *a: None)
+    spot = [0, 0]                                      # the interview in hand, of how many
     budget = budget or tidying.PIECE_WORDS
     t0 = time.time()
     parts, took = {}, {}
@@ -163,6 +168,8 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
             out.update(stopped=True, at=name)
             raise Halt()
         out["at"] = name
+        spot[:] = [0, 0]
+        within(0, 0, 0, 0)
         say(PARTS.index(name), len(PARTS), SAYS[name])
         t = time.time()
         r = fn()
@@ -192,7 +199,12 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
         return {"ok": True, "counts": {}}
 
     def inner(i, of, what):                            # progress inside a part: "tidying, 3 of 31"
+        spot[:] = [i, of]
+        within(i, of, 0, 0)
         say(PARTS.index(out["at"]), len(PARTS), "%s, %d of %d" % (SAYS[out["at"]], i + 1, of))
+
+    def piece(j, n):                                   # and inside one interview, while it is tidied
+        within(spot[0], spot[1], j, n)
 
     try:
         with draft.awake():
@@ -204,7 +216,7 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
                     out.update(why="Step 3 wrote no anonymised transcript, so there was nothing to tidy. Run step 3 "
                                    "by itself to see what it says.")
                     raise Halt()
-                r = with_model("tidy", lambda: tidying.run(prep, config, inner, stop, budget, pause))
+                r = with_model("tidy", lambda: tidying.run(prep, config, inner, stop, budget, pause, piece=piece))
                 if r.get("stopped"):
                     out.update(stopped=True)
                     raise Halt()

@@ -256,8 +256,17 @@ class TheRun(unittest.TestCase):
         self.assertEqual(last["stopped at"], "tidy")
 
     def test_02_run_again_it_takes_up_where_it_stopped_and_ends_with_a_built_site(self):
-        r = self.results["full"] = qualcite.run_now(self.st)
+        seen = []                                   # 2.9.36: the four numbers the page's progress bar is drawn from
+        r = self.results["full"] = qualcite.run_now(self.st, within=lambda *a: seen.append(a))
         self.assertTrue(r["ok"], r)
+        self.assertTrue(all(len(a) == 4 and all(isinstance(v, int) for v in a) for a in seen), seen[:5])
+        self.assertGreaterEqual(seen.count((0, 0, 0, 0)), len(unattended.PARTS))      # each part starts empty
+        of = max(a[1] for a in seen)
+        self.assertGreater(of, 1)                                                     # interview by interview
+        self.assertTrue(all(0 <= a[0] < a[1] for a in seen if a[1]), seen[:5])
+        self.assertIn((of - 1, of, 0, 0), seen)                                       # as far as the last one
+        self.assertTrue(any(a[3] for a in seen))                                      # and piece by piece in tidying
+        self.assertTrue(all(0 <= a[2] < a[3] for a in seen if a[3]), seen[:5])
         self.assertEqual(list(r["parts"]), list(unattended.PARTS))
         m, t = r["parts"]["mishearings"], r["parts"]["tidy"]
         self.assertEqual(m["transcripts read before (not read again)"], m["transcripts"])   # read in the first run
