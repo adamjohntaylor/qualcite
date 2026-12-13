@@ -105,5 +105,102 @@ class WordToVtt(unittest.TestCase):
         self.assertFalse(os.path.exists(self.vtt))
 
 
+FAKE_FFMPEG = """import sys
+a = sys.argv[1:]
+src, dst = a[a.index('-i') + 1], a[-1]
+data = open(src, 'rb').read()
+if data.startswith(b'bad'):
+    sys.exit(1)
+open(dst, 'wb').write(b'mp3 of ' + data)
+"""
+
+
+class AudioForVideosWithNoTranscript(unittest.TestCase):
+    """2.9.31 (Adam, 2026-12-13): for each video that has no transcript, offer to make an audio
+    file in the store's audio folder. ffmpeg is stood in for by a few lines of Python."""
+
+    def setUp(self):
+        import make_synthetic_study as syn
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-word-audio-")
+        self.p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
+        self.L = self.p["locked"]
+        fake = os.path.join(self.tmp, "ffmpeg_stand_in.py")
+        with open(fake, "w") as f:
+            f.write(FAKE_FFMPEG)
+        self.ffmpeg = [sys.executable, "-B", fake]
+        self.put("GMT20260302-010512_Recording_1920x1080.mp4")        # has a transcript: never offered
+        self.put("GMT20260401-000000_Recording_1920x1080.mp4")        # no transcript
+        self.put("GMT20260401-000000_Recording_gallery_1280x720.mp4")  # Zoom's second video of that meeting
+        self.put("Second_Interview_640x360.mp4")                      # no transcript
+        self.put("GMT20260501-000000_Recording_640x360.mp4", b"bad")  # no transcript; cannot be read
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def put(self, name, data=b"video"):
+        with open(os.path.join(self.L, "recordings", name), "wb") as f:
+            f.write(data)
+
+    def run_it(self, answers, yes=False):
+        out, it = io.StringIO(), iter(answers)
+        with redirect_stdout(out):
+            code = w2v.audio_main(self.p["root"], yes, self.ffmpeg, lambda _q: next(it), self.p["machine"])
+        return code, out.getvalue()
+
+    def audio(self):
+        return sorted(f for f in os.listdir(os.path.join(self.L, "audio")) if f.endswith((".mp3", ".part")))
+
+    def test_1_each_video_with_no_transcript_is_offered_once_and_only_what_is_agreed_is_made(self):
+        todo, counts = w2v.without_transcript(self.L)
+        self.assertEqual(todo, ["GMT20260401-000000_Recording_1920x1080.mp4", "GMT20260501-000000_Recording_640x360.mp4",
+                                "Second_Interview_640x360.mp4"])
+        self.assertEqual((counts["videos"], counts["videos with no transcript"],
+                          counts["of those, further videos of a meeting already listed"]), (5, 4, 1))
+        before = {n: open(os.path.join(self.L, "recordings", n), "rb").read() for n in os.listdir(os.path.join(self.L, "recordings"))}
+        code, said = self.run_it(["y", "n", "y"])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.audio(), ["GMT20260401-000000_Recording.mp3", "Second_Interview.mp3"])   # no size label
+        self.assertEqual(open(os.path.join(self.L, "audio", "Second_Interview.mp3"), "rb").read(), b"mp3 of video")
+        self.assertEqual(before, {n: open(os.path.join(self.L, "recordings", n), "rb").read() for n in before})   # read only
+        tail = said.split("COUNTS (numbers only)")[1]
+        self.assertIn("audio files made                                     2", tail)
+        self.assertIn("left for another time                                1", tail)
+        self.assertNotIn("GMT", tail)
+        self.assertNotIn("Second_Interview", tail)
+        # what has an audio file is not offered again; a transcript of that name is its recording's
+        todo, counts = w2v.without_transcript(self.L)
+        self.assertEqual(todo, ["GMT20260501-000000_Recording_640x360.mp4"])
+        self.assertEqual(counts["of those, with an audio file already"], 3)
+        self.assertEqual(media.name_key("Second_Interview.vtt"), media.name_key("Second_Interview.mp3"))
+
+    def test_2_a_video_that_cannot_be_read_leaves_nothing_behind_and_yes_asks_nothing(self):
+        code, said = self.run_it([], yes=True)
+        self.assertEqual(code, 3, said)
+        self.assertEqual(self.audio(), ["GMT20260401-000000_Recording.mp3", "Second_Interview.mp3"])
+        self.assertIn("NOT made", said)
+        self.assertIn("not made (ffmpeg could not)                          1", said)
+
+    def test_3_q_stops_and_a_file_already_there_is_never_replaced(self):
+        with open(os.path.join(self.L, "audio", "GMT20260401-000000_Recording.mp3.part"), "wb") as f:
+            f.write(b"left by a run that was stopped")                 # not an audio file: it is offered still
+        code, said = self.run_it(["q"])
+        self.assertEqual(code, 0)
+        self.assertEqual([f for f in self.audio() if f.endswith(".mp3")], [])
+        self.assertIn("left for another time                                3", said)
+        dst = os.path.join(self.L, "audio", "x.mp3")
+        open(dst, "wb").write(b"mine")
+        self.assertIn("already", w2v.make_audio(os.path.join(self.L, "recordings", "Second_Interview_640x360.mp4"), dst, self.ffmpeg))
+        self.assertEqual(open(dst, "rb").read(), b"mine")
+
+    def test_4_without_ffmpeg_it_says_how_to_get_it_and_writes_nothing(self):
+        import unittest.mock as mock
+        out = io.StringIO()
+        with mock.patch("shutil.which", return_value=None), redirect_stdout(out):
+            code = w2v.audio_main(self.p["root"], True, None, None, self.p["machine"])
+        self.assertEqual(code, 2)
+        self.assertIn("winget install Gyan.FFmpeg", out.getvalue())
+        self.assertEqual(self.audio(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

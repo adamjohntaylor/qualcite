@@ -91,6 +91,7 @@
 <li>Chat files are kept but never read. Audio is used only for an interview with no video.</li>
 </ul>
 <h3 id="word">An interview with a Word transcript and no Zoom file</h3>
+<p><strong>If a recording has no transcript at all</strong>, make one in Word first. Word refuses a large video, so the same tool makes a small audio file of each video that has no transcript and puts it in the <code>audio</code> folder. It needs the program ffmpeg (once, in PowerShell: <code>winget install Gyan.FFmpeg</code>, then a new PowerShell window). Run:<br><code>py -3 -B tools\word_to_vtt.py --audio "the project folder"</code><br>It asks about each video in turn. Transcribe each audio file in Word and save the transcript in <code>raw</code> under the audio file's name.</p>
 <p>Qualcite reads only <code>.vtt</code> transcripts. For an interview transcribed in Word (a line with a time and <em>Speaker 1</em>, then what was said), a converter writes the <code>.vtt</code> for you. It runs on your computer and shows the file to no one.</p>
 <ol>
 <li>Put the Word file in the <code>raw</code> folder of the locked store. Give its audio or video the same name before the file type, and put that in <code>audio</code> or <code>recordings</code>.</li>

@@ -21,11 +21,27 @@ order. The Word file is read only and stays where it is.
 RUN IT ON YOUR OWN COMPUTER. It prints numbers, and the labels that still need a name.
 The .vtt it writes is identifiable: keep it in the 'raw' folder of the locked store.
 
-Standard library only.
+A SECOND USE, for a recording that has no transcript at all (2.9.31):
+
+    py -3 -B tools\\word_to_vtt.py --audio "the project folder"
+
+finds each video in the locked store's 'recordings' folder that goes with no transcript
+(by the start of its file name, as the site matches them) and has no audio file yet, and
+offers, one at a time, to make an .mp3 of its sound in the store's 'audio' folder: small
+enough for Word's Transcribe, which refuses a large video. The video is read only. The
+.mp3 has the video's name without Zoom's size label, so the Word transcript made from it,
+saved under the same name in 'raw' and converted as above, is matched to the recording.
+Add --yes to make them all without being asked. This use needs the program ffmpeg
+(once, in PowerShell: winget install Gyan.FFmpeg, then a new PowerShell window).
+It shows file names on your screen and ends with counts.
+
+Standard library only (ffmpeg is a program, run for the second use, not a package).
 """
 import argparse
 import os
 import re
+import shutil
+import subprocess
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
@@ -130,8 +146,145 @@ def convert(docx, names, out=None):
     return counts, [], out
 
 
+# ---- the second use: an audio file for each video that has no transcript ----------------
+
+SIZE = re.compile(r"[_-]\d{3,4}x\d{3,4}$")       # Zoom's size label, as media.name_key drops it
+BITRATE = "96k"                                 # ample for speech: about 43 MB an hour
+
+
+def _app():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for d in (os.path.join(root, "app"), os.path.join(root, "app", "pipeline")):
+        if d not in sys.path:
+            sys.path.insert(0, d)
+    import media
+    import model
+    return media, model
+
+
+def without_transcript(locked):
+    """([video names, one for each recording with no transcript and no audio yet], counts).
+    Where Zoom kept several videos of one meeting, the first by name stands for them."""
+    media, _model = _app()
+    goes = lambda a, b: bool(a and b and (a == b or a.startswith(b) or b.startswith(a)))
+    raw = os.path.join(locked, "raw")
+    keys = [media.name_key(f) for f in (os.listdir(raw) if os.path.isdir(raw) else []) if f.lower().endswith(".vtt")]
+    recs = media.recordings_in(locked)
+    audio = [media.name_key(f.split("/", 1)[1]) for f in recs if media.kind_of(f) == "audio"]
+    todo, seen = [], []
+    counts = {"videos": 0, "videos with no transcript": 0, "of those, with an audio file already": 0,
+              "of those, further videos of a meeting already listed": 0}
+    for f in recs:
+        if media.kind_of(f) != "video":
+            continue
+        counts["videos"] += 1
+        name = f.split("/", 1)[1]
+        k = media.name_key(name)
+        if any(goes(k, v) for v in keys):
+            continue
+        counts["videos with no transcript"] += 1
+        if any(goes(k, a) for a in audio):
+            counts["of those, with an audio file already"] += 1
+        elif any(goes(k, s) for s in seen):
+            counts["of those, further videos of a meeting already listed"] += 1
+        else:
+            todo.append(name)
+            seen.append(k)
+    return todo, counts
+
+
+def audio_name(video):
+    return SIZE.sub("", os.path.splitext(video)[0]) + ".mp3"
+
+
+def make_audio(src, dst, ffmpeg):
+    """The sound of one video as an .mp3. Written under another name first, so that a
+    conversion that fails or is stopped leaves no half-made file where a whole one belongs.
+    Never replaces a file. Returns '' or why not."""
+    if os.path.exists(dst):
+        return "there is already a file of that name"
+    part = dst + ".part"
+    try:
+        r = subprocess.run(list(ffmpeg) + ["-y", "-loglevel", "error", "-i", src, "-vn", "-b:a", BITRATE, "-f", "mp3", part],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    except OSError as err:
+        return "ffmpeg could not be started (%s)" % err.__class__.__name__
+    if r.returncode != 0 or not os.path.isfile(part) or not os.path.getsize(part):
+        if os.path.exists(part):
+            os.remove(part)
+        return "ffmpeg could not read the sound of that video"
+    os.rename(part, dst)
+    return ""
+
+
+def audio_main(project, yes=False, ffmpeg=None, ask=input, machine=None):
+    _media, model = _app()
+    try:
+        pr = model.Project(os.path.abspath(project.strip().strip('"')))
+        prep = model.Prepare(pr, model.Machine(machine) if machine else None)
+    except (model.ModelError, OSError, ValueError) as e:
+        print("Stopped: %s" % e)
+        return 1
+    todo, counts = without_transcript(prep.locked)
+    made = failed = skipped = 0
+    if todo and ffmpeg is None:
+        found = shutil.which("ffmpeg")
+        if not found:
+            print("%d video(s) have no transcript and no audio file, but the program ffmpeg was not found." % len(todo))
+            print("Install it once, in PowerShell:   winget install Gyan.FFmpeg")
+            print("Then close PowerShell, open it again, and run this again. Nothing was written.")
+            return 2
+        ffmpeg = [found]
+    if todo:
+        print("FILE NAMES BELOW: for your own screen. Send a session the counts at the end only.")
+        print("")
+    everything = yes
+    for n, name in enumerate(todo, 1):
+        out = audio_name(name)
+        print("%d of %d: %s" % (n, len(todo), name))
+        if not everything:
+            a = (ask("    Make an audio file of it in the 'audio' folder? [y = yes, n = no, a = yes to all, q = stop] ")
+                 or "").strip().lower()[:1]
+            if a == "q":
+                skipped += len(todo) - n + 1
+                break
+            if a == "a":
+                everything = True
+            elif a != "y":
+                skipped += 1
+                continue
+        print("    working... (a minute or two; longer if OneDrive has to bring the video down)")
+        why = make_audio(os.path.join(prep.locked, "recordings", name), os.path.join(prep.locked, "audio", out), ffmpeg)
+        if why:
+            failed += 1
+            print("    NOT made: %s." % why)
+        else:
+            made += 1
+            print("    made: audio\\%s" % out)
+    print("")
+    print("COUNTS (numbers only)")
+    for k, v in counts.items():
+        print("  %-52s %d" % (k, v))
+    for k, v in (("audio files made", made), ("not made (ffmpeg could not)", failed), ("left for another time", skipped)):
+        print("  %-52s %d" % (k, v))
+    if made:
+        print("")
+        print("Next, for each audio file made: transcribe it in Word, save the transcript in the store's 'raw'")
+        print("folder under the audio file's name (.docx), and convert that with this tool (see the top of this file).")
+    return 0 if not failed else 3
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    if argv is None:
+        argv = sys.argv[1:]
+    if "--audio" in argv:
+        ap.add_argument("--audio", metavar="PROJECT", required=True,
+                        help="the project folder: offer an .mp3 for each video that has no transcript")
+        ap.add_argument("--yes", action="store_true", help="make them all without asking")
+        ap.add_argument("--machine", default=None, help=argparse.SUPPRESS)
+        a = ap.parse_args(argv)
+        return audio_main(a.audio, a.yes, machine=a.machine)
     ap.add_argument("docx", help="the Word transcript (.docx)")
     ap.add_argument("--speaker", action="append", default=[], metavar="LABEL=NAME",
                     help='the real name of one speaker, e.g. "Speaker 1=Real Name"; once for each speaker')
