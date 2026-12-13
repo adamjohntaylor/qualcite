@@ -17,6 +17,15 @@ Each --speaker gives the real name of one label, as Zoom would have written it: 
 knows a participant by the name in the transcript. Every label must be given a name;
 run it once with none to be told how many labels there are.
 
+Where the speakers were renamed in Word, so that each label already is the real name
+(2.9.32), add --keep-names in place of --speaker; or convert every Word transcript in the
+store's 'raw' folder that has no .vtt yet, in one go:
+
+    py -3 -B tools\\word_to_vtt.py --all "the project folder"
+
+A label Word gives by itself (Speaker 1) is not a name: that file is not converted, and
+the tool says so.
+
 The .vtt is written beside the Word file, with the same name and '.vtt' in place of
 '.docx', and an existing file is never replaced. A turn ends where the next begins (Word
 gives a start only, to the second); turns that begin in the same second share it out in
@@ -132,14 +141,21 @@ def write(path, made):
         f.write("\n".join(out))
 
 
-def convert(docx, names, out=None):
-    """Returns (counts, labels still without a name, the path written or None)."""
+GENERIC = re.compile(r"^(speaker|unknown|guest|participant|interviewer|interviewee)?\s*\d*$", re.I)
+
+
+def convert(docx, names, out=None, keep=False):
+    """Returns (counts, labels still without a name, the path written or None). With keep,
+    a label that is not in names stands as the speaker's name (the speakers were renamed
+    in Word), unless it is a label Word gives by itself (Speaker 1) or holds a colon."""
     rows, before = turns(paragraphs(docx))
     rows = [r for r in rows if r[2]]
     labels = []
     for _s, l, _t in rows:
         if l not in labels:
             labels.append(l)
+    if keep:
+        names = dict({l: l for l in labels if not GENERIC.match(l) and ":" not in l}, **names)
     counts = {"turns": len(rows), "speakers": len(labels), "paragraphs before the first turn (left out)": before,
               "seconds from the first turn to the last": (rows[-1][0] - rows[0][0]) if rows else 0}
     missing = [l for l in labels if l not in names]
@@ -278,10 +294,62 @@ def audio_main(project, yes=False, ffmpeg=None, ask=input, machine=None):
     return 0 if not failed else 3
 
 
+def all_main(project, machine=None):
+    """Job B for every Word transcript in the store's 'raw' folder that has no .vtt of its
+    name yet, the speakers' labels standing as their names."""
+    _media, model = _app()
+    try:
+        pr = model.Project(os.path.abspath(project.strip().strip('"')))
+        prep = model.Prepare(pr, model.Machine(machine) if machine else None)
+    except (model.ModelError, OSError, ValueError) as e:
+        print("Stopped: %s" % e)
+        return 1
+    raw = os.path.join(prep.locked, "raw")
+    names = sorted(os.listdir(raw)) if os.path.isdir(raw) else []
+    docx = [f for f in names if f.lower().endswith(".docx") and not f.startswith("~$")]
+    todo = [f for f in docx if not os.path.exists(os.path.join(raw, os.path.splitext(f)[0] + ".vtt"))]
+    made = unnamed = unread = 0
+    if todo:
+        print("FILE NAMES AND LABELS BELOW: for your own screen. Send a session the counts at the end only.")
+        print("")
+    for n, f in enumerate(todo, 1):
+        print("%d of %d: %s" % (n, len(todo), f))
+        try:
+            counts, missing, written = convert(os.path.join(raw, f), {}, None, keep=True)
+        except (zipfile.BadZipFile, KeyError, ET.ParseError, OSError):
+            unread += 1
+            print("    NOT made: it could not be read as a Word document (is it open in Word?).")
+            continue
+        if not counts["turns"]:
+            unread += 1
+            print("    NOT made: no paragraph is a time and a speaker's label alone.")
+        elif missing:
+            unnamed += 1
+            print("    NOT made: these labels are not names. Rename the speakers in Word, or convert this file")
+            print("    by itself with --speaker \"label=Real Name\":  %s" % ";  ".join(missing))
+        else:
+            made += 1
+            print("    made: %d turns, %d speakers" % (counts["turns"], counts["speakers"]))
+    print("")
+    print("COUNTS (numbers only)")
+    for k, v in (("Word transcripts in raw", len(docx)), ("of those, with a .vtt already", len(docx) - len(todo)),
+                 (".vtt files written", made), ("not written: a speaker's label is not a name", unnamed),
+                 ("not written: not in the layout, or not readable", unread)):
+        print("  %-52s %d" % (k, v))
+    return 0 if not (unnamed or unread) else 3
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     if argv is None:
         argv = sys.argv[1:]
+    if "--all" in argv:
+        ap.add_argument("--all", metavar="PROJECT", required=True,
+                        help="the project folder: convert every Word transcript in 'raw' that has no .vtt yet, "
+                             "the speakers' labels standing as their names")
+        ap.add_argument("--machine", default=None, help=argparse.SUPPRESS)
+        a = ap.parse_args(argv)
+        return all_main(a.all, a.machine)
     if "--audio" in argv:
         ap.add_argument("--audio", metavar="PROJECT", required=True,
                         help="the project folder: offer an .mp3 for each video that has no transcript")
@@ -292,6 +360,8 @@ def main(argv=None):
     ap.add_argument("docx", help="the Word transcript (.docx)")
     ap.add_argument("--speaker", action="append", default=[], metavar="LABEL=NAME",
                     help='the real name of one speaker, e.g. "Speaker 1=Real Name"; once for each speaker')
+    ap.add_argument("--keep-names", action="store_true",
+                    help="the speakers were renamed in Word: a label that is a name stands as it is")
     a = ap.parse_args(argv)
     if not a.docx.lower().endswith(".docx") or not os.path.isfile(a.docx):
         sys.exit("Not a Word file (.docx) that can be found: %s" % a.docx)
@@ -306,7 +376,7 @@ def main(argv=None):
         sys.exit("There is already a .vtt of that name beside the Word file. Nothing was written. "
                  "Rename or move the older one first if this one is to take its place.")
     try:
-        counts, missing, written = convert(a.docx, names, out)
+        counts, missing, written = convert(a.docx, names, out, keep=a.keep_names)
     except (zipfile.BadZipFile, KeyError, ET.ParseError):
         sys.exit("That file could not be read as a Word document. If it is open in Word, close it and try again.")
     for k in sorted(counts):

@@ -1,6 +1,6 @@
 # How to bring in an interview that has no Zoom transcript
 
-For `tools\word_to_vtt.py` as it stands at 2.9.31. Written 2026-12-13, after the first real
+For `tools\word_to_vtt.py` as it stands at 2.9.32. Written 2026-12-13, after the first real
 study turned up interviews of both kinds below.
 
 ## What the tool does, in one paragraph
@@ -12,7 +12,7 @@ read it. It does two jobs:
 | Job | Command | What it reads | What it writes |
 |---|---|---|---|
 | **A. Make an audio file** for each video that has no transcript, small enough for Word's Transcribe | `--audio "the project folder"` | videos in the store's `recordings` folder | an `.mp3` in the store's `audio` folder |
-| **B. Turn a Word transcript into a `.vtt`** in Zoom's shape | `"the Word file" --speaker ...` | one `.docx` | a `.vtt` beside it |
+| **B. Turn a Word transcript into a `.vtt`** in Zoom's shape | `--all "the project folder"` (every one, speakers already renamed in Word), or `"the Word file" --speaker ...` (one) | `.docx` files in the store's `raw` folder | a `.vtt` beside each |
 
 Between the two, you transcribe the audio in Word yourself. The tool does not transcribe.
 
@@ -66,7 +66,10 @@ What it does and does not do:
 ## In between: transcribe in Word
 
 1. In Word, *Home > Dictate > Transcribe > Upload audio*, and choose the `.mp3`.
-2. Save the transcript in the store's `raw` folder as a `.docx`, **under the same name as
+2. **Rename the speakers in Word** (the pencil beside a speaker's label, *Change all*), so
+   that each label is the person's real name. Type a participant's name exactly as it
+   appears in their other transcripts. This saves naming them again in job B.
+3. Save the transcript in the store's `raw` folder as a `.docx`, **under the same name as
    the `.mp3`**. The name is what ties the transcript to its recording.
 
 Two things to know: Word sends the audio to Microsoft and keeps a copy in the
@@ -85,6 +88,19 @@ and a speaker's label and nothing else, then one or more paragraphs of what was 
 Anything before the first such line (a title, the name of the audio file) is left out. A
 Word transcript in any other layout is not understood, and nothing is written.
 
+**If you renamed the speakers in Word** (each label is already the real name), convert
+every Word transcript in `raw` in one go. Close Word and Qualcite, then in PowerShell:
+
+       cd C:\Users\attaylo\Utilities\Qualcite
+       py -3 -B tools\word_to_vtt.py --all "the project folder"
+
+It goes through each `.docx` in `raw` that has no `.vtt` of its name yet, says `made:` or
+`NOT made:` and why for each, and ends with counts. A file where a label is still one
+Word gave by itself (such as `Speaker 2`) is not converted: rename that speaker in Word
+and run it again, or convert that file by itself as below. Then go to step 5.
+
+**One file at a time**, naming the speakers on the command line:
+
 1. The Word file (`.docx`) is in the `raw` folder of the locked store, and its audio or
    video has the same name apart from the file type, in `audio` or `recordings`. An ending
    of `.transcript` before the file type is ignored when names are compared.
@@ -95,7 +111,8 @@ Word transcript in any other layout is not understood, and nothing is written.
        py -3 -B tools\word_to_vtt.py "the full path of the Word file" --speaker "Speaker 1=Real Name" --speaker "Speaker 2=Real Name"
 
    Type a participant's name exactly as it appears in their other transcripts, so that
-   Qualcite knows them as the same person and gives the interview their code.
+   Qualcite knows them as the same person and gives the interview their code. Where the
+   labels in this file are already the names, put `--keep-names` in place of `--speaker`.
 4. It prints four lines of numbers and `files written 1`. The `.vtt` is beside the Word file.
 5. Start Qualcite, open the project, and follow the Now line: step 1 (*Find the names*),
    step 2 (*Build the table from my decisions*), step 3 (*Start the run*).
@@ -108,6 +125,7 @@ Word transcript in any other layout is not understood, and nothing is written.
 | "NOT made: ffmpeg could not read the sound of that video" (job A) | The video may still be coming down from OneDrive, or has no sound. Wait and run it again. |
 | Job A finds nothing, but you expected a video | The video's name begins as some transcript's does, so it counts as having one; or it already has an audio file. `tools\recordings_check.py` shows what goes with what. |
 | "These labels need a name", then a list (job B) | Add a `--speaker "label=Real Name"` for each label listed and run it again. Nothing is written until every label has a name. To see a file's labels, run it once with no `--speaker`. |
+| "NOT made: these labels are not names" (job B, `--all`) | A speaker in that file still has a label Word gave by itself. Rename the speaker in Word and run `--all` again, or convert that file alone with `--speaker`. |
 | "No turn was found" (job B) | The file is not in the layout above. It cannot be converted. |
 | "There is already a .vtt of that name" (job B) | Rename or move the older `.vtt` first if this one is to take its place. |
 | "could not be read as a Word document" (job B) | Close the file in Word and try again. It must be `.docx`, not `.doc`. |
@@ -126,9 +144,9 @@ Word transcript in any other layout is not understood, and nothing is written.
 ## For a session working on Qualcite
 
 Code: `tools/word_to_vtt.py`. Job B: `paragraphs`, `heading`, `turns`, `cues`, `convert`
-(standard library). Job A: `without_transcript`, `audio_name`, `make_audio`, `audio_main`
+(`keep`: labels stand as names unless `GENERIC`), `all_main` for `--all` (standard library). Job A: `without_transcript`, `audio_name`, `make_audio`, `audio_main`
 (runs the program ffmpeg from the PATH; writes `<locked>/audio/<name>.mp3` by way of a
-`.part` file). Checks: `tests/test_word_to_vtt.py` (8; an invented Word file; a stand-in
+`.part` file). Checks: `tests/test_word_to_vtt.py` (10; an invented Word file; a stand-in
 for ffmpeg). Fixed decisions 1 and 11 in `CLAUDE.md` (Zoom `.vtt` only; nothing imported
 from Word) stand for what Qualcite itself reads; this tool sits beside the program.
 Design: `docs/DESIGN.md` section 17. Related: `tools/recordings_check.py` (which

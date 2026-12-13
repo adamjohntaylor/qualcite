@@ -107,6 +107,66 @@ class WordToVtt(unittest.TestCase):
         self.assertFalse(os.path.exists(self.vtt))
 
 
+class SpeakersRenamedInWord(unittest.TestCase):
+    """2.9.32 (Adam, 2026-12-13: "I have done all the speaker renaming already"): the labels are
+    the names, and every Word transcript in raw is converted in one go."""
+
+    def setUp(self):
+        import make_synthetic_study as syn
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-word-all-")
+        self.p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
+        self.raw = os.path.join(self.p["locked"], "raw")
+        named = [p.replace("Speaker 1", "Miriam Halloran").replace("Speaker 2", "Rafael Okonkwo") for p in PARAS]
+        docx(os.path.join(self.raw, "Second_Interview.docx"), named)
+        docx(os.path.join(self.raw, "Half_Named.docx"), [p.replace("Speaker 1", "Miriam Halloran") for p in PARAS])
+        docx(os.path.join(self.raw, "Notes.docx"), ["Notes of a meeting."])
+        docx(os.path.join(self.raw, "Done_Before.docx"), named)
+        with open(os.path.join(self.raw, "Done_Before.vtt"), "w") as f:
+            f.write("WEBVTT\n")
+        with open(os.path.join(self.raw, "~$cond_Interview.docx"), "w") as f:     # Word's own lock file
+            f.write("x")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_every_word_transcript_with_names_is_converted_and_the_rest_are_said(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = w2v.main(["--all", self.p["root"], "--machine", self.p["machine"]])
+        said = out.getvalue()
+        self.assertEqual(code, 3, said)
+        vtts = sorted(f for f in os.listdir(self.raw) if f.endswith(".vtt") and not f.startswith("GMT") and not f.startswith("MC"))
+        self.assertEqual(vtts, ["Done_Before.vtt", "Second_Interview.vtt"])
+        with open(os.path.join(self.raw, "Done_Before.vtt")) as f:
+            self.assertEqual(f.read(), "WEBVTT\n")                       # never replaced
+        cues = at.read_vtt(os.path.join(self.raw, "Second_Interview.vtt"))
+        self.assertEqual({c["speaker"] for c in cues}, {"Miriam Halloran", "Rafael Okonkwo"})
+        tail = said.split("COUNTS (numbers only)")[1]
+        for line in ("Word transcripts in raw                              4", "of those, with a .vtt already                        1",
+                     ".vtt files written                                   1", "not written: a speaker's label is not a name         1",
+                     "not written: not in the layout, or not readable      1"):
+            self.assertIn(line, tail)
+        self.assertNotIn("Miriam", tail)
+        self.assertNotIn("Interview", tail)
+        self.assertIn("Speaker 2", said.split("COUNTS")[0])               # the label that is not a name is shown
+        out = io.StringIO()                                               # again: nothing is made twice
+        with redirect_stdout(out):
+            w2v.main(["--all", self.p["root"], "--machine", self.p["machine"]])
+        self.assertIn(".vtt files written                                   0", out.getvalue())
+
+    def test_one_file_with_keep_names(self):
+        f = os.path.join(self.raw, "Half_Named.docx")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = w2v.main([f, "--keep-names"])
+        self.assertEqual(code, 2)                                         # Speaker 2 is not a name
+        with redirect_stdout(out):
+            code = w2v.main([f, "--keep-names", "--speaker", "Speaker 2=Rafael Okonkwo"])
+        self.assertEqual(code, 0)
+        cues = at.read_vtt(os.path.join(self.raw, "Half_Named.vtt"))
+        self.assertEqual({c["speaker"] for c in cues}, {"Miriam Halloran", "Rafael Okonkwo"})
+
+
 FAKE_FFMPEG = """import sys
 a = sys.argv[1:]
 src, dst = a[a.index('-i') + 1], a[-1]
