@@ -691,7 +691,7 @@ def prep_status(st):
          "not_identified": len(st.p.unidentified()),
          "skip": [n for n in st.settings.get("skip") or [] if n in (4, 5)],
          "route": routes(st),
-         "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0, "decisions": 0,
+         "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0, "interviews": 0, "decisions": 0,
          "inbox": 0, "audio": 0, "chat": 0, "misplaced": 0,
          "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
          "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
@@ -716,7 +716,9 @@ def prep_status(st):
     d.update(raw=s["raw transcripts"], recordings=s["recordings"], review=s["review workbook"], table=s["table"],
              inbox=s["inbox"], audio=s["audio"], chat=s["chat"], misplaced=s["misplaced"],
              decisions=model.Prepare(st.p, m).n_decisions())
-    d["with_recording"] = len([1 for v in media.states(st.p, locked).values() if v["state"] in ("ok", "online")])
+    states = media.states(st.p, locked)
+    d["with_recording"] = len([1 for v in states.values() if v["state"] in ("ok", "online")])
+    d["interviews"] = len(states)              # interviews in the project: a transcript in raw is not one until the run
     return d
 
 

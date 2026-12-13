@@ -1,6 +1,6 @@
 # How to bring in an interview that has no Zoom transcript
 
-For `tools\word_to_vtt.py` as it stands at 2.9.33. Written 2026-12-13, after the first real
+For `tools\word_to_vtt.py` as it stands at 2.9.33; the part on the numbers of the *Zoom files* step at 2.9.34. Written 2026-12-13, after the first real
 study turned up interviews of both kinds below.
 
 ## What the tool does, in one paragraph
@@ -138,6 +138,9 @@ and run it again, or convert that file by itself as below. Then go to step 5.
 | "No turn was found" (job B) | The file is not in the layout above. It cannot be converted. |
 | "There is already a .vtt of that name" (job B) | Rename or move the older `.vtt` first if this one is to take its place. |
 | "could not be read as a Word document" (job B) | Close the file in Word and try again. It must be `.docx`, not `.doc`. |
+| After converting, *Zoom files* still shows the old number of interviews with a recording | That number counts interviews already in the project. The new transcripts are counted in `raw` at once, and become interviews when you have done steps 1 to 3; the page says how many are waiting. |
+| After the run, fewer interviews have a recording than there are transcripts | A new transcript's name does not begin as its recording's does. Run `tools\recordings_check.py "the project folder"`, read *Transcripts with no recording*, and rename the `.vtt` (and its `.docx`) to begin as the recording does. |
+| More recordings than transcripts | Not a fault by itself: Zoom may keep two videos of one meeting. `tools\recordings_check.py` shows which. |
 | After step 1 in Qualcite, a speaker label is still to decide | Open the review workbook and set that speaker's row as for the others. |
 
 ## Limits

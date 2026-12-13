@@ -90,6 +90,7 @@
 <li>Do not rename Zoom files. A recording is matched to its transcript by the start of its name.</li>
 <li>Chat files are kept but never read. Audio is used only for an interview with no video.</li>
 </ul>
+<p><strong>What the numbers mean.</strong> The first five count files in the folders of the locked store. The last, <em>interviews in the project have a recording</em>, counts interviews already in the project: a transcript you have just added to <code>raw</code> is not one of them until you have done steps 1 to 3, and the page says how many are waiting. The numbers need not be equal: Zoom may keep two videos of one meeting, and a video may have no transcript.</p>
 <h3 id="word">An interview with no Zoom transcript</h3>
 <p>Qualcite reads only Zoom <code>.vtt</code> transcripts. A video with no transcript, or a Word transcript in <code>raw</code>, is not used, and the page gives no warning. A tool in the Qualcite folder, <code>tools\word_to_vtt.py</code>, brings such an interview in. It does two jobs. You run it in PowerShell: no button in Qualcite starts it.</p>
 <table>
@@ -323,7 +324,7 @@
 <tr><td>"This page is out of date"</td><td>Press F5.</td></tr>
 <tr><td>The browser says the page cannot be reached</td><td>The blue window was closed. Start Qualcite again.</td></tr>
 <tr><td><code>Qualcite.cmd</code> shows an error about Python</td><td>Install Python 3 from python.org and tick "Add Python to PATH".</td></tr>
-<tr><td>More recordings than transcripts, or the other way round</td><td>Zoom often saves more than one video of a meeting. To see which recordings go with no transcript, which transcripts have several, and which have none, open PowerShell in the Qualcite folder and run:<br><code>py -3 -B tools\recordings_check.py "the project folder"</code><br>It changes nothing. It shows file names, so read it on your own screen.</td></tr>
+<tr><td>More recordings than transcripts, or the other way round</td><td>This need not be a fault. Zoom often saves more than one video of a meeting, and a video may have no transcript. To see which recordings go with no transcript, which transcripts have several, and which have none, open PowerShell in the Qualcite folder and run:<br><code>py -3 -B tools\recordings_check.py "the project folder"</code><br>It changes nothing. It shows file names, so read it on your own screen.</td></tr>
 <tr><td>An interview is missing, or a recording never plays</td><td>It may have no Zoom transcript: a video with no transcript, or a transcript that is a Word file. Qualcite does not use either. See <a href="#/help/word">An interview with no Zoom transcript</a>.</td></tr>
 <tr><td>"No OneDrive folder was found"</td><td>Sign in to OneDrive, or choose the OneDrive folder in the New project box.</td></tr>
 <tr><td>A red message at the bottom of the window</td><td>It says what went wrong. Nothing has been changed.</td></tr>

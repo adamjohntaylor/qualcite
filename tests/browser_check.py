@@ -119,6 +119,12 @@ def main():
             shot(page, "00-workflow-as-opened")
             page.click("#st-3 > h2")
             check("a click on a step's heading opens it", page.locator("#run-go").is_visible())
+            page.click("#wf-store > h2")
+            page.wait_for_selector("#n-with")
+            with_rec, n_raw = text("#n-with"), int(text("#n-raw"))
+            check("Zoom files says how many interviews in the project have a recording, and how many transcripts are not in the project yet",
+                  " of " in with_rec and "in the project" in text("#b0")
+                  and (page.locator("#notyet").count() == 1) == (n_raw > int(with_rec.split(" of ")[1])), with_rec + " | raw " + str(n_raw))
             page.click('#now [data-goto]')
             unfold()
             nav = [x.strip() for x in text("#nav").split("\n") if x.strip()]
