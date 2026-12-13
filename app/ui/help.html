@@ -90,15 +90,20 @@
 <li>Do not rename Zoom files. A recording is matched to its transcript by the start of its name.</li>
 <li>Chat files are kept but never read. Audio is used only for an interview with no video.</li>
 </ul>
-<h3 id="word">An interview with a Word transcript and no Zoom file</h3>
-<p><strong>If a recording has no transcript at all</strong>, make one in Word first. Word refuses a large video, so the same tool makes a small audio file of each video that has no transcript and puts it in the <code>audio</code> folder. It needs the program ffmpeg (once, in PowerShell: <code>winget install Gyan.FFmpeg</code>, then a new PowerShell window). Run:<br><code>py -3 -B tools\word_to_vtt.py --audio "the project folder"</code><br>It asks about each video in turn. Transcribe each audio file in Word and save the transcript in <code>raw</code> under the audio file's name.</p>
-<p>Qualcite reads only <code>.vtt</code> transcripts. For an interview transcribed in Word (a line with a time and <em>Speaker 1</em>, then what was said), a converter writes the <code>.vtt</code> for you. It runs on your computer and shows the file to no one.</p>
-<ol>
-<li>Put the Word file in the <code>raw</code> folder of the locked store. Give its audio or video the same name before the file type, and put that in <code>audio</code> or <code>recordings</code>.</li>
-<li>Open PowerShell in the Qualcite folder and run, with the real name of each speaker as it should appear:<br><code>py -3 -B tools\word_to_vtt.py "the Word file" --speaker "Speaker 1=Real Name" --speaker "Speaker 2=Real Name"</code></li>
-<li>It writes a <code>.vtt</code> beside the Word file and never replaces one that is there. Then do steps 1 to 3 as for any new interview.</li>
-</ol>
-<p class="small muted">Word gives each turn a start time to the second. A turn ends where the next begins. The converter is a separate tool: no button in Qualcite starts it. The full note, with what to do when it refuses a file, is <code>docs\HOWTO-word-transcript.md</code> in the Qualcite folder.</p>
+<h3 id="word">An interview with no Zoom transcript</h3>
+<p>Qualcite reads only Zoom <code>.vtt</code> transcripts. A video with no transcript, or a Word transcript in <code>raw</code>, is not used, and the page gives no warning. A tool in the Qualcite folder, <code>tools\word_to_vtt.py</code>, brings such an interview in. It does two jobs. You run it in PowerShell: no button in Qualcite starts it.</p>
+<table>
+<tr><td><strong>A. Make an audio file</strong></td><td>For each video that has no transcript, it offers to make a small <code>.mp3</code> in the <code>audio</code> folder, because Word refuses a large video. It needs the program ffmpeg, installed once: in PowerShell, <code>winget install Gyan.FFmpeg</code>, then open a new PowerShell window.<br><code>py -3 -B tools\word_to_vtt.py --audio "the project folder"</code><br>It shows each video's name and asks: <code>y</code> yes, <code>n</code> no, <code>a</code> yes to all, <code>q</code> stop.</td></tr>
+<tr><td><strong>In between</strong></td><td>Transcribe the <code>.mp3</code> in Word (<em>Home, Dictate, Transcribe, Upload audio</em>). Save the transcript in <code>raw</code> as a <code>.docx</code>, under the same name as the <code>.mp3</code>. Word sends the audio to Microsoft and keeps a copy in <em>Transcribed Files</em> in your OneDrive: check your ethics approval allows it, and delete that copy afterwards.</td></tr>
+<tr><td><strong>B. Turn the Word transcript into a <code>.vtt</code></strong></td><td>Give the real name of each speaker, a participant's exactly as in their other transcripts.<br><code>py -3 -B tools\word_to_vtt.py "the Word file" --speaker "Speaker 1=Real Name" --speaker "Speaker 2=Real Name"</code><br>It writes a <code>.vtt</code> beside the Word file. Then do steps 1 to 3 as for any new interview.</td></tr>
+</table>
+<ul>
+<li>If you already have a Word transcript and its recording, do job B only. The two files must have the same name apart from the file type.</li>
+<li>The tool never changes a video or a Word file, and never replaces a file that is there. Run it as often as you like.</li>
+<li>It understands one Word layout: a line with a time and a speaker's label, then what was said.</li>
+<li>Word gives each turn a start time to the second, so a click on a turn starts the recording at that second.</li>
+</ul>
+<p class="small muted">The full note, with what to do when it refuses a file, is <code>docs\HOWTO-word-transcript.md</code> in the Qualcite folder.</p>
 
 <h3>The review workbook (step 1)</h3>
 <ul>
@@ -318,7 +323,7 @@
 <tr><td>The browser says the page cannot be reached</td><td>The blue window was closed. Start Qualcite again.</td></tr>
 <tr><td><code>Qualcite.cmd</code> shows an error about Python</td><td>Install Python 3 from python.org and tick "Add Python to PATH".</td></tr>
 <tr><td>More recordings than transcripts, or the other way round</td><td>Zoom often saves more than one video of a meeting. To see which recordings go with no transcript, which transcripts have several, and which have none, open PowerShell in the Qualcite folder and run:<br><code>py -3 -B tools\recordings_check.py "the project folder"</code><br>It changes nothing. It shows file names, so read it on your own screen.</td></tr>
-<tr><td>An interview is missing, or a recording never plays</td><td>Its transcript may be a Word file, which Qualcite does not read. See <a href="#/help/word">An interview with a Word transcript and no Zoom file</a>.</td></tr>
+<tr><td>An interview is missing, or a recording never plays</td><td>It may have no Zoom transcript: a video with no transcript, or a transcript that is a Word file. Qualcite does not use either. See <a href="#/help/word">An interview with no Zoom transcript</a>.</td></tr>
 <tr><td>"No OneDrive folder was found"</td><td>Sign in to OneDrive, or choose the OneDrive folder in the New project box.</td></tr>
 <tr><td>A red message at the bottom of the window</td><td>It says what went wrong. Nothing has been changed.</td></tr>
 </table>

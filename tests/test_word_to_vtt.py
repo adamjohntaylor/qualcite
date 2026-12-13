@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Tests on tools/word_to_vtt.py (2.9.29; asked for on Governance, 2026-12-13: a second
-interview that exists as a Word transcript and an audio file, with no Zoom .vtt). The Word
-file here is invented, in the layout of Word's Transcribe.
+"""Tests on tools/word_to_vtt.py, both jobs. Job B (2.9.29; asked for on Governance,
+2026-12-13: a second interview that exists as a Word transcript and an audio file, with no
+Zoom .vtt): a Word transcript to a .vtt; the Word file here is invented, in the layout of
+Word's Transcribe. Job A (2.9.31): an audio file for each video that has no transcript,
+with a stand-in for the program ffmpeg.
 
     python -B -m unittest tests.test_word_to_vtt
 """

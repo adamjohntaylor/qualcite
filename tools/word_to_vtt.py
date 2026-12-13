@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""word_to_vtt.py - a Word transcript, as Word's own Transcribe writes it, to a .vtt file
-in the shape of a Zoom transcript, so that Qualcite can read the interview.
+"""word_to_vtt.py - for an interview with no Zoom transcript: (A) an audio file for each video that has no transcript, small enough for Word's Transcribe; (B) a Word transcript to a .vtt file in the shape of a Zoom transcript, so that Qualcite can read the interview.
+
+How to use both: docs/HOWTO-word-transcript.md. A tool beside Qualcite: nothing in the
+program calls it.
+
+JOB B, a Word transcript (as Word's own Transcribe writes it) to a .vtt:
 
     py -3 -B tools\\word_to_vtt.py "the Word file" --speaker "Speaker 1=Real Name" --speaker "Speaker 2=Real Name"
 
@@ -21,7 +25,7 @@ order. The Word file is read only and stays where it is.
 RUN IT ON YOUR OWN COMPUTER. It prints numbers, and the labels that still need a name.
 The .vtt it writes is identifiable: keep it in the 'raw' folder of the locked store.
 
-A SECOND USE, for a recording that has no transcript at all (2.9.31):
+JOB A, for a recording that has no transcript at all (2.9.31), done before job B:
 
     py -3 -B tools\\word_to_vtt.py --audio "the project folder"
 
@@ -35,7 +39,7 @@ Add --yes to make them all without being asked. This use needs the program ffmpe
 (once, in PowerShell: winget install Gyan.FFmpeg, then a new PowerShell window).
 It shows file names on your screen and ends with counts.
 
-Standard library only (ffmpeg is a program, run for the second use, not a package).
+Standard library only (ffmpeg is a program, run for job A, not a package).
 """
 import argparse
 import os
