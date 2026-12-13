@@ -97,7 +97,7 @@
 <li>Open PowerShell in the Qualcite folder and run, with the real name of each speaker as it should appear:<br><code>py -3 -B tools\word_to_vtt.py "the Word file" --speaker "Speaker 1=Real Name" --speaker "Speaker 2=Real Name"</code></li>
 <li>It writes a <code>.vtt</code> beside the Word file and never replaces one that is there. Then do steps 1 to 3 as for any new interview.</li>
 </ol>
-<p class="small muted">Word gives each turn a start time to the second. A turn ends where the next begins.</p>
+<p class="small muted">Word gives each turn a start time to the second. A turn ends where the next begins. The converter is a separate tool: no button in Qualcite starts it. The full note, with what to do when it refuses a file, is <code>docs\HOWTO-word-transcript.md</code> in the Qualcite folder.</p>
 
 <h3>The review workbook (step 1)</h3>
 <ul>
@@ -316,6 +316,7 @@
 <tr><td>"This page is out of date"</td><td>Press F5.</td></tr>
 <tr><td>The browser says the page cannot be reached</td><td>The blue window was closed. Start Qualcite again.</td></tr>
 <tr><td><code>Qualcite.cmd</code> shows an error about Python</td><td>Install Python 3 from python.org and tick "Add Python to PATH".</td></tr>
+<tr><td>An interview is missing, or a recording never plays</td><td>Its transcript may be a Word file, which Qualcite does not read. See <a href="#/help/word">An interview with a Word transcript and no Zoom file</a>.</td></tr>
 <tr><td>"No OneDrive folder was found"</td><td>Sign in to OneDrive, or choose the OneDrive folder in the New project box.</td></tr>
 <tr><td>A red message at the bottom of the window</td><td>It says what went wrong. Nothing has been changed.</td></tr>
 </table>
