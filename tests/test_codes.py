@@ -177,6 +177,52 @@ class Codes(unittest.TestCase):
         self.assertTrue(r["ok"], r["out"])
         self.assertEqual(sorted(c for _g, _w, c in participants_no_group(p["table"])), ["P1", "P2", "P3", "P4"])
 
+    def test_04_a_participant_moved_to_another_group_is_given_that_groups_next_code_everywhere(self):
+        """Asked on Governance, 2026-12-13: a participant given P14 whose group was then set to O
+        (the interviews were named O_P14). 'codes' gives the next code of the new group, on every
+        row of that participant and wherever the old code stood as a substitution, and to no one else."""
+        p = syn.build(os.path.join(self.tmp, "m"), "anonymised", quiet=True)
+        prep = self.prep(p)
+        self.assertTrue(prep.codes()["ok"])
+        before = participants(p["table"])
+        codes = [g["code"] for g in syn.GROUPS]
+        t = av.Turns(p["table"], codes)
+        old = next(e["repl"] for e in t.table.entries if e["term"] == "Dorothea Pemberton")
+        was = next(g for g, _w, c in before if c == old)
+        to = next(c for c in codes if c != was)
+        self.assertTrue(prep.add("Third parties", "Dorothy Pemberton", old, "a mishearing of a participant")["ok"])
+        import openpyxl
+        wb = openpyxl.load_workbook(p["table"])
+        ws = wb["Participants"]
+        hr, header = at.find_header(ws)
+        ci_ps, ci_gr = at.col_index(header, "pseudonym"), at.col_index(header, "group")
+        rows = [r for r in range(hr + 1, ws.max_row + 1) if at._cell(ws.cell(r, ci_ps + 1).value) == old]
+        self.assertEqual(len(rows), 1)
+        ws.cell(rows[0], ci_gr + 1).value = to
+        wb.save(p["table"])
+        self.assertEqual(av.source_base({"group": to, "pseudonym": old}), "%s_%s" % (to, old))   # what he saw
+        import time
+        time.sleep(1.1)
+        r = prep.codes()
+        self.assertTrue(r["ok"], r["out"])
+        self.assertEqual(r["counts"]["participants given a code"], 1)
+        self.assertEqual(r["counts"]["substitutions on other sheets changed to the code"], 1)
+        self.assertTrue(all(isinstance(v, int) for v in r["counts"].values()))
+        after = participants(p["table"])
+        top = max(int(c[len(to):]) for g, _w, c in before if g == to)
+        new = "%s%d" % (to, top + 1)                     # the next number of that group, never one used
+        self.assertIn(new, [c for g, _w, c in after if g == to])
+        self.assertNotIn(old, [c for _g, _w, c in after])
+        self.assertEqual(sorted(c for _g, _w, c in after if c != new), sorted(c for _g, _w, c in before if c != old))
+        t = av.Turns(p["table"], codes)
+        self.assertEqual({e["repl"] for e in t.table.entries if e["term"] in ("Dorothea Pemberton", "Dorothy Pemberton")}, {new})
+        self.assertEqual(prep.codes()["counts"]["participants given a code"], 0)      # once
+        a = prep.apply()
+        self.assertTrue(a["ok"], a["out"])
+        names = os.listdir(p["anonymised"])
+        self.assertIn(new + "_anon.vtt", names)
+        self.assertFalse([n for n in names if n.startswith(("%s_anon" % old, "%s_%s" % (to, old)))])
+
 
 def participants_no_group(table):
     import openpyxl
