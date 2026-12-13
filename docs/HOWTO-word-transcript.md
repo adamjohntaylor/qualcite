@@ -1,6 +1,6 @@
 # How to bring in an interview that has no Zoom transcript
 
-For `tools\word_to_vtt.py` as it stands at 2.9.32. Written 2026-12-13, after the first real
+For `tools\word_to_vtt.py` as it stands at 2.9.33. Written 2026-12-13, after the first real
 study turned up interviews of both kinds below.
 
 ## What the tool does, in one paragraph
@@ -15,6 +15,15 @@ read it. It does two jobs:
 | **B. Turn a Word transcript into a `.vtt`** in Zoom's shape | `--all "the project folder"` (every one, speakers already renamed in Word), or `"the Word file" --speaker ...` (one) | `.docx` files in the store's `raw` folder | a `.vtt` beside each |
 
 Between the two, you transcribe the audio in Word yourself. The tool does not transcribe.
+
+The three commands, at a glance (each is explained below; `--help` prints this list too):
+
+    py -3 -B tools\word_to_vtt.py --audio "the project folder"
+    py -3 -B tools\word_to_vtt.py --all "the project folder"
+    py -3 -B tools\word_to_vtt.py "the Word file" --speaker "Speaker 1=Real Name" --speaker "Speaker 2=Real Name"
+
+The usual order for a video with no transcript: `--audio`, transcribe in Word and rename
+the speakers there, `--all`, then steps 1 to 3 in Qualcite.
 
 It is **not part of Qualcite**: no button starts it, and you run it in PowerShell. It runs
 on your computer only, shows no file to anyone, never changes a video or a Word file, and
@@ -144,12 +153,13 @@ and run it again, or convert that file by itself as below. Then go to step 5.
 ## For a session working on Qualcite
 
 Code: `tools/word_to_vtt.py`. Job B: `paragraphs`, `heading`, `turns`, `cues`, `convert`
-(`keep`: labels stand as names unless `GENERIC`), `all_main` for `--all` (standard library). Job A: `without_transcript`, `audio_name`, `make_audio`, `audio_main`
+(`keep`: labels stand as names unless `GENERIC`), `all_main` for `--all` (standard
+library). Job A: `without_transcript`, `audio_name`, `make_audio`, `audio_main`
 (runs the program ffmpeg from the PATH; writes `<locked>/audio/<name>.mp3` by way of a
-`.part` file). Checks: `tests/test_word_to_vtt.py` (10; an invented Word file; a stand-in
+`.part` file). Checks: `tests/test_word_to_vtt.py` (11; an invented Word file; a stand-in
 for ffmpeg). Fixed decisions 1 and 11 in `CLAUDE.md` (Zoom `.vtt` only; nothing imported
 from Word) stand for what Qualcite itself reads; this tool sits beside the program.
 Design: `docs/DESIGN.md` section 17. Related: `tools/recordings_check.py` (which
-recordings go with which transcripts). Offered to Adam on 2026-12-13 and not decided: a
+recordings go with which transcripts). Used on Governance on 2026-12-13 (Adam: "all done"; his counts were not sent). Offered to Adam on 2026-12-13 and not decided: a
 line on the Workflow page saying that a Word file in `raw` or a video with no transcript
 is not being used, and buttons for the two jobs in the *Zoom files* step.

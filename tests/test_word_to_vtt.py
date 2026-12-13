@@ -2,8 +2,10 @@
 """Tests on tools/word_to_vtt.py, both jobs. Job B (2.9.29; asked for on Governance,
 2026-12-13: a second interview that exists as a Word transcript and an audio file, with no
 Zoom .vtt): a Word transcript to a .vtt; the Word file here is invented, in the layout of
-Word's Transcribe. Job A (2.9.31): an audio file for each video that has no transcript,
-with a stand-in for the program ffmpeg.
+Word's Transcribe; with --keep-names and --all (2.9.32) the labels the researcher gave
+the speakers in Word stand as their names, and every Word transcript in raw is converted
+in one go. Job A (2.9.31): an audio file for each video that has no transcript, with a
+stand-in for the program ffmpeg. The help the tool prints names all three commands (2.9.33).
 
     python -B -m unittest tests.test_word_to_vtt
 """
@@ -105,6 +107,17 @@ class WordToVtt(unittest.TestCase):
             self.run_it()
         self.assertIn("No turn was found", str(e.exception))
         self.assertFalse(os.path.exists(self.vtt))
+
+
+class WhatItSaysOfItself(unittest.TestCase):
+    def test_help_names_the_three_commands_whichever_is_asked_for(self):
+        for argv in (["--help"], ["--audio", "x", "--help"], ["--all", "x", "--help"]):
+            out = io.StringIO()
+            with redirect_stdout(out), self.assertRaises(SystemExit):
+                w2v.main(argv)
+            said = out.getvalue()
+            for word in ("--audio", "--all", "--speaker", "HOWTO-word-transcript.md"):
+                self.assertIn(word, said, argv)
 
 
 class SpeakersRenamedInWord(unittest.TestCase):

@@ -601,4 +601,6 @@ The first real study held interviews Qualcite could not use: one transcribed in 
 - **ffmpeg** is a program the researcher installs (`winget install Gyan.FFmpeg`), found on the PATH. It is not a package, and nothing in `app/` uses it.
 - **What leaves the computer.** Nothing by Qualcite or these tools. Word's Transcribe, which the researcher uses in between, sends the audio to Microsoft and keeps a copy in OneDrive's *Transcribed Files*; that is outside Qualcite and a matter for the study's ethics approval.
 
-How to use them: `docs/HOWTO-word-transcript.md`.
+- **Used on the first real study on 2026-12-13** (Adam: "all done"); the counts were not sent to the session.
+
+How to use them: `docs/HOWTO-word-transcript.md`; `word_to_vtt.py --help` lists its three commands (2.9.33).

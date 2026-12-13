@@ -1,52 +1,71 @@
 #!/usr/bin/env python3
-"""word_to_vtt.py - for an interview with no Zoom transcript: (A) an audio file for each video that has no transcript, small enough for Word's Transcribe; (B) a Word transcript to a .vtt file in the shape of a Zoom transcript, so that Qualcite can read the interview.
+"""word_to_vtt.py - for an interview with no Zoom transcript: makes an audio file for Word to transcribe, and turns the Word transcript into a .vtt file that Qualcite can read.
 
-How to use both: docs/HOWTO-word-transcript.md. A tool beside Qualcite: nothing in the
-program calls it.
+A tool beside Qualcite: nothing in the program calls it, and no page starts it. You run
+it in PowerShell, in the Qualcite folder. How to use it, step by step:
+docs/HOWTO-word-transcript.md (and Help, "An interview with no Zoom transcript").
 
-JOB B, a Word transcript (as Word's own Transcribe writes it) to a .vtt:
+THE THREE COMMANDS (as of 2.9.33)
+
+  A. An audio file for each video that has no transcript (since 2.9.31):
+
+    py -3 -B tools\\word_to_vtt.py --audio "the project folder"
+
+  B. Every Word transcript in the store's 'raw' folder to a .vtt, where the speakers
+     were renamed in Word (since 2.9.32):
+
+    py -3 -B tools\\word_to_vtt.py --all "the project folder"
+
+  B, one file, naming the speakers here (since 2.9.29):
 
     py -3 -B tools\\word_to_vtt.py "the Word file" --speaker "Speaker 1=Real Name" --speaker "Speaker 2=Real Name"
+
+Between A and B you transcribe the audio in Word yourself. The tool does not transcribe.
+
+JOB A: --audio
+
+Finds each video in the locked store's 'recordings' folder that goes with no transcript
+(by the start of its file name, as the site matches them) and has no audio file yet, and
+offers, one at a time (y = yes, n = no, a = yes to all, q = stop), to make an .mp3 of its
+sound in the store's 'audio' folder: small enough for Word's Transcribe, which refuses a
+large video. The video is read only. The .mp3 has the video's name without Zoom's size
+label, so the Word transcript made from it, saved under the same name in 'raw', is
+matched to the recording. Several videos of one meeting get one audio file. Add --yes to
+make them all without being asked. Needs the program ffmpeg (once, in PowerShell:
+winget install Gyan.FFmpeg, then a new PowerShell window).
+
+JOB B: a Word transcript to a .vtt in the shape of a Zoom transcript
 
 The Word file is read as a list of paragraphs. A paragraph that is a time and a speaker's
 label and nothing else (00:00:05 Speaker 1, or 1:02:03 Speaker 2) starts a turn; the
 paragraphs after it, up to the next such line, are what was said. Whatever stands before
-the first such line (a title, the name of the audio file) is left out.
+the first such line (a title, the name of the audio file) is left out. This is the layout
+Word's own Transcribe writes; no other layout is understood.
 
-Each --speaker gives the real name of one label, as Zoom would have written it: Qualcite
-knows a participant by the name in the transcript. Every label must be given a name;
-run it once with none to be told how many labels there are.
+Qualcite knows a participant by the name in the transcript, so each speaker's label must
+end as a real name, written as it is in that person's other transcripts:
 
-Where the speakers were renamed in Word, so that each label already is the real name
-(2.9.32), add --keep-names in place of --speaker; or convert every Word transcript in the
-store's 'raw' folder that has no .vtt yet, in one go:
-
-    py -3 -B tools\\word_to_vtt.py --all "the project folder"
-
-A label Word gives by itself (Speaker 1) is not a name: that file is not converted, and
-the tool says so.
+  --all "project"   every .docx in 'raw' that has no .vtt of its name; each label stands
+                    as the speaker's name. A label Word gives by itself (Speaker 1,
+                    Unknown) is not a name: that file is left, and the tool says so.
+  --speaker "label=Real Name"   for one file: the real name of one label; once for each.
+                    Run it with none to be shown the labels.
+  --keep-names      for one file: each label that is already a name stands as it is;
+                    may be used with --speaker for a label that is not.
 
 The .vtt is written beside the Word file, with the same name and '.vtt' in place of
-'.docx', and an existing file is never replaced. A turn ends where the next begins (Word
-gives a start only, to the second); turns that begin in the same second share it out in
-order. The Word file is read only and stays where it is.
+'.docx'. A turn ends where the next begins (Word gives a start only, to the second);
+turns that begin in the same second share it out in order.
 
-RUN IT ON YOUR OWN COMPUTER. It prints numbers, and the labels that still need a name.
-The .vtt it writes is identifiable: keep it in the 'raw' folder of the locked store.
+WHAT IT NEVER DOES
 
-JOB A, for a recording that has no transcript at all (2.9.31), done before job B:
+It never changes or removes a video or a Word file, never replaces a file that is there,
+and writes nothing until every speaker of a file has a name. A conversion that fails
+leaves nothing behind.
 
-    py -3 -B tools\\word_to_vtt.py --audio "the project folder"
-
-finds each video in the locked store's 'recordings' folder that goes with no transcript
-(by the start of its file name, as the site matches them) and has no audio file yet, and
-offers, one at a time, to make an .mp3 of its sound in the store's 'audio' folder: small
-enough for Word's Transcribe, which refuses a large video. The video is read only. The
-.mp3 has the video's name without Zoom's size label, so the Word transcript made from it,
-saved under the same name in 'raw' and converted as above, is matched to the recording.
-Add --yes to make them all without being asked. This use needs the program ffmpeg
-(once, in PowerShell: winget install Gyan.FFmpeg, then a new PowerShell window).
-It shows file names on your screen and ends with counts.
+RUN IT ON YOUR OWN COMPUTER. Everything it reads and writes is identifiable and stays in
+the locked store. It shows file names and speakers' labels on your screen, and ends with
+counts that hold neither: send a session the counts only.
 
 Standard library only (ffmpeg is a program, run for job A, not a package).
 """
@@ -339,8 +358,17 @@ def all_main(project, machine=None):
     return 0 if not (unnamed or unread) else 3
 
 
+EPILOG = """the three commands:
+  --audio "the project folder"     an audio file (.mp3) for each video that has no transcript
+  --all "the project folder"       every Word transcript in 'raw' to a .vtt (speakers renamed in Word)
+  "the Word file" --speaker ...    one Word transcript to a .vtt, naming its speakers here
+
+how to use it: docs/HOWTO-word-transcript.md"""
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], epilog=EPILOG,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     if argv is None:
         argv = sys.argv[1:]
     if "--all" in argv:
