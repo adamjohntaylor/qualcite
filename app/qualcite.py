@@ -492,12 +492,44 @@ class Looking(Running):
     def last(self, locked):
         return secondlook.last_run(locked)
 
+    def __init__(self):
+        Running.__init__(self)
+        self.then = set()                      # projects whose AI export is to be written when the look ends
+        self.wrote = {}                        # project id: True once that export has been written
+
+    def start(self, st, then_export=False):
+        (self.then.add if then_export else self.then.discard)(st.p.id)
+        self.wrote.pop(st.p.id, None)
+        try:
+            return self.status(st, Running.start(self, st))
+        except Exception:
+            self.then.discard(st.p.id)
+            raise
+
+    def status(self, st, d=None):
+        d = d or Running.status(self, st)
+        return dict(d, for_export=st.p.id in self.then and d["running"], exported=bool(self.wrote.get(st.p.id)))
+
     def do(self, st, prep, say, stop):
+        then = st.p.id in self.then
         try:
             look_now(st, prep, say, stop)
         except draft.Stopped:
+            self.then.discard(st.p.id)
             return False, ""
         st.mtime = st.stamp()
+        if not then:
+            return True, ""
+        # the look was started by 'Write the AI export': write it now, if nothing waits for the researcher
+        self.then.discard(st.p.id)
+        try:
+            with st.lock:
+                st.fresh()
+                export_gate(st)
+                handover.ready_code(st, VERSION)
+        except ValueError as err:
+            return True, str(err)
+        self.wrote[st.p.id] = True
         return True, ""
 
 
@@ -1110,10 +1142,31 @@ def made_do(st, d):
 
 def export_gate(st):
     """Before anything is written for an outside AI to code: count again, where this
-    computer has the table, then refuse while a model-made row is unreviewed."""
+    computer has the table, then refuse while a model-made row is unreviewed, while a
+    suggestion of the local model waits for a decision (Adam, 2026-12-13), or while a
+    twin has not had its second look."""
     made_rows(st)
     handover.export_gate(st)
+    n = len(suggestions_view(st)["rows"])
+    if n:
+        raise ValueError("Not written. %d suggestion%s from the local model need%s a decision. In step 2, Accept "
+                         "or Reject each one. If you accept any, start the run again (step 3). Then come back "
+                         "and try again." % (n, "" if n == 1 else "s", "s" if n == 1 else ""))
     secondlook.gate(st)
+
+
+def export_do(st):
+    """'Write the AI export', as one step (Adam, 2026-12-13): whatever still has to come
+    first is done first. Rows and suggestions that wait for the researcher stop it, with
+    the reason. Twins that have not had their second look get it now, in the background,
+    and the export is written when that ends, unless it found something to decide."""
+    try:
+        export_gate(st)
+    except ValueError as err:
+        if not str(err).startswith(secondlook.NOT_LOOKED):
+            raise
+        return {"looking": True, "look": dict(LOOKING.start(st, then_export=True), state=secondlook.state(st))}
+    return handover.ready_code(st, VERSION)
 
 
 def suggest_all(st, d):
@@ -1641,8 +1694,7 @@ class Handler(BaseHTTPRequestHandler):
             st.remove_source(d["id"])
             return self.send_json({"ok": True})
         if what == "ai/export":
-            export_gate(st)
-            return self.send_json(handover.ready_code(st, VERSION))
+            return self.send_json(export_do(st))
         if what == "handover/ready":
             r = handover.ready(st, d.get("what"), VERSION)
             return self.send_json({"ok": r.get("ok", True), "counts": r.get("counts") or

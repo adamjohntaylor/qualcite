@@ -12,7 +12,7 @@
 <li><strong>The site shows real names</strong> and is kept with the other identifiable files. See <a href="#/help/site">The site</a>.</li>
 </ul>
 <p class="note">Anonymised does not mean unidentifiable. Jobs, circumstances and stories remain, and in a small group a participant may still be recognised. Treat the anonymised material as research data.</p>
-<p class="small muted">Click the heading of any step or section to fold it away. The line at the bottom of every page gives the version.</p>
+<p class="small muted">The Workflow page opens as a list of steps with the step to do next open. Click the heading of any step to open or close it. Parts you will seldom need are closed inside their step: click their line to open them. The line at the bottom of every page gives the version.</p>
 
 <h2 id="start">Starting and stopping</h2>
 <ul>
@@ -124,7 +124,7 @@
 <tr><td>Rows the local model added during the run</td><td><strong>Reviewed</strong> if the row is right. <strong>Remove</strong> if it is wrong: it is taken out of the table and not added again. If you remove any, start the run again.</td></tr>
 <tr><td>A row that cannot be accepted</td><td>The row says why. Usually the term is already in the table with a different replacement (reject it), or it is not the exact wording of the transcript (type the exact wording in the box).</td></tr>
 <tr><td>An ordinary or very short word</td><td>A term such as Bill or Star would be replaced everywhere it appears. The row says how often, and <em>Accept</em> asks you to confirm.</td></tr>
-<tr><td>A row of your own</td><td>Adds one term and its replacement directly.</td></tr>
+<tr><td>Add a row of your own</td><td>Adds one term and its replacement directly.</td></tr>
 <tr><td>Record of decisions</td><td>Every decision is written to <code>second_look.csv</code> in the <code>audit</code> folder of the locked store. Keep that file closed in Excel while you decide.</td></tr>
 </table>
 
@@ -166,11 +166,12 @@
 <h2 id="handover">Coding by an outside AI (optional)</h2>
 <p>The main workflow uses no outside AI. If you wish, an AI can read the anonymised copies of the interviews and suggest coded passages. Qualcite never contacts an AI itself: you hand the material over.</p>
 <h3 id="look">Second look</h3>
-<p>Before anything is exported, click <strong>Take a second look</strong>. The local model reads each anonymised copy and lists anything that could still identify someone. What it finds appears as suggestions in step 2. Accept the ones that are right, start the run again, and take the second look again.</p>
-<p>Nothing is exported until every anonymised copy has had its second look and every row the local model added has been checked.</p>
+<p>Before anything is exported, the local model reads each anonymised copy and lists anything that could still identify someone. You do not start this yourself: <strong>Write the AI export</strong> does it first, for any copy that has changed since its last second look. The first time, for a whole study, it can take hours. After that it is quick.</p>
+<p>What the second look finds appears as suggestions in step 2. Accept or reject each one. If you accept any, start the run again, then click <strong>Write the AI export</strong> again.</p>
+<p>Nothing is exported until three things are true: every row the local model added has been checked, every anonymised copy has had its second look, and no suggestion in step 2 is waiting for a decision. The page says which one is holding the export up.</p>
 <h3>With Claude</h3>
 <ol>
-<li>Click <strong>Write the AI export</strong>. It writes the interviews, your codebook and instructions into the project folder.</li>
+<li>Click <strong>Write the AI export</strong>. It takes the second look if one is needed, then writes the interviews, your codebook and instructions into the project folder.</li>
 <li>Connect the project folder to Claude, and nothing else.</li>
 <li>Click <strong>Copy the sentence</strong> and paste it to Claude.</li>
 <li>When Claude has finished, click <strong>Import codings</strong>.</li>
@@ -178,7 +179,7 @@
 <h3>By copy and paste</h3>
 <p>For an AI that cannot be given a folder, such as the University's Spark.</p>
 <ol>
-<li>Choose <em>by copy and paste</em> and pick an interview.</li>
+<li>Choose <em>by copy and paste</em>. Click <strong>Check the anonymised copies</strong> and wait for the second look to end. Then pick an interview.</li>
 <li>Click <strong>Copy</strong>, paste into the AI, and send. Keep one conversation for one interview.</li>
 <li>Copy the whole reply, paste it into the box, and click <strong>Check and save</strong>.</li>
 <li>When every section is done, untick any new code you do not want and click <strong>Import</strong>.</li>
@@ -298,7 +299,7 @@
 <tr><td>The build counts "replacements on a sheet that cannot hold one (skipped)"</td><td>In the review workbook, a candidate marked <em>replace</em> names a sheet that cannot take it. Give it another sheet, such as Third parties, and build again.</td></tr>
 <tr><td>The run stopped</td><td>Click <strong>Start the run again</strong>. If the laptop went to sleep, plug it in and leave the lid open.</td></tr>
 <tr><td>"The language model is not set up", or the model server "is not answering"</td><td>See the local model card on the Settings page.</td></tr>
-<tr><td>"Not written" when exporting for an outside AI</td><td>The message says what is still needed: rows to check in step 2, or a second look.</td></tr>
+<tr><td>"Not written" when exporting for an outside AI</td><td>The message says what is still needed: rows to check in step 2, or suggestions to accept or reject in step 2.</td></tr>
 <tr><td>Steps are greyed out</td><td>This computer has not been told where the locked store is. Confirm it on the Settings page.</td></tr>
 <tr><td>The recording will not play</td><td>See <a href="#/help/site">The site</a>, under Playing a recording.</td></tr>
 <tr><td>A page of the site is silent and cannot be coded</td><td>It was opened from <code>index.html</code>. Use <strong>Open the site</strong> in step 5 instead.</td></tr>

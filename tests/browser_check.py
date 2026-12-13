@@ -85,14 +85,46 @@ def main():
                 page.wait_for_selector("#sc-%s:not([hidden])" % n, timeout=120000)
                 return text("#sc-%s" % n)
 
+            def unfold():
+                """The page opens as a list of steps with only the next one open. The checks below
+                reach into every step, so they open them all, and every optional part."""
+                page.wait_for_selector("#now")
+                page.evaluate("""() => { document.querySelector('[data-foldpage="0"]').click();
+                    document.querySelectorAll('#main details.opt').forEach(d => { d.open = true; }); }""")
+
+            def fresh(url, reload=False):
+                """Go to a Workflow address and open everything, once the page has been drawn afresh."""
+                page.evaluate("() => { const e = document.querySelector('#st-1'); if (e) e.dataset.old = '1'; }")
+                if page.url == url and not reload:           # already there: nothing is drawn afresh
+                    return unfold()
+                page.goto(url)
+                if reload:
+                    page.reload()
+                page.wait_for_function("document.querySelector('#st-1') && !document.querySelector('#st-1').dataset.old "
+                                       "&& document.querySelector('#now')", timeout=120000)
+                unfold()
+
             # ---- one page: the workflow ---------------------------------------------
             page.goto(base + "#/p/" + pid)
             page.wait_for_selector("#now")
-            page.wait_for_selector("#si-built")
+            page.wait_for_selector("#si-built", state="attached")
+            page.wait_for_function("document.querySelectorAll('#main .card.wf:not(.folded), #wf-store:not(.folded)').length === 1")
+            open_now = page.evaluate("document.querySelector('#main .card.wf:not(.folded), #wf-store:not(.folded)').id")
+            check("the page opens as a list of steps, with only the step to do next open",
+                  open_now == "st-1" and "step 1" in text("#now") and page.locator("#st-2 .body").is_hidden()
+                  and page.locator("#ss-2").is_visible(), open_now + " | " + text("#now"))
+            check("optional parts are closed until asked for",
+                  page.evaluate("[...document.querySelectorAll('#main details.opt')].map(d => d.id + ':' + d.open).join(' ')")
+                  == "opt-1:false opt-2:false opt-3:false opt-6:false")
+            shot(page, "00-workflow-as-opened")
+            page.click("#st-3 > h2")
+            check("a click on a step's heading opens it", page.locator("#run-go").is_visible())
+            page.click('#now [data-goto]')
+            unfold()
             nav = [x.strip() for x in text("#nav").split("\n") if x.strip()]
             check("the project has two pages: Workflow and Settings", nav == ["Shared-Ground", "Workflow", "Settings"], str(nav))
             for old in ("prepare", "handover", "ai", "codes", "search", "export", "site", "s/x"):
-                page.goto(base + "#/p/%s/%s" % (pid, old))
+                fresh(base + "#/p/%s/%s" % (pid, old))
                 page.wait_for_selector("#st-6")
             check("every old address of a project leads to the workflow", page.locator("#st-1").count() == 1)
             names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 7)]
@@ -461,8 +493,7 @@ def main():
                   and "Brunswick Hall" in turn.locator(".body").inner_text(), turn.locator(".ednote").inner_text())
             check("and nothing of it reached the project folder", leaks_in(p["root"], leaks + ["Brunswick"]) == [])
             shot(sp, "05-site-correcting")
-            page.goto(base + "#/p/%s" % pid)
-            page.reload()
+            fresh(base + "#/p/%s" % pid, reload=True)
             page.wait_for_selector("#heldwrap:not([hidden]) tr[data-heldrow]", timeout=60000)
             row = page.locator("tr[data-heldrow]")
             check("step 2 lists the held word, with the word itself, the interview and the time",
@@ -510,7 +541,7 @@ def main():
             rfake = Fake("good", key=rcfg.key, mishearings=[("Kessel Rich", "Kestrel Ridge Neighbourhood House", False, "")])
             rcfg.setup(rfake.url)
             try:
-                page.goto(base + "#/p/" + pid)
+                fresh(base + "#/p/" + pid)
                 page.wait_for_selector("#run-go:not([disabled])", timeout=60000)
                 page.click("#run-go")
                 page.wait_for_selector("#run-parts", timeout=60000)
@@ -530,6 +561,10 @@ def main():
                 check("every interview is in the project from its twin", files.count("tidied on this computer") >= 4 and "Zoom's turns" not in files, files)
                 # ---- the side line: the local second look at the twins (build step 7) ----------
                 n_twins = files.count("tidied on this computer")
+                page.check('input[data-route="code"][value="paste"]')
+                page.wait_for_selector("#look-go", timeout=60000)
+                check("there is no separate second-look section any more", page.locator("#st-side h3").count() == 1
+                      and "Second look" not in text("#st-side"), text("#st-side")[:200])
                 check("the side line says no twin has had its second look yet",
                       text("#look-state").startswith("0 of %d anonymised copies" % n_twins) and not page.locator("#look-go").is_disabled(), text("#look-state"))
                 page.click("#look-go")
@@ -538,6 +573,17 @@ def main():
                       and "twins read" in page.locator("#look-counts").inner_html(), text("#look-out"))
                 check("what Qualcite itself wrote into a twin is not offered as a find",
                       not [t for t in (page.locator("#pg").inner_text() if page.locator("#pg").count() else "").split() if t.startswith("[Researcher")])
+                page.check('input[data-route="code"][value="claude"]')
+                page.wait_for_selector('[data-act="ai-export"]', timeout=60000)
+                check("with Claude there is one button, and it is the export", page.locator("#look-go").count() == 0
+                      and "second look" in text("#jb-d"), text("#jb-d")[:200])
+                page.click('[data-act="ai-export"]')
+                page.wait_for_function("document.querySelector('#ex-why') || !document.querySelector('#sc-4d').hidden", timeout=120000)
+                waiting = page.locator("#pg tr[data-row]").count() + page.locator("#pm tr[data-maderow]").count()
+                why = text("#ex-why") if page.locator("#ex-why").count() else ""
+                check("the export is written when nothing waits for a decision, and otherwise says what holds it up",
+                      ("Not written" in why and ("checking" in why or "a decision" in why)) if waiting else "interviews" in text("#sc-4d"),
+                      "%d waiting | %s | %s" % (waiting, why, text("#sc-4d") if not why else ""))
                 # ---- step 6: the identifiable NVivo file with recordings (build step 9) -------
                 page.wait_for_selector("#nv-build:not([disabled])", timeout=60000)
                 check("step 6 offers the NVivo file with recordings, not yet written",

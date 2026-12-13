@@ -131,8 +131,12 @@ class SecondLook(unittest.TestCase):
         d = json.load(open(os.path.join(self.p["root"], "records", recs[0]), encoding="utf-8"))
         self.assertEqual(sorted(d), ["counts", "ok", "step", "when"])
 
-    def test_07_after_the_look_the_export_is_written(self):
-        qualcite.export_gate(self.st)
+    def test_07_after_the_look_the_export_waits_for_what_the_look_found_and_no_longer_for_the_look(self):
+        with self.assertRaises(ValueError) as e:           # Adam, 2026-12-13: what it found is decided first
+            qualcite.export_gate(self.st)
+        self.assertIn("7 suggestions from the local model need a decision", str(e.exception))
+        self.assertFalse(str(e.exception).startswith(secondlook.NOT_LOOKED))
+        secondlook.gate(self.st)                           # the look itself has been taken
         r = handover.ready_code(self.st, "test")
         self.assertEqual(r["sources"], 6)
 
@@ -165,6 +169,11 @@ class SecondLook(unittest.TestCase):
         terms = {x["term"] for x in draft.rows(self.L)}
         self.assertNotIn("shed meeting", terms)
         self.assertNotIn("ottoline", terms)
+        with self.assertRaises(ValueError) as e:
+            qualcite.export_gate(st)
+        self.assertIn("need a decision", str(e.exception))
+        for x in draft.rows(self.L):                       # every one decided: nothing holds the export now
+            draft.reject(self.L, x["id"])
         qualcite.export_gate(st)
 
     def test_10_an_interview_not_built_from_a_twin_is_not_held_back(self):
@@ -187,6 +196,42 @@ class SecondLook(unittest.TestCase):
         for leak in syn.LEAKS + ["ottoline", "saltbush", "Leopold"]:
             self.assertNotIn(leak, text)
         self.assertTrue(lm.status(self.cfg)["answering"])  # a server found running is left running
+
+    def test_12_write_the_ai_export_takes_the_second_look_itself_and_then_writes(self):
+        st = Study(self.p["root"])
+        how = os.path.join(self.p["root"], "ai_export", "HOW-TO-CODE.md")
+        os.remove(how)
+        os.remove(secondlook.looked_path(st.p))            # as if no twin had had its look
+        with self.assertRaises(ValueError) as e:
+            secondlook.gate(st)
+        self.assertTrue(str(e.exception).startswith(secondlook.NOT_LOOKED))
+        r = qualcite.export_do(st)                         # one click: no refusal, the look is started
+        self.assertTrue(r["looking"])
+        self.assertTrue(r["look"]["running"] or qualcite.LOOKING.status(st)["exported"])
+        qualcite.LOOKING.wait(st, 120)
+        s = qualcite.LOOKING.status(st)
+        self.assertEqual((s["running"], s["error"], s["exported"]), (False, "", True))
+        self.assertTrue(os.path.isfile(how))
+        self.assertIn("sources", qualcite.export_do(st))   # nothing left to do first: written at once
+
+    def test_13_it_is_not_written_when_the_look_finds_something_to_decide(self):
+        st = Study(self.p["root"])
+        how = os.path.join(self.p["root"], "ai_export", "HOW-TO-CODE.md")
+        os.remove(how)
+        rec = draft.record(self.L)
+        rec["rejected"] = []                               # as if nothing had been rejected: the look finds it again
+        draft.save_record(self.L, rec)
+        os.remove(secondlook.looked_path(st.p))
+        self.assertTrue(qualcite.export_do(st)["looking"])
+        qualcite.LOOKING.wait(st, 120)
+        s = qualcite.LOOKING.status(st)
+        self.assertFalse(s["exported"])
+        self.assertIn("need a decision", s["error"])
+        self.assertFalse(os.path.isfile(how))
+        with self.assertRaises(ValueError) as e:           # and a click now says so at once, with no second look
+            qualcite.export_do(st)
+        self.assertIn("need a decision", str(e.exception))
+        self.assertFalse(qualcite.LOOKING.status(st)["running"])
 
 
 if __name__ == "__main__":

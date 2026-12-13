@@ -264,7 +264,7 @@
     chrome('');
     var st = null, R = null, SI = null, ai = S.sum.paste_ai;
     var T = { kind: 'tidy', box: 'pt', src: '', piece: null, last: null }, C = { kind: 'code', box: 'pc', src: '', piece: null, last: null };
-    var sugTimers = {}, siteFilled = false, alive = true;
+    var sugTimers = {}, siteFilled = false, alive = true, nowAt = null, opened = false;
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
     function when(iso) {
       var d = new Date(iso);
@@ -282,24 +282,25 @@
     }
     function zone(cls, text) { return '<div class="zone ' + cls + '">' + text + '</div>'; }
 
-    main.innerHTML = '<h1>' + esc(S.sum.name) + '</h1><p class="lede">Work down the page, step by step. Steps 1 to 6 run on this computer and use no outside AI. Coding by an outside AI, at the bottom, is optional. The <b>Now</b> line says what to do next.</p>' +
+    main.innerHTML = '<h1>' + esc(S.sum.name) + '</h1><p class="lede">The <b>Now</b> line says what to do next. Click a step to open or close it.</p>' +
       '<div id="wf-now"></div><div id="wf-need"></div>' +
-      zone('yours', 'Main workflow &middot; on this computer &middot; real names &middot; no outside AI') +
+      zone('yours', 'Main workflow &middot; on this computer') +
       '<div class="card" id="wf-store"><h2 style="margin-top:0">Zoom files' + info('p-0', 'About Zoom files and the locked store') + '</h2><div id="b0"></div>' + outs(0) + '</div>' +
-      card(1, 'Draft the table', 'List the names in the transcripts', 'p-1', '<div id="b1"></div>' + outs(1)) +
+      card(1, 'Draft the table', 'List the names in the transcripts', 'p-1', '<div id="b1"></div>' + outs(1) +
+        '<details class="opt" id="opt-1"><summary>Optional: ask the local model for names the scan missed</summary><div id="b1m"></div></details>') +
       card(2, 'Check the table', 'Decide what replaces each name', 'p-2', '<div id="b2"></div>' + outs(2) +
-        '<h3>A row of your own' + info('p-2row', 'About a row of your own') + '</h3><p class="small muted">Add a term you have found yourself. Then start the run again.</p>' +
+        '<details class="opt" id="opt-2"><summary>Add a row of your own' + info('p-2row', 'About a row of your own') + '</summary><p class="small muted">Add a term you have found yourself. Then start the run again.</p>' +
         '<div class="row"><div><label>Sheet</label><input type="text" id="pa-sheet" list="pa-sheets" value="Organisations"><datalist id="pa-sheets">' +
         ['Organisations', 'Places', 'Third parties', 'Roles and descriptions', 'Dates', 'Contacts', 'Retained verbatim'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist></div>' +
         '<div><label>Term, exactly as it appears</label><input type="text" id="pa-term"></div>' +
         '<div><label>Replace with</label><input type="text" id="pa-sub" placeholder="[community network A]"></div>' +
-        '<div><label>Note (optional)</label><input type="text" id="pa-form"></div><button data-act="add" id="pa-add">Add to the table</button></div>' +
+        '<div><label>Note (optional)</label><input type="text" id="pa-form"></div><button data-act="add" id="pa-add">Add to the table</button></div></details>' +
         '<div id="madewrap" hidden><h3>Rows the local model added during the run: check each one' + info('p-2made', 'About these rows') + '</h3><div id="pm"></div></div>' +
         '<div id="sugwrap"><h3>Suggestions from the local model' + info('p-2sug', 'About the suggestions') + '</h3><div id="pg"></div>' +
         '<p class="small muted" id="pg-rec">Every decision is recorded in the locked store: <span id="pg-recn"></span> <button type="button" data-open="decisions" id="pg-open">Open the record of decisions</button></p></div>' +
         '<div id="heldwrap" hidden><h3>Corrections that need a decision' + info('p-2held', 'About these corrections') + '</h3><div id="ph"></div></div>') +
-      card(3, 'The run', 'Anonymise, tidy and build everything', 'p-3', '<div id="b3run"></div><div id="run-out"></div>' +
-        '<h3>One part by itself' + info('p-3parts', 'About one part by itself') + '</h3><div id="b3"></div>' + outs(3) + job('c', 'Build into the project', 'p-4c')) +
+      card(3, 'The run', 'Anonymise, tidy and build everything', 'p-3', '<div id="b3run"></div><div id="run-out"></div><div id="b3note"></div>' +
+        '<details class="opt" id="opt-3"><summary>Do one part by itself (rarely needed)' + info('p-3parts', 'About one part by itself') + '</summary><div id="b3"></div>' + outs(3) + job('c', 'Build into the project', 'p-4c') + '</details>') +
       card(4, 'The report', 'What the last run did', 'p-report', '<div id="b4"></div>') +
       card(5, 'Site', 'Read, play and code the interviews', 'p-5', '<div id="b5"><p class="muted small">Looking&hellip;</p></div>' +
         '<p><button class="primary" id="si-build">Build the site</button> <button id="si-open">Open the site</button> <button data-open="site" id="si-folder">Open its folder</button></p>' +
@@ -316,10 +317,10 @@
         '<div id="nv-status"><p class="muted small">Looking&hellip;</p></div>' +
         '<p><button class="primary" id="nv-build">Write the NVivo file with recordings</button> <button data-open="nvivo" id="nv-folder">Open the folder it is kept in</button></p>' +
         '<p class="small muted">A second file, with real names and each interview linked to its recording. It is written to the <code>nvivo</code> folder of the locked store. Never show it to an AI.</p>' +
-        '<h3>Bring codes and codings back from a .qdpx' + info('i-qin', 'About bringing codes and codings back') + '</h3>' +
+        '<details class="opt" id="opt-6"><summary>Bring codes and codings back from a .qdpx' + info('i-qin', 'About bringing codes and codings back') + '</summary>' +
         '<p class="small muted">For a .qdpx you have coded in NVivo or another program. Only its codes and codings are imported, and only for interviews whose text has not changed.</p>' +
-        '<div class="row"><input type="text" id="qi-path" spellcheck="false" placeholder="The .qdpx file">' + browse('qi-path', 'file', '.qdpx') + '<button class="primary" id="qi-check">Check the file</button></div><div id="qi-out"></div>') +
-      zone('lock', '<span class="padlock" aria-hidden="true">&#128274;</span> Optional &middot; coding by an outside AI &middot; anonymised copies only') +
+        '<div class="row"><input type="text" id="qi-path" spellcheck="false" placeholder="The .qdpx file">' + browse('qi-path', 'file', '.qdpx') + '<button class="primary" id="qi-check">Check the file</button></div><div id="qi-out"></div></details>') +
+      zone('lock', '<span class="padlock" aria-hidden="true">&#128274;</span> Optional &middot; anonymised copies only') +
       '<div class="card wf" id="st-side"><h2 style="margin-top:0"><span class="num">+</span>Coding by an outside AI<span class="wf-what">Export the anonymised copies, import the codings</span>' + info('p-4', 'About coding by an outside AI') + '</h2><div class="body"><div id="bside"></div>' + job('d', 'A first pass at coding', 'p-4d', 'pc') + '</div></div>' +
       DIALOGS();
 
@@ -340,8 +341,7 @@
         infoDialog('p-2sug', 'Suggestions', '<p class="lead">Terms the local model found in the transcripts that are not yet in the table. Each is shown in its sentence, with the sheet it belongs on and a proposed replacement. Nothing enters the table until you accept it.</p><table><tr><td>Accept</td><td>Adds the row to the table. You can change the sheet or the replacement first.</td></tr><tr><td>Reject</td><td>Takes the row off the list. It is not suggested again.</td></tr><tr><td>Undo</td><td>The last three decisions can be undone.</td></tr><tr><td>Accept all</td><td>Accepts every row still on the list. Reject the ones you do not want first.</td></tr><tr><td>Replacements</td><td>Qualcite writes a marker for each person or thing, such as [third party 4] or [council A], and uses the same marker for every spelling. Type over it if you prefer your own.</td></tr><tr><td>Misheard names</td><td>A wording Zoom got wrong is listed beside the name it stands for and takes the replacement of that name. Check these carefully. Some are wrong.</td></tr><tr><td>Ordinary words</td><td>A term that is also an everyday word (Bill, Star) would be replaced everywhere it appears. The row says how often, and <em>Accept</em> asks you to confirm.</td></tr><tr><td>Rows that cannot be accepted</td><td>The row says why. Usually the term is already in the table with a different replacement (reject the row), or it is not the exact wording of the transcript (type the exact wording in the box).</td></tr><tr><td>Record of decisions</td><td>Every decision is written to <code>second_look.csv</code> in the <code>audit</code> folder of the locked store. Keep that file closed in Excel while you work here.</td></tr></table><p>This shows real wording. Do not paste it into an AI or show an AI a picture of it.</p>') +
         infoDialog('p-3', 'Step 3: The run', '<p class="lead">One click takes the study from the checked table to the finished site. It runs on this computer and needs no attention.</p><table><tr><td>What it does</td><td>1. Starts the local model if it is not running.<br>2. Looks for misheard names and adds them to the table, for you to review afterwards in step 2.<br>3. Anonymises every transcript.<br>4. Tidies the wording a short passage at a time. A change is kept only if it passes every check.<br>5. Makes the anonymised copy (the twin) of each interview.<br>6. Builds the project, the NVivo file and the site.</td></tr><tr><td>How long</td><td>About 25 minutes for each hour of interview on this laptop. A whole study can take a day.</td></tr><tr><td>While it runs</td><td>Keep the laptop plugged in with the lid open, and keep Excel closed. You can use other pages. Do not close Qualcite.</td></tr><tr><td>Stop and start again</td><td>Stopping loses nothing. Starting again carries on from where it stopped and redoes only what has changed.</td></tr><tr><td>If the model stops</td><td>Qualcite restarts a model that it started itself. If you started the model yourself, the run stops and says so.</td></tr></table>') +
         infoDialog('p-3parts', 'One part by itself', '<p class="lead">The run does these for you. Use the buttons only when you want one part alone, without the local model.</p><table><tr><td>Anonymise the transcripts</td><td>Applies the table to every transcript.</td></tr><tr><td>Build into the project</td><td>Updates the text of each interview in the project and keeps your coding.</td></tr><tr><td>transcripts not written</td><td>A speaker is not in the table. Find the names again (step 1), fill in the new speaker, and build the table.</td></tr><tr><td>ambiguous</td><td>A first name shared by a researcher and a participant. Qualcite decided by who was speaking. Check the audit file.</td></tr><tr><td>possible leftovers</td><td>A term from the table still appears in another form, often as an ordinary word. Check the audit file.</td></tr><tr><td>interviewee not identified</td><td>No speaker in the transcript matches a participant in the table. The note on the page says how to fix it.</td></tr></table><p>The audit folder holds real names. Never show it to an AI.</p>') +
-        infoDialog('p-4', 'Coding by an outside AI (optional)', '<p class="lead">The main workflow uses no outside AI. This optional part gives the anonymised copies of the interviews to an AI, which suggests coded passages. Its suggestions are then brought back.</p><table><tr><td>With Claude</td><td>Qualcite writes the interviews, your codebook and instructions into the project folder. You connect that folder to Claude and give it one sentence.</td></tr><tr><td>By copy and paste</td><td>For an AI that cannot be given a folder. You paste each section in and paste the reply back.</td></tr><tr><td>No AI</td><td>You code by hand on the site.</td></tr><tr><td>What the AI may see</td><td>The project folder only. It holds anonymised material. <strong>Never connect</strong> the OneDrive folder, a drive letter that stands for it, or <code>Qualcite-locked</code>.</td></tr><tr><td>Before anything is exported</td><td>Every row the local model added must be reviewed (step 2), and every anonymised copy must have had its second look.</td></tr></table><p>Anonymised does not mean unidentifiable. Check that your ethics approval allows anonymised text to go to the AI you use.</p>') +
-        infoDialog('p-look', 'Second look', '<p class="lead">Before an anonymised copy is exported, the local model reads it and lists anything that could still identify someone. Nothing leaves this computer.</p><table><tr><td>What it finds</td><td>Appears as suggestions in step 2. Accept the ones that are right, start the run again, then take the second look again. Only copies that changed are read again.</td></tr><tr><td>What it cannot place</td><td>Sometimes the model points to wording that tidying has changed. Those places are counted, and listed in <code>work/twin/second-look.json</code> in the project folder for you to check.</td></tr><tr><td>Limits</td><td>It is a safeguard, not a guarantee. Read the anonymised transcripts yourself as well.</td></tr></table>') +
+        infoDialog('p-4', 'Coding by an outside AI (optional)', '<p class="lead">The main workflow uses no outside AI. This optional part gives the anonymised copies of the interviews to an AI, which suggests coded passages. Its suggestions are then brought back.</p><table><tr><td>With Claude</td><td>Qualcite writes the interviews, your codebook and instructions into the project folder. You connect that folder to Claude and give it one sentence.</td></tr><tr><td>By copy and paste</td><td>For an AI that cannot be given a folder. You paste each section in and paste the reply back.</td></tr><tr><td>No AI</td><td>You code by hand on the site.</td></tr><tr><td>What the AI may see</td><td>The project folder only. It holds anonymised material. <strong>Never connect</strong> the OneDrive folder, a drive letter that stands for it, or <code>Qualcite-locked</code>.</td></tr><tr><td>Before anything is exported</td><td>Three things must be true. Qualcite checks them when you click <em>Write the AI export</em> and says which one is holding it up.<br>1. Every row the local model added has been checked (step 2).<br>2. The local model has taken a second look at every anonymised copy. Qualcite does this itself. Only copies that have changed are read again.<br>3. Every suggestion in step 2, including what the second look found, has been accepted or rejected.</td></tr><tr><td>The second look</td><td>The local model reads each anonymised copy and lists anything that could still identify someone. Nothing leaves this computer. What it finds appears as suggestions in step 2. If you accept any, start the run again, then write the export again. It is a safeguard, not a guarantee: read the anonymised transcripts yourself as well.</td></tr><tr><td>What it cannot place</td><td>Sometimes the model points to wording that tidying has changed. Those places are counted, and listed in <code>work/twin/second-look.json</code> in the project folder for you to check.</td></tr></table><p>Anonymised does not mean unidentifiable. Check that your ethics approval allows anonymised text to go to the AI you use.</p>') +
         infoDialog('p-report', 'The report', '<p class="lead">What the last run did, in numbers. It contains no wording from any interview.</p><table><tr><td>Kept and reverted</td><td>A tidied passage is kept only if it passes every check. Otherwise the original wording stays, and the report says which check failed.</td></tr><tr><td>Share of words changed</td><td>How much of the kept wording differs from what Zoom wrote.</td></tr><tr><td>Possible leftovers</td><td>Places where a term from the table may still appear in another form. The audit file of each transcript lists them.</td></tr><tr><td>What made it</td><td>The model, the prompts and the settings used, for your methods section. The same record is kept in the <code>run</code> folder of the locked store.</td></tr></table><p>The numbers describe the run at the moment it ended. Work you have done since, such as reviewing rows, is shown in step 2.</p>') +
         infoDialog('p-4c', 'Build into the project', '<p class="lead">Updates the text of each interview in the project from its anonymised copy. The run does this for you.</p><table><tr><td>Your coding</td><td>Is kept and moved onto the new wording. Coding that cannot be placed is listed in the <code>backups</code> folder of the project.</td></tr><tr><td>Safe to repeat</td><td>Building again changes nothing unless a transcript has changed.</td></tr></table>') +
         infoDialog('p-4d', 'A first pass at coding', '<p class="lead">An AI reads the anonymised interviews and your codebook and suggests coded passages. Treat the result as a draft.</p>' +
@@ -414,10 +414,11 @@
       else if (st.no_group) { msg = plural(st.no_group, 'interview has', 'interviews have') + ' no group. Step 3 says how to fix it.'; n = 3; }
       else if (SI && !SI.exists) { msg = 'Build the site (step 5).'; n = 5; }
       else if (SI && SI.stale) { msg = 'The site is out of date. Build it again (step 5).'; n = 5; }
-      else if (st.look && st.look.running) { msg = 'The local model is taking a second look at the anonymised copies.'; n = 'side'; }
-      else if (st.route.code !== 'none' && st.look.state.twins > st.look.state['looked at in their present wording']) { msg = 'Steps 1 to 6 are done. For coding by an outside AI: ' + plural(st.look.state.twins - st.look.state['looked at in their present wording'], 'anonymised copy has', 'anonymised copies have') + ' not had a second look yet.'; n = 'side'; }
+      else if (st.look && st.look.running) { msg = 'The local model is taking a second look at the anonymised copies' + (st.look.for_export ? ', then the AI export is written' : '') + '. Do not close Qualcite.'; n = 'side'; }
+      else if (st.route.code !== 'none' && st.look.state.twins > st.look.state['looked at in their present wording']) { msg = 'Steps 1 to 6 are done. For coding by an outside AI, ' + (st.route.code === 'claude' ? 'write the AI export' : 'check the anonymised copies') + ' (' + plural(st.look.state.twins - st.look.state['looked at in their present wording'], 'copy has', 'copies have') + ' changed since the last second look).'; n = 'side'; }
       else if (st.route.code !== 'none' && R.code.n) { msg = 'Steps 1 to 6 are done. ' + plural(R.code.n, 'interview has', 'interviews have') + ' no coding yet.'; n = 'side'; }
       else { msg = 'Everything is up to date. Nothing needs doing.'; n = null; }
+      nowAt = n;
       $('#wf-now').innerHTML = '<div class="now' + (n === null ? ' done' : '') + '" id="now"><b>Now:</b> <span id="now-text">' + msg + '</span>' +
         (n ? ' <button type="button" class="go" data-goto="' + n + '">Go to ' + (n === 'store' ? 'Zoom files' : n === 'side' ? 'outside coding' : 'step ' + n) + '</button>' : '') + '</div>';
     }
@@ -445,9 +446,10 @@
         : '<p class="small muted" style="margin:0">' + esc(st.why) + '</p>';
       /* 1 to 3 */
       $('#b1').innerHTML = '<p class="small muted">Qualcite lists every speaker and every likely name in an Excel workbook. In it you say who is a participant' + (st.groups.length ? ', which group each belongs to,' : '') + ' and what should be replaced.</p>' +
-        '<p><button class="primary" data-act="scan"' + off + '>Find the names</button> <button data-open="review"' + off + '>Open the review workbook</button></p>' +
-        '<p class="small muted">Optional: the local model reads the transcripts and suggests names the scan missed. Nothing leaves this computer.</p>' +
+        '<p><button class="primary" data-act="scan"' + off + '>Find the names</button> <button data-open="review"' + off + '>Open the review workbook</button></p>';
+      $('#b1m').innerHTML = '<p class="small muted">The local model reads the transcripts and suggests names the scan missed. Its suggestions appear in step 2. Nothing leaves this computer.</p>' +
         '<p><button id="dr-go" data-draft="' + (st.draft.running ? 'stop' : 'start') + '"' + off + (st.draft.stopping ? ' disabled' : '') + '>' + (st.draft.running ? 'Stop the model' : 'Add what the local model finds') + '</button> <span id="dr-state" class="small muted"></span></p><div id="dr-out"></div>';
+      if (st.draft.running || st.draft.error) $('#opt-1').open = true;
       drawDraft();
       state(1, st.review || st.table, st.review ? 'workbook written' : st.table ? 'done' : st.locked_known ? 'not started' : 'not available here');
       $('#b2').innerHTML = '<p class="small muted">The table lists every name and what replaces it. Build it from the review workbook, decide the suggestions below, and read it through. When it is correct, go to step 3.</p>' +
@@ -467,11 +469,12 @@
         '<p><button class="primary" id="run-go" data-run="' + (run.running ? 'stop' : 'start') + '"' + (canRun || run.running ? '' : ' disabled title="Needs the locked store and a table"') + (run.stopping ? ' disabled' : '') + '>' + (run.running ? 'Stop the run' : run.last && !run.last.ok ? 'Start the run again' : 'Start the run') + '</button> <span id="run-state" class="small muted"></span></p>';
       drawRun();
       $('#b3').innerHTML = '<p class="small muted">The run does both of these. Use the buttons only to do one alone.</p>' +
-        '<p><button data-act="apply"' + off + '>Anonymise the transcripts</button> <button data-open="audit"' + off + '>Open the audit folder</button> <button data-open="anonymised">Open the anonymised transcripts</button> <button data-open="candidates">Open the list of phrases worth a look</button></p>' +
+        '<p><button data-act="apply"' + off + '>Anonymise the transcripts</button> <button data-open="audit"' + off + '>Open the audit folder</button> <button data-open="anonymised">Open the anonymised transcripts</button> <button data-open="candidates">Open the list of phrases worth a look</button></p>';
+      $('#b3note').innerHTML = '' +
         (blank ? '<div class="notice" id="nogroup"><b>' + plural(blank, 'interview has', 'interviews have') + ' no group.</b> To fix it: click <em>Open the table</em> (step 2). On the <b>Participants</b> sheet, choose a <b>Group</b> for each participant (' + st.groups.map(esc).join(', ') + '). Save, close Excel, and start the run again.</div>' : '') +
         (unid ? '<div class="notice" id="noperson"><b>' + plural(unid, 'interview is', 'interviews are') + ' not matched to a participant.</b> ' +
           'Qualcite cannot tell whose interview ' + (unid === 1 ? 'it is' : 'each one is') + ', because no speaker label in it matches a name on the <b>Participants</b> sheet. To fix it:<br>' +
-          '1. Click <em>Open the audit folder</em>. The audit file of each such transcript says <em>Interviewee: not identified</em> and lists its speaker labels.<br>' +
+          '1. Click <em>Open the audit folder</em> (in step 4). The audit file of each such transcript says <em>Interviewee: not identified</em> and lists its speaker labels.<br>' +
           '2. Click <em>Open the table</em> (step 2). On the <b>Participants</b> sheet, add that label to the <b>Real-name variants</b> cell of the right participant, after a semicolon if the cell is not empty.<br>' +
           '3. Save, close Excel, and start the run again.</div>' : '');
       state(3, run.last && run.last.ok && !run.running && !stale(), run.running ? 'running' : !run.last ? (nAnon ? nAnon + ' anonymised; not run yet' : 'not run yet') : (run.last.ok ? 'finished ' : 'stopped ') + when(run.last.when) + (blank ? '; ' + blank + ' with no group' : '') + (unid ? '; ' + unid + ' not matched to a participant' : ''));
@@ -479,9 +482,6 @@
       /* the side line: the folder an outside AI is given */
       $('#bside').innerHTML = '<p class="small muted">Give an outside AI this folder and nothing else. It holds anonymised material only. <strong>Never connect</strong> the OneDrive folder, a drive letter for it (such as O:), or <code>Qualcite-locked</code>.</p>' +
         '<div class="row"><div class="locked-line" style="flex:1"><code id="ho-path">' + esc(S.sum.folder) + '</code></div>' + copyBtn('ho-path', 'Copy the path') + '</div>' +
-        '<h3>Second look, before anything is exported' + info('p-look', 'About the second look') + '</h3>' +
-        '<p class="small muted">The local model reads each anonymised copy and lists anything that could still identify someone. What it finds appears in step 2. Nothing leaves this computer.</p>' +
-        '<p><button id="look-go" data-look="' + (st.look.running ? 'stop' : 'start') + '"' + ((st.locked_known && st.look.state.twins && !st.run.running && !st.draft.running) || st.look.running ? '' : ' disabled title="Start the run (step 3) first"') + (st.look.stopping ? ' disabled' : '') + '>' + (st.look.running ? 'Stop the second look' : 'Take a second look') + '</button> <span id="look-state" class="small muted"></span></p><div id="look-out"></div>' +
         (st.unreviewed ? '<div class="notice" id="side-waits">' + plural(st.unreviewed, 'row the local model added still needs', 'rows the local model added still need') + ' checking in step 2. Nothing is exported for an outside AI until then.</div>' : '');
       drawLook();
       /* 4c */
@@ -502,15 +502,19 @@
       $('#jr-d').innerHTML = routeSwitch('code', [['claude', 'with Claude'], ['paste', 'by copy and paste: ' + esc(ai)], ['none', 'no AI: by hand, on the site']]);
       var codedNames = namesOf('not_coded', 'built in, with no coding') || (nIn ? '<p class="small muted">Every interview that is built into the project has some coding.</p>' : '');
       $('#jb-d').innerHTML = rt.code === 'none' ? '<p class="small muted">No AI is used. Code by hand on the site (step 5): select words in an interview and click a code.</p>'
-        : codedNames + (rt.code === 'claude' ? '<ol class="steps"><li><button type="button" data-act="ai-export">Write the AI export</button> ' +
-            pill(R.code.ready, 'ready', R.code['export'] === 'behind' ? 'the export is behind the project' : 'not written', 'ready-code') + '</li>' + CONNECT +
+        : codedNames + (rt.code === 'claude' ? '<ol class="steps"><li>' + (st.look.running ? '<button type="button" id="look-go" data-look="stop"' + (st.look.stopping ? ' disabled' : '') + '>Stop</button> ' : '<button type="button" class="primary" data-act="ai-export">Write the AI export</button> ') +
+            pill(R.code.ready, 'ready', R.code['export'] === 'behind' ? 'the export is behind the project' : 'not written', 'ready-code') +
+            '<br><span class="small muted">Qualcite first has the local model take a second look at any anonymised copy that has changed. A first second look of a whole study can take hours; after that it is quick.</span><br>' + '<span id="look-state" class="small muted"></span><div id="look-out"></div>' + '</li>' + CONNECT +
             '<li>' + sentence('code', R.code.ready || R.code['export'] === 'behind', 'The sentence to give Claude appears here once the export is written.') + '</li>' +
             '<li>Claude writes a file of codings (<code>ai_export/codings.json</code>)' + (R.code.returned ? ': <b>one is there now</b>' : '') + '. Import it: ' +
             '<span class="row" style="margin-top:6px"><input type="text" id="ai-user" value="' + esc(S.sum.ai_user) + '" title="The name these codings are recorded under" style="max-width:200px"> <button type="button" class="primary" id="ai-im">Import codings</button></span><div id="ai-imo"></div></li></ol>'
-            : '<ol class="steps"><li>' + (S.sum.paste_url ? '<a href="' + esc(S.sum.paste_url) + '" target="_blank" rel="noopener noreferrer">Open ' + esc(ai) + '</a> in a new tab, and k' : 'K') + 'eep one conversation for one interview.</li>' +
+            : '<ol class="steps"><li><button type="button" id="look-go" data-look="' + (st.look.running ? 'stop' : 'start') + '"' + ((st.locked_known && st.look.state.twins && !st.run.running && !st.draft.running) || st.look.running ? '' : ' disabled title="Start the run (step 3) first"') + (st.look.stopping ? ' disabled' : '') + '>' + (st.look.running ? 'Stop' : 'Check the anonymised copies') + '</button> ' +
+            '<span class="small muted">The local model takes a second look at any anonymised copy that has changed. Nothing can be copied out until it has.</span><br>' + '<span id="look-state" class="small muted"></span><div id="look-out"></div>' + '</li>' +
+            '<li>' + (S.sum.paste_url ? '<a href="' + esc(S.sum.paste_url) + '" target="_blank" rel="noopener noreferrer">Open ' + esc(ai) + '</a> in a new tab, and k' : 'K') + 'eep one conversation for one interview.</li>' +
             '<li>Choose the interview below, and carry each section across. Each paste carries your codebook with it.</li><li>When every section has its codings, import them below.</li></ol>') +
           '<p class="small muted">Coding by hand and the codebook are on the site (step 5).</p>';
       $('#pc-wrap').hidden = rt.code !== 'paste';
+      drawLook();
       state('4d', rt.code !== 'none' && nIn && !R.code.n, rt.code === 'none' ? 'by hand' : R.code.n ? R.code.n + ' waiting' : nIn ? 'nothing waiting' : 'nothing yet');
       /* the copy-and-paste box keeps what is in it */
       fillSelect(C, R.paste.code.filter(function (x) { return x.stage !== 'notbuilt'; }), function (x) {
@@ -659,18 +663,20 @@
       var d = st.look, e = $('#look-state'), o = $('#look-out');
       if (!e) return;
       var s = d.state || {}, n = s.twins || 0, done = s['looked at in their present wording'] || 0, left = s['left for you to find in the transcript'] || 0;
-      e.textContent = d.running ? (d.stopping ? 'Stopping\u2026' : 'Reading ' + Math.min(d.done + 1, d.of) + ' of ' + d.of + '. Do not close Qualcite.')
-        : !n ? 'Nothing to look at yet. Start the run (step 3) first.' : done + ' of ' + n + (n === 1 ? ' anonymised copy has' : ' anonymised copies have') + ' had a second look.';
+      e.textContent = d.running ? (d.stopping ? 'Stopping\u2026' : 'Second look: reading ' + Math.min(d.done + 1, d.of) + ' of ' + d.of + '.' + (d.for_export ? ' The export is written when it ends.' : '') + ' Do not close Qualcite.')
+        : !n ? 'Nothing to export yet. Start the run (step 3) first.' : done + ' of ' + n + (n === 1 ? ' anonymised copy has' : ' anonymised copies have') + ' had a second look.';
+      var held = /^Not written/.test(d.error || '');
       var c = d.last && d.last.counts;
-      o.innerHTML = (d.error && !d.running ? '<div class="error" id="look-err">' + esc(d.error) + '</div>' : '') +
-        (left && !d.running ? '<div class="notice" id="look-left">' + plural(left, 'wording the model pointed to is', 'wordings the model pointed to are') + ' not in the transcript in those exact words, so Qualcite could not turn ' + (left === 1 ? 'it' : 'them') + ' into a suggestion. ' + (left === 1 ? 'It is' : 'They are') + ' listed in <code>work/twin/second-look.json</code> in the project folder. Check each place. If it identifies someone, add the wording with <em>A row of your own</em> (step 2).</div>' : '') +
+      o.innerHTML = (d.error && !d.running ? '<div class="' + (held ? 'notice' : 'error') + '" id="look-err">' + esc(d.error) + (held ? ' <button type="button" class="link" data-goto="2">Go to step 2</button>' : '') + '</div>' : '') +
+        (left && !d.running ? '<div class="notice" id="look-left">' + plural(left, 'wording the model pointed to is', 'wordings the model pointed to are') + ' not in the transcript in those exact words, so Qualcite could not turn ' + (left === 1 ? 'it' : 'them') + ' into a suggestion. ' + (left === 1 ? 'It is' : 'They are') + ' listed in <code>work/twin/second-look.json</code> in the project folder. Check each place. If it identifies someone, add the wording with <em>Add a row of your own</em> (step 2).</div>' : '') +
         (c && !d.running ? '<details id="look-counts"><summary class="small">What the last second look counted (' + when(d.last.when) + ')</summary><table class="small">' + rowsOf(c) + '</table></details>' : '');
       clearTimeout(lookTimer);
       if (d.running) lookTimer = setTimeout(function () {
         if (!alive || !$('#look-state')) return;
         api(P('prep/look'), null, true).then(function (r) {
           var was = st.look.running; st.look = r;
-          if (was && !r.running) return load(true).then(function () { toast(r.error ? 'The second look stopped' : 'The second look has finished', !!r.error); });
+          if (was && !r.running) return load(true).then(function () { toast(r.exported ? 'The AI export is written' : /^Not written/.test(r.error || '') ? 'Not written: something needs a decision' : r.error ? 'The second look stopped' : 'The second look has finished', !!r.error); });
+          var b = $('#look-go'); if (b) b.disabled = !!r.stopping;
           drawLook();
         }, function () { drawLook(); });
       }, 2500);
@@ -979,7 +985,9 @@
         st = both[0]; R = both[1];
         draw();
         Object.keys(kept).forEach(function (id) { var p = document.getElementById(id); if (p) { p.hidden = false; p.textContent = kept[id][0]; p.className = kept[id][1]; } });
-        return api(P('site/status'), null, true).then(showSite, function () {});
+        return api(P('site/status'), null, true).then(showSite, function () {}).then(function () {
+          if (!opened) { opened = true; if (nowAt) goTo(nowAt, true); }      /* the step to do next is the one that is open */
+        });
       });
     }
     function say(n, r, line) {
@@ -987,10 +995,12 @@
       if (pc) { pc.hidden = !line; pc.textContent = (r.ok === false ? 'Not finished. ' : '') + line; pc.className = 'counts' + (r.ok === false ? ' bad' : ''); }
       if (pre) { pre.hidden = !(r.out || '').trim(); pre.textContent = (r.out || '').trim(); }
     }
-    function goTo(n) {
+    function goTo(n, quiet) {
       var id = n === 'store' ? 'wf-store' : n === 'side' ? 'st-side' : String(n).length > 1 ? 'job-' + String(n).slice(1) : 'st-' + n, e = document.getElementById(id);
       if (!e) return;
       foldOpen(e);
+      for (var d = e.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+      if (quiet) return;
       e.scrollIntoView({ block: 'start', behavior: 'smooth' });
       e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash');
     }
@@ -1178,6 +1188,7 @@
       var label = b.textContent;
       b.disabled = true; b.textContent = 'Working…';
       api(P(act === 'ai-export' ? 'ai/export' : 'prep/' + act), body2).then(function (r) {
+        if (r.looking) { st.look = r.look; draw(); return; }      /* the second look comes first; the export follows it */
         var n = stepOf[act], line = counts(r.counts);
         if (act === 'ai-export') line = 'Written to the folder ' + r.folder + ' in the project folder: ' + plural(r.sources, 'interview') + ', ' + plural(r.codes, 'code') + ' in the codebook' +
           (r.not_built_yet ? '; ' + r.not_built_yet + ' left out, not yet built into the project (step 3)' : '');
@@ -1189,8 +1200,17 @@
           if (act === 'tidy-prepare' && T.src) loadPiece(T);
           if (b.isConnected) { b.disabled = false; b.textContent = label; }
         });
-      }).catch(function () { b.disabled = false; b.textContent = label; });
+      }).catch(function (err) {
+        b.disabled = false; b.textContent = label;
+        /* why the export was not written stays on the page, beside its button, until it is tried again */
+        var o = $('#look-out');
+        if (act === 'ai-export' && o && err && err.message) o.innerHTML = '<div class="notice" id="ex-why">' + esc(err.message) + ' <button type="button" class="link" data-goto="2">Go to step 2</button></div>';
+      });
     };
+    /* The page opens as a list of steps, each one line. When the project has been read, the step
+       the Now line names is opened. Nothing of this is remembered: it is the same every time. */
+    foldDress(); foldStore();
+    $$('#main .foldable').forEach(function (c) { foldSet(c, true); });
     /* Until the first answer comes: say that the project is being read. It is replaced by the line
        "Now: ..." when everything the page shows has arrived. */
     $('#wf-now').innerHTML = '<div class="now loading" id="wf-loading" role="status"><span class="spin" aria-hidden="true"></span> <b>Loading the project\u2026</b> <span class="small muted">A large study can take a minute the first time.</span></div>';

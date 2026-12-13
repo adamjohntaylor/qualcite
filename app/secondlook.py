@@ -52,6 +52,7 @@ import twin                                # noqa: E402
 NOTE = "twin-note-1"                       # put before the finding prompt (app/prompts)
 MARKER_RX = re.compile(r"\[[^\]\n]{1,80}\]")
 WHY = "found by the model on this computer, reading the anonymised twin"
+NOT_LOOKED = "Not written yet."                # how the gate's refusal starts (qualcite.export_do)
 RECORD = "twinlook.json"                   # in the project's records: numbers
 
 
@@ -98,9 +99,10 @@ def gate(study):
         if not digest or looked.get(src["file"]) != digest:
             n += 1
     if n:
-        raise ValueError("Not written. %d interview%s not had a second look since %s wording last changed. "
-                         "Click 'Take a second look' first (under 'Coding by an outside AI'). What it finds "
-                         "appears in step 2." % (n, " has" if n == 1 else "s have", "its" if n == 1 else "their"))
+        raise ValueError("%s %d interview%s not had a second look by the local model since %s wording last "
+                         "changed. On the Workflow page, the button under 'Coding by an outside AI' takes the second look "
+                         "first; from the command line, run 'look'." % (NOT_LOOKED, n, " has" if n == 1 else "s have",
+                                                                  "its" if n == 1 else "their"))
 
 
 def own_words(table):
