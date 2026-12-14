@@ -109,7 +109,7 @@ class SecondLook(unittest.TestCase):
             self.assertEqual(rows[term]["origin"], "local")
         self.assertTrue(rows["ottoline"]["substitution"].startswith("[third party "))
         self.assertTrue(rows["saltbush collective"]["substitution"].startswith("["))
-        self.assertEqual(self.r["counts"]["suggestions added to the list in step 2"], len(rows))
+        self.assertEqual(self.r["counts"]["suggestions added to the list in step 3"], len(rows))
         self.assertEqual(self.prep.table_object().model_rows(), [])       # nothing went into the table unasked
 
     def test_05_wording_that_is_not_in_the_raw_transcript_as_written_is_listed_for_the_researcher(self):
@@ -146,7 +146,7 @@ class SecondLook(unittest.TestCase):
         r = secondlook.run(self.prep, self.st, self.cfg, first_third=handover.next_marker(self.st))
         self.assertEqual(len(self.fake.asked), asked)
         self.assertEqual(r["counts"]["twins read before (not read again)"], 6)
-        self.assertEqual(r["counts"]["suggestions added to the list in step 2"], 0)
+        self.assertEqual(r["counts"]["suggestions added to the list in step 3"], 0)
 
     def test_09_a_row_rejected_is_not_offered_again_and_an_accepted_one_changes_the_twin(self):
         rows = {r["term"]: r for r in draft.rows(self.L)}
@@ -220,7 +220,7 @@ class SecondLook(unittest.TestCase):
         rec["rejected"] = []                               # as if nothing had been rejected: the look finds it again
         draft.save_record(self.L, rec)
         r = secondlook.run(self.prep, st, self.cfg, first_third=handover.next_marker(st))     # the researcher chose to take it
-        self.assertGreater(r["counts"]["suggestions added to the list in step 2"], 0)
+        self.assertGreater(r["counts"]["suggestions added to the list in step 3"], 0)
         with self.assertRaises(ValueError) as e:           # Adam, 2026-12-13: a suggestion waiting holds the export
             qualcite.export_do(st)
         self.assertIn("need a decision", str(e.exception))

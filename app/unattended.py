@@ -40,6 +40,7 @@ the model file and its digest, the server's build and command (the key is not in
 prompts, the seed, the size of piece and the bounds of the checks. No wording is in
 either. This module makes no connection and reads no transcript itself.
 """
+import inspect
 import os
 import sys
 import time
@@ -130,8 +131,8 @@ def report(parts):
     put("twins made", w.get("transcripts"))
     put("twins written afresh", w.get("twins written"))
     put("possible leftovers in the twins", w.get("possible leftovers"))
-    put("possible leftovers at step 3", a.get("possible leftovers"))
-    put("transcripts not written at step 3", a.get("transcripts not written"))
+    put("possible leftovers when anonymising", a.get("possible leftovers"))
+    put("transcripts not written when anonymising", a.get("transcripts not written"))
     return out
 
 
@@ -148,7 +149,9 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
     `say(done, of, what)` is told how far it has got; `stop()` true ends it between
     questions and between parts. `within(done, of, piece, pieces)` is told how far the part
     in hand is through the interviews, and tidying through the pieces of one interview:
-    four numbers, for the page's progress bar (all 0 for a part with no such count). Returns {ok, stopped, why, at, parts, report, seconds}:
+    four numbers, for the page's progress bar. Since 3.1.0 every part gives them: transcripts in
+    apply, interviews in twins and project, and the steps of the model, qdpx and site (with
+    the pages of the site inside its steps). Returns {ok, stopped, why, at, parts, report, seconds}:
     counts and plain words about the program, nothing from a transcript."""
     say = say or (lambda *a: None)
     stop = stop or (lambda: False)
@@ -204,7 +207,7 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
             return r
 
     def begin():
-        state.update(server.start())                   # Refused, in plain words, if there is no server to use
+        state.update(server.start(each=tick))          # Refused, in plain words, if there is no server to use
         return {"ok": True, "counts": {}}
 
     def inner(i, of, what):                            # progress inside a part: "tidying, 3 of 31"
@@ -215,20 +218,39 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
     def piece(j, n):                                   # and inside one interview, while it is tidied
         within(spot[0], spot[1], j, n)
 
+    def tick(i, of, j=0, n=0):
+        """3.1.0: how far a part with no interview-by-interview count of its own has got: item
+        `i` of `of` is in hand (a transcript, an interview, or a step of the part), and, where
+        `n`, it is `j` of `n` through that one. Numbers only."""
+        if of <= 0 or not 0 <= i < of:
+            return
+        if spot != [i, of]:
+            inner(i, of, "")
+        if n > 0 and 0 <= j < n:
+            within(i, of, j, n)
+
+    def told(fn):
+        """`fn` called with each=tick where it takes it (a test may give a plain function)."""
+        try:
+            takes = "each" in inspect.signature(fn).parameters
+        except (TypeError, ValueError):
+            takes = False
+        return (lambda: fn(each=tick)) if takes else fn
+
     def alone():
         """One part by itself (`only`)."""
-        if only in NEEDS_MODEL:
+        if only in NEEDS_MODEL and only != "the model":
             state.update(server.start())               # not timed or counted as a part unless it is the part asked for
         if only == "the model":
-            r = part("the model", lambda: {"ok": True, "counts": {}})
+            r = part("the model", begin)
         elif only == "mishearings":
             r = with_model("mishearings", lambda: draft.mishear_pass(prep, config, inner, stop, pause=pause))
         elif only == "tidy":
             r = with_model("tidy", lambda: tidying.run(prep, config, inner, stop, budget, pause, piece=piece))
         elif only == "twins":
-            r = part("twins", lambda: twin.make(prep))
+            r = part("twins", lambda: twin.make(prep, each=tick))
         else:
-            r = part(only, do[only])
+            r = part(only, told(do[only]))
         if r.get("stopped"):
             out.update(stopped=True)
             raise Halt()
@@ -245,22 +267,22 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
                     raise Halt()
                 part("the model", begin)
                 r = with_model("mishearings", lambda: draft.mishear_pass(prep, config, inner, stop, pause=pause))
-                r = part("apply", do["apply"])
+                r = part("apply", told(do["apply"]))
                 if not (r.get("counts") or {}).get("transcripts written"):
-                    out.update(why="Step 3 wrote no anonymised transcript, so there was nothing to tidy. Run step 3 "
-                                   "by itself to see what it says.")
+                    out.update(why="No transcript was anonymised, so there was nothing to tidy. Do the apply part "
+                                   "by itself (step 4: click apply in the bar) to see what it says.")
                     raise Halt()
                 r = with_model("tidy", lambda: tidying.run(prep, config, inner, stop, budget, pause, piece=piece))
                 if r.get("stopped"):
                     out.update(stopped=True)
                     raise Halt()
-                r = part("twins", lambda: twin.make(prep))
+                r = part("twins", lambda: twin.make(prep, each=tick))
                 if not r.get("ok"):
                     out.update(why="No twin could be made. The counts say why.")
                     raise Halt()
-                part("project", do["project"])
-                part("qdpx", do["qdpx"])
-                part("site", do["site"])
+                part("project", told(do["project"]))
+                part("qdpx", told(do["qdpx"]))
+                part("site", told(do["site"]))
                 out.update(ok=True, at="")
             except draft.Stopped:
                 out.update(stopped=True)

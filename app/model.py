@@ -26,6 +26,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import uuid
 
 sys.dont_write_bytecode = True
@@ -35,7 +36,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "3.0.1"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "3.1.0"            # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -783,6 +784,78 @@ class Prepare:
                              "does, and would be read as an interview. Click Sort the inbox, which moves chat "
                              "files to the chat folder, and try again." % (n, " is" if n == 1 else "s are"))
 
+    # -- files put into the inbox from the page (3.1.0) ----------------------
+    INCOMING = ".incoming"                             # inside the inbox: a file is written here, then moved in whole
+    RESERVED = ("con", "prn", "aux", "nul") + tuple("com%d" % i for i in range(1, 10)) + \
+        tuple("lpt%d" % i for i in range(1, 10))
+
+    def inbox_why_not(self, name):
+        """'' if a file of this name may be put into the inbox from the page, or why not, in
+        plain words. Only the name is looked at, and only the names of files in the store."""
+        name = name if isinstance(name, str) else ""
+        if (not name or name != name.strip() or len(name) > 200 or name in (".", "..") or name.startswith((".", "~$"))
+                or name.endswith(".") or re.search(r'[\\/:*?"<>|\x00-\x1f]', name)
+                or os.path.basename(name) != name or ntpath.basename(name) != name
+                or os.path.splitext(name)[0].lower() in self.RESERVED or name.lower() == "desktop.ini"):
+            return "Its name cannot be used for a file in the store."
+        kind = kind_of_download(name)
+        if not kind:
+            return "Not a Zoom transcript (.vtt), recording or chat file."
+        if os.path.exists(os.path.join(self.locked, "inbox", name)):
+            return "A file of that name is already in the inbox."
+        if os.path.exists(os.path.join(self.locked, kind, name)):
+            return "A file of that name is already in the store (in '%s')." % kind
+        return ""
+
+    def inbox_offer(self, names):
+        """For each name offered: may it be put into the inbox? [{ok, why}], in the order given."""
+        seen, out = set(), []
+        for name in list(names or [])[:500]:
+            why = self.inbox_why_not(name)
+            if not why and str(name).lower() in seen:
+                why = "Two of the files chosen have this name."
+            seen.add(str(name).lower())
+            out.append({"ok": not why, "why": why})
+        return out
+
+    def inbox_take(self, name, stream, size):
+        """Write `size` bytes from `stream` into the inbox as `name`: under another name first,
+        in a folder of its own, and moved into place only when every byte has arrived, so a
+        copy that is cut short leaves nothing in the inbox. Never replaces a file. Returns
+        numbers only."""
+        why = self.inbox_why_not(name)
+        if why:
+            raise ModelError(why)
+        if size <= 0:
+            raise ModelError("That file is empty.")
+        inbox = os.path.join(self.locked, "inbox")
+        hold = os.path.join(inbox, self.INCOMING)
+        os.makedirs(hold, exist_ok=True)
+        tmp = os.path.join(hold, "%s.%s" % (uuid.uuid4().hex, "part"))
+        got = 0
+        try:
+            with open(tmp, "wb") as f:
+                while got < size:
+                    block = stream.read(min(1 << 20, size - got))
+                    if not block:
+                        break
+                    f.write(block)
+                    got += len(block)
+            if got != size:
+                raise ModelError("The file did not arrive whole, so nothing was kept. Try it again.")
+            target = os.path.join(inbox, name)
+            if os.path.exists(target):
+                raise ModelError("A file of that name is already in the inbox.")
+            os.rename(tmp, target)
+        finally:
+            try:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+                os.rmdir(hold)                         # goes when it is empty; left when another copy is under way
+            except OSError:
+                pass
+        return {"ok": True, "bytes": got}
+
     def sort(self):
         """File what is in the inbox by kind, and put right anything in the wrong folder.
         A file is moved, never copied and never replaced: where one of the same name is
@@ -836,14 +909,64 @@ class Prepare:
     def groups_arg(self):
         return ["--groups", ",".join(self.p.group_codes())] if self.p.groups else []
 
-    def run(self, step, script, args, counts_from):
+    def _run_told(self, cmd, env, each, limit=1800):
+        """The script run as run() runs it, with `each(i, n)` told as it goes: the script prints
+        a line that starts [i/n] as it finishes each transcript (3.1.0, for the bar of the run).
+        Numbers only are passed on. Returns (what it printed, its exit code)."""
+        env = dict(env, PYTHONUNBUFFERED="1")          # so that each line arrives as it is printed
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        proc = subprocess.Popen(cmd, cwd=self.locked, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1,
+                                env=env, creationflags=flags)
+        late, errs, lines = [], [], []
+
+        def too_long():
+            late.append(1)
+            try:
+                proc.kill()
+            except OSError:
+                pass
+        timer = threading.Timer(limit, too_long)
+        timer.daemon = True
+        reader = threading.Thread(target=lambda: errs.append(proc.stderr.read()), daemon=True)
+        timer.start()
+        reader.start()
+        try:
+            for line in proc.stdout:
+                lines.append(line)
+                m = re.match(r"\[(\d+)/(\d+)\]", line)
+                if m:
+                    i, n = int(m.group(1)), int(m.group(2))
+                    if 0 < i < n:                      # i are finished: the next one is in hand
+                        try:
+                            each(i, n)
+                        except Exception:              # the bar must never stop the step
+                            pass
+            code = proc.wait()
+            reader.join(10)
+        finally:
+            timer.cancel()
+            for pipe in (proc.stdout, proc.stderr):
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
+        if late:
+            raise subprocess.TimeoutExpired(cmd, limit)
+        err = "".join(errs)
+        return ("".join(lines) + ("\n" + err if err.strip() else "")).strip(), code
+
+    def run(self, step, script, args, counts_from, each=None):
         self.guard()
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+        cmd = [sys.executable, "-B", os.path.join(PIPE, script)] + args
         try:
-            r = subprocess.run([sys.executable, "-B", os.path.join(PIPE, script)] + args, cwd=self.locked,
-                               capture_output=True, text=True, encoding="utf-8", errors="replace",
-                               timeout=1800, env=env)
-            out, code = ((r.stdout or "") + ("\n" + r.stderr if (r.stderr or "").strip() else "")).strip(), r.returncode
+            if each:
+                out, code = self._run_told(cmd, env, each)
+            else:
+                r = subprocess.run(cmd, cwd=self.locked, capture_output=True, text=True, encoding="utf-8",
+                                   errors="replace", timeout=1800, env=env)
+                out, code = ((r.stdout or "") + ("\n" + r.stderr if (r.stderr or "").strip() else "")).strip(), r.returncode
         except subprocess.TimeoutExpired:
             out, code = "This step took more than 30 minutes and was stopped.", -1
         counts = counts_from(out) if code in (0, 2) else {}
@@ -1155,10 +1278,12 @@ class Prepare:
         except OSError:
             return 0
 
-    def apply(self):
+    def apply(self, each=None):
         self.no_chat_in_raw()
         if not self.n_raw():
             raise ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")
+        if each:
+            each(0, self.n_raw())                      # 3.1.0: how far, for the bar of the run; numbers only
         r = self.run("apply", "anonymise_vtt.py",
                      [self.raw, "--table", self.table, "--out", self.anon, "--audit", self.audit,
                       "--name-by-pseudonym", "--sources-out", self.sources_file, "--candidates", self.candidates,
@@ -1177,7 +1302,8 @@ class Prepare:
                          ("wordings set to their normal form", r"^Normal forms written: (\d+)"),
                          ("transcripts with a wording set to its normal form", r"^Normal forms written: \d+, in (\d+)"),
                          ("normal forms whose own row has a different substitution",
-                          r"^Normal forms with a row of their own that has a different substitution: (\d+)")]))
+                          r"^Normal forms with a row of their own that has a different substitution: (\d+)")]),
+                     each=each)
         if r.get("ok"):
             self.note_unreviewed(r["counts"].get(UNREVIEWED_COUNT, 0))
         if os.path.isfile(self.sources_file):

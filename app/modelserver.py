@@ -151,11 +151,17 @@ class Running:
         self.stop()
         raise localmodel.Refused("The model server was started and did not answer within %d seconds." % self.wait)
 
-    def start(self):
+    STEPS = 3                                          # look for a server; start one and wait; check it
+
+    def start(self, each=None):
+        each = each or (lambda *a: None)
+        each(0, self.STEPS)
         st = localmodel.status(self.config)
         if not st["answering"]:
+            each(1, self.STEPS)
             self._spawn()
             self.facts["started by Qualcite"] = True
+        each(2, self.STEPS)
         self.state = localmodel.ready(self.config)     # Refused unless it may be given real wording
         return self.state
 

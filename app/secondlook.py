@@ -156,7 +156,7 @@ def run(prep, study, config=None, say=None, stop=None, first_third=1, budget=dra
         raise model.ModelError("There is no Anonymisation Table yet.")
     twins = from_twins(study)
     if not twins:
-        raise model.ModelError("There is no twin to read yet. Start the run (step 3) first: it makes them.")
+        raise model.ModelError("There is no twin to read yet. Start the run (step 4) first: it makes them.")
     try:
         manifest = model.read_json(os.path.join(prep.audit, "manifest.json"))
     except (OSError, ValueError):
@@ -233,7 +233,7 @@ def run(prep, study, config=None, say=None, stop=None, first_third=1, budget=dra
         draft._save(path, {"_about": "IDENTIFIABLE: real names. Suggestions of the language model on this computer, "
                                      "waiting for the researcher. Never open with an AI.",
                            "made": model.now(), "rows": have})
-    facts["suggestions added to the list in step 2"] = added
+    facts["suggestions added to the list in step 3"] = added
     # what stays in the project folder: file names, digests, numbers, and anonymised wording the twin already holds
     current = {src["file"] for src, _r, _d in twins}
     os.makedirs(os.path.dirname(looked_path(study.p)), exist_ok=True)
@@ -241,7 +241,7 @@ def run(prep, study, config=None, say=None, stop=None, first_third=1, budget=dra
     draft._save(unplaced_path(study.p), {
         "_about": "Wording the model on this computer pointed to in an anonymised twin, that Qualcite could not find "
                   "in the raw transcript as written. Anonymised text only. Look at the place in the transcript; if "
-                  "it identifies someone, add the raw wording to the table (step 2, a row of your own).",
+                  "it identifies someone, add the raw wording to the table (step 3, a row of your own).",
         "made": model.now(), "items": unplaced})
     facts["seconds"] = int(time.time() - t0)
     counts = {k: int(v) for k, v in facts.items()}

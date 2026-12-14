@@ -168,7 +168,7 @@ def table_of(study, locked):
     table = os.path.join(locked, model.TABLE_NAME)
     if not os.path.isfile(table):
         raise ModelError("A correction is anonymised with your Anonymisation Table before it reaches the project, "
-                         "and the table is not in the locked store. Build it in Qualcite (step 2).")
+                         "and the table is not in the locked store. Build it in Qualcite (step 3).")
     st = os.stat(table)
     key = (st.st_mtime_ns, st.st_size, tuple(study.p.group_codes()))
     hit = _TURNS.get(table)
@@ -211,7 +211,7 @@ class Place:
         cues, rec_cues, rows = ([], [], None) if self.twin else restore.parts(study, src, text, locked)
         if rec_cues is None:
             raise ModelError("This interview was anonymised before Qualcite 2 and has no record of what was "
-                             "replaced. Run step 3 (Anonymise the transcripts) once, then correct the turn.")
+                             "replaced. Start the run in Qualcite (step 4) once, then correct the turn.")
         self.study, self.locked, self.src, self.text, self.t, self.time = study, locked, src, text, ts[0], time
         self.body = text[ts[0]["body"]:ts[0]["end"]]
         if self.twin:
@@ -401,7 +401,7 @@ def cross(study, locked, sid, time, typed, by="", was_state=""):
     got = table_of(study, locked).turn(pl.labels, pl.code, pl.speaker, time, typed)
     if got is None:
         raise ModelError("A speaker in this interview is no longer covered by your table, so the correction "
-                         "cannot be anonymised. Run step 3 (Anonymise the transcripts) and follow what it says.")
+                         "cannot be anonymised. Start the run in Qualcite (step 4) and follow what it says.")
     anon, pieces = got["text"], pieces_of(got["text"], got["subs"])
     rebuilt, subs = [], sorted(got["subs"], key=lambda s: s[0])
     k = 0

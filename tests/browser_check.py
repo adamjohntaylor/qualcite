@@ -113,7 +113,7 @@ def main():
             page.wait_for_function("document.querySelectorAll('#main .card.wf:not(.folded), #wf-store:not(.folded)').length === 1")
             open_now = page.evaluate("document.querySelector('#main .card.wf:not(.folded), #wf-store:not(.folded)').id")
             check("the page opens as a list of steps, with only the step to do next open",
-                  open_now == "st-1" and "step 1" in text("#now") and page.locator("#st-2 .body").is_hidden()
+                  open_now == "st-1" and "step 2" in text("#now") and page.locator("#st-2 .body").is_hidden()
                   and page.locator("#ss-2").is_visible(), open_now + " | " + text("#now"))
             check("optional parts are closed until asked for",
                   page.evaluate("[...document.querySelectorAll('#main details.opt')].map(d => d.id + ':' + d.open).join(' ')")
@@ -136,11 +136,11 @@ def main():
                 page.wait_for_selector("#st-side")
             check("every old address of a project leads to the workflow", page.locator("#st-1").count() == 1)
             names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 4)]
-            check("three steps, in order, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("123+")
-                  and page.locator(".card.wf").count() == 4, str(names))
+            check("four steps, in order, Zoom files the first, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("1234+")
+                  and page.locator(".card.wf").count() == 5 and "Zoom files" in page.locator("#wf-store h2").inner_text(), str(names))
             order = page.evaluate("""() => [...document.querySelectorAll('#main > .zone, #main > .card.wf')].map(e => e.id || e.className)""")
-            check("the main line of three steps, then the side line behind the lock, and nothing else",
-                  order == ["zone yours", "st-1", "st-2", "st-3", "zone lock", "st-side"], str(order))
+            check("the main line of four steps, then the side line behind the lock, and nothing else",
+                  order == ["zone yours", "wf-store", "st-1", "st-2", "st-3", "zone lock", "st-side"], str(order))
             check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in
                   ((1, "Draft the table"), (2, "Check the table"), (3, "The run"))), str(names))
             page.evaluate("() => { document.querySelectorAll('#stages .stage').forEach(d => { d.hidden = true; }); }")
@@ -173,12 +173,12 @@ def main():
                   and page.locator("#si-build").count() == 0 and page.locator("#part-7 #opt-site #si-save").count() == 1 and page.locator("#st-3 #part-6 #opt-nv #nv-build").count() == 1 and page.locator("#part-6 #qx-dl").count() == 1
                   and page.locator("#part-6 #opt-qin #qi-check").count() == 1 and page.locator("#st-out").count() == 0
                   and "Results" not in text("#main"))
-            check("no step 4, 5 or 6 is named anywhere on the page",
-                  not [w for w in ("step 4", "step 5", "step 6", "Steps 1 to 6") if w in page.locator("#main").inner_html()])
+            check("no step 5, 6 or 7 is named anywhere on the page",
+                  not [w for w in ("step 5", "step 6", "step 7", "Steps 1 to 6") if w in page.locator("#main").inner_html()])
             check("the outside second look and tidying by an outside AI are gone from the page",
                   page.locator("#job-a, #job-b, [data-act='review-ready'], [data-act='tidy-prepare'], [data-route='tidy'], [data-route='review']").count() == 0)
             check("the run cannot be started before there is a table", page.locator("#run-go").is_disabled())
-            check("the line at the top says what to do first", "Find the names" in text("#now") and "Go to step 1" in text("#now"), text("#now"))
+            check("the line at the top says what to do first", "Find the names" in text("#now") and "Go to step 2" in text("#now"), text("#now"))
             shot(page, "01-workflow-new")
 
             # ---- the inbox: new downloads, sorted by kind --------------------------------
@@ -188,13 +188,39 @@ def main():
                     f.write("x")
             page.click("[data-reload]")
             page.wait_for_function("document.querySelector('#n-inbox').textContent === '3'", timeout=60000)
-            check("new downloads in the inbox come first", "3 new files are in the inbox" in text("#now") and "Go to Zoom files" in text("#now"), text("#now"))
+            check("new downloads in the inbox come first", "3 new files are in the inbox" in text("#now") and "Go to step 1" in text("#now"), text("#now"))
             page.click('[data-act="sort"]')
             said = done(0)
             check("Sort the inbox files each by its kind", "chat to chat: 1" in said and "video to recordings: 1" in said and "transcripts to raw: 0" in said, said)
             check("a chat is filed as chat, not as a transcript", (text("#n-raw"), text("#n-chat"), text("#n-rec"), text("#n-inbox")) == ("4", "1", "1", "1"))
             os.remove(os.path.join(p["inbox"], "notes.docx"))
             os.remove(os.path.join(p["video"], "zz-GMT20270101-010101_Recording.mp4"))
+            # ---- 3.1.0: Zoom files copied into the inbox from the page ---------------------
+            page.click("[data-reload]")
+            page.wait_for_function("document.querySelector('#n-inbox').textContent === '0'", timeout=60000)
+            up = tempfile.mkdtemp(prefix="qualcite-upload-")
+            ups = [os.path.join(up, n) for n in ("zy-GMT20270202-020202_Recording.mp4", "zy-notes.docx", "zz-GMT20270101-010101_RecordingnewChat.vtt")]
+            for i, path in enumerate(ups):
+                with open(path, "wb") as f:
+                    f.write(b"x" * (300000 if i == 0 else 20))
+            check("step 1 offers to add Zoom files from this computer", page.locator("#up-go").inner_text() == "Add Zoom files from this computer"
+                  and page.locator("#up-files").is_hidden(), text("#b0")[:80])
+            page.set_input_files("#up-files", ups)
+            page.wait_for_selector("#up-next", timeout=60000)
+            page.wait_for_function("document.querySelector('#n-inbox').textContent === '1'", timeout=60000)
+            check("a file chosen on the page is copied into the inbox, whole", os.listdir(p["inbox"]) == ["zy-GMT20270202-020202_Recording.mp4"]
+                  and os.path.getsize(os.path.join(p["inbox"], "zy-GMT20270202-020202_Recording.mp4")) == 300000, str(os.listdir(p["inbox"])))
+            bad = text("#up-bad")
+            check("what is not copied is listed with the reason: a kind Zoom does not make, and a name already stored",
+                  text("#up-count") == "1 file copied into the inbox, 2 not copied." and "zy-notes.docx: Not a Zoom transcript" in bad
+                  and "already in the store (in 'chat')" in bad and page.locator("#up-bar li").count() == 3
+                  and page.locator("#up-bar li.done").count() == 1 and page.locator("#up-bar li.failed").count() == 2, text("#up-out"))
+            check("the page says the originals are still where they were, and what to do next",
+                  "still where they were" in text("#up-next") and "Sort the inbox" in text("#up-next") and "1 new file is in the inbox" in text("#now"), text("#up-next"))
+            check("the originals are not touched", all(os.path.isfile(x) for x in ups))
+            shot(page, "02b-files-added-from-the-page")
+            os.remove(os.path.join(p["inbox"], "zy-GMT20270202-020202_Recording.mp4"))
+            shutil.rmtree(up, ignore_errors=True)
             page.click("[data-reload]")
             page.wait_for_function("document.querySelector('#n-inbox').textContent === '0'", timeout=60000)
 
@@ -202,7 +228,7 @@ def main():
             page.click("#now button.go")
             page.click('[data-act="scan"]')
             check("1 Scan counts the transcripts", "transcripts: 4" in done(1), text("#sc-1"))
-            check("and the line moves on to the workbook", "review workbook" in text("#now") and "step 2" in text("#now"), text("#now"))
+            check("and the line moves on to the workbook", "review workbook" in text("#now") and "step 3" in text("#now"), text("#now"))
             syn.fill_review(p["review"])                       # the researcher's decisions, as made in Excel
             page.click('[data-act="build"]')
             done(2)
@@ -233,7 +259,7 @@ def main():
                 role = page.locator("#pg tr[data-row]", has_text="the hired help").first
                 check("a role is listed with no replacement: only you can word it",
                       role.locator("input[data-sub]").input_value() == "" and "say what replaces it" in role.inner_text())
-                check("the line at the top asks for a decision in step 2", "need a decision" in text("#now") and "step 2" in text("#now"), text("#now"))
+                check("the line at the top asks for a decision in step 3", "need a decision" in text("#now") and "step 3" in text("#now"), text("#now"))
                 check("step 1 says when it last ran, and what it counted", "Last run" in text("#dr-state")
                       and page.locator("#dr-counts").count() == 1, text("#dr-state"))
                 check("no row was put into the table unasked", page.locator("#madewrap").is_hidden())
@@ -293,7 +319,7 @@ def main():
             page.click("#pa-add")
             page.wait_for_function("document.querySelector('#pa-term').value === ''", timeout=60000)
             check("a row of your own goes into the table from step 2", "rows added: 1" in text("#sc-2"), text("#sc-2"))
-            check("the line now asks for the run, in step 3", "start the run" in text("#now") and "step 3" in text("#now"), text("#now"))
+            check("the line now asks for the run, in step 4", "start the run" in text("#now") and "step 4" in text("#now"), text("#now"))
             page.click('[data-act="apply"]')
             check("3 Apply writes the anonymised transcripts", "transcripts written: 4" in done(3), text("#sc-3"))
             check("and step 3 says the run has not been done", state(3) == "4 anonymised; not run yet", state(3))
@@ -533,7 +559,7 @@ def main():
             turn.locator(".ed-save").click()
             sp.wait_for_function("document.querySelector('#ts-00-00-22-940 .edtag').textContent === 'corrected: held'", timeout=60000)
             check("a new capitalised word holds the correction, and the page says so",
-                  "Brunswick Hall" in turn.locator(".ednote").inner_text() and "step 2" in turn.locator(".ednote").inner_text()
+                  "Brunswick Hall" in turn.locator(".ednote").inner_text() and "step 3" in turn.locator(".ednote").inner_text()
                   and "Brunswick Hall" in turn.locator(".body").inner_text(), turn.locator(".ednote").inner_text())
             check("and nothing of it reached the project folder", leaks_in(p["root"], leaks + ["Brunswick"]) == [])
             shot(sp, "05-site-correcting")
@@ -587,14 +613,20 @@ def main():
             try:
                 fresh(base + "#/p/" + pid)
                 page.wait_for_selector("#run-go:not([disabled])", timeout=60000)
-                told = []                       # the first time the page asks how far the run is, it is told this
+                told = [0]                      # while the page asks how far the run is, it is told these in turn
+                FAKES = [{"running": True, "done": 3, "of": 8, "what": "tidying the wording, 3 of 5",
+                          "error": "", "stopping": False, "inner": 2, "inner_of": 5, "piece": 3,
+                          "pieces": 10, "last": None},
+                         {"running": True, "done": 7, "of": 8, "what": "building the site, 2 of 4",
+                          "error": "", "stopping": False, "inner": 1, "inner_of": 4, "piece": 3,
+                          "pieces": 12, "last": None},
+                         {"running": True, "done": 2, "of": 8, "what": "anonymising, 3 of 7",
+                          "error": "", "stopping": False, "inner": 2, "inner_of": 7, "piece": 0,
+                          "pieces": 0, "last": None}]
 
                 def part_way(route):
-                    if route.request.method == "GET" and not told:
-                        told.append(1)
-                        return route.fulfill(json={"running": True, "done": 3, "of": 8, "what": "tidying the wording, 3 of 5",
-                                                   "error": "", "stopping": False, "inner": 2, "inner_of": 5, "piece": 3,
-                                                   "pieces": 10, "last": None})
+                    if route.request.method == "GET" and told[0] < len(FAKES):
+                        return route.fulfill(json=FAKES[told[0]])
                     route.continue_()
                 page.route("**/prep/run", part_way)
                 page.click("#run-go")
@@ -617,6 +649,20 @@ def main():
                       and page.locator("#run-parts li.doing .seg i").get_attribute("style") == "width:46%"
                       and text("#run-count") == "Interviews in this part: 2 of 5 finished. The one in hand: 30% tidied.",
                       text("#run-count"))
+                told[0] = 1                     # 3.1.0: every part has its own second bar while it is done
+                page.wait_for_function("document.querySelector('#run-count') && document.querySelector('#run-count').textContent.indexOf('Steps') === 0", timeout=20000)
+                check("the site shows its four steps in the second bar, and how far the step in hand is",
+                      page.locator("#run-items li").count() == 4 and page.locator("#run-items li.done").count() == 1
+                      and text("#run-count") == "Steps in this part: 1 of 4 finished. Now: making the pages, 25% done."
+                      and page.locator("#run-items li.doing").get_attribute("title") == "Step 2 of 4: making the pages"
+                      and page.locator("#run-parts li.doing .lab").inner_text() == "site", text("#run-count"))
+                shot(page, "11b-the-site-part-way")
+                told[0] = 2
+                page.wait_for_function("document.querySelector('#run-count') && document.querySelector('#run-count').textContent.indexOf('Transcripts') === 0", timeout=20000)
+                check("anonymising shows a segment for each transcript",
+                      page.locator("#run-items li").count() == 7 and text("#run-count") == "Transcripts in this part: 2 of 7 finished."
+                      and page.locator("#run-parts li.doing .lab").inner_text() == "apply", text("#run-count"))
+                told[0] = 3
                 page.unroute("**/prep/run")
                 page.wait_for_selector("#rp-table", timeout=300000)
                 page.wait_for_function("document.querySelector('#run-go').dataset.run === 'start'", timeout=300000)
@@ -681,9 +727,9 @@ def main():
                 page.wait_for_selector("#now")
                 page.wait_for_function("document.querySelectorAll('#main .card.wf:not(.folded), #wf-store:not(.folded)').length === 1")
                 open_after = page.evaluate("document.querySelector('#main .card.wf:not(.folded), #wf-store:not(.folded)').id")
-                check("after a run the page opens with one card open, and no step 4 to 6 anywhere",
+                check("after a run the page opens with one card open, and no step 5 to 7 anywhere",
                       open_after in ("st-2", "st-3", "st-side")
-                      and not [w for w in ("step 4", "step 5", "step 6") if w in page.locator("#main").inner_html()], open_after + " | " + text("#now"))
+                      and not [w for w in ("step 5", "step 6", "step 7") if w in page.locator("#main").inner_html()], open_after + " | " + text("#now"))
                 shot(page, "07-workflow-after-run-as-opened")
                 page.evaluate("() => { document.querySelector('[data-foldpage=\"1\"]').click(); }")
                 page.click("#st-3 > h2")

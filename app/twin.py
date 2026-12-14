@@ -202,7 +202,7 @@ def keep_in_step(prep, sid, entries, fixed, mine, when):
             os.remove(note)
 
 
-def make(prep):
+def make(prep, each=None):
     """Make the twin of every raw transcript that has tidied wording. Returns counts only.
     A turn the researcher corrected on the site takes the place of its tidied wording here,
     and goes through the table with the rest, so a correction outlives every making of
@@ -210,7 +210,7 @@ def make(prep):
     a = tidying.av()
     nb = tidying.tidy.nb()
     if not os.path.isfile(prep.table):
-        raise model.ModelError("There is no Anonymisation Table yet: build it in step 2 first.")
+        raise model.ModelError("There is no Anonymisation Table yet: build it in step 3 first.")
     turns = a.Turns(prep.table, prep.p.group_codes())
     try:
         manifest = model.read_json(os.path.join(prep.audit, "manifest.json"))
@@ -235,7 +235,10 @@ def make(prep):
         table_time = os.path.getmtime(prep.table)
     except OSError:
         table_time = 0
-    for f in tidying.raw_files(prep):
+    files = tidying.raw_files(prep)
+    for at, f in enumerate(files):
+        if each:
+            each(at, len(files))                       # 3.1.0: how far, for the page's bar; numbers only
         raw = os.path.join(prep.raw, f)
         t = tidying.load(prep.locked, f)
         if t is None:
@@ -247,7 +250,7 @@ def make(prep):
         out_name = name_of.get(f)
         anon_vtt = os.path.join(prep.anon, out_name) if out_name else ""
         if not out_name or not os.path.isfile(anon_vtt):
-            facts["transcripts not anonymised yet in step 3 (no twin made)"] += 1
+            facts["transcripts not anonymised yet (no twin made)"] += 1
             continue
         try:
             if os.path.getmtime(tidying.tidied_path(prep.locked, f)) < table_time:

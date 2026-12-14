@@ -322,17 +322,24 @@ def _lock_for(path):
         return _LOCKS.setdefault(os.path.normcase(os.path.abspath(path)), threading.Lock())
 
 
-def write(study, version="", force=False):
+STEPS = 4                                              # read the project; build the file; check it; write it
+
+
+def write(study, version="", force=False, each=None):
     """Write the fixed file if the project has changed since it was last written.
     Returns the record of the writing, with `changed` and, on the screen only,
     `problems` (what the schema check said)."""
+    if each:
+        each(0, STEPS)                                 # 3.1.0: how far, for the page's bar
     with study.lock:
         pic = picture(study)
         project = study.p
-    return write_picture(project, pic, version, force)
+    return write_picture(project, pic, version, force, each)
 
 
-def write_picture(project, pic, version="", force=False):
+def write_picture(project, pic, version="", force=False, each=None):
+    each = each or (lambda *a: None)
+    each(1, STEPS)
     qde, files, counts = build(pic, version)
     mark = fingerprint(qde, files)
     folder = project.path("qdpx")
@@ -345,7 +352,9 @@ def write_picture(project, pic, version="", force=False):
             return dict(last, changed=False, problems=[])
         when = model.now()
         qde = qde.replace(MODIFIED.encode("ascii"), stamp(when, "2000-01-01T00:00:00Z").encode("ascii"))
+        each(2, STEPS)
         result = validate(qde)
+        each(3, STEPS)
         os.makedirs(folder, exist_ok=True)
         tmp = target + ".writing"                    # written whole under another name, then moved into place
         rec = {"file": name, "written": when, "validated": result["state"], "n_problems": len(result["problems"]),

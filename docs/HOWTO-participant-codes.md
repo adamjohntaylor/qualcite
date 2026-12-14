@@ -9,7 +9,7 @@ Each participant is known by a code: the code of their group and a number, such 
 *Pseudonym (first name)*. Whatever stands in that column is what Qualcite writes into the
 anonymised text in place of the person's real name, and it names the interview's files.
 
-Qualcite gives a code when you build the table (step 2), but **only to a participant for whom
+Qualcite gives a code when you build the table (step 3), but **only to a participant for whom
 nothing was typed** in *Pseudonym or code* on the Speakers sheet of the review workbook.
 Anything typed there, a name for instance, is used exactly as it stands. A code, once given,
 is never changed by a build.
@@ -40,7 +40,7 @@ given twice, so a participant moved into group `O` becomes, say, `O6`, not `O1`.
 
 ## Steps
 
-1. If you are moving a participant to another group: open the table (step 2, **Open the
+1. If you are moving a participant to another group: open the table (step 3, **Open the
    table**), go to the Participants sheet, and set the **Group** cell on **every row** of that
    participant. Leave the code as it is. Save.
 2. Close Excel. Close Qualcite.
@@ -55,7 +55,7 @@ given twice, so a participant moved into group `O` becomes, say, `O6`, not `O1`.
 
 6. It prints a few lines of counts, numbers only. **participants given a code** is how many
    changed. Check it is the number you expected.
-7. Start Qualcite, open the project, open **step 3** and click **Start the run**. The run
+7. Start Qualcite, open the project, open **step 4** and click **Start the run**. The run
    rewrites the anonymised copies and the site with the new codes, and renames the files.
 
 ## To undo it

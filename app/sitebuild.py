@@ -62,7 +62,7 @@ SERVED = (".html", ".css", ".js", ".json", ".svg")  # the kinds of file a site h
 EDIT_TAG = {"crossed": ("corrected", "You corrected this turn against the recording."),
             "held": ("corrected: held", "Your correction is shown here and kept in the locked store. It has not "
                      "reached the anonymised project: it brings in a word your table does not know. Decide it in "
-                     "step 2 of Qualcite."),
+                     "step 3 of Qualcite."),
             "ignored": ("corrected: on this site only", "Your correction is shown here and kept in the locked "
                         "store. You chose not to take it to the anonymised project."),
             "aside": ("a correction was set aside", "You corrected this turn, and it is no longer the turn it was: "
@@ -1021,10 +1021,15 @@ class Site:
             out["codes/%s.html" % c["slug"]] = (lambda c=c: self.page_code(c))
         return out
 
-    def files(self):
+    def files(self, each=None):
         """{name in the site: text} for the pages and the search data. The scripts and
-        styles are copied from app/sitekit by write()."""
-        return {name: make() for name, make in self.routes().items()}
+        styles are copied from app/sitekit by write(). `each(j, n)` is told before page j of n."""
+        routes, out = self.routes(), {}
+        for j, (name, make) in enumerate(routes.items()):
+            if each:
+                each(j, len(routes))
+            out[name] = make()
+        return out
 
     def counts(self):
         return {"pages": 6 + (1 if self.groups else 0) + len(self.sources) + len(self.codes),
@@ -1214,25 +1219,33 @@ def _move(src, dst):
             pause = min(pause * 1.6, 3.0)
 
 
-def build(study, site_dir, version="", machine_file=None, locked=None):
+STEPS = 4                # put the real wording back; make the pages; write them; put the site in place
+
+
+def build(study, site_dir, version="", machine_file=None, locked=None, each=None):
     """Build the site from the project as it is now, with the real wording put back,
     and put it in place of the last one, in the locked store. Returns the record of
     the build: counts, never text."""
     if locked is None:
         locked = model.Machine(machine_file).locked_for(study.p)
     model.check_site_place(study.p, site_dir, locked)
+    if each:
+        each(0, STEPS)                                 # 3.1.0: how far, for the page's bar; numbers only
     with study.lock:
         rpic, _maps, counts, mark = restored(study, locked)
         project = study.p
-    return write(project, rpic, site_dir, version, machine_file, locked=locked, mark=mark, restoring=counts)
+    return write(project, rpic, site_dir, version, machine_file, locked=locked, mark=mark, restoring=counts,
+                 each=each)
 
 
-def write(project, pic, site_dir, version="", machine_file=None, locked="", mark=None, restoring=None):
+def write(project, pic, site_dir, version="", machine_file=None, locked="", mark=None, restoring=None, each=None):
+    each = each or (lambda *a: None)
     site_dir = os.path.abspath(site_dir)
     model.check_site_place(project, site_dir, locked)
     with _lock_for(site_dir):
         site = Site(pic, version)
-        pages, counts = site.files(), site.counts()
+        each(1, STEPS)
+        pages, counts = site.files(lambda j, n: each(1, STEPS, j, n)), site.counts()
         when = model.now()
         # A working folder of its own for every build (2.9.27). Until then the two had fixed names
         # and a build stopped if one left by an earlier build could not be cleared, which on
@@ -1241,7 +1254,9 @@ def write(project, pic, site_dir, version="", machine_file=None, locked="", mark
         left = leftovers(site_dir)
         stamp = time.strftime("%Y%m%d-%H%M%S") + "-%d" % (time.time() * 1000 % 1000)
         new, old = site_dir + BUILDING + "-" + stamp, site_dir + PREVIOUS + "-" + stamp
-        for name in sorted(pages):
+        each(2, STEPS)
+        for j, name in enumerate(sorted(pages)):
+            each(2, STEPS, j, len(pages))
             path = os.path.join(new, *name.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -1260,6 +1275,7 @@ def write(project, pic, site_dir, version="", machine_file=None, locked="", mark
                           "project": project.id, "built": when, "version": version, "counts": counts,
                           "restoring": restoring or {}})
         had = os.path.isdir(site_dir)
+        each(3, STEPS)
         try:
             if had:
                 _move(site_dir, old)

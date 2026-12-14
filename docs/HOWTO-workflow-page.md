@@ -1,26 +1,43 @@
-# How the Workflow page is laid out (three steps; the run's bar is the way in to the rest)
+# How the Workflow page is laid out (four steps; the run's bar is the way in to the rest)
 
-For Qualcite 3.0.1. Written 2026-12-14 and rewritten the same day as the page changed. It
+For Qualcite 3.1.0. Written 2026-12-14 and rewritten the same day as the page changed. It
 began with Adam asking why *The report*, *Site* and *NVivo file* still stood as numbered steps
-when the run already does the work of two of them.
+when the run already does the work of two of them. Since 3.1.0 *Zoom files* is step 1 and the
+other three have each moved up one.
 
 ## The page in one look
 
 | On the page | What it is | Do you have to do it? |
 |---|---|---|
 | **Now** line | The one thing that most needs doing | Read it first |
-| Zoom files | New downloads sorted into the locked store | When there are new files |
-| **1 Draft the table** | Find the names; fill in the review workbook | Yes |
-| **2 Check the table** | Build the table; decide suggestions | Yes |
-| **3 The run** | Anonymise, tidy, build the project, the `.qdpx` file and the site | Yes |
+| **1 Zoom files** | Add the files from Zoom; sort them into the locked store | When there are new files |
+| **2 Draft the table** | Find the names; fill in the review workbook | Yes |
+| **3 Check the table** | Build the table; decide suggestions | Yes |
+| **4 The run** | Anonymise, tidy, build the project, the `.qdpx` file and the site | Yes |
 | Coding by an outside AI | Export anonymised copies, import codings | Optional |
 
-That is the whole page: three numbered steps and one optional card. When the run ends, the
-site is built. Everything the run makes is reached from the bar in step 3.
+That is the whole page: four numbered steps and one optional card. When the run ends, the
+site is built. Everything the run makes is reached from the bar in step 4.
+
+## Step 1: Zoom files (3.1.0)
+
+1. Click **Add Zoom files from this computer**. The usual box for choosing files opens.
+2. Choose the files you downloaded from Zoom: transcripts (`.vtt`), recordings, chat files.
+   Choose as many at once as you like.
+3. A bar shows one segment for each file as it is copied into the `inbox` of the locked store.
+4. Click **Sort the inbox**. Each file goes to the folder for its kind.
+
+| | |
+|---|---|
+| Where the files go | The `inbox` of the locked store only. Nothing goes into the project folder; nothing leaves this computer |
+| The files you chose | Stay where they were (for example in *Downloads*). They are identifiable: delete them there once the page counts them |
+| Not copied, and you are told why | A file that is not a Zoom transcript, recording or chat file; one with the name of a file already in the inbox or the store; an empty file |
+| Never | A file already stored is never replaced |
+| By hand instead | *Open the inbox* opens the folder in File Explorer; put files there yourself, then *Count again* |
 
 ## The bar of the run
 
-Step 3 has a bar of nine segments. It stays on the page after the run. This is the way build
+Step 4 has a bar of nine segments. It stays on the page after the run. This is the way build
 tools show a pipeline: one segment for each stage, coloured by how it ended, and each one a
 button.
 
@@ -29,13 +46,17 @@ button.
 | Colour | Meaning |
 |---|---|
 | Green | The part finished in the last run |
-| Amber | The part being done now (it fills as it goes through the interviews) |
+| Amber | The part being done now (it fills as the part goes on) |
 | Red | The run stopped there |
 | Grey | Not reached, or no run yet |
 
 **Click a segment** and its part opens under the bar. Click it again, or *close*, to shut it.
 Nothing opens by itself. Rest the pointer on a segment and it says how its part stands and what
 a click gives (since 3.0.1 there is no line of instructions under the bar).
+
+While a part is being done, a second, thinner bar under the first shows how far that part has
+got: interview by interview, transcript by transcript, or step by step. Every part has one
+since 3.1.0. It goes when the part ends (`docs/HOWTO-run-progress.md`).
 
 | Segment | What is under it | Needs the local model |
 |---|---|---|
@@ -95,6 +116,8 @@ From PowerShell the same is `py -3 -B app\qualcite.py run "the project folder" -
 
 | It was | It is now |
 |---|---|
+| *Zoom files*, with no number | Step 1. |
+| 1 Draft the table, 2 Check the table, 3 The run | 2, 3 and 4. |
 | 4 The report | The last segment of the bar, *report*. |
 | *Do one part by itself* | The bar itself: click a segment, then the button under it. |
 | 5 Site, and later the site in *Results* | Under the *site* segment. |
@@ -133,7 +156,7 @@ the check or to see what the last one counted.
 
 | | |
 |---|---|
-| Still holds an export | A row the local model added that you have not checked; a suggestion in step 2 you have not decided |
+| Still holds an export | A row the local model added that you have not checked; a suggestion in step 3 you have not decided |
 | No longer holds an export | Whether the anonymised copies have had a second look |
 | Recorded with each export | How many copies there were, and how many had been checked (numbers only, in the project's `records` folder) |
 
@@ -151,7 +174,7 @@ did not finish.
 ## How the page opens
 
 Every card is closed except one: the step the **Now** line names. When nothing needs doing,
-step 3 is open with the *site* segment open. *Fold all* and *Unfold all* are at the top.
+step 4 is open with the *site* segment open. *Fold all* and *Unfold all* are at the top.
 
 ## Settings
 

@@ -271,7 +271,7 @@
 
     /* ---------- correct a turn, beside its recording ---------- */
     var STATE = { crossed: 'This turn is shown as you corrected it. The anonymised project has the same correction, with names replaced by your table.',
-      held: 'This turn is shown as you corrected it, and the correction is kept in the locked store. It has not reached the anonymised project, because it brings in a word your table does not know. Decide it in step 2 of Qualcite. Until then, coding a passage in this turn takes in the whole turn.',
+      held: 'This turn is shown as you corrected it, and the correction is kept in the locked store. It has not reached the anonymised project, because it brings in a word your table does not know. Decide it in step 3 of Qualcite. Until then, coding a passage in this turn takes in the whole turn.',
       ignored: 'This turn is shown as you corrected it. You chose to keep the correction on this site only: the anonymised project has the turn as it was. Coding a passage in this turn takes in the whole turn.',
       aside: 'You corrected this turn, and the transcript has been anonymised or tidied again since, so the correction was set aside. The turn is shown as the project has it now.' };
     function closeEditor(turn) {
@@ -295,7 +295,7 @@
       else if (r.state === 'held' || r.state === 'ignored') {
         lines.push('Saved here, and kept in the locked store. It has not reached the anonymised project: your table does not know ' +
           r.words.map(function (w) { return '\u201c' + w + '\u201d'; }).join(', ') + '.');
-        lines.push(r.state === 'held' ? 'Decide it in step 2 of Qualcite: replace it, keep it as an ordinary word, or leave the correction on this site only.'
+        lines.push(r.state === 'held' ? 'Decide it in step 3 of Qualcite: replace it, keep it as an ordinary word, or leave the correction on this site only.'
           : 'You chose before to keep this turn\'s correction on this site only, and that still stands.');
       }
       if (r.kept) lines.push(r.kept + (r.kept === 1 ? ' coding in this turn was' : ' codings in this turn were') + ' placed again by ' + (r.kept === 1 ? 'its' : 'their') + ' words. Check ' + (r.kept === 1 ? 'it' : 'them') + '.');

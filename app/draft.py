@@ -901,7 +901,7 @@ def mishear_pass(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pau
         raise model.ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")
     table = prep.table_object()
     if table is None:
-        raise model.ModelError("There is no Anonymisation Table yet: build it in step 2 first.")
+        raise model.ModelError("There is no Anonymisation Table yet: build it in step 3 first.")
     reader = Reader(server, budget, pause, stop, at)
     facts, t0 = Counter(), time.time()
     known = known_names(at, table, {})

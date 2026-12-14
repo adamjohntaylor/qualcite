@@ -277,7 +277,7 @@ def run(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pause=10, on
     state = localmodel.ready(config)                   # Refused, in plain words, unless it may be given real wording
     server = config.server(timeout=1800)
     if not os.path.isfile(prep.table):
-        raise model.ModelError("There is no Anonymisation Table yet: build it in step 2 first.")
+        raise model.ModelError("There is no Anonymisation Table yet: build it in step 3 first.")
     files = [f for f in raw_files(prep) if only is None or f in only]
     if not files:
         raise model.ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")

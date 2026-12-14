@@ -19,6 +19,7 @@ import threading
 import time
 import unittest
 import xml.etree.ElementTree as ET
+from urllib.parse import quote
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -761,6 +762,107 @@ class PrepareAndCode(unittest.TestCase):
             self.assertIn("1 raw transcripts", r["error"])
         finally:
             os.remove(stray)
+
+
+class InboxFromThePage(unittest.TestCase):
+    """3.1.0: Zoom files are copied into the inbox of the locked store from the page."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-app-inbox-")
+        cls.p = syn.build(os.path.join(cls.tmp, "study"), "raw", quiet=True)
+        cls.s = Server(cls.p["machine"])
+        cls.pid = model.Project(cls.p["root"]).id
+        cls.P = "/api/p/%s/" % cls.pid
+        cls.L = model.Machine(cls.p["machine"]).locked_for(model.Project(cls.p["root"]))
+        cls.inbox = os.path.join(cls.L, "inbox")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def send(self, name, data, headers=None, length=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.s.port, timeout=60)
+        h = {"X-Qualcite": "1", "X-Qualcite-Key": self.s.key, "X-Qualcite-Name": quote(name),
+             "Content-Type": "application/octet-stream", "Content-Length": str(len(data) if length is None else length)}
+        h.update(headers or {})
+        c.request("POST", self.P + "inbox/upload", body=data, headers=h)
+        try:
+            r = c.getresponse()
+            return r.status, json.loads(r.read().decode("utf-8"))
+        finally:
+            c.close()
+
+    def test_1_a_file_arrives_whole_and_is_then_sorted(self):
+        data = b"WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\nInvented Person: hello\n" * 40000      # more than one block
+        before = self.s.get(self.P + "prep/status")
+        self.assertEqual(self.s.post(self.P + "inbox/offer", {"names": ["New one.vtt"]})["files"], [{"ok": True, "why": ""}])
+        status, d = self.send("New one.vtt", data)
+        self.assertEqual((status, d), (200, {"ok": True, "bytes": len(data)}))
+        with open(os.path.join(self.inbox, "New one.vtt"), "rb") as f:
+            self.assertEqual(f.read(), data)
+        self.assertEqual(os.listdir(self.inbox), ["New one.vtt"])                      # no working folder left behind
+        after = self.s.get(self.P + "prep/status")
+        self.assertEqual((after["inbox"], after["raw"]), (before["inbox"] + 1, before["raw"]))
+        r = self.s.post(self.P + "prep/sort")
+        self.assertEqual(r["counts"]["transcripts to raw"], 1)
+        self.assertTrue(os.path.isfile(os.path.join(self.L, "raw", "New one.vtt")))
+        for folder, _dirs, files in os.walk(self.p["root"]):                           # nothing of it in the project folder
+            for f in files:
+                self.assertNotIn("New one", f)
+                with open(os.path.join(folder, f), "rb") as fh:
+                    self.assertNotIn(b"New one", fh.read(), f)
+
+    def test_2_what_is_refused_and_why(self):
+        data = b"x" * 10
+        offer = self.s.post(self.P + "inbox/offer", {"names": ["notes.docx", "a.mp4", "A.MP4", "New one.vtt"]})["files"]
+        self.assertEqual([f["ok"] for f in offer], [False, True, False, False])
+        self.assertIn("Not a Zoom", offer[0]["why"])
+        self.assertIn("Two of the files", offer[2]["why"])
+        self.assertIn("already in the store", offer[3]["why"])                         # sorted into raw by the test before
+        for name in ("notes.docx", "../up.vtt", "..\\up.vtt", "sub/in.vtt", "C:evil.vtt", ".hidden.vtt", "con.vtt",
+                     "desktop.ini", "", "New one.vtt"):
+            status, d = self.send(name, data)
+            self.assertEqual(status, 400, name)
+            self.assertTrue(d["error"], name)
+        self.assertEqual(self.send("empty.vtt", b"")[0], 400)
+        self.assertEqual(os.listdir(self.inbox), [])
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(self.L), "up.vtt")))
+        self.assertFalse(os.path.exists(os.path.join(self.L, "up.vtt")))
+
+    def test_3_it_is_never_replaced_and_needs_the_key(self):
+        self.assertEqual(self.send("clip.mp4", b"first")[0], 200)
+        status, d = self.send("clip.mp4", b"second")
+        self.assertEqual(status, 400)
+        self.assertIn("already in the inbox", d["error"])
+        with open(os.path.join(self.inbox, "clip.mp4"), "rb") as f:
+            self.assertEqual(f.read(), b"first")
+        self.assertEqual(self.send("other.mp4", b"x", {"X-Qualcite-Key": "x" * 32})[0], 403)
+        c = http.client.HTTPConnection("127.0.0.1", self.s.port, timeout=60)
+        c.request("POST", self.P + "inbox/upload", body=b"x", headers={"X-Qualcite-Key": self.s.key,
+                                                                       "X-Qualcite-Name": "other.mp4"})
+        self.assertEqual(c.getresponse().status, 403)                                  # no X-Qualcite header
+        c.close()
+        self.assertEqual(sorted(os.listdir(self.inbox)), ["clip.mp4"])
+        os.remove(os.path.join(self.inbox, "clip.mp4"))
+
+    def test_4_a_copy_cut_short_leaves_nothing(self):
+        s = socket.create_connection(("127.0.0.1", self.s.port), timeout=30)
+        s.sendall(("POST %sinbox/upload HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nX-Qualcite: 1\r\nX-Qualcite-Key: %s\r\n"
+                   "X-Qualcite-Name: cut.mp4\r\nContent-Length: 5000000\r\n\r\n"
+                   % (self.P, self.s.port, self.s.key)).encode("ascii") + b"y" * 1000)
+        s.shutdown(socket.SHUT_WR)
+        try:
+            s.recv(4096)
+        except OSError:
+            pass
+        s.close()
+        for _ in range(50):
+            if not os.listdir(self.inbox):
+                break
+            time.sleep(0.1)
+        self.assertEqual(os.listdir(self.inbox), [])
 
 
 class NoStore(unittest.TestCase):

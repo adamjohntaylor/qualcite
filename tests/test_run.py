@@ -257,8 +257,20 @@ class TheRun(unittest.TestCase):
 
     def test_02_run_again_it_takes_up_where_it_stopped_and_ends_with_a_built_site(self):
         seen = []                                   # 2.9.36: the four numbers the page's progress bar is drawn from
-        r = self.results["full"] = qualcite.run_now(self.st, within=lambda *a: seen.append(a))
+        said = []                                   # 3.1.0: every part says how far it is, for its own bar
+        r = self.results["full"] = qualcite.run_now(self.st, say=lambda *a: said.append(a),
+                                                    within=lambda *a: seen.append(a))
         self.assertTrue(r["ok"], r)
+        for i, name in enumerate(unattended.PARTS):
+            self.assertTrue([a for a in said if a[0] == i and a[2].startswith(unattended.SAYS[name] + ", ")
+                             and a[2].endswith(" of %s" % a[2].rsplit(" ", 1)[1])], (name, said[:12]))
+        steps = {a[2] for a in said}
+        self.assertIn("%s, 4 of 4" % unattended.SAYS["site"], steps)                  # the site's four steps
+        self.assertIn("%s, 4 of 4" % unattended.SAYS["qdpx"], steps)
+        self.assertIn("%s, 3 of 3" % unattended.SAYS["the model"], steps)
+        self.assertIn("%s, 7 of 7" % unattended.SAYS["apply"], steps)                 # transcript by transcript
+        self.assertIn("%s, 7 of 7" % unattended.SAYS["twins"], steps)
+        self.assertIn("%s, 7 of 7" % unattended.SAYS["project"], steps)
         self.assertTrue(all(len(a) == 4 and all(isinstance(v, int) for v in a) for a in seen), seen[:5])
         self.assertGreaterEqual(seen.count((0, 0, 0, 0)), len(unattended.PARTS))      # each part starts empty
         of = max(a[1] for a in seen)

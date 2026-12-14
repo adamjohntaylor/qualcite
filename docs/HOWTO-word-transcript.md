@@ -23,7 +23,7 @@ The three commands, at a glance (each is explained below; `--help` prints this l
     py -3 -B tools\word_to_vtt.py "the Word file" --speaker "Speaker 1=Real Name" --speaker "Speaker 2=Real Name"
 
 The usual order for a video with no transcript: `--audio`, transcribe in Word and rename
-the speakers there, `--all`, then steps 1 to 3 in Qualcite.
+the speakers there, `--all`, then steps 2 to 4 in Qualcite.
 
 It is **not part of Qualcite**: no button starts it, and you run it in PowerShell. It runs
 on your computer only, shows no file to anyone, never changes a video or a Word file, and
@@ -123,8 +123,8 @@ and run it again, or convert that file by itself as below. Then go to step 5.
    Qualcite knows them as the same person and gives the interview their code. Where the
    labels in this file are already the names, put `--keep-names` in place of `--speaker`.
 4. It prints four lines of numbers and `files written 1`. The `.vtt` is beside the Word file.
-5. Start Qualcite, open the project, and follow the Now line: step 1 (*Find the names*),
-   step 2 (*Build the table from my decisions*), step 3 (*Start the run*).
+5. Start Qualcite, open the project, and follow the Now line: step 2 (*Find the names*),
+   step 3 (*Build the table from my decisions*), step 4 (*Start the run*).
 
 ## If something goes wrong
 
@@ -138,10 +138,10 @@ and run it again, or convert that file by itself as below. Then go to step 5.
 | "No turn was found" (job B) | The file is not in the layout above. It cannot be converted. |
 | "There is already a .vtt of that name" (job B) | Rename or move the older `.vtt` first if this one is to take its place. |
 | "could not be read as a Word document" (job B) | Close the file in Word and try again. It must be `.docx`, not `.doc`. |
-| After converting, *Zoom files* still shows the old number of interviews with a recording | That number counts interviews already in the project. The new transcripts are counted in `raw` at once, and become interviews when you have done steps 1 to 3; the page says how many are waiting. |
+| After converting, *Zoom files* still shows the old number of interviews with a recording | That number counts interviews already in the project. The new transcripts are counted in `raw` at once, and become interviews when you have done steps 2 to 4; the page says how many are waiting. |
 | After the run, fewer interviews have a recording than there are transcripts | A new transcript's name does not begin as its recording's does. Run `tools\recordings_check.py "the project folder"`, read *Transcripts with no recording*, and rename the `.vtt` (and its `.docx`) to begin as the recording does. |
 | More recordings than transcripts | Not a fault by itself: Zoom may keep two videos of one meeting. `tools\recordings_check.py` shows which. |
-| After step 1 in Qualcite, a speaker label is still to decide | Open the review workbook and set that speaker's row as for the others. |
+| After step 2 in Qualcite, a speaker label is still to decide | Open the review workbook and set that speaker's row as for the others. |
 
 ## Limits
 

@@ -66,7 +66,7 @@ WRITES = {
             "It changes nothing else.",
 }
 THEN = {
-    "review": "Then, in step 2 of the workflow: accept or reject each suggestion, and run step 3 again.",
+    "review": "Then, in step 3 of the workflow: accept or reject each suggestion, and start the run (step 4) again.",
     "tidy": "Then, in step 4 of the workflow: Check the tidied wording (4b), and Build into the project (4c).",
     "code": "Then, on the Workflow page, under Coding by an outside AI: Import codings.",
 }
@@ -683,8 +683,8 @@ marker [a name]: it means "a person, not said which". Do not write "[name]", "[p
 ## When you have finished
 
 Tell the researcher: how many transcripts you read, how many suggestions you wrote, and which are
-judgement calls. Then say that the next step is theirs: in Qualcite, step 2 of the workflow lists the
-suggestions for them to accept or reject, and step 3 is run again afterwards.
+judgement calls. Then say that the next step is theirs: in Qualcite, step 3 of the workflow lists the
+suggestions for them to accept or reject, and the run (step 4) is started again afterwards.
 """ % (version, study.p.name, RULES, _listing(names, "(none: every transcript has had its second look)"),
        _listing(all_names), nxt, nxt, nxt, nxt, ", ".join(SHEETS), nxt, nxt + 1, nxt, nxt, nxt)
     _write(study.p.path(*REVIEW_BRIEF), text)
@@ -772,7 +772,7 @@ def export_gate(study):
     n = n_unreviewed(study)
     if n:
         raise ValueError("Not written. %d row%s the local model added to the table still need%s checking. "
-                         "In step 2, mark each as Reviewed or Remove it. If you remove any, start the run again."
+                         "In step 3, mark each as Reviewed or Remove it. If you remove any, start the run again."
                          % (n, "" if n == 1 else "s", "s" if n == 1 else ""))
 
 

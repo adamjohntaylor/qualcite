@@ -296,15 +296,19 @@ def carry_codings(study, src, old, new, when):
     return moved, len(lost)
 
 
-def bring_in(study, mode="auto"):
+def bring_in(study, mode="auto", each=None):
     """Build the working text of every source and bring it into the project.
     mode 'auto': tidied turns where a transcript is fully tidied, Zoom's turns otherwise.
     mode 'zoom': Zoom's own turns for every transcript. Running it again is safe."""
     counts = {"new": 0, "replaced": 0, "unchanged": 0, "left out": 0, "codings carried": 0, "codings lost": 0}
     lines, when = [], stamp()
+    n_live, at = len([s for s in study.sources if not s.get("missing")]), -1
     for src in study.sources:
         if src.get("missing"):
             continue
+        at += 1
+        if each:
+            each(at, n_live)                           # 3.1.0: how far, for the page's bar; numbers only
         path = vtt_of(study, src)
         if not os.path.isfile(path):
             counts["left out"] += 1

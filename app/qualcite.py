@@ -111,7 +111,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
          ".oga": "audio/ogg", ".aac": "audio/aac", ".flac": "audio/flac"}
 NO_STORE = ("Qualcite does not know where this project's locked store is on this computer. Coding by an outside AI and the .qdpx file work on "
-            "the anonymised material in the project folder, so they are still available. Steps 1 to 3, deciding "
+            "the anonymised material in the project folder, so they are still available. The four steps of the Workflow page, deciding "
             "a second-look suggestion, and the site, which holds real names and is kept in the locked "
             "store, need it: use 'Confirm the locked store' on the Settings page.")
 
@@ -333,26 +333,26 @@ DRAFTING = Drafting()
 def run_parts(st):
     """What the unattended run does on the project itself (app/unattended.py), each part
     under the project's lock and each giving back {ok, counts}."""
-    def apply():
+    def apply(each=None):                              # each: how far, for the page's bar (3.1.0)
         with st.lock:
             st.fresh()
-            return prep_do(st, "apply", {})
+            return prep_do(st, "apply", {}, each)
 
-    def project():
+    def project(each=None):
         with st.lock:
             st.fresh()
-            r = prep_do(st, "finish", {"mode": "auto"})
+            r = prep_do(st, "finish", {"mode": "auto"}, each)
             st.mtime = st.stamp()
             return r
 
-    def the_qdpx():
-        r = qdpx.write(st, VERSION)
+    def the_qdpx(each=None):
+        r = qdpx.write(st, VERSION, each=each)
         return {"ok": not r.get("error") and bool(r.get("file")), "counts": r.get("counts") or {}}
 
-    def site():
+    def site(each=None):
         with st.lock:
             st.fresh()
-        r = site_build(st)
+        r = site_build(st, each)
         return {"ok": True, "counts": r.get("counts") or {}}
     return {"apply": apply, "project": project, "qdpx": the_qdpx, "site": site}
 
@@ -642,14 +642,14 @@ def site_dir(st):
     return DESK.machine().site_for(st.p)
 
 
-def site_build(st):
+def site_build(st, each=None):
     """Build the site into the locked store. It holds real names (docs/DESIGN.md
     section 15), so it is written there and nowhere else. What comes back is counts."""
     m = DESK.machine()
     locked = m.locked_for(st.p)
     folder = m.site_for(st.p)
     model.check_site_place(st.p, folder, locked, m.onedrive_root())
-    return sitebuild.build(st, folder, VERSION, DESK.machine_file, locked=locked)
+    return sitebuild.build(st, folder, VERSION, DESK.machine_file, locked=locked, each=each)
 
 
 def nvivo_build(st):
@@ -1176,8 +1176,8 @@ def export_gate(st):
     handover.export_gate(st)
     n = len(suggestions_view(st)["rows"])
     if n:
-        raise ValueError("Not written. %d suggestion%s from the local model need%s a decision. In step 2, Accept "
-                         "or Reject each one. If you accept any, start the run again (step 3). Then come back "
+        raise ValueError("Not written. %d suggestion%s from the local model need%s a decision. In step 3, Accept "
+                         "or Reject each one. If you accept any, start the run again (step 4). Then come back "
                          "and try again." % (n, "" if n == 1 else "s", "s" if n == 1 else ""))
 
 
@@ -1357,8 +1357,9 @@ def open_here(st, what):
     return {"opened": False}
 
 
-def prep_do(st, action, d):
-    """One step of Prepare. Returns {ok, counts, out}; `out` is for the researcher's screen."""
+def prep_do(st, action, d, each=None):
+    """One step of Prepare. Returns {ok, counts, out}; `out` is for the researcher's screen.
+    `each` (the run only, 3.1.0) is told how far apply and finish have got: numbers."""
     if action == "set":
         if "route" in d:                             # the one switch for each job; "no AI" is what Skip was
             now = routes(st)
@@ -1393,7 +1394,8 @@ def prep_do(st, action, d):
     if action == "tidy-check":
         return sources.tidy_check(st)
     if action == "finish":
-        r = sources.bring_in(st, "zoom" if d.get("mode") == "zoom" or 5 in (st.settings.get("skip") or []) else "auto")
+        r = sources.bring_in(st, "zoom" if d.get("mode") == "zoom" or 5 in (st.settings.get("skip") or []) else "auto",
+                             each=each)
         locked = DESK.locked(st)
         if locked:
             r["recordings"] = media.build_record(st.p, locked)
@@ -1412,7 +1414,7 @@ def prep_do(st, action, d):
             raise ValueError("A row needs a sheet, the term as it appears, and what to replace it with.")
         r = prep.add(sheet, term, sub or term, (d.get("form") or "").strip())
     else:
-        r = getattr(prep, action)()
+        r = prep.apply(each) if action == "apply" and each else getattr(prep, action)()
     st.mtime = st.stamp()            # the step may have saved the project file
     if action == "sort":
         media.build_record(st.p, prep.locked)        # an audio file moved to its own folder is found there
@@ -1639,6 +1641,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(403, "This page is out of date. Reload it (F5).")
         path = unquote(urlparse(self.path).path)
         try:
+            m = re.match(r"/api/p/(\w+)/inbox/upload$", path)
+            if m:                                      # a file's own bytes, not JSON: read a block at a time (3.1.0)
+                return self.inbox_upload(DESK.study(m.group(1)))
             data = self.body()
             if path == "/api/projects/new":
                 return self.send_json({"id": DESK.create(data)})
@@ -1657,7 +1662,8 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 st = DESK.study(m.group(1))
                 with st.lock:
-                    if m.group(2) not in ("qdpx/check", "site/build", "site/open", "site/folder", "nvivo/build"):
+                    if m.group(2) not in ("qdpx/check", "site/build", "site/open", "site/folder", "nvivo/build",
+                                          "inbox/offer"):
                         AUTO.touch(st)                 # the .qdpx file follows, a moment after the change
                     return self.project_post(st, m.group(2), data)
             return self.fail(404, "Not found")
@@ -1667,6 +1673,27 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(400, str(err))
         except Exception as err:
             return self.fail(500, "%s: %s" % (type(err).__name__, err))
+
+    def inbox_upload(self, st):
+        """One Zoom file from this computer's own browser, written into the inbox of the locked
+        store (3.1.0). Its name comes in a header, so that it is in no address; nothing about it
+        is written in the project folder, and what goes back is numbers. The project's lock is
+        not held: a recording can take minutes."""
+        try:
+            if not DESK.locked(st):
+                raise ModelError(NO_STORE)
+            name = unquote(self.headers.get("X-Qualcite-Name") or "")
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                size = 0
+            r = model.Prepare(st.p, DESK.machine()).inbox_take(name, self.rfile, size)
+        except (ModelError, ValueError, OSError) as err:
+            self.close_connection = True               # what was not read of the file is not read as a request
+            return self.fail(400, str(err) if isinstance(err, (ModelError, ValueError))
+                             else "The file could not be written into the inbox. OneDrive may be busy, or the "
+                                  "disk may be full.")
+        return self.send_json(r)
 
     def project_get(self, st, what, qs):
         if what == "summary":
@@ -1705,6 +1732,10 @@ class Handler(BaseHTTPRequestHandler):
         return self.fail(404, "Not found")
 
     def project_post(self, st, what, d):
+        if what == "inbox/offer":                      # before files are sent: which of these names can be taken
+            if not DESK.locked(st):
+                raise ModelError(NO_STORE)
+            return self.send_json({"files": model.Prepare(st.p, DESK.machine()).inbox_offer(d.get("names"))})
         if what.startswith("prep/"):
             return self.send_json(prep_do(st, what[5:], d))
         if what == "settings":
@@ -2005,7 +2036,7 @@ def main(argv=None):
                        ("handover", "counts of what is waiting for an AI"),
                        ("ai-export", "write the anonymised text and codebook for an AI to code"),
                        ("draft", "the language model on this computer reads the raw transcripts and adds to "
-                                 "the scan: suggestions for step 2, and mishearings of names the table holds"),
+                                 "the scan: suggestions for step 3, and mishearings of names the table holds"),
                        ("build-site", "build the site into its own folder, beside the project folder unless "
                                       "another was chosen")):
         sub.add_parser(name, help=text).add_argument("project")
@@ -2023,7 +2054,7 @@ def main(argv=None):
     s.add_argument("--piece-words", type=int, default=tidying.PIECE_WORDS,
                    help="about how many words go to the model at a time (default %d)" % tidying.PIECE_WORDS)
     s = sub.add_parser("run", help="the unattended run, after you have checked the table: the model server "
-                                   "started if none is running, mishearings of names in the table, step 3, "
+                                   "started if none is running, mishearings of names in the table, anonymising, "
                                    "tidying, twins, the project's text and .qdpx, the site (version 3, step 6). "
                                    "Stop it with Ctrl+C; run it again to go on")
     s.add_argument("project")
@@ -2031,13 +2062,13 @@ def main(argv=None):
                    help="do one part by itself, as the run would (since 2.9.37): %s. It is not counted as a run"
                         % ", ".join("'%s'" % x for x in unattended.PARTS))
     sub.add_parser("look", help="the language model on this computer takes a second look at the anonymised "
-                                "twins, before they go to an outside AI to be coded; what it finds comes to step 2 "
+                                "twins, before they go to an outside AI to be coded; what it finds comes to step 3 "
                                 "(version 3, step 7)").add_argument("project")
     sub.add_parser("twin", help="make the anonymised twin of each interview from its tidied wording, and build "
                                 "the project's text from the twins; codings are carried across (version 3, "
                                 "step 5)").add_argument("project")
     sub.add_parser("nvivo", help="write the identifiable NVivo file with synchronised recordings into the "
-                                 "locked store (Workflow page, step 3: the qdpx segment; version 3, step 9); prints counts only"
+                                 "locked store (Workflow page, step 4: the qdpx segment; version 3, build step 9); prints counts only"
                    ).add_argument("project")
     s = sub.add_parser("add", help="add one row to the table")
     s.add_argument("project")
@@ -2154,7 +2185,7 @@ def main(argv=None):
                 raise ModelError("%s Nothing was sent to it." % err)
             for k in sorted(r["counts"]):
                 print("  %-70s %d" % (k, r["counts"][k]))
-            print("[ok] the list is in step 2 of the Workflow page" if r["ok"] else "Stopped part-way.")
+            print("[ok] the list is in step 3 of the Workflow page" if r["ok"] else "Stopped part-way.")
             return 0 if r["ok"] else 1
         if a.cmd == "tidy":
             if not DESK.locked(st):
@@ -2213,7 +2244,7 @@ def main(argv=None):
                 raise ModelError("%s What was read is kept: run it again to go on." % err)
             for k in sorted(r["counts"]):
                 print("  %-70s %d" % (k, r["counts"][k]))
-            print("[ok] what was found is in step 2 of the Workflow page")
+            print("[ok] what was found is in step 3 of the Workflow page")
             return 0
         if a.cmd == "twin":
             if not DESK.locked(st):
