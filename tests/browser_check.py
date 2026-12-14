@@ -117,7 +117,7 @@ def main():
                   and page.locator("#ss-2").is_visible(), open_now + " | " + text("#now"))
             check("optional parts are closed until asked for",
                   page.evaluate("[...document.querySelectorAll('#main details.opt')].map(d => d.id + ':' + d.open).join(' ')")
-                  == "opt-1:false opt-2:false opt-site:false opt-nvivo:false opt-look:false")
+                  == "opt-1:false opt-2:false opt-nv:false opt-qin:false opt-site:false opt-look:false")
             shot(page, "00-workflow-as-opened")
             page.click("#st-3 > h2")
             check("a click on a step's heading opens it", page.locator("#run-go").is_visible())
@@ -133,20 +133,20 @@ def main():
             check("the project has two pages: Workflow and Settings", nav == ["Shared-Ground", "Workflow", "Settings"], str(nav))
             for old in ("prepare", "handover", "ai", "codes", "search", "export", "site", "s/x"):
                 fresh(base + "#/p/%s/%s" % (pid, old))
-                page.wait_for_selector("#st-out")
+                page.wait_for_selector("#st-side")
             check("every old address of a project leads to the workflow", page.locator("#st-1").count() == 1)
             names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 4)]
             check("three steps, in order, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("123+")
-                  and page.locator(".card.wf").count() == 5, str(names))
+                  and page.locator(".card.wf").count() == 4, str(names))
             order = page.evaluate("""() => [...document.querySelectorAll('#main > .zone, #main > .card.wf')].map(e => e.id || e.className)""")
-            check("the main line of three steps, then Results, then the side line behind the lock",
-                  order == ["zone yours", "st-1", "st-2", "st-3", "zone after", "st-out", "zone lock", "st-side"], str(order))
+            check("the main line of three steps, then the side line behind the lock, and nothing else",
+                  order == ["zone yours", "st-1", "st-2", "st-3", "zone lock", "st-side"], str(order))
             check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in
                   ((1, "Draft the table"), (2, "Check the table"), (3, "The run"))), str(names))
             page.evaluate("() => { document.querySelectorAll('#stages .stage').forEach(d => { d.hidden = true; }); }")
             check("the bar of the run is on the page before any run: eight segments, none open",
                   page.locator("#run-parts li[data-part]").count() == 8 and page.locator("#stages .stage:not([hidden])").count() == 0
-                  and [x.inner_text() for x in page.locator("#run-parts .lab").all()] == ["the model", "mishearings", "apply", "tidy", "twins", "project", "qdpx", "site"])
+                  and [x.inner_text() for x in page.locator("#run-parts .lab").all()] == ["the model", "mishearings", "apply", "tidy", "twins", "project", "qdpx", "site", "report"])
             page.click('#run-parts li[data-part="3"]')
             check("a click on a segment opens its part underneath, with what it does and a button to do it by itself",
                   page.locator("#stages .stage:not([hidden])").count() == 1 and page.locator("#part-3").is_visible()
@@ -158,14 +158,16 @@ def main():
                   and page.locator("#part-2 [data-act='apply']").count() == 1 and page.locator("#part-5 [data-act='finish']").count() == 1)
             page.click('#run-parts li[data-part="2"]')
             check("a second click closes it", page.locator("#stages .stage:not([hidden])").count() == 0)
-            page.click("#run-all")
-            check("the whole run opens the report, which says there has been no run", page.locator("#part-all #rp-none").is_visible())
-            page.click('#part-all [data-part="shut"]')
+            check("the report is the last segment of the bar: grey, and not a button, until a run has ended",
+                  page.locator("#run-parts li").count() == 9 and text("#run-report") == "report"
+                  and page.locator("#run-report[data-part]").count() == 0 and "done" not in page.locator("#run-report").get_attribute("class")
+                  and page.locator("#run-all").count() == 0 and not page.locator("#part-all").is_visible())
             unfold()
-            check("the report is under the bar of the run; the site and the NVivo files are in Results",
-                  page.locator("#st-3 #part-all #b4").count() == 1 and page.locator("#st-out #out-site #si-open").count() == 1
-                  and page.locator("#si-build").count() == 0 and page.locator("#st-out #opt-site #si-save").count() == 1 and page.locator("#st-out #opt-nvivo #nv-build").count() == 1
-                  and "Results" in text("#st-out > h2"), text("#st-out > h2"))
+            check("the report, the site and the NVivo files are all under the bar of the run",
+                  page.locator("#st-3 #part-all #b4").count() == 1 and page.locator("#st-3 #part-7 #si-open").count() == 1 and page.locator("#st-3 #part-7 #only-7").count() == 1
+                  and page.locator("#si-build").count() == 0 and page.locator("#part-7 #opt-site #si-save").count() == 1 and page.locator("#st-3 #part-6 #opt-nv #nv-build").count() == 1 and page.locator("#part-6 #qx-dl").count() == 1
+                  and page.locator("#part-6 #opt-qin #qi-check").count() == 1 and page.locator("#st-out").count() == 0
+                  and "Results" not in text("#main"))
             check("no step 4, 5 or 6 is named anywhere on the page",
                   not [w for w in ("step 4", "step 5", "step 6", "Steps 1 to 6") if w in page.locator("#main").inner_html()])
             check("the outside second look and tidying by an outside AI are gone from the page",
@@ -327,13 +329,14 @@ def main():
             shot(page, "02-workflow-step4")
 
             # ---- 6 the .qdpx file -----------------------------------------------------
-            page.wait_for_function("document.querySelector('#ss-6').textContent.indexOf('current') === 0", timeout=60000)
-            check("6: the .qdpx file keeps itself up to date", state(6) == ("current, valid" if have_lxml else "current"), state(6))
+            page.wait_for_function("(document.querySelector('#qx-written') || {textContent: ''}).textContent.indexOf('Last written') === 0 && !document.querySelector('#qx-written .pill')", timeout=60000)
+            check("6: the .qdpx file keeps itself up to date, and says so under the qdpx segment",
+                  page.locator("#part-6 #qx-written").count() == 1 and (not have_lxml or "valid" in text("#qx-valid")), text("#qx-status"))
             check("and is counted", "4 interviews, 1 codes, 1 codings, 2 Sets" in text("#qx-status"), text("#qx-status"))
 
             # ---- 5 the site: built into a folder of its own, not shown by Qualcite -----
             web = os.path.join(p["locked"], "web")
-            check("5: the site's folder is in the locked store", text("#si-path") == web and state("out") == "no site yet", text("#si-path"))
+            check("5: the site's folder is in the locked store", text("#si-path") == web and text("#si-built").startswith("Not built yet"), text("#si-path"))
             check("the site cannot be opened before it is built", page.locator("#si-open").is_disabled())
             check("step 5 says the site holds real names and where it is kept",
                   "real names" in text("#si-where") and "locked store" in text("#si-where") and page.locator("#si-dir").count() == 0)
@@ -600,10 +603,10 @@ def main():
                 page.click("#run-go")
                 page.click("#ask-ok")
                 page.wait_for_selector("#run-items li", timeout=60000)
-                check("the run starts from step 3 and shows its parts", page.locator("#run-parts li").count() == 8
+                check("the run starts from step 3 and shows its parts, then the report", page.locator("#run-parts li").count() == 9
                       and page.locator("#run-go").inner_text() == "Stop the run", text("#run-state"))
                 check("the run shows a bar of segments for its parts and one for the interviews",
-                      page.locator("#run-parts li .seg i").count() == 8 and page.locator("#run-items li").count() == 5
+                      page.locator("#run-parts li .seg i").count() == 9 and page.locator("#run-items li").count() == 5
                       and page.locator("#run-parts li.done").count() == 3 and page.locator("#run-items li.done").count() == 2
                       and page.locator("#run-items li.doing .seg i").get_attribute("style") == "width:30%"
                       and page.locator("#run-parts li.doing .seg i").get_attribute("style") == "width:46%"
@@ -674,19 +677,23 @@ def main():
                 page.wait_for_function("document.querySelectorAll('#main .card.wf:not(.folded), #wf-store:not(.folded)').length === 1")
                 open_after = page.evaluate("document.querySelector('#main .card.wf:not(.folded), #wf-store:not(.folded)').id")
                 check("after a run the page opens with one card open, and no step 4 to 6 anywhere",
-                      open_after in ("st-2", "st-3", "st-out", "st-side")
+                      open_after in ("st-2", "st-3", "st-side")
                       and not [w for w in ("step 4", "step 5", "step 6") if w in page.locator("#main").inner_html()], open_after + " | " + text("#now"))
                 shot(page, "07-workflow-after-run-as-opened")
                 page.evaluate("() => { document.querySelector('[data-foldpage=\"1\"]').click(); }")
-                page.click("#st-out > h2")
-                check("Results opens on the site, with its other parts closed",
-                      page.locator("#si-open").is_visible() and not page.locator("#si-save").is_visible() and not page.locator("#nv-build").is_visible())
-                shot(page, "08-results")
                 page.click("#st-3 > h2")
+                if not page.locator("#part-7").is_visible():
+                    page.click('#run-parts li[data-part="7"]')
+                check("a click on the green site segment offers to open the site or build it again, with its details; its words stay closed",
+                      page.locator("#si-open").is_visible() and not page.locator("#si-open").is_disabled()
+                      and text("#only-7") == "Build the site again" and page.locator("#si-built").is_visible() and page.locator("#si-path").is_visible()
+                      and not page.locator("#si-save").is_visible(), text("#part-7")[:200])
+                shot(page, "08-the-site-segment")
                 classes = [x.get_attribute("class") for x in page.locator("#run-parts li").all()]
-                check("after the run the bar stays, every segment green", len(classes) == 8 and all("done" in c for c in classes), str(classes))
-                page.click("#run-all")
-                check("the whole run: the report, under the bar", page.locator("#part-all #rp-table").is_visible())
+                check("after the run the bar stays, every segment green, the report last", len(classes) == 9 and all("done" in c for c in classes), str(classes))
+                check("the report does not open by itself when the run ends", not page.locator("#part-all").is_visible())
+                page.click("#run-report")
+                check("a click on the green report segment opens the report, under the bar", page.locator("#part-all #rp-table").is_visible())
                 page.click('#run-parts li[data-part="3"]')
                 check("a segment says what its part did in the last run",
                       text("#ps-3").startswith("finished") and page.locator("#part-3 #rp-part-3").is_visible()

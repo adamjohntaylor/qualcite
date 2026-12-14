@@ -187,8 +187,12 @@ def everything_in(root):
                 with zipfile.ZipFile(path) as z:
                     yield path, "\n".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())
             else:
-                with open(path, encoding="utf-8", errors="replace") as f:
-                    yield path, f.read()
+                try:
+                    with open(path, encoding="utf-8", errors="replace") as f:
+                        text = f.read()
+                except FileNotFoundError:
+                    continue            # the .qdpx's working copy, gone between the listing and the reading (seen 2026-12-14)
+                yield path, text
 
 
 _MADE = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"      # a uuid

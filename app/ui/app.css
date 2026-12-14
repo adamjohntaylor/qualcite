@@ -362,3 +362,6 @@ ol.segs li.failed .lab{color:#991b1b;font-weight:600}
 dialog.syntax.ask{width:min(600px,92vw);max-width:none;max-height:none;overflow:visible}
 dialog.syntax.ask p{font-size:15px;line-height:1.5}
 dialog.syntax.ask p.ask-go{margin:18px 0 0}
+/* ---- 2.9.41: the report is the last segment of the bar; a button only once it is green */
+ol.segs.pick li:not([data-part]){cursor:default}
+ol.segs.pick li:not([data-part]):hover{background:none}

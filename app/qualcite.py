@@ -2037,7 +2037,7 @@ def main(argv=None):
                                 "the project's text from the twins; codings are carried across (version 3, "
                                 "step 5)").add_argument("project")
     sub.add_parser("nvivo", help="write the identifiable NVivo file with synchronised recordings into the "
-                                 "locked store (Results on the Workflow page; version 3, step 9); prints counts only"
+                                 "locked store (Workflow page, step 3: the qdpx segment; version 3, step 9); prints counts only"
                    ).add_argument("project")
     s = sub.add_parser("add", help="add one row to the table")
     s.add_argument("project")

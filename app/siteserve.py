@@ -83,7 +83,7 @@ class Desk:
             raise ModelError("This folder is not a site built by Qualcite.")
         if not pid:
             raise ModelError("This site was built by an earlier Qualcite and does not say which project it "
-                             "belongs to. Build the site again from Qualcite (Workflow page, Results).")
+                             "belongs to. Build the site again from Qualcite (Workflow page, step 3: the site segment).")
         root = self.machine().root_of(pid)
         if not root or not os.path.isfile(os.path.join(root, model.PROJECT_FILE)):
             raise ModelError("This computer does not know the project this site was built from, or its folder "
@@ -93,7 +93,7 @@ class Desk:
         if not self.locked() or model.canon(model.site_place(self.locked())) != model.canon(self.site_dir):
             raise ModelError("Since Qualcite 2 a site holds real names and is kept in the project's locked store. "
                              "This folder is not that place, or this computer does not know where the locked "
-                             "store is. Build the site again from Qualcite (Workflow page, Results) and open it from there.")
+                             "store is. Build the site again from Qualcite (Workflow page, step 3: the site segment) and open it from there.")
         self.study.backup()
         self.lock = self.study.lock
         self._site, self._stamp, self._stale, self._maps = None, None, False, {}
