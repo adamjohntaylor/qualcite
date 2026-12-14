@@ -164,7 +164,7 @@ def main():
             unfold()
             check("the report is under the bar of the run; the site and the NVivo files are in Results",
                   page.locator("#st-3 #part-all #b4").count() == 1 and page.locator("#st-out #out-site #si-open").count() == 1
-                  and page.locator("#st-out #opt-site #si-build").count() == 1 and page.locator("#st-out #opt-nvivo #nv-build").count() == 1
+                  and page.locator("#si-build").count() == 0 and page.locator("#st-out #opt-site #si-save").count() == 1 and page.locator("#st-out #opt-nvivo #nv-build").count() == 1
                   and "Results" in text("#st-out > h2"), text("#st-out > h2"))
             check("no step 4, 5 or 6 is named anywhere on the page",
                   not [w for w in ("step 4", "step 5", "step 6", "Steps 1 to 6") if w in page.locator("#main").inner_html()])
@@ -337,7 +337,9 @@ def main():
             check("the site cannot be opened before it is built", page.locator("#si-open").is_disabled())
             check("step 5 says the site holds real names and where it is kept",
                   "real names" in text("#si-where") and "locked store" in text("#si-where") and page.locator("#si-dir").count() == 0)
-            page.click("#si-build")
+            check("the site is built by itself in one place only: its segment of the run's bar",
+                  page.locator("#si-build").count() == 0 and page.locator("[data-sitebuild]").count() == 0 and text("#only-7") == "Build the site")
+            page.click("#only-7")
             page.wait_for_selector("#si-fresh", timeout=120000)
             check("the site is built there, with its launcher",
                   os.path.isfile(os.path.join(web, "index.html")) and os.path.isfile(os.path.join(web, "Open-site.cmd"))
@@ -678,7 +680,7 @@ def main():
                 page.evaluate("() => { document.querySelector('[data-foldpage=\"1\"]').click(); }")
                 page.click("#st-out > h2")
                 check("Results opens on the site, with its other parts closed",
-                      page.locator("#si-open").is_visible() and not page.locator("#si-build").is_visible() and not page.locator("#nv-build").is_visible())
+                      page.locator("#si-open").is_visible() and not page.locator("#si-save").is_visible() and not page.locator("#nv-build").is_visible())
                 shot(page, "08-results")
                 page.click("#st-3 > h2")
                 classes = [x.get_attribute("class") for x in page.locator("#run-parts li").all()]

@@ -1,6 +1,6 @@
 # How the Workflow page is laid out (three steps, then Results)
 
-For Qualcite 2.9.38. Written 2026-12-14, after Adam asked why *The report*, *Site* and
+For Qualcite 2.9.40. Written 2026-12-14, after Adam asked why *The report*, *Site* and
 *NVivo file* still stood as numbered steps when the run already does the work of two of them,
 and proposed that each element of the run's progress bar have its own button.
 
@@ -26,7 +26,8 @@ has to be done.
 | 4 The report | In step 3, under the bar: click *The whole run: the report*. It opens by itself when a run ends while the page is open. What each part counted is under that part's segment. |
 | *Do one part by itself* (in step 3) | The bar itself: click a segment, then the button under it. |
 | 5 Site: *Open the site* | In *Results*, the first thing in the card. |
-| 5 Site: *Build the site*, *Open its folder*, the words of the site | In *Results*, closed, under *Build the site again, or change its words*. |
+| 5 Site: *Build the site* | In step 3: click **site** in the bar, then *Build the site*. This is the only button that builds the site (2.9.40). |
+| 5 Site: *Open its folder*, the words of the site | In *Results*, closed, under *The words on the site, and its folder*. |
 | 6 NVivo file: the `.qdpx` file | In *Results*, closed, under *NVivo files*. |
 | 6 NVivo file: the file with recordings | The same place. |
 | 6 NVivo file: bringing codes back from a `.qdpx` | The same place. |
@@ -88,14 +89,14 @@ made since the pages were written.
 changed the project since the pages in the site's folder were written. That is not a fault, and
 the **Now** line no longer asks for anything because of it.
 
-Build the site again:
+Build the site by itself (step 3: click **site** in the bar, then *Build the site*):
 
 - after you change its title, introduction, Ethics page or About page;
 - when you want the pages in the site's folder to match the project (for example before
   opening a page straight from the folder).
 
-After codings come back from an outside AI, the *Coding by an outside AI* card offers
-*Build the site again* as well.
+There is one button for this and it is the one under the **site** segment. *Results* and the
+*Coding by an outside AI* card point to it; neither has a build button of its own.
 
 ## Coding by an outside AI: the check is optional (2.9.38)
 

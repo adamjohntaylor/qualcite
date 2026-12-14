@@ -2,7 +2,7 @@
 
 A local qualitative research app. It takes the files Zoom gives you for a set of interviews to a research site on your own computer: every interview tidied, in step with its recording, searchable and coded by hand; and, when you want a first pass at coding from an outside AI, an anonymised twin of each interview to send, with the codings brought back onto the site. It runs on this computer only. The one connection it makes is to a language model running on this same computer, which drafts the table of names and tidies the wording; no transcript text leaves the machine.
 
-Version 2.9.39 (the tenth and last step of version 3 is built; the number becomes 3.0.0 once the first real study has been run end to end; `docs/DESIGN.md` section 16). Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, for the table, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated). The language model is llama.cpp's server with a model file, both kept outside OneDrive and named on the Settings page (`docs/PHASE-0.md`).
+Version 2.9.40 (the tenth and last step of version 3 is built; the number becomes 3.0.0 once the first real study has been run end to end; `docs/DESIGN.md` section 16). Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, for the table, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated). The language model is llama.cpp's server with a model file, both kept outside OneDrive and named on the Settings page (`docs/PHASE-0.md`).
 
 ## Start
 
@@ -35,7 +35,7 @@ A project has one working page, **Workflow**: three numbered steps, then one car
 *Results: what the run made, used as needed (no step to do)*
 
 - **The bar of the run stays in step 3 and is the control.** Each of its eight segments is coloured by how its part ended in the last run; a click opens the part under the bar, with what it counted and a button to do it by itself (`qualcite.py run "project" --only PART`). *The whole run: the report* gives the totals and the record of what made it (model file and digest, prompts, bounds) for a methods section.
-- **The site.** *Open the site* to read, play, search, correct a turn against its recording, and code by hand. The run builds it; *Build the site again* and the words of the site are in a closed part.
+- **The site.** *Open the site* to read, play, search, correct a turn against its recording, and code by hand. The run builds it; it is built by itself from the **site** segment of the run's bar and nowhere else (2.9.40); the words of the site are in a closed part.
 - **NVivo files,** in a closed part. The anonymised `.qdpx`, written by the run and kept up to date by itself, with the narrow way back for codes and codings made in NVivo; and, by a button only (the run does not write it), an identifiable NVivo file with synchronised recordings, written in the locked store and never read back.
 
 *Coding by an outside AI: coding by an outside AI, anonymised text only*
@@ -54,7 +54,7 @@ The site is separate from Qualcite, with a program of its own. It shows the inte
 - **No path in the site.** An interview's page holds the interview's id: no recording, no file name, no folder, no key. The folder says which project it was built for, by id; where the project folder and the locked store are is read from this computer's `config/projects.json`.
 - **Coding is kept anonymised.** A passage is selected in the real wording and stored in the project as positions in the anonymised text (`app/restore.py`, `Map`); only the positions and the code cross to the project folder.
 - **Real names, in the text and in the recordings.** The site is for the research team on the researcher's computer. It is not to be published or shared, and nothing from it is to be pasted into, or shown to, an AI.
-- The words of the Ethics and About pages are the researcher's, edited in *Results* on the Workflow page (*Build the site again, or change its words*) from a neutral template and kept in the project file.
+- The words of the Ethics and About pages are the researcher's, edited in *Results* on the Workflow page (*The words on the site, and its folder*) from a neutral template and kept in the project file.
 
 ## Command line
 
