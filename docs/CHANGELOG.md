@@ -1,5 +1,11 @@
 # Qualcite: changes
 
+- **3.0.0** (2026-12-14): **version 3.** Numbered at Adam's word ("the site constructs. we can go to 3.0.0") after the first real study, Governance, ran end to end on the university laptop: 36 interviews from Zoom files to a built site, with the table drafted and the wording tidied by a language model on that computer, anonymised copies made only for an outside AI to code, and participants known by codes. The design is `docs/DESIGN.md` section 16; its ten build steps were 2.9.0 to 2.9.20, and 2.9.21 to 2.9.41 are what the real study and his review of the page changed.
+  - **The program is 2.9.41 with the number changed.** Nothing else is different.
+  - **Not done before the number, and said to him:** no Windows check has been run since 2.9.20 (in the session's workspace: 463 of 463 unit checks, 141 of 141 browser checks, on the invented study); the two removals left by step 8 are not made and follow as 3.0.1 (step 3's `restore` record for interviews built from twins; the code of the outside second look and outside tidying, which no page reaches).
+  - **Not yet known:** whether NVivo opens the file with recordings (his word, 2026-12-09: "later. not important now").
+  - The tag `v3.0.0` is his to make and push.
+
 - 2.9.41: **everything the run makes is reached from the run's bar; *Results* is gone; every popup and document gone through** (Adam, 2026-12-14, in four messages).
   - **The report is the ninth and last segment of the bar,** labelled *report* (his words: "add it as the last step on the progress bar. It says report. It turns green and can be clicked to open the report when it turns green"). It is grey and not a button until a run has ended. **It no longer opens by itself when a run ends** ("overkill ... it stays collapsed by default"). The link *The whole run: the report* is gone.
   - **The site is under the *site* segment** ("clicking on a green site in the progress bar offers to rewrite the site or open the site as is and includes the other details"): where it is kept, when it was last built, what it holds, **Open the site** and **Build the site again**, and, closed, *The words on the site, and its folder*.
