@@ -1,6 +1,6 @@
 # How the Workflow page is laid out (three steps, then Results)
 
-For Qualcite 2.9.37. Written 2026-12-14, after Adam asked why *The report*, *Site* and
+For Qualcite 2.9.38. Written 2026-12-14, after Adam asked why *The report*, *Site* and
 *NVivo file* still stood as numbered steps when the run already does the work of two of them,
 and proposed that each element of the run's progress bar have its own button.
 
@@ -96,6 +96,20 @@ Build the site again:
 
 After codings come back from an outside AI, the *Coding by an outside AI* card offers
 *Build the site again* as well.
+
+## Coding by an outside AI: the check is optional (2.9.38)
+
+*Write the AI export* writes the export. It does not take a second look first.
+
+At the foot of the card is a closed part, *Optional: have the local model check the anonymised
+copies first*. Its line says *not taken*, or how many copies have been checked. Open it to take
+the check or to see what the last one counted.
+
+| | |
+|---|---|
+| Still holds an export | A row the local model added that you have not checked; a suggestion in step 2 you have not decided |
+| No longer holds an export | Whether the anonymised copies have had a second look |
+| Recorded with each export | How many copies there were, and how many had been checked (numbers only, in the project's `records` folder) |
 
 ## What a step printed
 

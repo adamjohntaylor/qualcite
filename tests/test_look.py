@@ -71,12 +71,13 @@ class SecondLook(unittest.TestCase):
         qualcite.DESK.__init__(cls.old_machine)
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def test_01_before_the_look_nothing_built_from_a_twin_goes_out_to_be_coded(self):
+    def test_01_the_look_is_a_choice_the_export_does_not_wait_for_it(self):
+        # until 2.9.37 the export refused here; Adam, 2026-12-14: "make it a choice rather than a gate"
         self.assertEqual(secondlook.state(self.st)["looked at in their present wording"], 0)
-        with self.assertRaises(ValueError) as e:
-            qualcite.export_gate(self.st)
-        self.assertIn("second look", str(e.exception))
-        self.assertFalse(os.path.isfile(os.path.join(self.p["root"], "ai_export", "HOW-TO-CODE.md")))
+        qualcite.export_gate(self.st)                      # nothing waits for the researcher, so nothing holds it
+        with self.assertRaises(ValueError) as e:           # what used to be asked is still there to ask
+            secondlook.gate(self.st)
+        self.assertTrue(str(e.exception).startswith(secondlook.NOT_LOOKED))
 
     def test_02_the_look_reads_every_twin_and_only_numbers_come_back(self):
         r = type(self).r = secondlook.run(self.prep, self.st, self.cfg, first_third=handover.next_marker(self.st))
@@ -197,41 +198,36 @@ class SecondLook(unittest.TestCase):
             self.assertNotIn(leak, text)
         self.assertTrue(lm.status(self.cfg)["answering"])  # a server found running is left running
 
-    def test_12_write_the_ai_export_takes_the_second_look_itself_and_then_writes(self):
+    def test_12_write_the_ai_export_writes_at_once_and_says_whether_the_look_was_taken(self):
         st = Study(self.p["root"])
         how = os.path.join(self.p["root"], "ai_export", "HOW-TO-CODE.md")
         os.remove(how)
         os.remove(secondlook.looked_path(st.p))            # as if no twin had had its look
-        with self.assertRaises(ValueError) as e:
-            secondlook.gate(st)
-        self.assertTrue(str(e.exception).startswith(secondlook.NOT_LOOKED))
-        r = qualcite.export_do(st)                         # one click: no refusal, the look is started
-        self.assertTrue(r["looking"])
-        self.assertTrue(r["look"]["running"] or qualcite.LOOKING.status(st)["exported"])
-        qualcite.LOOKING.wait(st, 120)
-        s = qualcite.LOOKING.status(st)
-        self.assertEqual((s["running"], s["error"], s["exported"]), (False, "", True))
+        r = qualcite.export_do(st)                         # one click: written, and no look started
+        self.assertIn("sources", r)
+        self.assertNotIn("looking", r)
+        self.assertEqual(r["second_look"], {"copies": 6, "checked": 0})
+        self.assertFalse(qualcite.LOOKING.status(st)["running"])
         self.assertTrue(os.path.isfile(how))
-        self.assertIn("sources", qualcite.export_do(st))   # nothing left to do first: written at once
+        recs = sorted(f for f in os.listdir(os.path.join(self.p["root"], "records")) if f.endswith("_ai-export.json"))
+        d = json.load(open(os.path.join(self.p["root"], "records", recs[-1]), encoding="utf-8"))
+        self.assertEqual(d["counts"], {"interviews": 6, "anonymised copies": 6,
+                                       "anonymised copies that had had a second look in their present wording": 0})
 
-    def test_13_it_is_not_written_when_the_look_finds_something_to_decide(self):
+    def test_13_what_a_look_finds_is_still_decided_before_the_export(self):
         st = Study(self.p["root"])
-        how = os.path.join(self.p["root"], "ai_export", "HOW-TO-CODE.md")
-        os.remove(how)
         rec = draft.record(self.L)
         rec["rejected"] = []                               # as if nothing had been rejected: the look finds it again
         draft.save_record(self.L, rec)
-        os.remove(secondlook.looked_path(st.p))
-        self.assertTrue(qualcite.export_do(st)["looking"])
-        qualcite.LOOKING.wait(st, 120)
-        s = qualcite.LOOKING.status(st)
-        self.assertFalse(s["exported"])
-        self.assertIn("need a decision", s["error"])
-        self.assertFalse(os.path.isfile(how))
-        with self.assertRaises(ValueError) as e:           # and a click now says so at once, with no second look
+        r = secondlook.run(self.prep, st, self.cfg, first_third=handover.next_marker(st))     # the researcher chose to take it
+        self.assertGreater(r["counts"]["suggestions added to the list in step 2"], 0)
+        with self.assertRaises(ValueError) as e:           # Adam, 2026-12-13: a suggestion waiting holds the export
             qualcite.export_do(st)
         self.assertIn("need a decision", str(e.exception))
-        self.assertFalse(qualcite.LOOKING.status(st)["running"])
+        for x in draft.rows(self.L):
+            draft.reject(self.L, x["id"])
+        r = qualcite.export_do(st)
+        self.assertEqual(r["second_look"], {"copies": 6, "checked": 6})
 
 
 if __name__ == "__main__":

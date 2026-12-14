@@ -31,7 +31,7 @@ import model                            # noqa: E402
 import paste                            # noqa: E402
 import sources                          # noqa: E402
 from study import Study                 # noqa: E402
-from test_app import Server, leaks_in   # noqa: E402
+from test_app import Server, leaks_in, no_made_ids   # noqa: E402
 
 NAMES = ["COORD_Helena", "COORD_Sylvia", "VOL_Agnes", "VOL_Julian"]
 
@@ -92,7 +92,7 @@ class HandOver(unittest.TestCase):
     # -- helpers ---------------------------------------------------------
     def report(self):
         r = self.s.get(self.P + "handover")
-        text = json.dumps(r)
+        text = no_made_ids(json.dumps(r))         # a source's id is twelve random hex digits and can hold "0491" (2.9.38)
         for leak in self.bad:
             self.assertNotIn(leak, text.replace("\\\\", "\\"))
         return r

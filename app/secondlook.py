@@ -88,8 +88,9 @@ def state(study):
 
 
 def gate(study):
-    """Nothing built from a twin goes out to be coded until the model on this computer has
-    read that twin in its present wording."""
+    """Raises while a twin has not been read by the model on this computer in its present
+    wording. Until 2.9.37 the export for outside coding called this and waited; since 2.9.38
+    the second look is the researcher's choice and nothing calls it but the tests."""
     looked = draft._json(looked_path(study.p), {})
     n = 0
     for src in study.sources:

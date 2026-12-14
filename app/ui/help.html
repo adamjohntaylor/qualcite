@@ -218,13 +218,19 @@
 
 <h2 id="handover">Coding by an outside AI (optional)</h2>
 <p>The main workflow uses no outside AI. If you wish, an AI can read the anonymised copies of the interviews and suggest coded passages. Qualcite never contacts an AI itself: you hand the material over.</p>
-<h3 id="look">Second look</h3>
-<p>Before anything is exported, the local model reads each anonymised copy and lists anything that could still identify someone. You do not start this yourself: <strong>Write the AI export</strong> does it first, for any copy that has changed since its last second look. The first time, for a whole study, it can take hours. After that it is quick.</p>
-<p>What the second look finds appears as suggestions in step 2. Accept or reject each one. If you accept any, start the run again, then click <strong>Write the AI export</strong> again.</p>
-<p>Nothing is exported until three things are true: every row the local model added has been checked, every anonymised copy has had its second look, and no suggestion in step 2 is waiting for a decision. The page says which one is holding the export up.</p>
+<p>Nothing is exported until two things are true: every row the local model added has been checked, and no suggestion in step 2 is waiting for a decision. The page says which one is holding the export up.</p>
+<h3 id="look">An optional check of the anonymised copies</h3>
+<p>You can have the local model read each anonymised copy before you export, and list anything that could still identify someone. It is your choice: the export does not wait for it. It is a closed part at the foot of the outside coding card, <em>Optional: have the local model check the anonymised copies first</em>, which says how many copies have been checked.</p>
+<table class="plain">
+<tr><td>For it</td><td>It is the only check that reads the text an outside AI will be given, after tidying and after your corrections.</td></tr>
+<tr><td>Against it</td><td>The same model has already read the transcripts for names. A first check of a whole study can take hours, and most of what it lists is not a real find.</td></tr>
+<tr><td>What it finds</td><td>Appears as suggestions in step 2. Accept or reject each one. If you accept any, start the run again, then write the export again.</td></tr>
+<tr><td>For your records</td><td>Each export notes, in numbers, how many copies had been checked (the <code>records</code> folder of the project).</td></tr>
+</table>
+<p>Whether or not you take it, read the anonymised transcripts yourself.</p>
 <h3>With Claude</h3>
 <ol>
-<li>Click <strong>Write the AI export</strong>. It takes the second look if one is needed, then writes the interviews, your codebook and instructions into the project folder.</li>
+<li>Click <strong>Write the AI export</strong>. It writes the interviews, your codebook and instructions into the project folder.</li>
 <li>Connect the project folder to Claude, and nothing else.</li>
 <li>Click <strong>Copy the sentence</strong> and paste it to Claude.</li>
 <li>When Claude has finished, click <strong>Import codings</strong>.</li>
@@ -232,7 +238,7 @@
 <h3>By copy and paste</h3>
 <p>For an AI that cannot be given a folder, such as the University's Spark.</p>
 <ol>
-<li>Choose <em>by copy and paste</em>. Click <strong>Check the anonymised copies</strong> and wait for the second look to end. Then pick an interview.</li>
+<li>Choose <em>by copy and paste</em>. Then pick an interview.</li>
 <li>Click <strong>Copy</strong>, paste into the AI, and send. Keep one conversation for one interview.</li>
 <li>Copy the whole reply, paste it into the box, and click <strong>Check and save</strong>.</li>
 <li>When every section is done, untick any new code you do not want and click <strong>Import</strong>.</li>

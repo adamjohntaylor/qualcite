@@ -70,6 +70,7 @@ import secrets
 import shutil
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -1167,9 +1168,10 @@ def made_do(st, d):
 
 def export_gate(st):
     """Before anything is written for an outside AI to code: count again, where this
-    computer has the table, then refuse while a model-made row is unreviewed, while a
-    suggestion of the local model waits for a decision (Adam, 2026-12-13), or while a
-    twin has not had its second look."""
+    computer has the table, then refuse while a model-made row is unreviewed, or while a
+    suggestion of the local model waits for a decision (Adam, 2026-12-13). Since 2.9.38
+    (Adam, 2026-12-14: "make it a choice rather than a gate") the export does not wait for
+    the second look: the researcher takes it or not, and the export says which."""
     made_rows(st)
     handover.export_gate(st)
     n = len(suggestions_view(st)["rows"])
@@ -1177,21 +1179,26 @@ def export_gate(st):
         raise ValueError("Not written. %d suggestion%s from the local model need%s a decision. In step 2, Accept "
                          "or Reject each one. If you accept any, start the run again (step 3). Then come back "
                          "and try again." % (n, "" if n == 1 else "s", "s" if n == 1 else ""))
-    secondlook.gate(st)
 
 
 def export_do(st):
-    """'Write the AI export', as one step (Adam, 2026-12-13): whatever still has to come
-    first is done first. Rows and suggestions that wait for the researcher stop it, with
-    the reason. Twins that have not had their second look get it now, in the background,
-    and the export is written when that ends, unless it found something to decide."""
+    """'Write the AI export'. Rows and suggestions that wait for the researcher stop it,
+    with the reason. The second look is not waited for and not taken here (2.9.38): what
+    comes back says how many of the anonymised copies had had one in their present wording,
+    and the same two numbers are kept in the project's records with the export."""
+    export_gate(st)
+    r = handover.ready_code(st, VERSION)
+    s = secondlook.state(st)
+    r["second_look"] = {"copies": s["twins"], "checked": s["looked at in their present wording"]}
     try:
-        export_gate(st)
-    except ValueError as err:
-        if not str(err).startswith(secondlook.NOT_LOOKED):
-            raise
-        return {"looking": True, "look": dict(LOOKING.start(st, then_export=True), state=secondlook.state(st))}
-    return handover.ready_code(st, VERSION)
+        model.write_json(st.p.path("records", "%s_ai-export.json" % time.strftime("%Y%m%d-%H%M%S")),
+                         {"step": "ai-export", "ok": True, "when": model.now(),
+                          "counts": {"interviews": r.get("sources", 0), "anonymised copies": s["twins"],
+                                     "anonymised copies that had had a second look in their present wording":
+                                     s["looked at in their present wording"]}})
+    except OSError:
+        pass
+    return r
 
 
 def suggest_all(st, d):
@@ -2226,8 +2233,7 @@ def main(argv=None):
                   "(checked against the standard: %s)" % r["validated"])
             return 0
         if a.cmd == "ai-export":
-            export_gate(st)
-            print("[ok] %s" % json.dumps(handover.ready_code(st, VERSION), sort_keys=True))
+            print("[ok] %s" % json.dumps(export_do(st), sort_keys=True))
             return 0
         if a.cmd == "build-site":
             r = site_build(st)

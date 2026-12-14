@@ -117,7 +117,7 @@ def main():
                   and page.locator("#ss-2").is_visible(), open_now + " | " + text("#now"))
             check("optional parts are closed until asked for",
                   page.evaluate("[...document.querySelectorAll('#main details.opt')].map(d => d.id + ':' + d.open).join(' ')")
-                  == "opt-1:false opt-2:false opt-site:false opt-nvivo:false")
+                  == "opt-1:false opt-2:false opt-site:false opt-nvivo:false opt-look:false")
             shot(page, "00-workflow-as-opened")
             page.click("#st-3 > h2")
             check("a click on a step's heading opens it", page.locator("#run-go").is_visible())
@@ -615,10 +615,16 @@ def main():
                 n_twins = files.count("tidied on this computer")
                 page.check('input[data-route="code"][value="paste"]')
                 page.wait_for_selector("#look-go", timeout=60000)
-                check("there is no separate second-look section any more", page.locator("#st-side h3").count() == 1
-                      and "Second look" not in text("#st-side"), text("#st-side")[:200])
-                check("the side line says no twin has had its second look yet",
-                      text("#look-state").startswith("0 of %d anonymised copies" % n_twins) and not page.locator("#look-go").is_disabled(), text("#look-state"))
+                page.evaluate("() => { document.querySelector('#opt-look').open = false; }")
+                check("the check of the anonymised copies is an optional part, closed, and says it has not been taken",
+                      page.locator("#st-side h3").count() == 1 and not page.locator("#look-go").is_visible()
+                      and text("#ss-look") == "not taken" and "Optional" in text("#opt-look > summary"), text("#opt-look > summary"))
+                check("by copy and paste nothing waits for it: an interview can be chosen at once",
+                      not page.locator("#pc-src").is_disabled() and "until" not in text("#jb-d"), text("#jb-d")[:200])
+                page.click("#opt-look > summary")
+                check("opened, it says it is a choice and counts what has been checked",
+                      text("#look-state").startswith("0 of %d anonymised copies" % n_twins) and not page.locator("#look-go").is_disabled()
+                      and "does not wait" in text("#blook"), text("#look-state"))
                 page.click("#look-go")
                 page.wait_for_function("document.querySelector('#look-state').textContent.indexOf('%d of %d anonymised cop') === 0" % (n_twins, n_twins), timeout=300000)
                 check("the model on this computer reads every twin, and the page counts it", page.locator("#look-counts").count() == 1
@@ -627,8 +633,9 @@ def main():
                       not [t for t in (page.locator("#pg").inner_text() if page.locator("#pg").count() else "").split() if t.startswith("[Researcher")])
                 page.check('input[data-route="code"][value="claude"]')
                 page.wait_for_selector('[data-act="ai-export"]', timeout=60000)
-                check("with Claude there is one button, and it is the export", page.locator("#look-go").count() == 0
-                      and "second look" in text("#jb-d"), text("#jb-d")[:200])
+                check("with Claude the export has its own button, and the check stays an optional part",
+                      page.locator("#jb-d #look-go").count() == 0 and page.locator("#opt-look #look-go").count() == 1
+                      and text("#ss-look") == "all %d checked" % n_twins and "second look" not in text("#jb-d"), text("#ss-look"))
                 page.click('[data-act="ai-export"]')
                 page.wait_for_function("document.querySelector('#ex-why') || !document.querySelector('#sc-4d').hidden", timeout=120000)
                 waiting = page.locator("#pg tr[data-row]").count() + page.locator("#pm tr[data-maderow]").count()
