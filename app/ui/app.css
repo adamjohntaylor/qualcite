@@ -358,3 +358,7 @@ ol.segs li.failed .lab{color:#991b1b;font-weight:600}
 .stage #pf{display:block;max-height:260px;overflow:auto}
 .wf .stage .job{border-top:0;margin-top:0;padding-top:0}
 .wf .stage .job h3{font-size:14px}
+/* ---- 2.9.39: a question before something long is started; as tall as its words, so no scroll bar */
+dialog.syntax.ask{width:min(600px,92vw);max-width:none;max-height:none;overflow:visible}
+dialog.syntax.ask p{font-size:15px;line-height:1.5}
+dialog.syntax.ask p.ask-go{margin:18px 0 0}

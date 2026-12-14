@@ -1,5 +1,7 @@
 # Qualcite: changes
 
+- 2.9.39: **the question asked when *Start the run* is pressed shows its whole message** (Adam, 2026-12-14: the box was too small for the message and showed a slider). It was the browser's own box, whose size a page cannot set. It is now Qualcite's own (`ask()` in `app/ui/app.js`), as tall as its words, with the message in four short paragraphs and the buttons *Start the run* and *Cancel*; Esc cancels. The same box asks before *Look for mishearings* and *Tidy the wording* are done by themselves. Nothing else changed. Checks: browser checks 139 of 139 (two more: the whole message is in view with no scroll bar; Cancel starts nothing). Other short questions on the page still use the browser's box.
+
 - 2.9.38: **the second look before an export is a choice, not a gate** (Adam, 2026-12-14: "I query the usefulness of the required second look ahead of the AI export ... is this not a bit of overkill?", then "make it a choice rather than a gate. And also make it less obtrusive in the UI").
   - **Write the AI export writes the export.** It no longer takes a second look first and no longer waits for one. By copy and paste, an interview can be chosen at once.
   - **What still holds an export:** a row the local model added that has not been checked (Adam, 2026-12-07), and a suggestion in step 2 not yet accepted or rejected (Adam, 2026-12-13). So if the check is taken and finds something, that is decided before the export, as before.

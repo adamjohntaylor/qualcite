@@ -222,6 +222,23 @@
   }
 
   /* ---------- sources list ---------- */
+  /* A question before something long is started (2.9.39). The browser's own box has a fixed size and
+     put a long message behind a scroll bar; this one is as tall as its words. Resolves true or false. */
+  function ask(title, body, yes) {
+    return new Promise(function (done) {
+      var d = document.createElement('dialog');
+      d.className = 'syntax ask'; d.id = 'ask';
+      d.innerHTML = '<div class="syntax-head"><strong>' + title + '</strong></div>' + body +
+        '<p class="ask-go"><button type="button" class="primary" id="ask-ok">' + yes + '</button> <button type="button" id="ask-no">Cancel</button></p>';
+      document.body.appendChild(d);
+      function end(v) { d.close(); d.remove(); done(v); }
+      d.querySelector('#ask-ok').onclick = function () { end(true); };
+      d.querySelector('#ask-no').onclick = function () { end(false); };
+      d.addEventListener('cancel', function (e) { e.preventDefault(); end(false); });      /* Esc */
+      d.showModal();
+      d.querySelector('#ask-ok').focus();
+    });
+  }
   function infoDialog(id, title, body) {
     return '<dialog id="' + id + '" class="syntax"><div class="syntax-head"><strong>' + title +
       '</strong><button type="button" class="close" data-close aria-label="Close">&times;</button></div>' + body + '</dialog>';
@@ -1126,9 +1143,11 @@
       var ob = e.target.closest('[data-only]');
       if (ob) {
         var slow = { mishearings: 1, tidy: 1 }[ob.dataset.only];
-        if (slow && !confirm('Do this part by itself?\n\nIt uses the local model and can take hours for a whole study. It redoes only what has changed, and you can stop it. Keep Excel closed and the laptop plugged in.')) return;
-        ob.disabled = true;
-        api(P('prep/run'), { action: 'start', only: ob.dataset.only }).then(function (r) { st.run = r; draw(); }, function () { ob.disabled = false; });
+        (slow ? ask('Do this part by itself?', '<p>It uses the local model and can take hours for a whole study.</p><p>It redoes only what has changed, and you can stop it.</p><p>Keep Excel closed and the laptop plugged in.</p>', 'Start') : Promise.resolve(true)).then(function (go) {
+          if (!go) return;
+          ob.disabled = true;
+          api(P('prep/run'), { action: 'start', only: ob.dataset.only }).then(function (r) { st.run = r; draw(); }, function () { ob.disabled = false; });
+        });
         return;
       }
       var sbd = e.target.closest('[data-sitebuild]');
@@ -1191,9 +1210,11 @@
       }
       var rb = e.target.closest('[data-run]');
       if (rb) {
-        if (rb.dataset.run === 'start' && !confirm('Start the run?\n\nIt anonymises and tidies every transcript and builds the project, the .qdpx file and the site. A whole study can take a day. You can stop it and start it again without losing anything.\n\nBefore you start: close Excel, plug the laptop in, and leave its lid open.\n\nMisheard names the local model finds are added to the table and applied straight away. You check them afterwards in step 2.')) return;
-        rb.disabled = true;
-        api(P('prep/run'), { action: rb.dataset.run }).then(function (r) { st.run = r; draw(); }, function () { rb.disabled = false; });
+        (rb.dataset.run === 'start' ? ask('Start the run?', '<p>It anonymises and tidies every transcript and builds the project, the <code>.qdpx</code> file and the site.</p><p>A whole study can take a day. You can stop it and start it again without losing anything.</p><p><b>Before you start:</b> close Excel, plug the laptop in, and leave its lid open.</p><p>Misheard names the local model finds are added to the table and applied straight away. You check them afterwards in step 2.</p>', 'Start the run') : Promise.resolve(true)).then(function (go) {
+          if (!go) return;
+          rb.disabled = true;
+          api(P('prep/run'), { action: rb.dataset.run }).then(function (r) { st.run = r; draw(); }, function () { rb.disabled = false; });
+        });
         return;
       }
       var lb = e.target.closest('[data-look]');

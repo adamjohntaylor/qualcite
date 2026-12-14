@@ -588,6 +588,15 @@ def main():
                     route.continue_()
                 page.route("**/prep/run", part_way)
                 page.click("#run-go")
+                page.wait_for_selector("#ask[open]")
+                fits = page.evaluate("() => { const d = document.querySelector('#ask'); return d.scrollHeight <= d.clientHeight + 1 && d.getBoundingClientRect().bottom <= innerHeight; }")
+                check("the question before the run shows its whole message, with no scroll bar",
+                      fits and "leave its lid open" in text("#ask") and "applied straight away" in text("#ask"), text("#ask")[:120])
+                shot(page, "11-start-the-run")
+                page.click("#ask-no")
+                check("Cancel starts nothing", page.locator("#ask").count() == 0 and page.locator("#run-go").get_attribute("data-run") == "start")
+                page.click("#run-go")
+                page.click("#ask-ok")
                 page.wait_for_selector("#run-items li", timeout=60000)
                 check("the run starts from step 3 and shows its parts", page.locator("#run-parts li").count() == 8
                       and page.locator("#run-go").inner_text() == "Stop the run", text("#run-state"))
