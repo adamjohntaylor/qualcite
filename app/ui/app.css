@@ -344,7 +344,6 @@ ol.segs.pick li.sel .lab{font-weight:600;color:var(--fg)}
 ol.segs li.failed .seg{border-color:#dc2626}
 ol.segs li.failed .seg i{background:#dc2626}
 ol.segs li.failed .lab{color:#991b1b;font-weight:600}
-#run-hint{margin:2px 0 0}
 #run-all.sel{font-weight:600}
 .stage{border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;background:#f8fbff;margin-top:8px}
 .stage[hidden]{display:none}

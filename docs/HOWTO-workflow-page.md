@@ -1,6 +1,6 @@
 # How the Workflow page is laid out (three steps; the run's bar is the way in to the rest)
 
-For Qualcite 2.9.41. Written 2026-12-14 and rewritten the same day as the page changed. It
+For Qualcite 3.0.1. Written 2026-12-14 and rewritten the same day as the page changed. It
 began with Adam asking why *The report*, *Site* and *NVivo file* still stood as numbered steps
 when the run already does the work of two of them.
 
@@ -34,7 +34,8 @@ button.
 | Grey | Not reached, or no run yet |
 
 **Click a segment** and its part opens under the bar. Click it again, or *close*, to shut it.
-Nothing opens by itself.
+Nothing opens by itself. Rest the pointer on a segment and it says how its part stands and what
+a click gives (since 3.0.1 there is no line of instructions under the bar).
 
 | Segment | What is under it | Needs the local model |
 |---|---|---|

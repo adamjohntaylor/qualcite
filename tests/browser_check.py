@@ -147,6 +147,11 @@ def main():
             check("the bar of the run is on the page before any run: eight segments, none open",
                   page.locator("#run-parts li[data-part]").count() == 8 and page.locator("#stages .stage:not([hidden])").count() == 0
                   and [x.inner_text() for x in page.locator("#run-parts .lab").all()] == ["the model", "mishearings", "apply", "tidy", "twins", "project", "qdpx", "site", "report"])
+            tips = [x.get_attribute("title") for x in page.locator("#run-parts li").all()]
+            check("no line of instructions under the bar; each segment says what a click gives when the pointer rests on it",
+                  page.locator("#run-hint").count() == 0 and len(tips) == 9 and len(set(tips)) == 9
+                  and tips[7].startswith("site: not done. Click to build the site") and "NVivo files" in tips[6]
+                  and tips[8].startswith("report: not written yet") and all(t and "Click" in t or "click" in t for t in tips), str(tips[6:]))
             page.click('#run-parts li[data-part="3"]')
             check("a click on a segment opens its part underneath, with what it does and a button to do it by itself",
                   page.locator("#stages .stage:not([hidden])").count() == 1 and page.locator("#part-3").is_visible()

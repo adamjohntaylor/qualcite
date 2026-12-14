@@ -2,7 +2,7 @@
 
 A local qualitative research app. It takes the files Zoom gives you for a set of interviews to a research site on your own computer: every interview tidied, in step with its recording, searchable and coded by hand; and, when you want a first pass at coding from an outside AI, an anonymised twin of each interview to send, with the codings brought back onto the site. It runs on this computer only. The one connection it makes is to a language model running on this same computer, which drafts the table of names and tidies the wording; no transcript text leaves the machine.
 
-Version 3.0.0 (2026-12-14: version 3 as designed in `docs/DESIGN.md` section 16, all ten steps built, and the first real study run end to end on it by Adam). Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, for the table, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated). The language model is llama.cpp's server with a model file, both kept outside OneDrive and named on the Settings page (`docs/PHASE-0.md`).
+Version 3.0.1 (3.0.0 on 2026-12-14: version 3 as designed in `docs/DESIGN.md` section 16, all ten steps built, and the first real study run end to end on it by Adam). Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, for the table, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated). The language model is llama.cpp's server with a model file, both kept outside OneDrive and named on the Settings page (`docs/PHASE-0.md`).
 
 ## Start
 

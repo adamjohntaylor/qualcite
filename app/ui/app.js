@@ -723,17 +723,26 @@
       var share = n ? Math.min((at + bit) / n, 1) : 0, how = partStates();
       function seg(cls, fill, label, tip, part) { return '<li class="' + cls + '"' + (tip ? ' title="' + tip + '"' : '') + (part !== undefined ? ' data-part="' + part + '" role="button" tabindex="0"' : '') + '><span class="seg"><i style="width:' + Math.round(fill * 100) + '%"></i></span>' + (label ? '<span class="lab">' + label + '</span>' : '') + '</li>'; }
       var WORD = { done: 'finished', doing: 'being done now', failed: 'the run stopped here', '': 'not done' };
+      /* 3.0.1 (Adam): no line of instructions under the bar; what a click on each segment gives is said when the
+         pointer rests on it. */
+      var TIP = { 'the model': 'Click to check that the local model starts.',
+        mishearings: 'Click to see how many misheard names it found, or to look for them again by itself.',
+        apply: 'Click to see what it counted, to anonymise the transcripts again by itself, or to open the audit folder.',
+        tidy: 'Click to see how many passages were kept, or to tidy the wording again by itself.',
+        twins: 'Click to see what it made, or to make the anonymised copies again by itself.',
+        project: 'Click for the list of interviews in the project, or to build into the project again by itself.',
+        qdpx: 'Click for the NVivo files: the .qdpx file to download, the NVivo file with recordings, and bringing codes back from NVivo.',
+        site: SI && SI.exists ? 'Click to open the site, or to build it again.' : 'Click to build the site by itself. It can be opened once it is built.' };
       var bars = '<ol class="segs pick" id="run-parts" aria-label="The eight parts of the run, then its report">' + PART_NAMES.map(function (k, i) {
-        return seg(how[i] + (String(selPart) === String(i) ? ' sel' : ''), how[i] === 'done' || how[i] === 'failed' ? 1 : how[i] === 'doing' ? share : 0, k, k + ': ' + WORD[how[i]] + '. Click to open.', i);
+        return seg(how[i] + (String(selPart) === String(i) ? ' sel' : ''), how[i] === 'done' || how[i] === 'failed' ? 1 : how[i] === 'doing' ? share : 0, k, k + ': ' + WORD[how[i]] + '. ' + TIP[k], i);
       }).join('') +
         /* 2.9.41 (Adam): the report is the last segment. Green once a run has ended and its report is
            written; only then is it a button. It never opens by itself. */
         (function () {
           var ready = !!d.last && !(d.running && !d.only);
           return seg('report' + (ready ? ' done' : '') + (selPart === 'all' ? ' sel' : ''), ready ? 1 : 0, 'report',
-            ready ? 'The report of the last run. Click to open.' : 'The report: written when a run ends.', ready ? 'all' : undefined).replace('<li ', '<li id="run-report" ');
-        })() + '</ol>' +
-        '<p class="small muted" id="run-hint">Click a part to see what it did, or to do it again by itself. The green <em>site</em> segment opens the site; <em>qdpx</em> has the NVivo files; <em>report</em> is the report of the whole run.</p>';
+            ready ? 'report: written. Click to read the report of the last whole run.' : 'report: not written yet. It is written when a run ends; click it then to read it.', ready ? 'all' : undefined).replace('<li ', '<li id="run-report" ');
+        })() + '</ol>';
       if (selPart === 'all' && !(d.last && !(d.running && !d.only))) selectPart('shut');
       if (d.running && n) {
         var items = [];
