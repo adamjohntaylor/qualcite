@@ -6,7 +6,7 @@
 <h2 id="what">What Qualcite is</h2>
 <p>Qualcite turns the transcripts Zoom gives you into an anonymised, coded research project, an NVivo file, and a site on which each interview can be read and played against its recording.</p>
 <ul>
-<li><strong>One page of steps.</strong> The Workflow page has six steps: 1 Draft the table, 2 Check the table, 3 The run, 4 The report, 5 Site, 6 NVivo file. The <strong>Now</strong> line at the top says what to do next.</li>
+<li><strong>One page of steps.</strong> The Workflow page has three steps: 1 Draft the table, 2 Check the table, 3 The run. The run ends with the site built. Under the steps, <em>Results</em> is where you open the site and find the NVivo files. The <strong>Now</strong> line at the top says what to do next.</li>
 <li><strong>Everything stays on this computer.</strong> Qualcite does not use the internet. A language model that runs on this computer (the local model) finds misheard names and tidies the wording.</li>
 <li><strong>An outside AI is optional</strong>, and is only ever given anonymised text. See <a href="#/help/handover">Coding by an outside AI</a>.</li>
 <li><strong>The site shows real names</strong> and is kept with the other identifiable files. See <a href="#/help/site">The site</a>.</li>
@@ -85,16 +85,21 @@
 <p class="small muted">The full note is <code>docs\HOWTO-participant-codes.md</code> in the Qualcite folder.</p>
 
 <h2 id="workflow">The main workflow</h2>
-<p>Work down the Workflow page. Each step shows where it stands on the right, the numbers it counted, and an <span class="i">i</span> button with more detail.</p>
+<p>Work down the Workflow page. There are three steps. Each shows where it stands on the right, the numbers it counted, and an <span class="i">i</span> button with more detail. Parts that are seldom needed are closed until you click them.</p>
 <table class="plain">
 <tr><td>Zoom files</td><td>Put new Zoom downloads in the <code>inbox</code> of the locked store and click <strong>Sort the inbox</strong>.</td></tr>
 <tr><td>1 Draft the table</td><td>Click <strong>Find the names</strong>. Open the review workbook in Excel. On <em>Speakers</em>, say who is a participant and who is a researcher. On <em>Candidates</em>, mark each name replace, keep or ignore. Save and close Excel.</td></tr>
 <tr><td>2 Check the table</td><td>Click <strong>Build the table from my decisions</strong>. Decide any suggestions, and read the table through.</td></tr>
-<tr><td>3 The run</td><td>Click <strong>Start the run</strong>. Qualcite anonymises and tidies every transcript and builds the project, the NVivo file and the site.</td></tr>
-<tr><td>4 The report</td><td>What the last run did, in numbers.</td></tr>
-<tr><td>5 Site</td><td>Open the site to read, play, search and code.</td></tr>
-<tr><td>6 NVivo file</td><td>The anonymised project as a <code>.qdpx</code> file, kept up to date for you.</td></tr>
+<tr><td>3 The run</td><td>Click <strong>Start the run</strong>. Qualcite anonymises and tidies every transcript and builds the project, the anonymised <code>.qdpx</code> file and the site. The bar of eight segments stays on the page: click a segment to see what its part did, or <em>The whole run: the report</em> for the totals.</td></tr>
 </table>
+<h3 id="results">Results: what the run made</h3>
+<p>Under the three steps is one card, <em>Results</em>. Nothing in it has to be done; use it as you need it.</p>
+<table class="plain">
+<tr><td>The site</td><td><strong>Open the site</strong> to read, play, search, code and correct. The run has already built it.</td></tr>
+<tr><td>Build the site again, or change its words</td><td>Closed until you click it. Build the site again by itself after you change its title or its Ethics and About pages, or to rewrite the pages in its folder after coding or a correction. See <a href="#/help/site">The site</a>.</td></tr>
+<tr><td>NVivo files</td><td>Closed until you click it. Two different files: the anonymised <code>.qdpx</code> file, which the run writes and Qualcite keeps up to date; and the NVivo file with recordings, which has real names and is written only when you click its button. Codes and codings from NVivo are brought back here too. See <a href="#/help/exchange">Working with NVivo</a>.</td></tr>
+</table>
+<p>What a step printed while it worked is behind <em>What the program printed</em>, under the step's numbers. It opens by itself when something went wrong.</p>
 <p><strong>Going back is safe.</strong> If you find a missed name later, add it in step 2 and start the run again. The run redoes only what the change affects, and your coding is kept.</p>
 <p class="note">If the page says an add-on is missing: close Qualcite, double-click <code>Install-pipeline-requirements.cmd</code> in the <code>tools</code> folder of the Qualcite folder, and start Qualcite again.</p>
 
@@ -175,11 +180,11 @@
 <li>Anonymises every transcript.</li>
 <li>Tidies the wording a short passage at a time. A change is kept only if it passes every check: nothing left out, nothing added, negations and numbers unchanged, no new names. Otherwise the original wording stays.</li>
 <li>Makes the anonymised copy (the twin) of each interview.</li>
-<li>Builds the project, the NVivo file and the site.</li>
+<li>Builds the project, the anonymised <code>.qdpx</code> file and the site. The NVivo file with recordings is not written by the run: see <a href="#/help/nvivo">A second file for NVivo</a>.</li>
 </ol>
 <ul>
 <li><strong>How long:</strong> about 25 minutes for each hour of interview on the laptop it was measured on. A whole study can take a day.</li>
-<li><strong>How far it has got:</strong> two bars under the <strong>Stop the run</strong> button. The top bar has one segment for each of the eight parts of the run. A segment turns green when its part is finished; the amber one is the part being done now. During the two long parts (misheard names and tidying) a second bar has one segment for each interview, and the amber segment fills as that interview is tidied. The segments are the same width but the parts are not the same length: nearly all the time goes on misheard names and tidying.</li>
+<li><strong>How far it has got:</strong> two bars under the <strong>Stop the run</strong> button (the top one is always there; see <a href="#/help/parts">The bar is also the control</a>). The top bar has one segment for each of the eight parts of the run. A segment turns green when its part is finished; the amber one is the part being done now. During the two long parts (misheard names and tidying) a second bar has one segment for each interview, and the amber segment fills as that interview is tidied. The segments are the same width but the parts are not the same length: nearly all the time goes on misheard names and tidying.</li>
 <li><strong>While it runs:</strong> keep the laptop plugged in with the lid open, and keep Excel closed. Do not close Qualcite.</li>
 <li><strong>Stopping loses nothing.</strong> <em>Start the run again</em> carries on from where it stopped and redoes only what has changed.</li>
 <li><strong>If the model stops,</strong> Qualcite restarts a model that it started itself.</li>
@@ -187,8 +192,24 @@
 </ul>
 <p class="small muted">From PowerShell: <code>py -3 -B app\qualcite.py run "the project folder"</code>. A record of every run, with no wording in it, is kept in the <code>run</code> folder of the locked store.</p>
 
-<h3>The report (step 4)</h3>
-<p>The report describes the run at the moment it ended. Work you have done since, such as reviewing rows, is shown in step 2.</p>
+<h3 id="parts">The bar is also the control: one part by itself</h3>
+<p>The bar of eight segments stays in step 3 after the run. Green: the part finished in the last run. Amber: being done now. Red: the run stopped there. Grey: not reached.</p>
+<p><strong>Click a segment</strong> and its part opens under the bar: what it does, how long it took and what it counted in the last run, and a button that does that part again by itself. Click the segment again, or <em>close</em>, to shut it.</p>
+<table class="plain">
+<tr><td>the model</td><td><strong>Check that the model starts</strong>. Starts the local model and stops it again.</td></tr>
+<tr><td>mishearings</td><td><strong>Look for mishearings</strong>. Uses the local model; can take hours.</td></tr>
+<tr><td>apply</td><td><strong>Anonymise the transcripts</strong>. Also here: the audit folder, the anonymised transcripts, and the list of phrases worth a look.</td></tr>
+<tr><td>tidy</td><td><strong>Tidy the wording</strong>. Uses the local model; can take hours.</td></tr>
+<tr><td>twins</td><td><strong>Make the anonymised copies</strong>.</td></tr>
+<tr><td>project</td><td><strong>Build into the project</strong>, and the list of interviews in the project.</td></tr>
+<tr><td>qdpx</td><td><strong>Write the .qdpx file</strong>.</td></tr>
+<tr><td>site</td><td><strong>Build the site</strong>.</td></tr>
+</table>
+<p>This is rarely needed: the run does all eight and redoes only what has changed. One part by itself is not a run, so the report is not changed by it; the part says what it counted under its button. While a part is being done, <strong>Stop the run</strong> stops it.</p>
+<p class="small muted">From PowerShell: <code>py -3 -B app\qualcite.py run "the project folder" --only tidy</code>.</p>
+
+<h3 id="report">The report (in step 3)</h3>
+<p>Click <em>The whole run: the report</em> under the bar in step 3. It opens by itself when a run ends while you are on the page. It gives the totals; what each part counted is under that part's segment. The report describes the run at the moment it ended. Work you have done since, such as reviewing rows, is shown in step 2.</p>
 <table class="plain">
 <tr><td>Kept and reverted</td><td>How many tidied passages passed every check, and how many were put back as they were, with the check that failed.</td></tr>
 <tr><td>Possible leftovers</td><td>Places where a term from the table may still appear in another form, often as an ordinary word. The audit file of each transcript lists them.</td></tr>
@@ -221,7 +242,7 @@
 <p class="note">Check that your ethics approval allows anonymised text to go to the AI you use.</p>
 
 <h2 id="exchange">Working with NVivo and other programs</h2>
-<p>Step 6 keeps the anonymised project as one <code>.qdpx</code> file, in the <code>qdpx</code> folder of the project. NVivo, ATLAS.ti and MAXQDA can open it. Qualcite rewrites it after any change.</p>
+<p>Qualcite keeps the anonymised project as one <code>.qdpx</code> file (on the Workflow page: <em>Results</em>, <em>NVivo files</em>), in the <code>qdpx</code> folder of the project. NVivo, ATLAS.ti and MAXQDA can open it. Qualcite rewrites it after any change.</p>
 <table class="plain">
 <tr><td>Contains</td><td>The anonymised text of every interview, the codebook, every coding with its coder and note, and a Set for each participant group.</td></tr>
 <tr><td>Does not contain</td><td>Recordings, Zoom transcripts or the table.</td></tr>
@@ -236,7 +257,7 @@
 </ol>
 <p>Interviews appear under Files and groups under Static Sets. Colours arrive as the nearest NVivo colour. Changes made in NVivo do not flow back by themselves.</p>
 <h3>Bringing codes and codings back</h3>
-<p>In NVivo, export the project as a REFI-QDA project. Then in step 6, under <em>Bring codes and codings back from a .qdpx</em>, choose the file and click <strong>Check the file</strong>, then <strong>Import</strong>.</p>
+<p>In NVivo, export the project as a REFI-QDA project. Then on the Workflow page, in <em>Results</em>, <em>NVivo files</em>, under <em>Bring codes and codings back from a .qdpx</em>, choose the file and click <strong>Check the file</strong>, then <strong>Import</strong>.</p>
 <ul>
 <li>Only codes and codings come in. No text is ever taken from the file.</li>
 <li>An interview is imported only if its text in the file is exactly its text in Qualcite. Otherwise it is left out and counted.</li>
@@ -244,10 +265,11 @@
 <li>Nothing is ever removed by an import, and a copy of the project is saved first.</li>
 </ul>
 <h3 id="nvivo">A second file for NVivo, with the recordings</h3>
-<p><strong>Write the NVivo file with recordings</strong> makes a file for working in NVivo against the recordings: each interview as its recording with the transcript beside it, one row for each turn, in the same wording as the site.</p>
+<p><strong>Write the NVivo file with recordings</strong> (<em>Results</em>, <em>NVivo files</em>) makes a file for working in NVivo against the recordings: each interview as its recording with the transcript beside it, one row for each turn, in the same wording as the site.</p>
 <ul>
 <li>It holds real names, so it is written to the <code>nvivo</code> folder of the locked store. Never show it to an AI.</li>
 <li>Recordings are linked, not copied, so use it on a computer that has the locked store.</li>
+<li>The run does not write it. It is written, and replaced, only when you click the button.</li>
 <li>It goes one way: Qualcite never reads it back, and replaces it each time. Save your NVivo project under a name of its own.</li>
 </ul>
 <p class="note">Not yet confirmed: whether NVivo opens this file without complaint.</p>
@@ -256,14 +278,14 @@
 <p>The site is where you read, play, search and code the interviews. Qualcite builds it; it then runs as a program of its own.</p>
 <h3 id="real">Real names</h3>
 <p>The site shows the tidied wording with real names, so it is kept in the <code>web</code> folder of the locked store. The project folder still holds anonymised text only. It is for the research team on this computer: do not share it, and never show it to an AI.</p>
-<p>Where Qualcite cannot be sure which name a marker stood for, the marker is left in square brackets and step 5 counts them. Check those against the recording.</p>
+<p>Where Qualcite cannot be sure which name a marker stood for, the marker is left in square brackets and <em>Results</em> counts them, under <em>The site</em>. Check those against the recording.</p>
 <h3>Opening it</h3>
 <table class="plain">
-<tr><td><strong>Open the site</strong> (step 5), or <code>Open-site.cmd</code> in its folder</td><td>Starts the site in a green window. You can read, play, code and correct. Close the green window to stop.</td></tr>
+<tr><td><strong>Open the site</strong> (in <em>Results</em> on the Workflow page), or <code>Open-site.cmd</code> in its folder</td><td>Starts the site in a green window. You can read, play, code and correct. Close the green window to stop.</td></tr>
 <tr><td><code>index.html</code> in its folder</td><td>Opens the pages as last built. They can be read and searched, but not played or coded.</td></tr>
 </table>
 <h3>What is on it</h3>
-<p>Overview; Corpus (every interview, with coded passages highlighted); Codebook (each code with every passage coded to it); Groups; Search (words, "exact phrases", <code>w/5</code> for words near each other, OR, NOT, <code>prepar*</code>); and Ethics and About pages that you write in step 5.</p>
+<p>Overview; Corpus (every interview, with coded passages highlighted); Codebook (each code with every passage coded to it); Groups; Search (words, "exact phrases", <code>w/5</code> for words near each other, OR, NOT, <code>prepar*</code>); and Ethics and About pages that you write in <em>Results</em>, under <em>Build the site again, or change its words</em>.</p>
 <h3>Playing a recording</h3>
 <p>On an interview's page, click any timestamp to play from there. <kbd>Ctrl</kbd>+<kbd>Space</kbd> plays or pauses.</p>
 <table class="plain">
@@ -292,8 +314,11 @@
 </ul>
 <h3 id="codebook">The codebook</h3>
 <p>On the site's Codebook page, <strong>Edit the codebook</strong> adds a code or changes its name, description, parent and colour. <strong>Merge</strong> and <strong>Delete</strong> cannot be undone, so each is clicked twice.</p>
-<h3>When the site is out of date</h3>
-<p>The pages in the folder are rewritten only when you click <strong>Build the site</strong>. Step 5 says when the project has changed since. The Ethics and About pages are yours to write in step 5: replace the two paragraphs in square brackets, and name no participant.</p>
+<h3 id="rebuild">Building the site again</h3>
+<p>The run builds the site, so you seldom need to. Opened with <strong>Open the site</strong>, the site always shows the project as it is now, with any coding and corrections made since.</p>
+<p>The pages in the site's folder are rewritten only by a run or by <strong>Build the site again</strong> (in <em>Results</em>, under <em>Build the site again, or change its words</em>). <em>Results</em> says <em>pages older than the project</em> when coding, a correction or a run has changed the project since. That is not a fault and nothing has to be done about it.</p>
+<p>Build the site again when you have changed its words, or when you want the pages in the folder to match. After codings come back from an outside AI, the outside coding card offers the same button.</p>
+<p>The Ethics and About pages are yours to write there: replace the two paragraphs in square brackets, and name no participant.</p>
 
 <h2 id="settings">Settings</h2>
 <table class="plain">
@@ -310,6 +335,7 @@
 <li><strong>This computer only.</strong> Qualcite connects to a model server on this computer and refuses any other address.</li>
 <li><strong>Set up</strong> makes a settings file and a key in the <code>config</code> folder of the Qualcite folder. They stay on this computer.</li>
 <li><strong>The key</strong> stops other programs on the computer from using the model server. It is never typed or shown.</li>
+<li><strong>Where the model's files are, and how the server is started</strong> is closed once Qualcite can start the model itself. Click it to see or change the two places.</li>
 <li><strong>So that Qualcite can start the model itself</strong>, give the place of the server program (<code>llama-server.exe</code>) and of the model file (<code>.gguf</code>), and click <strong>Save the two places</strong>. Neither may be in a OneDrive folder.</li>
 <li><strong>If you start the model server yourself</strong>, add the words the card shows to its command. Step 1's <em>Add what the local model finds</em> needs a server that is already running.</li>
 <li>The line <em>It refuses a request without the key</em> must say yes. If it does not, stop the server and start it again with the key.</li>
@@ -334,7 +360,7 @@
 <tr><td>"Not written" when exporting for an outside AI</td><td>The message says what is still needed: rows to check in step 2, or suggestions to accept or reject in step 2.</td></tr>
 <tr><td>Steps are greyed out</td><td>This computer has not been told where the locked store is. Confirm it on the Settings page.</td></tr>
 <tr><td>The recording will not play</td><td>See <a href="#/help/site">The site</a>, under Playing a recording.</td></tr>
-<tr><td>A page of the site is silent and cannot be coded</td><td>It was opened from <code>index.html</code>. Use <strong>Open the site</strong> in step 5 instead.</td></tr>
+<tr><td>A page of the site is silent and cannot be coded</td><td>It was opened from <code>index.html</code>. Use <strong>Open the site</strong> in <em>Results</em> instead.</td></tr>
 <tr><td>"The site folder could not be replaced"</td><td>Close the site's green window, wait a moment, and build again.</td></tr>
 <tr><td>An import from NVivo leaves an interview out because its "text differs"</td><td>Export a fresh <code>.qdpx</code> from Qualcite, open that in NVivo, and code there.</td></tr>
 <tr><td>"This page is out of date"</td><td>Press F5.</td></tr>

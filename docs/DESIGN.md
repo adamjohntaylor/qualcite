@@ -604,3 +604,14 @@ The first real study held interviews Qualcite could not use: one transcribed in 
 - **Used on the first real study on 2026-12-13** (Adam: "all done"); the counts were not sent to the session.
 
 How to use them: `docs/HOWTO-word-transcript.md`; `word_to_vtt.py --help` lists its three commands (2.9.33).
+
+**The Workflow page in three steps, then Results (2.9.37, 2026-12-14).** Asked for by Adam: the run (step 3) already ends with the `.qdpx` file and the site built, so *The report*, *Site* and *NVivo file* were not steps, and the page should hold essential steps only. This supersedes "The Workflow page in two lines" above as to the main line; the side line is unchanged.
+
+- *Numbered steps are things the researcher must do:* 1 Draft the table, 2 Check the table, 3 The run. Nothing after step 3 has a number.
+- *The bar of the run is the control* (Adam's proposal that each element of the bar have its button, taken to the usual form of a pipeline view in build tools: stages as coloured segments, each opening its own detail and its own "do again"). The bar is always on the page; a segment opens its part under the bar: what it does, its time and counts in the last run, a button to do it by itself. So *Do one part by itself* and *The report* are not sections of their own. *The whole run* is one more entry under the bar: the totals and what made the run.
+- *One part by itself is not a run* (`unattended.run(only=)`): the same code the run uses for that part; the model server started and stopped only for the model, mishearings and tidy; nothing added to the record of runs, so the report is always that of the last whole run; numbers only to the project's `records`. No part checks that the parts before it are current: each is safe to do again and does only what has changed, and what a part finds missing it says in its counts.
+- *Results* is one card for what the run made. In view: the site's state and *Open the site*. Closed: building the site again with its words; the NVivo files (the anonymised `.qdpx`, which the run writes; the identifiable file with recordings, which it does not; the way back from a `.qdpx`).
+- *A site whose pages are older than the project is not a task.* The site's own program shows the project as it is now; only pages opened from the folder are older. So the Now line no longer names it, and *Results* says it as a note. After an import of an outside AI's codings the side line offers *Build the site again* (Adam's suggestion).
+- *What a step printed* is evidence, not instruction: behind a click, open by itself only when the step failed.
+- *Not built, Adam's to say:* the run writing the identifiable NVivo file as a ninth part (it was put to him on 2026-12-14 and not answered).
+- How to read the page: `docs/HOWTO-workflow-page.md`.

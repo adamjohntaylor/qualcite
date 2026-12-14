@@ -60,7 +60,7 @@ NS_NVIVO = uuid.UUID("5b0e1c7e-3f2a-4c55-9d07-6a1f0c2e9b41")
 STAMP_RX = re.compile(r"\[?\d\d:\d\d:\d\d(?:\.\d+)?\]?[ \t]+")
 _LOCK = threading.Lock()
 ABOUT = ("IDENTIFIABLE: real names, and links to the recordings. The NVivo file in this folder is written by "
-         "Qualcite (step 6) from the same wording as the site. Qualcite replaces it each time it is built, so "
+         "Qualcite (Workflow page, Results) from the same wording as the site. Qualcite replaces it each time it is built, so "
          "keep your working NVivo project somewhere else in the locked store. Never share it; never open it "
          "with an AI.\n")
 

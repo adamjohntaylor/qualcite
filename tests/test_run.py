@@ -371,6 +371,51 @@ class TheRun(unittest.TestCase):
         self.assertEqual({x["term"] for x in self.prep().table_object().model_rows()}, {"Walter Brook", "Heather"})
         self.assertEqual(r["parts"]["mishearings"]["removed by you before (not made again)"], 1)
 
+    def test_09b_one_part_by_itself_is_done_as_the_run_would_and_is_not_a_run(self):
+        runs = len(unattended.record(self.L)["runs"])
+        last = unattended.last_run(self.L)
+        r = qualcite.run_now(self.st, only="twins")                   # no model is asked for a part that needs none
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(list(r["parts"]), ["twins"])
+        self.assertEqual(r["only"], "twins")
+        r = qualcite.run_now(self.st, only="tidy")                    # the server is started for it, and stopped after
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(list(r["parts"]), ["tidy"])
+        self.assertEqual(r["parts"]["tidy"].get("questions asked", 0), 0)
+        self.assertEqual(lm.status(self.cfg)["answering"], False)
+        for name in ("the model", "apply", "project", "qdpx", "site"):
+            r = qualcite.run_now(self.st, only=name)
+            self.assertTrue(r["ok"], (name, r))
+            self.assertEqual(list(r["parts"]), [name])
+        self.assertEqual(len(unattended.record(self.L)["runs"]), runs)          # the report is that of the last whole run
+        self.assertEqual(unattended.last_run(self.L)["when"], last["when"])
+        with self.assertRaises(ValueError):
+            qualcite.run_now(self.st, only="everything")
+        made = [f for f in os.listdir(os.path.join(self.p["root"], "records")) if f.endswith("_part.json")]
+        self.assertTrue(made)
+        for f in made:                                                # numbers only crossed to the project folder
+            text = open(os.path.join(self.p["root"], "records", f), encoding="utf-8").read()
+            for leak in syn.LEAKS + ["Leopold", "Walter Brook", "Heather", self.cfg.key]:
+                self.assertNotIn(leak, text)
+
+    def test_09c_one_part_from_the_page_reports_its_counts_and_leaves_the_report_alone(self):
+        last = unattended.last_run(self.L)
+        r = qualcite.RUNNING.start(self.st, "site")
+        self.assertEqual(r["only"], "site")
+        qualcite.RUNNING.wait(self.st, 300)
+        s = qualcite.RUNNING.status(self.st)
+        self.assertFalse(s["running"])
+        self.assertEqual(s["error"], "")
+        self.assertEqual((s["one"]["part"], s["one"]["ok"]), ("site", True))
+        self.assertTrue(s["one"]["counts"])
+        self.assertEqual(s["last"]["when"], last["when"])
+        self.assertNotIn(self.cfg.key, json.dumps(s))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = qualcite.main(["--machine", self.p["machine"], "run", self.p["root"], "--only", "qdpx"])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("done by itself", out.getvalue())
+
     def test_10_the_command_line_prints_counts_only(self):
         out = io.StringIO()
         with redirect_stdout(out):

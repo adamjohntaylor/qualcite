@@ -135,9 +135,15 @@ def report(parts):
     return out
 
 
+NEEDS_MODEL = ("the model", "mishearings", "tidy")      # the parts that ask the model on this computer
+
+
 def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10, machine=None, wait=None,
-        within=None):
-    """The run. `do` holds what the caller does on the project itself, each returning
+        within=None, only=None):
+    """The run. With `only` (one of PARTS; since 2.9.37) that part alone is done, as the run
+    would do it: the model server is started first, and stopped after, only where the part asks
+    the model. One part alone is not a run: it is not added to the record of runs, so the
+    report stays that of the last whole run. `do` holds what the caller does on the project itself, each returning
     {ok, counts}: do["apply"](), do["project"](), do["qdpx"](), do["site"]().
     `say(done, of, what)` is told how far it has got; `stop()` true ends it between
     questions and between parts. `within(done, of, piece, pieces)` is told how far the part
@@ -147,6 +153,8 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
     say = say or (lambda *a: None)
     stop = stop or (lambda: False)
     within = within or (lambda *a: None)
+    if only is not None and only not in PARTS:
+        raise ValueError("There is no part of the run called '%s'. The parts are: %s." % (only, ", ".join(PARTS)))
     spot = [0, 0]                                      # the interview in hand, of how many
     budget = budget or tidying.PIECE_WORDS
     t0 = time.time()
@@ -155,7 +163,8 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
     server = modelserver.Running(config, machine, **({"wait": wait} if wait else {}))
     state = {}
     try:
-        model.thin_backups(prep.locked)                # older backups of the table go to backups/archive
+        if only is None:
+            model.thin_backups(prep.locked)            # older backups of the table go to backups/archive
     except OSError:
         pass
 
@@ -206,9 +215,34 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
     def piece(j, n):                                   # and inside one interview, while it is tidied
         within(spot[0], spot[1], j, n)
 
+    def alone():
+        """One part by itself (`only`)."""
+        if only in NEEDS_MODEL:
+            state.update(server.start())               # not timed or counted as a part unless it is the part asked for
+        if only == "the model":
+            r = part("the model", lambda: {"ok": True, "counts": {}})
+        elif only == "mishearings":
+            r = with_model("mishearings", lambda: draft.mishear_pass(prep, config, inner, stop, pause=pause))
+        elif only == "tidy":
+            r = with_model("tidy", lambda: tidying.run(prep, config, inner, stop, budget, pause, piece=piece))
+        elif only == "twins":
+            r = part("twins", lambda: twin.make(prep))
+        else:
+            r = part(only, do[only])
+        if r.get("stopped"):
+            out.update(stopped=True)
+            raise Halt()
+        if r.get("ok") is False:
+            out.update(why=r.get("why") or "That part did not finish. Its counts say how far it got.")
+            raise Halt()
+        out.update(ok=True, at="")
+
     try:
         with draft.awake():
             try:
+                if only is not None:
+                    alone()
+                    raise Halt()
                 part("the model", begin)
                 r = with_model("mishearings", lambda: draft.mishear_pass(prep, config, inner, stop, pause=pause))
                 r = part("apply", do["apply"])
@@ -237,6 +271,15 @@ def run(prep, config, do, say=None, stop=None, version="", budget=None, pause=10
     except localmodel.Refused as err:                  # no server, and none could be started
         out.update(why=str(err))
     seconds = int(time.time() - t0)
+    if only is not None:                               # numbers only, to the project's records; not a run
+        flat = {"%s: %s" % (only, k): v for k, v in (parts.get(only) or {}).items() if isinstance(v, int)}
+        try:
+            model.write_json(prep.p.path("records", "%s_part.json" % time.strftime("%Y%m%d-%H%M%S")),
+                             {"step": "one part of the run: %s" % only, "ok": out["ok"], "counts": flat,
+                              "when": model.now()})
+        except OSError:
+            pass
+        return dict(out, parts=parts, report={}, seconds=seconds, only=only)
     rep = report(parts)
     rep["seconds"] = seconds
     made = {"when": model.now(), "ok": out["ok"], "stopped": out["stopped"], "stopped at": out["at"],

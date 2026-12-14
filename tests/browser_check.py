@@ -26,6 +26,7 @@ import localmodel as lm                 # noqa: E402
 import make_synthetic_study as syn      # noqa: E402
 import model                            # noqa: E402
 import qdpx                             # noqa: E402
+import unattended                       # noqa: E402
 from fake_model import Fake             # noqa: E402
 from test_app import Server, Site       # noqa: E402
 
@@ -90,7 +91,8 @@ def main():
                 reach into every step, so they open them all, and every optional part."""
                 page.wait_for_selector("#now")
                 page.evaluate("""() => { document.querySelector('[data-foldpage="0"]').click();
-                    document.querySelectorAll('#main details.opt').forEach(d => { d.open = true; }); }""")
+                    document.querySelectorAll('#main details.opt').forEach(d => { d.open = true; });
+                    document.querySelectorAll('#stages .stage').forEach(d => { d.hidden = false; }); }""")
 
             def fresh(url, reload=False):
                 """Go to a Workflow address and open everything, once the page has been drawn afresh."""
@@ -115,7 +117,7 @@ def main():
                   and page.locator("#ss-2").is_visible(), open_now + " | " + text("#now"))
             check("optional parts are closed until asked for",
                   page.evaluate("[...document.querySelectorAll('#main details.opt')].map(d => d.id + ':' + d.open).join(' ')")
-                  == "opt-1:false opt-2:false opt-3:false opt-6:false")
+                  == "opt-1:false opt-2:false opt-site:false opt-nvivo:false")
             shot(page, "00-workflow-as-opened")
             page.click("#st-3 > h2")
             check("a click on a step's heading opens it", page.locator("#run-go").is_visible())
@@ -131,16 +133,41 @@ def main():
             check("the project has two pages: Workflow and Settings", nav == ["Shared-Ground", "Workflow", "Settings"], str(nav))
             for old in ("prepare", "handover", "ai", "codes", "search", "export", "site", "s/x"):
                 fresh(base + "#/p/%s/%s" % (pid, old))
-                page.wait_for_selector("#st-6")
+                page.wait_for_selector("#st-out")
             check("every old address of a project leads to the workflow", page.locator("#st-1").count() == 1)
-            names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 7)]
-            check("six steps, in order", [page.locator("#st-%d > h2 .num" % n).inner_text() for n in range(1, 7)] == list("123456")
-                  and page.locator(".card.wf").count() == 7, str(names))
+            names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 4)]
+            check("three steps, in order, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("123+")
+                  and page.locator(".card.wf").count() == 5, str(names))
             order = page.evaluate("""() => [...document.querySelectorAll('#main > .zone, #main > .card.wf')].map(e => e.id || e.className)""")
-            check("two lines: the main line of six steps, then the side line behind the lock",
-                  order == ["zone yours", "st-1", "st-2", "st-3", "st-4", "st-5", "st-6", "zone lock", "st-side"], str(order))
+            check("the main line of three steps, then Results, then the side line behind the lock",
+                  order == ["zone yours", "st-1", "st-2", "st-3", "zone after", "st-out", "zone lock", "st-side"], str(order))
             check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in
-                  ((1, "Draft the table"), (2, "Check the table"), (3, "The run"), (4, "The report"), (5, "Site"), (6, "NVivo file"))), str(names))
+                  ((1, "Draft the table"), (2, "Check the table"), (3, "The run"))), str(names))
+            page.evaluate("() => { document.querySelectorAll('#stages .stage').forEach(d => { d.hidden = true; }); }")
+            check("the bar of the run is on the page before any run: eight segments, none open",
+                  page.locator("#run-parts li[data-part]").count() == 8 and page.locator("#stages .stage:not([hidden])").count() == 0
+                  and [x.inner_text() for x in page.locator("#run-parts .lab").all()] == ["the model", "mishearings", "apply", "tidy", "twins", "project", "qdpx", "site"])
+            page.click('#run-parts li[data-part="3"]')
+            check("a click on a segment opens its part underneath, with what it does and a button to do it by itself",
+                  page.locator("#stages .stage:not([hidden])").count() == 1 and page.locator("#part-3").is_visible()
+                  and "Tidies the wording" in text("#part-3") and text("#only-3") == "Tidy the wording" and page.locator("#only-3").is_disabled()
+                  and text("#ps-3") == "no run yet" and "sel" in page.locator('#run-parts li[data-part="3"]').get_attribute("class"))
+            page.click('#run-parts li[data-part="2"]')
+            check("another segment takes its place; apply and project keep their own buttons",
+                  page.locator("#part-2").is_visible() and not page.locator("#part-3").is_visible()
+                  and page.locator("#part-2 [data-act='apply']").count() == 1 and page.locator("#part-5 [data-act='finish']").count() == 1)
+            page.click('#run-parts li[data-part="2"]')
+            check("a second click closes it", page.locator("#stages .stage:not([hidden])").count() == 0)
+            page.click("#run-all")
+            check("the whole run opens the report, which says there has been no run", page.locator("#part-all #rp-none").is_visible())
+            page.click('#part-all [data-part="shut"]')
+            unfold()
+            check("the report is under the bar of the run; the site and the NVivo files are in Results",
+                  page.locator("#st-3 #part-all #b4").count() == 1 and page.locator("#st-out #out-site #si-open").count() == 1
+                  and page.locator("#st-out #opt-site #si-build").count() == 1 and page.locator("#st-out #opt-nvivo #nv-build").count() == 1
+                  and "Results" in text("#st-out > h2"), text("#st-out > h2"))
+            check("no step 4, 5 or 6 is named anywhere on the page",
+                  not [w for w in ("step 4", "step 5", "step 6", "Steps 1 to 6") if w in page.locator("#main").inner_html()])
             check("the outside second look and tidying by an outside AI are gone from the page",
                   page.locator("#job-a, #job-b, [data-act='review-ready'], [data-act='tidy-prepare'], [data-route='tidy'], [data-route='review']").count() == 0)
             check("the run cannot be started before there is a table", page.locator("#run-go").is_disabled())
@@ -271,7 +298,7 @@ def main():
             once = page.evaluate("""() => ['finish','ai-export','sort','scan','build','apply']
                 .map(a => a + ':' + document.querySelectorAll('[data-act="' + a + '"]').length).join(' ')""")
             check("every button of the workflow is there once", all(x.endswith(":1") for x in once.split()), once)
-            check("the report says there has been no run", page.locator("#rp-none").count() == 1 and state(4) == "no run yet", state(4))
+            check("the report says there has been no run", page.locator("#rp-none").count() == 1)
             page.check('input[data-route="code"][value="none"]')
             page.wait_for_function("document.querySelector('#ss-4d').textContent === 'by hand'", timeout=60000)
             page.click('[data-act="finish"]')
@@ -306,7 +333,7 @@ def main():
 
             # ---- 5 the site: built into a folder of its own, not shown by Qualcite -----
             web = os.path.join(p["locked"], "web")
-            check("5: the site's folder is in the locked store", text("#si-path") == web and state(5) == "not built", text("#si-path"))
+            check("5: the site's folder is in the locked store", text("#si-path") == web and state("out") == "no site yet", text("#si-path"))
             check("the site cannot be opened before it is built", page.locator("#si-open").is_disabled())
             check("step 5 says the site holds real names and where it is kept",
                   "real names" in text("#si-where") and "locked store" in text("#si-where") and page.locator("#si-dir").count() == 0)
@@ -353,9 +380,10 @@ def main():
             page.fill("#sm-server", sys.executable)
             page.fill("#sm-model", gguf)
             page.click("#sm-paths")
-            page.wait_for_selector("#sm-cmd", timeout=60000)
-            check("with the two places saved it can, and shows the command without the key",
+            page.wait_for_selector("#sm-cmd", state="attached", timeout=60000)
+            check("with the two places saved it can, the part about the files closes, and the command is there without the key",
                   "can start the server itself" in text("#sm-start") and "--offline" in page.locator("#sm-cmd").inner_html()
+                  and page.evaluate("document.querySelector('#sm-more').open") is False
                   and lm.Config(lm.config_path(server.machine)).key not in page.content(), text("#sm-start"))
             mfake.stop()
             mfake = Fake("faithful")
@@ -621,6 +649,39 @@ def main():
                 check("no NVivo file with real names is in the project folder",
                       not [f for _d, _s, fs in os.walk(p["root"]) for f in fs if f.endswith("identifiable.qdpx")])
                 shot(page, "04-workflow-run")
+                # the page as it opens when the run is done: one card open, and what the line names is there
+                page.goto(base + "#/p/" + pid)
+                page.reload()
+                page.wait_for_selector("#now")
+                page.wait_for_function("document.querySelectorAll('#main .card.wf:not(.folded), #wf-store:not(.folded)').length === 1")
+                open_after = page.evaluate("document.querySelector('#main .card.wf:not(.folded), #wf-store:not(.folded)').id")
+                check("after a run the page opens with one card open, and no step 4 to 6 anywhere",
+                      open_after in ("st-2", "st-3", "st-out", "st-side")
+                      and not [w for w in ("step 4", "step 5", "step 6") if w in page.locator("#main").inner_html()], open_after + " | " + text("#now"))
+                shot(page, "07-workflow-after-run-as-opened")
+                page.evaluate("() => { document.querySelector('[data-foldpage=\"1\"]').click(); }")
+                page.click("#st-out > h2")
+                check("Results opens on the site, with its other parts closed",
+                      page.locator("#si-open").is_visible() and not page.locator("#si-build").is_visible() and not page.locator("#nv-build").is_visible())
+                shot(page, "08-results")
+                page.click("#st-3 > h2")
+                classes = [x.get_attribute("class") for x in page.locator("#run-parts li").all()]
+                check("after the run the bar stays, every segment green", len(classes) == 8 and all("done" in c for c in classes), str(classes))
+                page.click("#run-all")
+                check("the whole run: the report, under the bar", page.locator("#part-all #rp-table").is_visible())
+                page.click('#run-parts li[data-part="3"]')
+                check("a segment says what its part did in the last run",
+                      text("#ps-3").startswith("finished") and page.locator("#part-3 #rp-part-3").is_visible()
+                      and not page.locator("#part-all").is_visible() and not page.locator("#only-3").is_disabled(), text("#part-3")[:200])
+                shot(page, "09-a-part-of-the-run")
+                n_runs = len(unattended.record(p["locked"])["runs"])
+                page.click('#run-parts li[data-part="4"]')
+                page.click("#only-4")
+                page.wait_for_selector("#one-4", timeout=120000)
+                check("a part done by itself says so, and the report of the last run is not changed by it",
+                      "Done by itself" in text("#one-4") and text("#ps-4").startswith("finished")
+                      and len(unattended.record(p["locked"])["runs"]) == n_runs, text("#one-4"))
+                shot(page, "10-a-part-by-itself")
                 check("no name reached the project folder in the run", leaks_in(p["root"], leaks) == [], str(leaks_in(p["root"], leaks)[:3]))
             finally:
                 rfake.stop()

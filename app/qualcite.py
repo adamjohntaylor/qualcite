@@ -109,9 +109,9 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
          ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
          ".oga": "audio/ogg", ".aac": "audio/aac", ".flac": "audio/flac"}
-NO_STORE = ("Qualcite does not know where this project's locked store is on this computer. Steps 4 and 6 work on "
+NO_STORE = ("Qualcite does not know where this project's locked store is on this computer. Coding by an outside AI and the .qdpx file work on "
             "the anonymised material in the project folder, so they are still available. Steps 1 to 3, deciding "
-            "a second-look suggestion, and the site (step 5), which holds real names and is kept in the locked "
+            "a second-look suggestion, and the site, which holds real names and is kept in the locked "
             "store, need it: use 'Confirm the locked store' on the Settings page.")
 
 
@@ -356,8 +356,11 @@ def run_parts(st):
     return {"apply": apply, "project": project, "qdpx": the_qdpx, "site": site}
 
 
-def run_check(st):
-    """Said at once, in plain words, if the run cannot start. Returns the Prepare to run with."""
+def run_check(st, only=None):
+    """Said at once, in plain words, if the run cannot start. Returns the Prepare to run with.
+    For one part alone (`only`), the model is asked after only where that part uses it."""
+    if only is not None and only not in unattended.PARTS:
+        raise ValueError("There is no part of the run called '%s'." % only)
     if not DESK.locked(st):
         raise ModelError(NO_STORE)
     if not have_module("openpyxl"):
@@ -368,6 +371,8 @@ def run_check(st):
         raise ModelError("There are no Zoom .vtt transcripts in the locked store's 'raw' folder yet.")
     if not os.path.isfile(prep.table):
         raise ModelError("There is no Anonymisation Table yet. Draft the table and check it first.")
+    if only is not None and only not in unattended.NEEDS_MODEL:
+        return prep
     cfg = model_config()
     st_ = localmodel.status(cfg)
     if st_["answering"]:
@@ -384,11 +389,12 @@ def run_check(st):
     return prep
 
 
-def run_now(st, say=None, stop=None, budget=None, within=None):
-    """The unattended run, in this thread. Counts and plain words come back."""
-    prep = run_check(st)
+def run_now(st, say=None, stop=None, budget=None, within=None, only=None):
+    """The unattended run, or one part of it alone (`only`), in this thread. Counts and plain
+    words come back."""
+    prep = run_check(st, only)
     return unattended.run(prep, model_config(), run_parts(st), say, stop, VERSION, budget, machine=DESK.machine(),
-                          within=within)
+                          within=within, only=only)
 
 
 class Running:
@@ -409,10 +415,14 @@ class Running:
     def last(self, locked):
         return unattended.last_run(locked)
 
-    def do(self, st, prep, say, stop, within=None):
-        """The work itself, in the background thread. Returns (finished, why not)."""
+    def do(self, st, prep, say, stop, within=None, only=None):
+        """The work itself, in the background thread. Returns (finished, why not), and for one
+        part alone its counts as well."""
         r = unattended.run(prep, model_config(), run_parts(st), say, stop, VERSION, machine=DESK.machine(),
-                           within=within)
+                           within=within, only=only)
+        if only is not None:
+            return r["ok"], r["why"], {"part": only, "ok": r["ok"], "stopped": r["stopped"],
+                                       "counts": r["parts"].get(only) or {}, "seconds": r["seconds"]}
         return r["ok"], r["why"]
 
     def is_running(self, st):
@@ -428,22 +438,24 @@ class Running:
                 "what": j.get("what", ""), "error": j.get("error", ""), "stopping": bool(j.get("stopping")),
                 "inner": j.get("inner", 0), "inner_of": j.get("inner_of", 0), "piece": j.get("piece", 0),
                 "pieces": j.get("pieces", 0),      # for the progress bar: interviews, and pieces of one
+                "only": j.get("only") or "",       # one part being done by itself, and what the last such part counted
+                "one": j.get("one"),
                 "last": {k: last[k] for k in self.KEEP if k in last} if last else None}
 
-    def start(self, st):
+    def start(self, st, only=None):
         if DRAFTING.status(st)["running"]:
             raise ValueError("The model is reading this project's transcripts to draft the table. Wait for it "
                              "to finish, or stop it.")
         for other in (RUNNING, LOOKING):
             if other is not self and other.is_running(st):
                 raise ValueError("The model is already at work on this project. Wait for it to finish, or stop it.")
-        prep = run_check(st)
+        prep = run_check(st, only) if only is not None else run_check(st)
         with self.guard:
             if (self.jobs.get(st.p.id) or {}).get("running"):
                 raise ValueError("That is already going for this project.")
             stop = threading.Event()
             job = self.jobs[st.p.id] = {"running": True, "done": 0, "of": len(unattended.PARTS), "what": "starting",
-                                        "error": "", "stop": stop, "stopping": False}
+                                        "error": "", "stop": stop, "stopping": False, "only": only or "", "one": None}
 
         def say(done, of, what):
             job.update(done=done, of=of, what=what)
@@ -453,7 +465,11 @@ class Running:
 
         def work():
             try:
-                ok, why = self.do(st, prep, say, stop.is_set, within)
+                if only is not None:
+                    ok, why, one = self.do(st, prep, say, stop.is_set, within, only)
+                    job.update(one=one)
+                else:
+                    ok, why = self.do(st, prep, say, stop.is_set, within)
                 job.update(what="finished" if ok else "stopped", error=why)
             except (localmodel.Refused, ModelError, ValueError, OSError) as err:
                 job.update(error=str(err))
@@ -1359,7 +1375,7 @@ def prep_do(st, action, d):
     if action == "draft":
         return DRAFTING.stop(st) if d.get("action") == "stop" else DRAFTING.start(st)
     if action == "run":
-        return RUNNING.stop(st) if d.get("action") == "stop" else RUNNING.start(st)
+        return RUNNING.stop(st) if d.get("action") == "stop" else RUNNING.start(st, d.get("only") or None)
     if action == "look":
         r = LOOKING.stop(st) if d.get("action") == "stop" else LOOKING.start(st)
         return dict(r, state=secondlook.state(st))
@@ -2004,6 +2020,9 @@ def main(argv=None):
                                    "tidying, twins, the project's text and .qdpx, the site (version 3, step 6). "
                                    "Stop it with Ctrl+C; run it again to go on")
     s.add_argument("project")
+    s.add_argument("--only", choices=unattended.PARTS, metavar="PART",
+                   help="do one part by itself, as the run would (since 2.9.37): %s. It is not counted as a run"
+                        % ", ".join("'%s'" % x for x in unattended.PARTS))
     sub.add_parser("look", help="the language model on this computer takes a second look at the anonymised "
                                 "twins, before they go to an outside AI to be coded; what it finds comes to step 2 "
                                 "(version 3, step 7)").add_argument("project")
@@ -2011,7 +2030,7 @@ def main(argv=None):
                                 "the project's text from the twins; codings are carried across (version 3, "
                                 "step 5)").add_argument("project")
     sub.add_parser("nvivo", help="write the identifiable NVivo file with synchronised recordings into the "
-                                 "locked store (step 6; version 3, step 9); prints counts only"
+                                 "locked store (Results on the Workflow page; version 3, step 9); prints counts only"
                    ).add_argument("project")
     s = sub.add_parser("add", help="add one row to the table")
     s.add_argument("project")
@@ -2158,7 +2177,7 @@ def main(argv=None):
             old = signal.signal(signal.SIGINT, lambda *x: (stopping.set(), print(
                 "  Stopping after the question now being asked...", flush=True)))
             try:
-                r = run_now(st, say, stopping.is_set)
+                r = run_now(st, say, stopping.is_set, only=a.only)
             finally:
                 signal.signal(signal.SIGINT, old)
             for name in unattended.PARTS:
@@ -2169,6 +2188,9 @@ def main(argv=None):
                 print("  %-78s %s" % (k, v))
             if r["why"]:
                 print(r["why"])
+            if a.only and r["ok"]:
+                print("[ok] the part '%s' is done by itself; the report of the last run is as it was" % a.only)
+                return 0
             print("[ok] the run is finished and the site is built" if r["ok"] else
                   "Stopped%s. What was done is kept: run it again to go on."
                   % (" at '%s'" % r["at"] if r["at"] else ""))

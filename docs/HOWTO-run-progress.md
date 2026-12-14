@@ -1,12 +1,13 @@
 # How to read the progress bars of the run (step 3)
 
-For Qualcite 2.9.36. Written 2026-12-13, because the run on the first real study takes many
+For Qualcite 2.9.36; the first section brought up to 2.9.37. Written 2026-12-13, because the run on the first real study takes many
 hours and the page said only which part it was in.
 
 ## Where they are
 
-On the Workflow page, in step 3 (*The run*), under the *Stop the run* button. They are there
-only while a run is going. The page asks Qualcite how far the run is every two and a half
+On the Workflow page, in step 3 (*The run*), under the *Stop the run* button. Since 2.9.37
+the top bar is always there, coloured from the last run, and each segment is a button
+(`docs/HOWTO-workflow-page.md`); the second bar is there only while a run is going. The page asks Qualcite how far the run is every two and a half
 seconds and draws the bars again.
 
 ## The top bar: the eight parts of the run

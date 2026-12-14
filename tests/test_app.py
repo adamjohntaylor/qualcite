@@ -340,7 +340,7 @@ class Projects(unittest.TestCase):
         self.assertIn("Confirm the locked store", s["locked_why"])
         st = self.s.get("/api/p/%s/prep/status" % pid)
         self.assertFalse(st["locked_known"])
-        self.assertIn("Steps 4 and 6", st["why"])
+        self.assertIn("Coding by an outside AI and the .qdpx file", st["why"])
         r = self.s.post("/api/p/%s/prep/scan" % pid, ok=400)            # Prepare says plainly why not
         self.assertIn("locked store", r["error"])
         # Since 2.0.0 the site holds real names and lives in the locked store, so without
