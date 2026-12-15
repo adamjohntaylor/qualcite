@@ -884,7 +884,8 @@ class Site:
                          main_class="sx")
         out = [page, '<h1>Search</h1>\n<p class="lede">Words, &ldquo;phrases&rdquo;, AND / OR / NOT, prefix<code>*</code> '
                "and proximity across all %s.\nClick a hit to read it in context; <strong>open in interview</strong> "
-               "goes to its place in the interview.</p>\n" % plural(len(self.sources), "interview")]
+               "goes to its place in the interview. Where the recording can be played, the time beside a turn "
+               "in that context plays it from there.</p>\n" % plural(len(self.sources), "interview")]
         filters = [
             '    <label title="Stemming matches word forms (lead, leads, leading); Exact matches only the words as typed">matching\n'
             '      <select id="m"><option value="stem">Stemming</option><option value="exact">Exact</option></select>\n'

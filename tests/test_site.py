@@ -520,7 +520,9 @@ class NoPathInTheSite(unittest.TestCase):
         status, _h, body = self.w.raw("GET", "/_qualcite/state", headers=jar)
         state = json.loads(body.decode("utf-8"))
         self.assertEqual((state["app"], state["media"]), ("Qualcite", "_qualcite/media/"))
-        self.assertEqual(sorted(state["sources"][self.helena]), ["kind", "state", "why"])
+        self.assertEqual(sorted(state["sources"][self.helena]), ["kind", "slug", "state", "why"])
+        slug = state["sources"][self.helena]["slug"]           # 3.2.0: the name of the interview's page, for the search page
+        self.assertEqual(self.w.raw("GET", "/sources/%s.html" % slug, headers=jar)[0], 200)
         self.assertEqual(state["sources"][self.helena]["state"], "ok")
         for word in [i["recording"] for i in self.key["interviews"]] + [self.p["locked"], "recordings", self.w.desk.key,
                                                                          self.p["root"]]:

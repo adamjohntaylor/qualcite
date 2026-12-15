@@ -500,6 +500,20 @@ def main():
             sp.click(".cd-picked button.danger")
             sp.wait_for_function("document.querySelectorAll('#tx mark').length === %d" % before, timeout=60000)
             check("a coding is removed from the same place", True)
+            # the search page: a turn's time in the pane plays the recording there (3.2.0)
+            word = sp.evaluate("(document.querySelector('#tx .turn .body').textContent.match(/[A-Za-z]{6,}/) || [''])[0]")
+            sp.goto(sbase + "search.html?doc=VOL-Julian&q=" + word)
+            sp.wait_for_selector("#pane-body .pt.focus .pt-play", timeout=60000)
+            check("on the search page a turn's time in the pane is a button", sp.locator("#pane-body .pt-play").count() >= 1)
+            sp.locator("#pane-body .pt.focus .pt-play").click()
+            sp.wait_for_function("(() => { const m = document.querySelector('#pane-player audio, #pane-player video'); "
+                                 "return !!m && m.currentTime > 0 && !m.paused; })()", timeout=60000)
+            check("and a click on it plays the recording from there, in the pane", True)
+            shot(sp, "04b-search-playing")
+            sp.click("#pane-close")
+            check("closing the pane stops the recording",
+                  sp.evaluate("document.querySelector('#pane-player audio, #pane-player video').paused") is True
+                  and sp.evaluate("document.getElementById('pane-player').hidden") is True)
             # the codebook
             sp.goto(sbase + "codebook.html")
             sp.wait_for_selector("#codebook-edit:not([hidden])")

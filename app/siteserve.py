@@ -142,8 +142,10 @@ class Desk:
             site = self.site()
             st = self.study
             states = media.states(st.p, self.locked())
-            for v in states.values():
+            for sid, v in states.items():
                 v["why"] = media.WHY.get(v["state"], "")
+                if sid in site.source:                 # 3.2.0: the search page knows a hit's interview by its page's name
+                    v["slug"] = site.source[sid]["slug"]
             codes = [{"id": c["id"], "name": c["name"], "parent": c["up"]["id"] if c["up"] else None,
                       "path": SEP.join(c["path"]), "depth": len(c["path"]) - 1, "color": c["color"],
                       "own_color": (st.code(c["id"]) or {}).get("color") or "",

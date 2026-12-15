@@ -91,6 +91,16 @@ li.hit .more{color:var(--muted);font-size:12px;margin-left:6px}
 .pt-h .res{font-style:italic}
 .pt.focus{background:var(--sx-surface-2);outline:3px solid var(--sx-focus);outline-offset:-3px}
 .pane-empty{color:var(--muted);font-style:italic;padding:20px 4px}
+/* The recording played from a turn's time in the pane (3.2.0). */
+.pt-play{font:inherit;color:var(--link);background:none;border:none;padding:0;cursor:pointer;font-variant-numeric:tabular-nums}
+.pt-play:hover{text-decoration:underline}
+.pt.now .pt-play{color:#fff;background:#0969da;border-radius:3px;padding:0 3px;text-decoration:none}
+#pane-player{background:#111;flex:none}
+#pane-player[hidden]{display:none}
+#pane-player video{display:block;width:100%;max-height:200px;background:#000}
+#pane-player audio{display:block;width:100%}
+#pane-player .heard{padding:4px 12px;background:#2a2110;color:#f6e3b4;font-size:12px}
+#pane-player .err{padding:6px 12px;color:#ffd7d7;font-size:12.5px}
 @media (min-width:1100px){
   body.sx-page .sx-out.with-pane{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,44%);gap:20px;align-items:start}
   #pane{position:sticky;top:12px;height:calc(100vh - 24px)}
@@ -98,6 +108,7 @@ li.hit .more{color:var(--muted);font-size:12px;margin-left:6px}
 @media (max-width:1099.98px){
   #pane{position:fixed;left:0;right:0;bottom:0;height:46vh;border-radius:10px 10px 0 0;box-shadow:var(--sx-shadow);z-index:20}
   body.pane-open main{padding-bottom:48vh}
+  #pane-player video{max-height:130px}
 }
 
 dialog.syntax{border:1px solid var(--border);border-radius:10px;padding:0;max-width:640px;width:calc(100% - 32px);box-shadow:var(--sx-shadow);color:var(--fg);background:var(--bg)}

@@ -143,16 +143,94 @@
     return html;
   }
 
+  // ---------------------------------------------------------------- the recording, in the pane (Qualcite 3.2.0)
+  // Shown by the site's own program, a turn's time in the pane is a button: the recording plays from
+  // there, in the pane, without opening the interview. site.js asks the program and passes on its answer;
+  // opened from the folder, or shown by anything else, there is no answer and the times stay plain text.
+  var REC = null, playing = { slug: null, media: null, box: null };
+  function recOf(d) { return REC && REC.by[d.s] && REC.by[d.s].state === "ok" ? REC.by[d.s] : null; }
+  function secs(ts) { var p = String(ts).split(":"); return p.length === 3 ? (+p[0]) * 3600 + (+p[1]) * 60 + parseFloat(p[2]) : NaN; }
+  function gotSite(st) {
+    if (PAPER || !st || st.app !== "Qualcite" || !st.media) return;
+    var by = {};
+    Object.keys(st.sources || {}).forEach(function (id) {
+      var v = st.sources[id];
+      if (v.slug) by[v.slug] = { id: id, state: v.state, kind: v.kind };
+    });
+    REC = { media: st.media, by: by };
+    if (ix && paneTurn !== null) openPane(paneTurn, true);     // the pane was drawn before the answer came
+  }
+  if (window.QualciteSite) gotSite(window.QualciteSite);
+  else document.addEventListener("qualcite-site", function (e) { gotSite(e.detail); });
+  function stopPlaying() {
+    if (playing.media) playing.media.pause();
+    if (playing.box) playing.box.hidden = true;
+    document.querySelectorAll("#pane-body .pt.now").forEach(function (p) { p.classList.remove("now"); });
+  }
+  function markNow() {
+    var m = playing.media, at = null;
+    if (!m || paneTurn === null || ix.docs[ix.turns[paneTurn].d].s !== playing.slug) return;
+    document.querySelectorAll("#pane-body .pt-play").forEach(function (b) {
+      if (parseFloat(b.getAttribute("data-t")) <= m.currentTime + 0.05) at = b.closest(".pt");
+    });
+    document.querySelectorAll("#pane-body .pt.now").forEach(function (p) { if (p !== at) p.classList.remove("now"); });
+    if (at) at.classList.add("now");
+  }
+  function playFrom(ti) {
+    var t = ix.turns[ti], d = ix.docs[t.d], rec = recOf(d), at = secs(t.ts);
+    if (!rec || isNaN(at)) return;
+    var tag = rec.kind === "audio" ? "audio" : "video", m = playing.media;
+    if (!playing.box) {
+      playing.box = document.createElement("div");
+      playing.box.id = "pane-player";
+      var heard = document.createElement("div");
+      heard.className = "heard";
+      heard.textContent = "Real names, in the text and in the recording. Check a passage against the recording before quoting it.";
+      playing.box.appendChild(heard);
+      $("pane").insertBefore(playing.box, $("pane-body"));
+    }
+    if (!m || m.tagName.toLowerCase() !== tag) {
+      if (m) m.remove();
+      m = playing.media = document.createElement(tag);
+      m.controls = true; m.preload = "metadata";
+      m.addEventListener("timeupdate", markNow);
+      m.addEventListener("error", function () {
+        var e = playing.box.querySelector(".err") || playing.box.appendChild(document.createElement("div"));
+        e.className = "err";
+        e.textContent = "The recording could not be opened. It may not be downloaded from OneDrive to this computer, or the " +
+          "site may have been stopped and started again: close this tab and double-click Open-site in the site's folder.";
+      });
+      playing.box.insertBefore(m, playing.box.firstChild);
+      playing.slug = null;
+    }
+    var old = playing.box.querySelector(".err"); if (old) old.remove();
+    function go() { m.currentTime = at; var p = m.play(); if (p && p.catch) p.catch(function () {}); }
+    if (playing.slug !== d.s) {
+      playing.slug = d.s;
+      m.src = (document.documentElement.getAttribute("data-root") || "") + REC.media + encodeURIComponent(rec.id);
+      m.addEventListener("loadedmetadata", go, { once: true });
+    } else if (m.readyState >= 1) go();
+    else m.addEventListener("loadedmetadata", go, { once: true });
+    playing.box.hidden = false;
+  }
+  document.addEventListener("keydown", function (e) {      // Ctrl+Space, as on an interview's page
+    var m = playing.media;
+    if (e.key === " " && e.ctrlKey && m && playing.box && !playing.box.hidden) { e.preventDefault(); if (m.paused) m.play(); else m.pause(); }
+  });
+
   // ---------------------------------------------------------------- the pane
   function wide() { return window.matchMedia("(min-width:1100px)").matches; }
   function openPane(ti, keepCtx) {
     if (!keepCtx && ti !== paneTurn) paneCtx = 2;
     paneTurn = ti;
     var t = ix.turns[ti], d = ix.docs[t.d], list = d.turns, k = t.no - 1;
-    var html = "";
+    var html = "", rec = recOf(d);
+    if (playing.slug && playing.slug !== d.s) stopPlaying();   // another interview: its recording is not this one
     for (var j = Math.max(0, k - paneCtx); j <= Math.min(list.length - 1, k + paneCtx); j++) {
-      var u = ix.turns[list[j]];
-      html += '<div class="pt' + (u.i === ti ? " focus" : "") + '"><div class="pt-h">' + esc(stamp(u)) +
+      var u = ix.turns[list[j]], at = rec && u.ts ? secs(u.ts) : NaN;
+      html += '<div class="pt' + (u.i === ti ? " focus" : "") + '"><div class="pt-h">' +
+        (isNaN(at) ? esc(stamp(u)) : '<button type="button" class="pt-play" data-ti="' + u.i + '" data-t="' + at +
+          '" title="Play the recording from here">' + esc(stamp(u)) + "</button>") +
         (u.label ? ' · <span class="' + (u.researcher ? "res" : "") + '">' + esc(u.who) + "</span>" : "") + "</div>" +
         "<div>" + marked(u.a, u.b, hitMap.get(u.i)).replace(/\n/g, "<br>") + "</div></div>";
     }
@@ -169,10 +247,12 @@
     document.querySelectorAll("li.hit.current").forEach(function (li) { li.classList.remove("current"); });
     var a = document.querySelector('li.hit .snip a[data-u="' + ti + '"]');
     if (a) a.closest("li.hit").classList.add("current");
+    markNow();
   }
   // In the wide layout the pane stays put while there are results (PDFSearch 1.8.0); elsewhere it closes.
   function closePane(force) {
     paneTurn = null;
+    stopPlaying();
     document.querySelectorAll("li.hit.current").forEach(function (li) { li.classList.remove("current"); });
     if (wide() && last && last.docs.length && !force) {
       $("pane-body").innerHTML = '<p class="pane-empty">Click a hit to read it in context.</p>';
@@ -313,6 +393,8 @@
     if (dlg) { $(dlg.getAttribute("data-dlg")).showModal(); return; }
     if (t.closest("dialog .close")) { t.closest("dialog").close(); return; }
     if (t.matches("dialog.syntax")) { t.close(); return; }   // a click on the backdrop
+    var pb = t.closest(".pt-play");
+    if (pb) { playFrom(parseInt(pb.getAttribute("data-ti"), 10)); return; }
     var a = t.closest("a");
     if (!a) return;
     if (a.hasAttribute("data-u")) {

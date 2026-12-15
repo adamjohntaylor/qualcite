@@ -602,7 +602,7 @@ class PrepareAndCode(unittest.TestCase):
         state = site.get("state")
         self.assertEqual(state["sources"][sid]["state"], "ok")
         self.assertIn(state["sources"][sid]["kind"], ("audio", "video"))
-        self.assertEqual(sorted(state["sources"][sid]), ["kind", "state", "why"])     # no path and no file name
+        self.assertEqual(sorted(state["sources"][sid]), ["kind", "slug", "state", "why"])     # no path and no file name; slug (3.2.0) is the name of the interview's page
         url = "/" + state["media"] + sid
         self.assertEqual(site.raw("GET", url)[0], 403)                        # not without the site's pass
         self.assertEqual(self.s.raw("GET", "/media/%s/%s?k=%s" % (self.pid, sid, self.s.key))[0], 404)   # not from Qualcite
