@@ -260,7 +260,7 @@ class Run(unittest.TestCase):
     def test_04_the_model_never_saw_a_name_the_table_holds(self):
         sent = "\n".join(q["messages"][1]["content"] for q in self.fake.asked[:self.asked_first])
         for name in ("Alasdair", "Fenwick", "Wattlebrook", "Quillfeather", "Marrowby", "Cornelius", "Dorothea",
-                     "Ingrid", "Marguerite", "Kestrel", "hoogle", "0491"):
+                     "Ingrid", "Marguerite", "Kestrel", "hoogle", "0491 570", "570 156"):
             self.assertNotIn(name, sent, name)
         self.assertIn("@@M1@@", sent)
         for q in self.fake.asked[:self.asked_first]:

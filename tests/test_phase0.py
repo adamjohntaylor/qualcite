@@ -112,7 +112,7 @@ class OnTheSyntheticStudy(unittest.TestCase):
         finally:
             fake.stop()
         self.assertEqual(code, 0, out)
-        for name in ("Dorothea", "Wattlebrook", "Fenwick", "Kestrel", "0491"):      # counts only on screen
+        for name in ("Dorothea", "Wattlebrook", "Fenwick", "Kestrel", "0491 570", "570 156"):      # counts only on screen
             self.assertNotIn(name, out)
         d = record()
         t = d["summary"]["tidy"]

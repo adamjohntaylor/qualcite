@@ -366,10 +366,13 @@ REPLACE = [
 KEEP = ["David Attenborough", "United Nations"]
 
 # Nothing in this list may appear anywhere in the project root.
+# The phone number is looked for as its two halves, each with its space ("0491 570", "570 156"), and not
+# as "0491" (3.2.1): four digits turn up by chance in the ids, times and fingerprints Qualcite writes, and
+# were read as a leak three times (2026-12-05, 2.9.38, 2026-12-15). Either half is in any copy of the number.
 LEAKS = ["Halloran", "Tobias", "Dorothea", "Pemberton", "Rafael", "Okonkwo", "Lindqvist", "Miriam",
          "Castellanos", "Bronwyn", "Achterberg", "Alasdair", "Fenwick", "Alistair", "Fennick", "Ingrid",
          "Vasquez", "Moreau", "Marguerite", "Wattlebrook", "Kestrel", "Quillfeather", "Marrowby",
-         "Pennywhistle", "0491", "14th of March", "2nd of February", "rafael.okl", "iPad",
+         "Pennywhistle", "0491 570", "570 156", "14th of March", "2nd of February", "rafael.okl", "iPad",
          "GMT2026", "MC2026", "_Recording", "Qualcite-locked"]
 
 
