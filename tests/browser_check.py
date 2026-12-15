@@ -488,7 +488,7 @@ def main():
             note = sp.locator("#qc-note")
             sp.reload()
             sp.wait_for_selector("#qc-note:not([hidden])")
-            check("the site says the pages in its folder are older", "older" in note.inner_text())
+            check("the site says the work is saved and only the pages in its folder are behind", "saved in the project" in note.inner_text() and "behind" in note.inner_text())
             shot(sp, "04-site-coding")
             sp.click("#qc-note button")
             sp.wait_for_function("document.querySelector('#qc-note').hidden", timeout=120000)

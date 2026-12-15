@@ -66,11 +66,11 @@
     S = st;
     var note = document.getElementById('qc-note');
     if (st.stale && note) {
-      note.textContent = 'You are seeing the project as it is now. The pages kept in this site\'s folder, which are what is read when the site is opened straight from index.html, are older.';
-      var b = el('button', '', 'Write the pages to the folder');
+      note.textContent = 'Your coding and corrections are saved in the project as you make them, and this page shows them. Only the copy of the pages in this site\'s folder is behind: it is what opens when index.html is double-clicked, and it was written before the latest changes.';
+      var b = el('button', '', 'Update the pages in the folder');
       b.type = 'button';
       b.onclick = function () {
-        b.disabled = true; b.textContent = 'Writing…';
+        b.disabled = true; b.textContent = 'Updating…';
         send('write').then(function () { location.reload(); }, function (e) { b.disabled = false; b.textContent = e.message; });
       };
       note.appendChild(b);
