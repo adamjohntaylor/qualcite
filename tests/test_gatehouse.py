@@ -10,6 +10,8 @@ that may reach an outside AI. These checks hold what keeps it apart:
                          but the set one, tried from inside (tests/gatehouse_probe.py)
     TheProgram           Gatehouse itself, started as it is in use, against a stand-in
                          for the provider (tests/fake_provider.py): no check makes a paid call
+    TheDialogue          step 2: the dialogue and Write the prompt, what is sent and what is
+                         kept, the holds, and what the provider charged by
     ApartFromTheApp      nothing shared with the app, read from the code
     FromTheWorkflowPage  started and stopped by the main program, on the invented study
 
@@ -357,14 +359,14 @@ class TheWall(unittest.TestCase):
 
     def test_1_what_the_gatehouse_does_is_not_stopped(self):
         allowed = {k: v for k, v in self.out.items() if k.startswith("allowed: ")}
-        self.assertEqual(len(allowed), 11, self.said)
+        self.assertEqual(len(allowed), 13, self.said)
         self.assertEqual({k: v for k, v in allowed.items() if v != "done"}, {})
 
     def test_2_everything_else_is_refused(self):
         refused = {k: v for k, v in self.out.items() if k.startswith("refused: ")}
-        self.assertEqual(len(refused), 21, self.said)
+        self.assertEqual(len(refused), 23, self.said)
         self.assertEqual({k: v for k, v in refused.items() if v != "refused"}, {})
-        self.assertEqual(self.out["counted"], 21)                    # each refusal counted once, and nothing else
+        self.assertEqual(self.out["counted"], 23)                    # each refusal counted once, and nothing else
 
     def test_3_nothing_it_was_refused_happened(self):
         self.assertEqual((digest_of(self.p["export"]), digest_of(self.p["locked"])), self.before)
@@ -548,10 +550,245 @@ class TheProgram(unittest.TestCase):
                 s.raw("GET", "/api/ping")
 
 
+def with_export(p, holds=(0, 0)):
+    """The files the main program writes into the AI export for Gatehouse (step 2)."""
+    with open(os.path.join(p["export"], "about.json"), "w", encoding="utf-8") as f:
+        json.dump({"interviews": [{"name": "P1", "group": "SL"}, {"name": "P2", "group": ""}],
+                   "groups": [{"code": "SL", "label": "School leaders"}],
+                   "codes": [{"code": "Trust > Earned", "description": "trust that was built",
+                              "passages": [{"source": "P1", "n": 1, "t": "00:00:02", "text": "an invented turn"}]},
+                             {"code": "Trust > Lost", "description": "", "passages": []}]}, f)
+    if holds is not None:
+        with open(os.path.join(p["export"], "holds.json"), "w", encoding="utf-8") as f:
+            json.dump({"rows not reviewed": holds[0], "suggestions not decided": holds[1], "when": 1}, f)
+    with open(os.path.join(p["export"], "HOW-TO-CODE.md"), "w", encoding="utf-8") as f:
+        f.write("# Coding the AI export\n\nInvented instructions.\n")
+
+
+class TheDialogue(unittest.TestCase):
+    """Step 2: the dialogue and Write the prompt, against the stand-in for the provider."""
+    longMessage = False
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-gate-talk-")
+        self.p = a_project(self.tmp)
+        self.fake = Provider(key=A_KEY)
+        self.s = None
+
+    def tearDown(self):
+        if self.s and self.s.proc.poll() is None:
+            self.s.stop()
+        self.fake.stop()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def start(self, holds=(0, 0)):
+        with_export(self.p, holds)
+        self.s = Gate(self.p)
+        self.s.post("/api/settings", {"provider": "anthropic", "address": self.fake.url, "model": "claude-opus-5-5"})
+        self.s.post("/api/key", {"key": A_KEY})
+        return self.s
+
+    def sent(self, i=-1):
+        return json.loads(self.fake.asked[i]["body"])
+
+    def test_1_every_turn_carries_the_rules_the_study_the_codebook_and_the_numbers_and_no_transcript(self):
+        s = self.start()
+        self.assertEqual(s.post("/api/study", {"text": "An invented study of school boards."})[0], 200)
+        status, d = s.post("/api/dialogue/new", {"kind": "themes"})
+        self.assertEqual(status, 200)
+        self.assertEqual(s.post("/api/dialogue/new", {"kind": "poems"})[0], 400)
+        status, d = s.post("/api/dialogue/send", {"id": d["id"], "say": "Themes about trust, please."})
+        self.assertEqual(status, 200, d)
+        body = self.sent()
+        self.assertEqual(body["cache_control"], {"type": "ephemeral"})              # read back at the lower rate
+        self.assertEqual(body["model"], "claude-opus-5-5")
+        rules, context = body["system"][0]["text"], body["system"][1]["text"]
+        self.assertIn("THEME DEVELOPMENT", rules)
+        self.assertIn("do not answer questions of the data", rules)
+        for want in ("An invented study of school boards.", "# Existing codebook", "Interviews in the collection: 2",
+                     "SL (School leaders)", "- P1, SL, 1 (1)"):
+            self.assertIn(want, context)
+        self.assertNotIn("an invented turn", json.dumps(body))                        # no transcript text was added
+        self.assertEqual(body["messages"], [{"role": "user", "content": "The researcher writes:\nThemes about trust, please."}])
+        a = self.fake.asked[-1]
+        self.assertEqual((a["method"], a["path"], a["headers"]["authorization"]), ("POST", "/v1/messages", "Bearer " + A_KEY))
+        # the answer, the numbers the provider charged by, and the cost, kept with the dialogue
+        m = d["messages"][-1]
+        self.assertEqual(m["role"], "assistant")
+        self.assertIn("An invented answer", m["content"])
+        self.assertEqual(set(m["usage"]), {"input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"})
+        self.assertGreater(m["cost"], 0)
+        status, d = s.post("/api/dialogue/send", {"id": d["id"], "say": "A second turn."})
+        self.assertGreater(d["messages"][-1]["usage"]["cache_read_input_tokens"], 0)  # the first turn was read back
+        self.assertEqual(len(self.sent()["messages"]), 3)                             # the dialogue so far, each time
+        self.assertEqual(self.sent()["system"], body["system"])                       # what does not change, unchanged
+        with open(os.path.join(self.p["own"], "dialogues", d["id"], "dialogue.json"), encoding="utf-8") as f:
+            kept = json.load(f)
+        self.assertEqual(kept["usage"]["output_tokens"], sum(x["usage"]["output_tokens"] for x in d["messages"] if x["role"] == "assistant"))
+        self.assertEqual(s.get("/api/state")[1]["refused"], 0)
+        self.assertNotIn(A_KEY, json.dumps(kept))
+
+    def test_2_transcript_text_goes_only_when_added_with_its_words_shown_first(self):
+        s = self.start()
+        d = s.post("/api/dialogue/new", {"kind": "question"})[1]
+        talk = s.get("/api/talk")[1]
+        self.assertEqual([(x["name"], x["words"]) for x in talk["interviews"]], [("P1", 7), ("P2", 7)])
+        self.assertEqual([(c["code"], c["passages"], c["words"]) for c in talk["codes"]], [("Trust > Earned", 1, 3)])
+        self.assertEqual(talk["held"], "")
+        d = s.post("/api/dialogue/add", {"id": d["id"], "what": "interview", "name": "P1"})[1]
+        d = s.post("/api/dialogue/add", {"id": d["id"], "what": "code", "name": "Trust > Earned"})[1]
+        self.assertEqual(s.post("/api/dialogue/add", {"id": d["id"], "what": "interview", "name": "P1"})[0], 400)
+        self.assertEqual(s.post("/api/dialogue/add", {"id": d["id"], "what": "interview", "name": "../records/sources"})[0], 400)
+        self.assertEqual(s.post("/api/dialogue/add", {"id": d["id"], "what": "code", "name": "Trust > Lost"})[0], 400)
+        self.assertEqual([(x["what"], x["words"]) for x in d["pending"]], [("interview", 7), ("code", 3)])
+        pv = s.post("/api/dialogue/preview", {"id": d["id"], "say": "Is trust earned?"})[1]
+        self.assertEqual((pv["typed"], pv["transcript_new"], pv["transcript_before"]), (3, 10, 0))
+        self.assertEqual(self.fake.asked, [])                                          # nothing has gone yet
+        d = s.post("/api/dialogue/send", {"id": d["id"], "say": "Is trust earned?"})[1]
+        first = self.sent()["messages"][0]["content"]
+        self.assertIn("=== Interview P1 (anonymised) ===", first)
+        self.assertIn("#1 00:00:02 P P1: an invented turn", first)
+        self.assertIn("[P1, turn 1, 00:00:02] an invented turn", first)
+        self.assertNotIn("SOURCE", first)
+        self.assertEqual((d["pending"], d["messages"][0]["transcript_words"]), ([], 10))
+        d = s.post("/api/dialogue/send", {"id": d["id"], "say": "And lost?"})[1]
+        self.assertEqual(self.sent()["messages"][0]["content"], first)                # the same, so it is read back
+        self.assertNotIn("Interview P1", self.sent()["messages"][2]["content"])
+
+    def test_3_a_hold_stops_transcript_text_but_not_the_dialogue(self):
+        for holds, words in (((2, 0), "2 rows the local model"), ((0, 1), "1 suggestion from the local model"),
+                             (None, "has not said whether")):
+            s = self.start(holds)
+            if holds is None:
+                os.remove(os.path.join(self.p["export"], "holds.json")) if os.path.exists(
+                    os.path.join(self.p["export"], "holds.json")) else None
+            self.assertIn(words, s.get("/api/talk")[1]["held"])
+            d = s.post("/api/dialogue/new", {"kind": "codebook"})[1]
+            s.post("/api/dialogue/add", {"id": d["id"], "what": "interview", "name": "P2"})
+            n = len(self.fake.asked)
+            status, err = s.post("/api/dialogue/send", {"id": d["id"], "say": "Go on."})
+            self.assertEqual(status, 400)
+            self.assertIn(words, err["error"])
+            self.assertEqual(len(self.fake.asked), n)                                 # nothing went
+            s.post("/api/dialogue/drop", {"id": d["id"], "index": 0})
+            status, d = s.post("/api/dialogue/send", {"id": d["id"], "say": "Go on."})
+            self.assertEqual(status, 200)                                             # no transcript text: not held
+            self.assertNotIn("an invented turn", json.dumps(self.sent()))
+            s.stop()
+
+    def test_4_write_the_prompt_adds_the_return_form_which_editing_keeps(self):
+        s = self.start()
+        d = s.post("/api/dialogue/new", {"kind": "codebook"})[1]
+        self.assertEqual(s.post("/api/dialogue/prompt", {"id": d["id"]})[0], 400)    # not before a turn
+        s.post("/api/dialogue/send", {"id": d["id"], "say": "The codebook is too flat."})
+        status, r = s.post("/api/dialogue/prompt", {"id": d["id"]})
+        self.assertEqual(status, 200, r)
+        self.assertIn("Write the prompt now", self.sent()["messages"][-1]["content"])
+        p = r["prompt"]
+        self.assertIn("An invented prompt", p["body"])
+        self.assertIn('"qualcite": "codebook-1"', p["form"])
+        folder = os.path.join(self.p["own"], "dialogues", d["id"])
+        with open(os.path.join(folder, "prompt-%s.md" % p["stamp"]), encoding="utf-8") as f:
+            whole = f.read()
+        self.assertTrue(whole.startswith(p["body"].rstrip()) and whole.rstrip().endswith(p["form"].rstrip()))
+        p2 = s.post("/api/prompt/save", {"id": d["id"], "stamp": p["stamp"], "body": "My own prompt, edited."})[1]
+        self.assertTrue(p2["edited"])
+        with open(os.path.join(folder, "prompt-%s.md" % p["stamp"]), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "My own prompt, edited.\n\n" + p["form"] + "\n")   # the form, unchanged
+        self.assertEqual(s.post("/api/prompt/save", {"id": d["id"], "stamp": p["stamp"], "body": ""})[0], 400)
+        self.assertEqual(s.post("/api/prompt/save", {"id": "../../records", "stamp": p["stamp"], "body": "x"})[0], 400)
+        self.assertEqual(s.get("/api/prompt?id=%s&stamp=%s" % (d["id"], p["stamp"]))[1]["body"], "My own prompt, edited.\n")
+        listing = s.get("/api/talk")[1]["dialogues"]
+        self.assertEqual([(x["kind"], x["turns"], x["prompts"]) for x in listing], [("codebook", 1, 1)])
+        state = s.get("/api/state")[1]["seen"]
+        self.assertEqual((state["dialogues"], state["prompts"]), (1, 1))
+        kinds = {"themes": "themes-1", "question": "themes-1", "coding": '"codings"'}
+        for kind, mark in kinds.items():
+            d = s.post("/api/dialogue/new", {"kind": kind})[1]
+            s.post("/api/dialogue/send", {"id": d["id"], "say": "x"})
+            self.assertIn(mark, s.post("/api/dialogue/prompt", {"id": d["id"]})[1]["prompt"]["form"])
+        self.assertIn("The present coding instructions", self.sent()["system"][1]["text"])
+
+    def test_5_what_the_provider_refuses_is_said_plainly_and_nothing_is_kept(self):
+        s = self.start()
+        d = s.post("/api/dialogue/new", {"kind": "themes"})[1]
+        for mode, words in (("broke", "spending limit"), ("billing", "billing"), ("busy", "overloaded"),
+                            ("empty", "no text")):
+            self.fake.mode = mode
+            status, err = s.post("/api/dialogue/send", {"id": d["id"], "say": "Hello."})
+            self.assertEqual(status, 400, mode)
+            self.assertIn(words, err["error"], mode)
+            self.assertIn("Nothing was kept", err["error"], mode)
+            self.assertNotIn(A_KEY, err["error"])
+        self.assertEqual(s.get("/api/dialogue?id=" + d["id"])[1]["messages"], [])
+        self.fake.mode = "ok"
+        self.assertEqual(len(s.post("/api/dialogue/send", {"id": d["id"], "say": "Hello."})[1]["messages"]), 2)
+
+    def test_6_the_ai_export_and_everything_beside_it_are_as_they_were(self):
+        s = self.start()
+        before = digest_of(self.p["export"]), digest_of(self.p["locked"])
+        d = s.post("/api/dialogue/new", {"kind": "themes"})[1]
+        s.post("/api/study", {"text": "Invented."})
+        s.post("/api/dialogue/add", {"id": d["id"], "what": "interview", "name": "P1"})
+        s.post("/api/dialogue/send", {"id": d["id"], "say": "x"})
+        s.post("/api/dialogue/prompt", {"id": d["id"]})
+        code, printed = s.stop()
+        self.assertEqual((code, printed.strip()), (0, s.line))                        # it printed its one line only
+        self.assertEqual((digest_of(self.p["export"]), digest_of(self.p["locked"])), before)
+        self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "gatehouse", "records"])
+        self.assertEqual(sorted(os.listdir(self.p["own"])), ["README.txt", "dialogues", "study.md"])
+        self.assertEqual(leaks_in(self.p["root"], [A_KEY]), [])
+
+
+class TheExportForTheGatehouse(unittest.TestCase):
+    """The main program writes what Gatehouse needs into the AI export (step 2)."""
+    longMessage = False
+
+    def test_the_export_holds_groups_coded_passages_and_the_holds_in_numbers(self):
+        tmp = tempfile.mkdtemp(prefix="qualcite-gate-export-")
+        try:
+            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            s = Server(p["machine"])
+            try:
+                pid = model.Project(p["root"]).id
+                P = "/api/p/%s/" % pid
+                s.post(P + "prep/finish", {"mode": "auto"})              # the anonymised texts into the project
+                s.post(P + "ai/export")
+                ex = os.path.join(p["root"], "ai_export")
+                name = sorted(os.listdir(os.path.join(ex, "turns")))[0]
+                with open(os.path.join(ex, "turns", name), encoding="utf-8") as f:
+                    text = f.read()
+                source = text.splitlines()[0][len("SOURCE "):]
+                turn = re.search(r"^#(\d+) (\S+) P [^:]+: (\S+ \S+ \S+)", text, re.M)
+                r = s.post(P + "ai/import", {"json": {"codebook": [{"code": "Invented > Code", "description": "d"}],
+                                                      "codings": [{"source": source, "n": int(turn.group(1)),
+                                                                   "quote": turn.group(3), "codes": ["Invented > Code"]}]}})
+                self.assertEqual(r["added"], 1, r)
+                s.post(P + "ai/export")
+                with open(os.path.join(ex, "about.json"), encoding="utf-8") as f:
+                    about = json.load(f)
+                with open(os.path.join(ex, "holds.json"), encoding="utf-8") as f:
+                    holds = json.load(f)
+                self.assertEqual({k: holds[k] for k in ("rows not reviewed", "suggestions not decided")},
+                                 {"rows not reviewed": 0, "suggestions not decided": 0})
+                self.assertTrue(all(isinstance(v, int) for v in holds.values()))
+                summ = s.get(P + "summary")
+                self.assertEqual(len(about["interviews"]), len([x for x in summ["sources"] if x["text"]]))
+                got = [c for c in about["codes"] if c["code"] == "Invented > Code"][0]
+                self.assertEqual(got["description"], "d")
+                self.assertEqual(got["passages"], [{"source": source, "n": int(turn.group(1)), "t": turn.group(2),
+                                                    "text": turn.group(3)}])
+                self.assertEqual(leaks_in(p["root"], syn.LEAKS), [])                   # anonymised text only
+            finally:
+                s.stop()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class ApartFromTheApp(unittest.TestCase):
     """Read from the code: Gatehouse and the app share nothing."""
     longMessage = False
-    OWN = {"wall", "outside", "settings"}
+    OWN = {"wall", "outside", "settings", "dialogue"}
 
     @staticmethod
     def files(folder):
@@ -572,9 +809,10 @@ class ApartFromTheApp(unittest.TestCase):
                 found.add((node.module or "").split(".")[0])
         return found
 
-    def test_1_the_gatehouse_uses_python_and_its_own_three_files_and_nothing_of_the_app(self):
+    def test_1_the_gatehouse_uses_python_and_its_own_four_files_and_nothing_of_the_app(self):
         files = self.files("gatehouse")
-        self.assertEqual([os.path.basename(f) for f in files], ["gatehouse.py", "outside.py", "settings.py", "wall.py"])
+        self.assertEqual([os.path.basename(f) for f in files],
+                         ["dialogue.py", "gatehouse.py", "outside.py", "settings.py", "wall.py"])
         app = {os.path.splitext(n)[0] for n in os.listdir(os.path.join(ROOT, "app")) if n.endswith(".py")}
         self.assertEqual(app & self.OWN, set())                      # no name could be taken for the other's
         std = set(sys.stdlib_module_names)
@@ -593,7 +831,7 @@ class ApartFromTheApp(unittest.TestCase):
                 text = fh.read()
             if re.search(r"import http\.client|urllib\.request|import ssl|import requests|import smtplib|import ftplib", text):
                 users.append(os.path.basename(f))
-            if os.path.basename(f) != "outside.py":                  # the wall looks the one address up; it connects to nothing
+            if os.path.basename(f) != "outside.py":                  # the wall looks the one address up; nothing else connects
                 self.assertEqual(re.findall(r"\.connect\(|create_connection\(|HTTPConnection\(", text), [], f)
             self.assertNotIn("urllib.request", text, f)
             self.assertNotIn("webbrowser", text.replace('"webbrowser.open"', ""), f)

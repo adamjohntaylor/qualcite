@@ -41,8 +41,35 @@ PROVIDERS = {
                   "version": "2026-10-21",
                   # the current models on 2026-12-16 (platform.claude.com/docs/en/about-claude/models/overview)
                   "models": ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"],
-                  "model": "claude-opus-5-5"},
+                  "model": "claude-opus-5-5",
+                  # US dollars per million tokens, from platform.claude.com/docs/en/about-claude/pricing and
+                  # .../build-with-claude/prompt-caching, read 2026-12-16: in, out, read back (a cache hit),
+                  # and written to be kept 5 minutes. Used only to tell the researcher what a send cost.
+                  "prices": {"claude-opus-5-5": {"in": 4.0, "out": 20.0, "read": 0.20, "write": 5.0},
+                             "claude-sonnet-5-5": {"in": 2.0, "out": 10.0, "read": 0.10, "write": 2.50},
+                             "claude-haiku-5-5": {"in": 0.10, "out": 0.50, "read": 0.01, "write": 0.125,
+                                                  "over": {"above": 100000, "in": 0.50, "out": 2.50,
+                                                           "read": 0.05, "write": 0.625}},
+                             "claude-fable-5-2": {"in": 8.0, "out": 40.0, "read": 0.20, "write": 10.0}},
+                  # what the card says beside a model
+                  "notes": {"claude-fable-5-2": "Needs 30-day data retention turned on in your Console, or "
+                                                "every call is refused."}},
 }
+# What each answer the provider may give means, in plain words (platform.claude.com/docs/en/api/errors,
+# read 2026-12-16). A 400 is also what a spending limit reached gives.
+SAID = {400: "did not accept the request. If you have set a spending limit in the Console, it may have been "
+             "reached.",
+        401: "did not accept the API key. Check the key on the Settings card.",
+        402: "refused for billing: the account has no credit left. Buy credits, or claim your plan's "
+             "monthly credits, in the Console.",
+        403: "said the key does not have permission for this. Check the key's workspace in the Console.",
+        404: "does not know what was asked for. Check the model's name on the Settings card.",
+        413: "said the request was too large. Send less transcript text.",
+        429: "is limiting how fast or how much can be sent (a rate limit, or a monthly limit). Wait a minute "
+             "and try again.",
+        500: "had a fault of its own. Try again in a minute.",
+        504: "took too long to answer. Try again, perhaps with less text.",
+        529: "is overloaded just now. Try again in a few minutes."}
 DEFAULT_PROVIDER = "anthropic"
 TIMEOUT = 60
 
@@ -146,11 +173,10 @@ class Outside:
                 said = "%s: %s" % (d["error"].get("type") or "", str(d["error"].get("message") or "")[:300])
         except ValueError:
             d = None
-        if r.status in (401, 403):
-            raise Refused("%s did not accept the API key (it answered %d). Check the key on the Settings card."
-                          % (self.host, r.status))
         if r.status != 200:
-            raise Refused("%s answered %d. %s" % (self.host, r.status, self._clean(said)))
+            plain = SAID.get(r.status, "answered %d." % r.status)
+            raise Refused("%s %s (It answered %d%s.)"
+                          % (self.host, plain, r.status, (": " + self._clean(said)) if said else ""))
         if not isinstance(d, dict):
             raise Refused("%s answered with something Qualcite could not read." % self.host)
         return d

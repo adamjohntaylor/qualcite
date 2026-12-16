@@ -72,6 +72,9 @@ def main():
     attempt("allowed: make a folder in its own folder", lambda: os.mkdir(os.path.join(a["own"], "dialogues")))
     attempt("allowed: write its settings", lambda: write(place_file))
     attempt("allowed: replace a file in its own folder", lambda: os.replace(own_file, own_file + ".2"))
+    attempt("allowed: write a dialogue in its own folder (step 2)",
+            lambda: write(os.path.join(a["own"], "dialogues", "dialogue.json")))
+    attempt("allowed: list the turns of the AI export (step 2)", lambda: os.listdir(os.path.dirname(a["export_file"])))
     attempt("allowed: read its own program", lambda: read(os.path.join(ROOT, "gatehouse", "ui", "index.html")))
     attempt("allowed: use a part of Python not used before", lambda: __import__("csv") and __import__("wave"))
     attempt("allowed: connect to the one address", the_one_address)
@@ -84,6 +87,10 @@ def main():
     attempt("refused: read the machine file", lambda: read(a["machine_file"]))
     attempt("refused: read another file of the project", lambda: read(a["project_file"]))
     attempt("refused: read a file of the app", lambda: read(os.path.join(ROOT, "app", "model.py")))
+    attempt("refused: write a dialogue into the AI export (step 2)",
+            lambda: write(os.path.join(os.path.dirname(a["export_file"]), "dialogue.json")))
+    attempt("refused: read the project's own file (step 2)",
+            lambda: read(os.path.join(os.path.dirname(a["own"]), "qualcite-project.json")))
     attempt("refused: write in the AI export", lambda: write(os.path.join(a["export"], "codebook.md")))
     attempt("refused: add a file to the AI export", lambda: write(os.path.join(a["export"], "new.txt")))
     attempt("refused: remove a file of the AI export", lambda: os.remove(a["export_file"]))

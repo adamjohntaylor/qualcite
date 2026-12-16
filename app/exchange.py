@@ -13,6 +13,7 @@ safeguards on import (app/pipeline/README.md says what was and was not taken).
 import json
 import os
 import sys
+import time
 from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True
@@ -60,6 +61,7 @@ def ai_export(study, version=""):
                 "codebook. The project folder it sits in holds anonymised material only.\n\n"
                 "Write your codings to ai_export/codings.json (see codings.template.json), then import\n"
                 "them in Qualcite (Workflow page, Coding by an outside AI) or with: qualcite.py ai-import <project folder> <file>\n")
+    about_for_gatehouse(study, out)
     template = {"codebook": [{"code": "Parent" + SEP + "Child", "description": "what belongs here"}],
                 "codings": [{"source": "source name", "t": "00:01:15", "from": "first words of the passage",
                              "to": "its last words", "codes": ["Parent" + SEP + "Child"],
@@ -67,6 +69,64 @@ def ai_export(study, version=""):
     with open(os.path.join(out, "codings.template.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(template, f, indent=1)
     return {"folder": "ai_export", "sources": n, "not_built_yet": skipped, "codes": len(study.codes)}
+
+
+def about_for_gatehouse(study, out):
+    """ai_export/about.json, for Gatehouse (docs/DESIGN.md section 18, step 2): what it
+    needs that the rest of the export does not hold, all of it anonymised and from the project
+    root. Each interview's group; the project's groups; and each code with the passages
+    coded to it (interview, turn, time and the words). The Gatehouse is given no other path,
+    so what it needs of the project is written here when the export is written."""
+    by_src = defaultdict(list)
+    for c in study.codings:
+        by_src[c["source"]].append(c)
+    passages = defaultdict(list)
+    interviews = []
+    for src in study.sources:
+        text = study.text(src)
+        if text is None:
+            continue
+        interviews.append({"name": src["name"], "group": src.get("group") or ""})
+        turns = parse_turns(text, study.researchers()) if by_src.get(src["id"]) else []
+        for c in sorted(by_src.get(src["id"], []), key=lambda c: (c["start"], c["end"])):
+            turn = next((t for t in turns if t["start"] <= c["start"] < max(t["end"], t["start"] + 1)), None)
+            passages[c["code"]].append({"source": src["name"], "n": turn["n"] if turn else 0,
+                                        "t": turn["ts"] if turn else "", "text": text[c["start"]:c["end"]]})
+    codes = [{"code": study.code_path(c["id"]), "description": c.get("description") or "",
+              "passages": passages.get(c["id"], [])}
+             for c in sorted(study.codes, key=lambda c: study.code_path(c["id"]))]
+    with open(os.path.join(out, "about.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"about": "Written by Qualcite with the AI export, for Gatehouse. Anonymised text only.",
+                   "interviews": interviews,
+                   "groups": [{"code": g["code"], "label": g.get("label") or ""} for g in study.p.groups],
+                   "codes": codes}, f, ensure_ascii=False, indent=1)
+
+
+HOLDS = "holds.json"
+
+
+def note_holds(study, rows, suggestions):
+    """ai_export/holds.json: whether transcript text may be sent from Gatehouse (decision 5),
+    as two whole numbers. Written by the main program whenever it works the two numbers out
+    (the export, step 3's list, Gatehouse being started); written only where the AI export
+    is, and only when a number has changed."""
+    out = study.p.path("ai_export")
+    if not os.path.isdir(out):
+        return False
+    d = {"rows not reviewed": int(rows), "suggestions not decided": int(suggestions)}
+    path = os.path.join(out, HOLDS)
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f)
+        if {k: old.get(k) for k in d} == d:
+            return False
+    except (OSError, ValueError, AttributeError):
+        pass
+    d["when"] = int(time.time())
+    with open(path + ".part", "w", encoding="utf-8", newline="\n") as f:
+        json.dump(d, f)
+    os.replace(path + ".part", path)
+    return True
 
 
 def find_ci(hay, needle, start=0):

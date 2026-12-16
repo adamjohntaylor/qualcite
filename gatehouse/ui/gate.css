@@ -41,3 +41,9 @@ dialog.say p{font-size:14px;margin:10px 0 0}
 .say-head .close{border:0;background:none;font-size:20px;line-height:1;padding:0 4px}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1f2328;color:#fff;padding:8px 16px;border-radius:8px;z-index:60;max-width:80vw}
 #toast.err{background:#b42318}
+textarea{font:inherit;color:inherit;border:1px solid var(--border);border-radius:6px;padding:7px 9px;width:100%;resize:vertical}
+pre#d-form{white-space:pre-wrap;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:12.5px;max-height:260px;overflow:auto}
+.turn{border-left:3px solid var(--border);padding:4px 0 4px 12px;margin:10px 0}
+.turn.ai{border-left-color:var(--accent)}
+.turn .who{font-size:13px;color:var(--muted)}
+.turn .said{white-space:pre-wrap}

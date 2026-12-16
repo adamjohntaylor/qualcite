@@ -256,7 +256,7 @@
 </table>
 <p>Whether or not you take it, read the anonymised transcripts yourself.</p>
 <h3 id="gatehouse">Gatehouse</h3>
-<p>Gatehouse is a separate program that comes with Qualcite. It is for working out a prompt in a dialogue with an outside AI. You then copy the prompt into your own AI subscription, which does the work on the anonymised copies. <strong>The dialogue is not built yet.</strong> This version has Gatehouse's settings and the rules that keep it apart.</p>
+<p>Gatehouse is a separate program that comes with Qualcite. It is for working out a prompt in a dialogue with an outside AI. You then copy the prompt into your own AI subscription, which does the work on the anonymised copies. The API is charged by use, so Gatehouse is used only to write the prompt; your subscription does the heavy reading.</p>
 <table class="plain">
 <tr><td>Start it</td><td>On the Workflow page, in <em>Coding by an outside AI</em>, open <em>Gatehouse</em> and click <em>Start Gatehouse</em>.</td></tr>
 <tr><td>Open it</td><td>Click <em>Open Gatehouse</em>. Its page opens in a new tab, at an address of its own on this computer.</td></tr>
@@ -277,6 +277,18 @@
 <tr><td>Forget the key</td><td>Deletes the key from this computer. To end the key altogether, delete it in the provider's console as well.</td></tr>
 </table>
 <p>Never paste your API key into a conversation with an AI, and never connect the folder it is kept in to one.</p>
+<p>The dialogue, on Gatehouse's page:</p>
+<table class="plain">
+<tr><td>First</td><td>In Qualcite, click <em>Write the AI export</em>. Gatehouse reads only the export: the anonymised interviews, the codebook, each interview's group and the passages coded to each code. Write it again after coding changes.</td></tr>
+<tr><td>The study, in a few sentences</td><td>Its aim, its questions, who was interviewed. Sent with every turn of every dialogue. What you type is sent as typed: it is not checked for real names.</td></tr>
+<tr><td>Kind of prompt</td><td><em>Theme development</em>; <em>A question of the data</em>; <em>Reorganising the codebook</em>; <em>Improving the coding prompt</em>. The kind decides what the outside AI is told and which return form Qualcite adds.</td></tr>
+<tr><td>What every turn sends</td><td>Gatehouse's instructions, the study's description, the codebook, numbers about the interviews (how many, their groups, their turns and words), and the dialogue so far. No interview text unless you add it.</td></tr>
+<tr><td>Add interview text</td><td>A whole interview, or the passages already coded to one code. The number of words is shown before you send. Once sent it goes again with each later turn, at a much lower price if the next turn comes within five minutes.</td></tr>
+<tr><td>When it is held</td><td>While step 3 has a row the local model added that is not yet checked, or a suggestion not yet decided, interview text cannot be sent. Qualcite tells Gatehouse so in the AI export (<code>holds.json</code>), each time the Workflow page works the numbers out, and when Gatehouse is started. A dialogue with no interview text can go on.</td></tr>
+<tr><td>Send</td><td>Sends your turn and shows the answer, with the numbers the provider charged by and the cost in US dollars.</td></tr>
+<tr><td>Write the prompt</td><td>The outside AI writes the prompt from the dialogue. You can edit it. Qualcite adds a fixed return form to the end, which the dialogue cannot change and editing does not remove. <em>Copy</em> copies both.</td></tr>
+<tr><td>What is kept</td><td>Each dialogue, dated, in the project's <code>gatehouse/dialogues</code> folder: what was sent, what came back, and what it cost; and each prompt written from it. Nothing in a dialogue is checked against the transcripts.</td></tr>
+</table>
 <h3>With Claude</h3>
 <ol>
 <li>Click <strong>Write the AI export</strong>. It writes the interviews, your codebook and instructions into the project folder.</li>

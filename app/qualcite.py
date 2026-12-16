@@ -736,6 +736,7 @@ def prep_status(st):
     d["made"] = made_rows(st)                        # likewise: rows the local model put into the table
     d["undo"] = undo_rows(st)
     d["unreviewed"] = len(d["made"])
+    note_holds(st, d["unreviewed"], len(d["suggestions"]["rows"]))     # two numbers, for Gatehouse
     try:
         prep = model.Prepare(st.p, m)
         s = prep.status()
@@ -1187,6 +1188,24 @@ def export_gate(st):
                          "and try again." % (n, "" if n == 1 else "s", "s" if n == 1 else ""))
 
 
+def note_holds(st, unreviewed=None, suggested=None):
+    """Tell Gatehouse, by a file in the AI export, whether transcript text may be sent
+    (exchange.note_holds; docs/DESIGN.md section 18, decision 5). The two numbers are worked
+    out here as the export's own gate works them out. Where this computer does not have the
+    locked store the numbers cannot be known, and nothing is written: the file stays as it was,
+    or is not there, and a missing file holds."""
+    if not os.path.isdir(st.p.path("ai_export")):
+        return
+    if not DESK.machine().locked_for(st.p):
+        return
+    try:
+        rows = len(made_rows(st)) if unreviewed is None else unreviewed
+        sugg = len(suggestions_view(st)["rows"]) if suggested is None else suggested
+        exchange.note_holds(st, rows, sugg)
+    except (ModelError, OSError, ValueError):
+        pass
+
+
 def export_do(st):
     """'Write the AI export'. Rows and suggestions that wait for the researcher stop it,
     with the reason. The second look is not waited for and not taken here (2.9.38): what
@@ -1194,6 +1213,7 @@ def export_do(st):
     and the same two numbers are kept in the project's records with the export."""
     export_gate(st)
     r = handover.ready_code(st, VERSION)
+    exchange.note_holds(st, 0, 0)                    # the export is written only when nothing holds it
     s = secondlook.state(st)
     r["second_look"] = {"copies": s["twins"], "checked": s["looked at in their present wording"]}
     try:
@@ -1745,6 +1765,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ModelError(NO_STORE)
             return self.send_json({"files": model.Prepare(st.p, DESK.machine()).inbox_offer(d.get("names"))})
         if what == "gatehouse/start":
+            note_holds(st)                               # fresh before it reads them
             return self.send_json(DOOR.start(st))
         if what == "gatehouse/stop":
             return self.send_json(DOOR.stop(st))

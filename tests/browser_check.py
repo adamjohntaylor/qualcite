@@ -455,16 +455,18 @@ def main():
             try:
                 wp.goto(href)
                 wp.wait_for_selector("#c-set")
-                check("Gatehouse's page has its settings, what it can see of the AI export in numbers, and says plainly that the dialogue is not built",
-                      wp.locator(".card").count() == 3 and wp.input_value("#f-address") == "https://api.anthropic.com"
-                      and "No key is kept yet" in wp.inner_text("#k-state") and "Not built yet" in wp.inner_text("#talk-none")
+                wp.wait_for_selector("#d-none")
+                check("Gatehouse's page has its settings, what it can see of the AI export in numbers, and the dialogue, with none kept yet",
+                      wp.locator(".card").count() == 4 and wp.input_value("#f-address") == "https://api.anthropic.com"
+                      and "No key is kept yet" in wp.inner_text("#k-state") and wp.locator("#c-talk").is_visible()
+                      and wp.locator("#d-now").is_hidden() and wp.locator("#f-kind option").count() == 4
                       and wp.inner_text("#n-refused") == "0" and "4 interviews and the codebook, written" in wp.inner_text("#n-export"),
                       repr((wp.input_value("#f-address"), wp.inner_text("#k-state"), wp.inner_text("#n-refused"), wp.inner_text("#n-export"))))
                 check("Gatehouse's page shows its own icon, in its heading and for its tab, from Gatehouse itself",
                       wp.evaluate("() => { const i = document.querySelector('#gate-icon'); return i.complete && i.naturalWidth > 0; }")
                       and wp.get_attribute('link[rel="icon"]', "href") == "/ui/gatehouse.svg" and wp.title() == "Qualcite: Gatehouse")
                 check("every setting and button of Gatehouse has an i button, and each opens",
-                      wp.locator("#main button.info").count() == 9 and wp.locator("dialog.say").count() == 9
+                      wp.locator("#main button.info").count() == 15 and wp.locator("dialog.say").count() == 15
                       and wp.locator("#b-check").is_disabled() and wp.locator("#b-forget").is_disabled())
                 wp.click('button[data-dialog="i-key"]')
                 check("the i button beside the key says where it is kept and that it is never shown again",
@@ -493,6 +495,53 @@ def main():
                       "accepted the key" in wp.inner_text("#o-key-said") and "4 models" in wp.inner_text("#o-key-said")
                       and "is on the list" in wp.inner_text("#o-key-said") and len(pfake.asked) == 1
                       and pfake.asked[0]["body"] == "" and pfake.asked[0]["path"].startswith("/v1/models"), wp.inner_text("#o-key-said"))
+                # ---- the dialogue (step 2, 3.2.5) ----
+                wp.fill("#f-study", "An invented study of volunteer councils.")
+                wp.click("#b-study")
+                wp.wait_for_function("document.querySelector('#toast').textContent === 'Description saved'")
+                wp.select_option("#f-kind", "themes")
+                wp.click("#b-new")
+                wp.wait_for_selector("#d-now:not([hidden])")
+                check("Start a dialogue opens it, with nothing sent yet and the four interviews of the export to add",
+                      "Theme development" in wp.inner_text("#d-title") and wp.locator("#d-empty").is_visible()
+                      and wp.locator("#f-int option").count() == 4 and len(pfake.asked) == 1, wp.inner_text("#d-title"))
+                wp.click("#b-add-int")
+                wp.wait_for_selector("#d-pending table")
+                wp.fill("#f-say", "Themes about the council, please.")
+                check("the words a send would carry are shown before it is sent, and nothing has gone yet",
+                      "5 words you typed" in wp.inner_text("#d-words") and "of interview text added now" in wp.inner_text("#d-words")
+                      and len(pfake.asked) == 1, wp.inner_text("#d-words"))
+                wp.fill("#f-model", "claude-opus-5-5")
+                wp.click("#b-save")                                # the settings card is drawn again...
+                wp.wait_for_function("document.querySelector('#toast').textContent === 'Settings saved'")
+                check("what is being typed in the dialogue is not swept away when the settings card is drawn again",
+                      wp.input_value("#f-say") == "Themes about the council, please."
+                      and wp.input_value("#f-study") == "An invented study of volunteer councils.")
+                wp.click("#b-send")
+                wp.wait_for_selector("#d-msgs .turn.ai")
+                sent = json.loads(pfake.asked[-1]["body"])
+                check("Send shows the answer and what it cost, and the interview went with the turn",
+                      "An invented answer" in wp.inner_text("#d-msgs") and "Cost: US$" in wp.inner_text("#d-msgs")
+                      and "=== Interview" in sent["messages"][0]["content"] and wp.input_value("#f-say") == ""
+                      and wp.locator("#d-pending table").count() == 0 and "volunteer councils" in sent["system"][1]["text"],
+                      wp.inner_text("#d-msgs")[:300])
+                wp.click("#b-prompt")
+                wp.wait_for_selector("#d-prompt:not([hidden])")
+                check("Write the prompt shows it to edit, with Qualcite's return form below it, apart",
+                      "invented prompt" in wp.input_value("#f-prompt") and '"qualcite": "themes-1"' in wp.inner_text("#d-form")
+                      and "themes-1" not in wp.input_value("#f-prompt") and wp.locator("#b-copy").is_visible())
+                wp.fill("#f-prompt", "My edited prompt.")
+                wp.click("#b-psave")
+                wp.wait_for_function("document.querySelector('#toast').textContent === 'Your edits are kept'")
+                kept = [os.path.join(d, n) for d, _x, ns in os.walk(os.path.join(p["root"], "gatehouse")) for n in ns if n.endswith(".md") and n.startswith("prompt-")]
+                check("the edited prompt is kept in the project with the return form still at its end",
+                      len(kept) == 1 and open(kept[0], encoding="utf-8").read().startswith("My edited prompt.\n\n## How to give your answer")
+                      and "themes-1" in open(kept[0], encoding="utf-8").read())
+                wp.click('button[data-dialog="i-add"]')
+                check("the i button beside adding interview text says what holds it",
+                      wp.locator("#i-add").is_visible() and "step 3" in wp.inner_text("#i-add"), wp.inner_text("#i-add")[:200])
+                wp.click("#i-add [data-close]")
+                shot(wp, "00c-the-gatehouse-dialogue")
                 wp.click("#b-forget")
                 wp.wait_for_function("document.querySelector('#k-state').textContent.includes('No key is kept yet')")
                 check("Forget the key takes it off this computer",
@@ -500,8 +549,9 @@ def main():
                 shot(wp, "00b-the-gatehouse")
                 check("Gatehouse's page asked for nothing but Gatehouse itself", outside3 == [], str(outside3[:3]))
                 check("no errors in Gatehouse's console", errors3 == [], str(errors3[:3]))
-                check("Gatehouse left the key nowhere in the project folder, and made only its own folder there",
-                      leaks_in(p["root"], [pfake.key]) == [] and os.listdir(os.path.join(p["root"], "gatehouse")) == ["README.txt"])
+                check("Gatehouse left the key nowhere in the project folder, and wrote only in its own folder there",
+                      leaks_in(p["root"], [pfake.key]) == [] and sorted(os.listdir(os.path.join(p["root"], "gatehouse")))
+                      == ["README.txt", "dialogues", "study.md"] and leaks_in(os.path.join(p["root"], "gatehouse"), syn.LEAKS) == [])
             except Exception:
                 print("Gatehouse's page when the check stopped: %r | %r | %r" % (wp.inner_text("#e-set"), wp.inner_text("#o-key"), errors3[:4]))
                 raise

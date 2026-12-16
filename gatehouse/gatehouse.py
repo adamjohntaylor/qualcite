@@ -16,11 +16,13 @@ may, and it is kept apart:
   - It reaches one address: the one in its settings (gatehouse/outside.py).
   - gatehouse/wall.py makes Python refuse anything else for as long as it runs.
 
-AS BUILT SO FAR (3.2.3, step 1 of five; named the prompt workshop in 3.2.2): the wall, the Settings card (provider,
-address, model, the API key), and what Gatehouse can see of the project in
-numbers. The dialogue and *Write the prompt* are steps to come; nothing here sends
-any text of a project to anyone yet. The one call it can make, *Check the key*,
-asks the provider for its list of models and sends the key and nothing else.
+AS BUILT SO FAR (3.2.5, step 2 of five; the wall was step 1, 3.2.2, named the prompt workshop
+until 3.2.3): the wall, the Settings card (provider, address, model, the API key), what
+Gatehouse can see of the project in numbers, and the dialogue with *Write the prompt*
+(dialogue.py). *Check the key* asks the provider for its list of models and sends the key
+and nothing else. A turn of the dialogue sends Gatehouse's instructions, the study's
+description, the codebook, numbers about the collection and the dialogue so far; transcript
+text only where the researcher adds it, and never while the AI export is held.
 
     python -B gatehouse/gatehouse.py --export "<project>/ai_export" --own "<project>/gatehouse"
 
@@ -35,7 +37,7 @@ import socketserver
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))          # <Qualcite>/gatehouse
@@ -43,11 +45,12 @@ PROGRAM = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import dialogue                            # noqa: E402
 import outside                             # noqa: E402
 import settings as settings_file           # noqa: E402
 import wall                                # noqa: E402
 
-VERSION = "3.2.4"                          # kept in step with app/model.py by tests/test_gatehouse.py
+VERSION = "3.2.5"                          # kept in step with app/model.py by tests/test_gatehouse.py
 DEFAULT_PORT = 8795                        # Qualcite itself is 8791; a site's own program takes the next ones
 PORT_TRIES = 10
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"
@@ -56,7 +59,8 @@ KEY = secrets.token_urlsafe(24)            # made afresh at every start; the pag
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
 README = ("Gatehouse's own folder (Qualcite). Gatehouse keeps here what it makes: the dialogues and\n"
-          "the prompts written from them. It holds anonymised material only, like the rest of this project folder.\n"
+          "the prompts written from them, in dialogues/, and the study's description, in study.md.\n"
+          "It holds anonymised material only, like the rest of this project folder.\n"
           "Gatehouse's settings and the API key are NOT here: they are kept on the computer, outside the\n"
           "project folder and outside Qualcite's own folder.\n")
 
@@ -96,6 +100,7 @@ class Gate:
             with open(readme, "w", encoding="utf-8", newline="\n") as f:
                 f.write(README)
         self.settings = settings_file.Settings(self.place)
+        self.talk = dialogue.Dialogues(self.own, self.export)
         self.lock = threading.Lock()
 
     def carry_old_names(self):
@@ -128,12 +133,15 @@ class Gate:
         kept = 0
         for _d, _dirs, files in os.walk(self.own):
             kept += len([n for n in files if n != "README.txt"])
-        return {"interviews": len(names), "codebook": bool(written), "written": written, "kept": kept}
+        listing = self.talk.listing()
+        return {"interviews": len(names), "codebook": bool(written), "written": written, "kept": kept,
+                "dialogues": len(listing), "prompts": sum(x["prompts"] for x in listing)}
 
     def state(self):
         s = self.settings
         return {"version": VERSION, "provider": s.provider, "address": s.address, "model": s.model,
-                "providers": [{"id": k, "label": v["label"], "address": v["address"], "models": v["models"]}
+                "providers": [{"id": k, "label": v["label"], "address": v["address"], "models": v["models"],
+                               "notes": v.get("notes") or {}}
                               for k, v in sorted(outside.PROVIDERS.items())],
                 "has_key": s.has_key(), "kept_in": self.place, "seen": self.seen(), "refused": wall.refused()}
 
@@ -166,6 +174,48 @@ class Gate:
         except outside.Refused as err:
             raise ValueError(str(err))
         return {"ok": True, "models": len(ids), "has_model": s.model in ids}
+
+    # -- the dialogue (step 2) ---------------------------------------------
+    def outside(self):
+        s = self.settings
+        return outside.Outside(s.provider, s.address, s.read_key(), timeout=dialogue.TIMEOUT)
+
+    def prices(self):
+        s = self.settings
+        return (outside.PROVIDERS.get(s.provider, {}).get("prices") or {}).get(s.model)
+
+    def talk_state(self):
+        d = self.talk.material()
+        d.update(dialogues=self.talk.listing(), kinds=[{"id": k, "label": v} for k, v in dialogue.KINDS.items()],
+                 model=self.settings.model, priced=self.prices() is not None)
+        return d
+
+    def act(self, path, d):
+        """What the dialogue's buttons do. Plain words back where something is refused."""
+        t = self.talk
+        try:
+            if path == "/api/study":
+                return {"study": t.set_study(d.get("text"))}
+            if path == "/api/dialogue/new":
+                return t.new(d.get("kind"), self.settings.provider, self.settings.model)
+            if path == "/api/dialogue/add":
+                return t.add(d.get("id"), d.get("what"), d.get("name"))
+            if path == "/api/dialogue/drop":
+                return t.drop(d.get("id"), d.get("index"))
+            if path == "/api/dialogue/preview":
+                return t.preview(d.get("id"), d.get("say"))
+            if path == "/api/dialogue/send":
+                return t.send(d.get("id"), d.get("say"), self.outside(), self.settings.model, self.prices())
+            if path == "/api/dialogue/prompt":
+                rec, p = t.write_prompt(d.get("id"), self.outside(), self.settings.model, self.prices())
+                return {"dialogue": rec, "prompt": p}
+            if path == "/api/prompt/save":
+                return t.edit_prompt(d.get("id"), d.get("stamp"), d.get("body"))
+        except dialogue.Refused as err:
+            raise ValueError(str(err))
+        except outside.Refused as err:
+            raise ValueError("%s Nothing was kept of this send." % err)
+        raise KeyError(path)
 
 
 GATE = None
@@ -230,6 +280,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.fail(403, "This page is out of date. Reload it (F5).")
             if path == "/api/state":
                 return self.send_json(GATE.state())
+            if path == "/api/talk":
+                return self.send_json(GATE.talk_state())
+            q = parse_qs(urlparse(self.path).query)
+            if path == "/api/dialogue":
+                try:
+                    return self.send_json(GATE.talk.load((q.get("id") or [""])[0]))
+                except dialogue.Refused as err:
+                    return self.fail(404, str(err))
+            if path == "/api/prompt":
+                try:
+                    return self.send_json(GATE.talk.prompt((q.get("id") or [""])[0], (q.get("stamp") or [""])[0]))
+                except dialogue.Refused as err:
+                    return self.fail(404, str(err))
             return self.fail(404, "Not found")
         except FileNotFoundError:
             return self.fail(404, "Not found")
@@ -248,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            if n > 100000:
+            if n > 1000000:
                 return self.fail(413, "Too much was sent.")
             d = json.loads(self.rfile.read(n).decode("utf-8")) if n else {}
             if not isinstance(d, dict):
@@ -261,6 +324,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(GATE.forget())
             if path == "/api/check":
                 return self.send_json(GATE.check())
+            if path.startswith(("/api/dialogue/", "/api/prompt/")) or path == "/api/study":
+                try:
+                    return self.send_json(GATE.act(path, d))
+                except KeyError:
+                    return self.fail(404, "Not found")
             return self.fail(404, "Not found")
         except ValueError as err:
             return self.fail(400, str(err))
