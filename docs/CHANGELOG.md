@@ -1,5 +1,7 @@
 # Qualcite: changes
 
+- 3.3.4 (2026-12-17): **on Gatehouse's page, the box *The study, in a few sentences* shows all of its text, and its scroll bar remains hidden** (Adam: "always defaults to just show all of the text"; "not 'not required' but 'remains hidden'"). The box is as tall as its text when the page opens, grows and shrinks as you type, and follows the window's width. The label at the top right of Gatehouse's page now reads *anonymised material only* (it was *a separate program · anonymised material only*; Adam asked for it). Checks, in the session's workspace on the invented study: browser checks 189 of 189. Not run on Windows.
+
 - 3.3.3 (2026-12-17): **Gatehouse's page: *The outside AI* starts closed, and the page is as wide as Qualcite's** (Adam: "also make the card 'The outside AI' collapsible, starting collapsed"; "reset the page width of the gatehouse page to match the page width of the qualcite homepage").
   - *The outside AI* is a closed section, like *What Gatehouse can see*: click its heading to open it.
   - The page is up to 1280 pixels wide, as Qualcite's pages are (it was 860).

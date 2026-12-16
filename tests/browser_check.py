@@ -519,9 +519,19 @@ def main():
                 check("every part of Gatehouse's page has an i button, and each opens",
                       wp.locator("#main button.info").count() == 9 and wp.locator("dialog.say").count() == 9)
                 # ---- the dialogue (step 2, 3.2.5) ----
-                wp.fill("#f-study", "An invented study of volunteer councils.")
+                study = "An invented study of volunteer councils. " + " ".join(
+                    "Invented sentence %d about how the councils meet, decide and report to their members." % i for i in range(1, 15))
+                wp.fill("#f-study", study)
                 wp.click("#b-study")
                 wp.wait_for_function("document.querySelector('#toast').textContent === 'Description saved'")
+                no_bar = "(() => { const t = document.querySelector('#f-study'); return t.scrollHeight <= t.clientHeight + 1 && t.clientHeight > 100 && getComputedStyle(t).overflowY === 'hidden'; })()"
+                check("the study's box grows as it is typed in to show all its text, and its scroll bar remains hidden", wp.evaluate(no_bar))
+                wp.reload()
+                wp.wait_for_selector("#d-none")
+                wp.wait_for_function("document.querySelector('#f-study').value.length > 500")
+                check("opened again, the study's box shows all of its text, and its scroll bar remains hidden",
+                      wp.evaluate(no_bar) and wp.input_value("#f-study") == study,
+                      repr(wp.evaluate("[document.querySelector('#f-study').scrollHeight, document.querySelector('#f-study').clientHeight]")))
                 wp.select_option("#f-kind", "themes")
                 wp.click("#b-new")
                 wp.wait_for_selector("#d-now:not([hidden])")

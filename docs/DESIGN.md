@@ -781,3 +781,7 @@ Adam: "can you move all the settings for Gateway onto the settings page of Qualc
 ### The outside AI closed too, and the page as wide as Qualcite's (3.3.3, 2026-12-17)
 
 Adam: "also make the card 'The outside AI' collapsible, starting collapsed"; "reset the page width of the gatehouse page to match the page width of the qualcite homepage". *The outside AI* on Gatehouse's page is a closed section like *What Gatehouse can see*; each stays as it was left while the page is drawn again. The page and its footer are 1280 pixels at most, as Qualcite's (`main`, `#credit` in `gate.css`; were 860). Browser checks 187 of 187. **Not yet run on Windows.**
+
+### The study's box shows all its text (3.3.4, 2026-12-17)
+
+Adam: the box *The study, in a few sentences* "always defaults to just show all of the text"; "not 'not required' but 'remains hidden'": the scroll bar remains hidden. The box is set to the height of its text when the page opens, on each keystroke and when the window is resized (`grow` in `gate.js`), and its scroll bar is hidden (`overflow-y: hidden` in `gate.css`), never shorter than its four rows. The label at the top right of the page reads *anonymised material only* (was *a separate program · anonymised material only*; Adam, the same day). Browser checks 189 of 189 (a description of about 200 words, typed and then read again on a reloaded page). **Not yet run on Windows.**

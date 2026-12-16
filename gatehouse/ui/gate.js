@@ -32,6 +32,12 @@
       });
     });
   }
+  /* A box as tall as its text, so all of it shows and its scroll bar remains hidden (3.3.4). */
+  function grow(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px';
+  }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   function when(seconds) {
     return new Date(seconds * 1000).toLocaleString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -164,6 +170,8 @@
           '</div>' +
         '</div>';
       $('#b-fold').onclick = function () { Talk.fold(!$('#d-body').hidden); };
+      $('#f-study').oninput = function () { grow(this); };
+      window.addEventListener('resize', function () { grow($('#f-study')); });
       $('#b-study').onclick = function () {
         api('/api/study', { text: $('#f-study').value }).then(function () { toast('Description saved'); }, function (e) { toast(e.message, true); });
       };
@@ -202,6 +210,7 @@
         T.kinds = r.kinds; T.interviews = r.interviews; T.codes = r.codes; T.dialogues = r.dialogues; T.held = r.held; T.priced = r.priced;
         if (first) {
           $('#f-study').value = r.study || '';
+          grow($('#f-study'));
           $('#f-kind').innerHTML = r.kinds.map(function (k) { return '<option value="' + esc(k.id) + '">' + esc(k.label) + '</option>'; }).join('');
         }
         $('#f-int').innerHTML = r.interviews.length ? r.interviews.map(function (x) {
