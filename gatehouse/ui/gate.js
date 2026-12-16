@@ -167,9 +167,14 @@
             '<pre id="d-form"></pre>' +
             '<p><button type="button" class="primary" id="b-copy">Copy</button> &nbsp; <button type="button" id="b-psave">Save my edits</button></p>' +
           '</div>' +
+          '<div class="d-foot"><button type="button" id="b-fold2" title="Fold this dialogue away">Fold</button></div>' +
           '</div>' +
         '</div>';
       $('#b-fold').onclick = function () { Talk.fold(!$('#d-body').hidden); };
+      $('#b-fold2').onclick = function () {     /* the same as the one at the top; then the heading is brought into view (3.3.4) */
+        Talk.fold(true);
+        $('#d-now').scrollIntoView({ block: 'nearest' });
+      };
       $('#f-study').oninput = function () { grow(this); };
       window.addEventListener('resize', function () { grow($('#f-study')); });
       $('#b-study').onclick = function () {

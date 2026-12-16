@@ -44,7 +44,8 @@ key are on Qualcite's Settings page, and are kept in `O:\Qualcite-gatehouse`.
    connected (for a coding prompt, the project folder connected, as now).
 
 A kept dialogue is listed under *Kept dialogues*; *Open* opens it below. Beside its heading, **Fold** folds
-it away to that heading, and **Unfold** opens it again (3.3.2).
+it away to that heading, and **Unfold** opens it again (3.3.2). A second **Fold** at its bottom right does the
+same (3.3.4).
 
 ## When the answer comes back
 

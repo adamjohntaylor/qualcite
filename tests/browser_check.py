@@ -543,6 +543,11 @@ def main():
                       wp.locator("#d-msgs").is_hidden() and wp.locator("#d-title").is_visible() and wp.inner_text("#b-fold") == "Unfold")
                 wp.click("#b-fold")
                 check("unfolded, the dialogue is as it was", wp.locator("#b-add-int").is_visible() and wp.inner_text("#b-fold") == "Fold")
+                wp.click("#b-fold2")
+                check("the Fold button at the foot of the dialogue does the same as the one at its top",
+                      wp.locator("#d-msgs").is_hidden() and wp.inner_text("#b-fold") == "Unfold" and wp.locator("#b-fold2").is_hidden())
+                wp.click("#b-fold")
+                check("unfolded again, both Fold buttons are there", wp.locator("#b-fold2").is_visible() and wp.inner_text("#b-fold") == "Fold")
                 wp.click("#b-add-int")
                 wp.wait_for_selector("#d-pending table")
                 wp.fill("#f-say", "Themes about the council, please.")

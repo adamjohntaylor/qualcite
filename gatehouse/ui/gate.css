@@ -57,3 +57,4 @@ details.fold[open]>summary{margin-bottom:8px}
 .d-head h2{margin:0}
 #d-now .d-head{margin-bottom:8px}
 #f-study{overflow-y:hidden;min-height:5.5em}      /* the study: as tall as its text; the scroll bar remains hidden (3.3.4) */
+.d-foot{display:flex;justify-content:flex-end;margin-top:10px}
