@@ -1,5 +1,10 @@
 # Qualcite: changes
 
+- 3.3.3 (2026-12-17): **Gatehouse's page: *The outside AI* starts closed, and the page is as wide as Qualcite's** (Adam: "also make the card 'The outside AI' collapsible, starting collapsed"; "reset the page width of the gatehouse page to match the page width of the qualcite homepage").
+  - *The outside AI* is a closed section, like *What Gatehouse can see*: click its heading to open it.
+  - The page is up to 1280 pixels wide, as Qualcite's pages are (it was 860).
+  - Checks, in the session's workspace on the invented study: Gatehouse's unittest file passes; browser checks 187 of 187. Not run on Windows.
+
 - 3.3.2 (2026-12-17): **Gatehouse's settings are on Qualcite's Settings page, and are kept in `O:\Qualcite-gatehouse`** (Adam: "move all the settings for Gateway onto the settings page of Qualcite"; "I want this changed to O:\Qualcite-gatehouse").
   - **What you see.** On the Settings page, a card *Gatehouse: the outside AI*: provider, address, model, *Save the settings*; your API key with *Save the key*, *Check the key* and *Forget the key*; where they are kept. One set serves every project. Gatehouse need not be running to use it.
   - **Gatehouse's page** no longer has a Settings card: *The outside AI* shows the provider, address, model and whether a key is kept, and says where to change them. A change on the Settings page is used from Gatehouse's next call, even while it runs; reload its page (F5) to see it.

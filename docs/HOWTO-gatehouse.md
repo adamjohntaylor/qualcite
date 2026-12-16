@@ -20,8 +20,8 @@ key are on Qualcite's Settings page, and are kept in `O:\Qualcite-gatehouse`.
    provider, address and model are on the same card. One set serves every project, on both computers.
    Each button runs Gatehouse for a moment; it need not be started. A change is used from its next call.
 4. **Start Gatehouse.** On the Workflow page, under *Coding by an outside AI*, open *Gatehouse*, click
-   *Start Gatehouse*, then *Open Gatehouse*. Its page opens in a new tab. It shows the outside AI that is
-   set, and *What Gatehouse can see* as a closed section (click its heading to open it).
+   *Start Gatehouse*, then *Open Gatehouse*. Its page opens in a new tab. It shows *The outside AI* that is
+   set and *What Gatehouse can see*, each as a closed section (click its heading to open it).
 
 ## A dialogue
 

@@ -498,6 +498,9 @@ def main():
                 wp.goto(href)
                 wp.wait_for_selector("#c-set")
                 wp.wait_for_selector("#d-none")
+                check("The outside AI starts closed",
+                      wp.evaluate("document.querySelector('#c-set').open") is False and wp.locator("#s-address").is_hidden())
+                wp.click("#c-set > summary")
                 check("Gatehouse's page shows the outside AI set on Qualcite's Settings page, and the dialogue, with none kept yet",
                       wp.locator(".card").count() == 4 and pfake.url in wp.inner_text("#s-address")
                       and "A key is kept" in wp.inner_text("#k-state") and wp.locator("#c-talk").is_visible()

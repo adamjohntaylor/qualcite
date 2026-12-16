@@ -91,12 +91,12 @@
       '<p><strong>Save my edits</strong> keeps the prompt as you have edited it. The return form is added again, unchanged.</p>' +
       '<p>When your AI has answered, paste its answer into Qualcite: on the Workflow page, under <em>Coding by an outside AI</em>, <em>Answers from your AI</em>.</p>');
 
-  var seenOpen = false;                       /* What Gatehouse can see: closed when the page opens (3.3.2) */
+  var seenOpen = false, setOpen = false;     /* What Gatehouse can see, and The outside AI: closed when the page opens (3.3.2) */
   function draw() {
     var s = S;
     var seen = s.seen;
     top.innerHTML =
-      '<div class="card" id="c-set"><h2>The outside AI' + info('i-set', 'About the outside AI') + '</h2>' +
+      '<details class="card fold" id="c-set"' + (setOpen ? ' open' : '') + '><summary><h2>The outside AI' + info('i-set', 'About the outside AI') + '</h2></summary>' +
         '<table class="facts">' +
         '<tr><td>Provider</td><td id="s-provider">' + esc(s.label) + '</td></tr>' +
         '<tr><td>Address</td><td id="s-address"><code>' + esc(s.address) + '</code></td></tr>' +
@@ -104,7 +104,7 @@
         '<tr><td>API key</td><td><span class="pill ' + (s.has_key ? 'ok' : 'warn') + '" id="k-state">' + (s.has_key ? 'A key is kept on this computer' : 'No key is kept yet') + '</span></td></tr>' +
         '</table>' +
         '<p class="small muted" style="margin-bottom:0">These are set on Qualcite\'s Settings page, card <em>Gatehouse: the outside AI</em>.</p>' +
-      '</div>' +
+      '</details>' +
       '<details class="card fold" id="c-seen"' + (seenOpen ? ' open' : '') + '><summary><h2>What Gatehouse can see' + info('i-seen', 'About what Gatehouse can see') + '</h2></summary>' +
         '<table class="facts">' +
         '<tr><td>The AI export</td><td id="n-export">' + (seen.interviews || seen.codebook
@@ -114,6 +114,7 @@
         '<tr><td>Refused by the wall since Gatehouse was started</td><td id="n-refused">' + s.refused + '</td></tr>' +
         '</table></details>';
     $('#c-seen').addEventListener('toggle', function () { seenOpen = this.open; });
+    $('#c-set').addEventListener('toggle', function () { setOpen = this.open; });
   }
 
   /* ---------------------------------------------------------------------------------------
