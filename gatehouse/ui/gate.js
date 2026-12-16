@@ -62,12 +62,14 @@
       '<p>Leave it as it is unless the provider gives you a different one. A changed address is used from the next call.</p>') +
     dialog('i-model', 'Model',
       '<p>Which of the provider\'s models answers. Type the name the provider gives it, or choose one from the list.</p>' +
-      '<p>A larger model costs more for the same words. The provider\'s own pricing page gives the price of each.</p>' +
+      '<p>A larger model costs more for the same words. The provider\'s own pricing page gives the price of each; the page shows the cost of each answer.</p>' +
+      '<p>Claude Fable 5.2 is refused unless 30-day data retention is turned on in your console. The other three are not.</p>' +
       '<p><em>Check the key</em> says whether the provider lists the model you have named.</p>') +
     dialog('i-key', 'Your API key',
       '<p>The key is how the provider knows whose account to charge. You make it in the provider\'s console and type or paste it here.</p>' +
       '<p>It is kept in one file on this computer, outside Qualcite\'s folder and outside every project folder. It is sent only to the address above.</p>' +
-      '<p>It is never shown on this page again, never written into a record, and never printed. To change it, save a new one over it.</p>') +
+      '<p>It is never shown on this page again, never written into a record, and never printed. To change it, save a new one over it.</p>' +
+      '<p>API use is billed apart from a Claude plan, from credits in the provider\'s console. A plan that includes API credits has them claimed once, on claude.ai under Settings, Billing. Qualcite\'s Help (Gatehouse) has what Anthropic says about charges and about how long what is sent is kept, as read on 16 December 2026.</p>') +
     dialog('i-check', 'Check the key',
       '<p>Asks the provider for its list of models. The key is sent. Nothing from any project is sent.</p>' +
       '<p>It says whether the provider accepted the key, and whether the model named above is on its list.</p>') +
@@ -106,7 +108,8 @@
       '<p>You can write the prompt more than once; each is kept.</p>') +
     dialog('i-copy', 'Copy, and Save my edits',
       '<p><strong>Copy</strong> puts the whole prompt, with Qualcite\'s return form, on the clipboard. Paste it into your own AI, with the AI export attached or its folder connected.</p>' +
-      '<p><strong>Save my edits</strong> keeps the prompt as you have edited it. The return form is added again, unchanged.</p>');
+      '<p><strong>Save my edits</strong> keeps the prompt as you have edited it. The return form is added again, unchanged.</p>' +
+      '<p>When your AI has answered, paste its answer into Qualcite: on the Workflow page, under <em>Coding by an outside AI</em>, <em>Answers from your AI</em>.</p>');
 
   function draw() {
     var s = S, p = s.providers.filter(function (x) { return x.id === s.provider; })[0] || s.providers[0];

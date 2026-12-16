@@ -43,7 +43,7 @@ A project has one working page, **Workflow**: four numbered steps, then coding b
 *Coding by an outside AI: coding by an outside AI, anonymised text only*
 
 - **An optional check of the twins,** by the local model, before an export: the researcher's choice since 2.9.38, in a closed part of the card (until then the export waited for it). What it finds comes to step 3's list. The export waits for your review of the model's rows and for a decision on every suggestion, and notes in numbers how many twins had been checked.
-- **The export, and the codings back.** With Claude (given the project folder and one sentence) or by copy and paste (for an AI such as Spark). The only job of an outside AI is coding. Qualcite itself never contacts one. (Since 3.2.2 a separate program, Gatehouse, is being built to work out prompts with an outside AI by API; so far it has its settings only. It is started from this card: *Gatehouse*.) The codings appear on the site through each twin's list.
+- **The export, and the codings back.** With Claude (given the project folder and one sentence) or by copy and paste (for an AI such as Spark). The only job of an outside AI is coding. Qualcite itself never contacts one. (Since 3.2.2 a separate program, Gatehouse, started from this card, works out prompts with an outside AI by API: a dialogue that ends in a prompt you copy into your own AI, whose answer comes back in *Answers from your AI* on the same card: themes for the site's Themes page, codebook changes, or codings. `docs/HOWTO-gatehouse.md`.) The codings appear on the site through each twin's list.
 
 ## The site
 

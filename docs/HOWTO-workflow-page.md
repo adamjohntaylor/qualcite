@@ -160,6 +160,19 @@ the check or to see what the last one counted.
 | No longer holds an export | Whether the anonymised copies have had a second look |
 | Recorded with each export | How many copies there were, and how many had been checked (numbers only, in the project's `records` folder) |
 
+## Gatehouse and Answers from your AI (3.2.5 to 3.2.7)
+
+Two more closed parts at the foot of *Coding by an outside AI*:
+
+| | |
+|---|---|
+| *Gatehouse* | *Start Gatehouse*, then *Open Gatehouse*: a separate program, on its own page, for a dialogue with an outside AI that ends in a prompt for your own AI. *Stop Gatehouse* stops it; it also stops when Qualcite is closed. |
+| *Answers from your AI* | Choose the prompt, paste your AI's answer, *Read the answer*. Themes go to the site's Themes page; codebook changes are applied after a dated copy; codings are imported. Inside it, *Roll back the codebook*. |
+
+Its line says how many prompts are kept. The list is read again each time the part is opened, so a
+prompt written in Gatehouse since the page loaded is there. The whole of it is in
+`docs/HOWTO-gatehouse.md`.
+
 ## The question before the run (2.9.39)
 
 *Start the run* asks first, in a box of Qualcite's own that shows its whole message. *Start

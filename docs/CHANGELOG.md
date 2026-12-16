@@ -1,5 +1,12 @@
 # Qualcite: changes
 
+- 3.2.8 (2026-12-16): **Gatehouse, step 5 of five: the words**. All five steps of Gatehouse are built; it is 3.3.0 when the Windows check is clean.
+  - **Help** (*Gatehouse*) has a part of its own, *What Anthropic says, read on 16 December 2026*: training; how long what is sent is kept, with the privacy centre's statement and the developer pages' statement given side by side, since they differ; how API use is paid for; the Ultra plan's US$200 a month and how to claim it; prices; what a dialogue costs, measured on a real study's numbers; each refusal in plain words. Each with its address.
+  - **What had changed on Anthropic's pages** since the start prompt was written: more models now need 30-day data retention (Fable 5.2, Mythos 5.2, Fable 5.1, Mythos 5.1, Fable 5, Mythos 5), the setting is *Standard data retention*; no credit left and a model needing retention both answer 400; 409 is listed; 429 is also a monthly spending cap. Gatehouse's plain words for each refusal follow them.
+  - **Gatehouse's page:** the i buttons beside *Model* and the key say what Fable 5.2 needs and how API use is paid for; *Copy* says where the answer goes back.
+  - The README, `docs/HOWTO-gatehouse.md`, `docs/HOWTO-workflow-page.md`, the design and the reference brought to all five steps; in the Project, `claude/How-to-gatehouse.md` and `claude/Decisions-2026-12-16-gatehouse.md`.
+  - Checks, in the session's workspace on the invented study: the full unittest run, 507 of 507; browser checks 182 of 182. No paid call was made. Not run on Windows.
+
 - 3.2.7 (2026-12-16): **Gatehouse, step 4 of five: the Themes page** (`docs/DESIGN.md` section 18, "Step 4 as built"). Pushed together with 3.2.6 (step 3), in one change: the two share `app/answers.py`.
   - **What you see on the site.** *Themes* in the menu once anything has been pasted back. The landing page lists each theme, memo and note that is not archived, with its kind, the date pasted and its brief summary; *Archive (n)* at the foot lists the archived ones, each with *Restore*. Each has a page of its own: its body, its cited passages, and the prompt it answers.
   - **Each cited passage** links to its turn by participant code and time alone, found in the anonymised project: the participant's turn at that time, or the one under way then. Opened with Open-site, the recording plays from there. A passage with no such turn is shown without a link and says so.
