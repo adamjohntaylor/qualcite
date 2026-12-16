@@ -789,3 +789,7 @@ Adam: the box *The study, in a few sentences* "always defaults to just show all 
 ### A kept dialogue opens under its own row (3.3.5, 2026-12-17)
 
 Adam, with a screenshot: once a dialogue had been opened, its row in *Kept dialogues* and the folded dialogue's heading below said the same thing twice; "Rationalise this for a clearer UI". The dialogue now has no card or heading of its own. It is placed in a row of its own beneath its row in the list (`Talk.place` in `gate.js`, kept aside in `#d-hold` while the list is drawn again), the row is shown in bold with a line down the dialogue's left side, and the row's *Open* becomes *Close* (`aria-expanded`). *Close*, on the row or at the dialogue's foot (`#b-close2`), folds it back into its row. *Start a dialogue* draws the list first, then opens the new one under its row. This replaces *Fold*/*Unfold* of 3.3.2 and 3.3.4 (`#b-fold`, `#b-fold2`, `#d-title` are gone). Browser checks 190 of 190. **Not yet run on Windows.**
+
+### Windows checks recorded (2026-12-17)
+
+At Adam's word ("record all checks to date as passed"), every version to date, through 3.3.5, is recorded as having passed the Windows check. Every "Not yet run on Windows" in this section and those before it is superseded.
