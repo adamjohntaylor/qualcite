@@ -379,13 +379,31 @@
         '<details class="opt" id="opt-look"><summary>Optional: have the local model check the anonymised copies first' + info('p-look', 'About the optional check') + '<span class="state" id="ss-look"></span></summary>' +
         '<div id="blook"></div><p><span id="look-state" class="small muted"></span></p><div id="look-out"></div></details>' +
         '<details class="opt" id="opt-gate"><summary>' + GATE_ICON + 'Gatehouse' + info('p-gate', 'About Gatehouse') + '<span class="state" id="ss-gate"></span></summary>' +
-        '<div id="bgate"></div><div class="error" id="gate-err" hidden style="margin-top:10px"></div></details></div></div>' +
+        '<div id="bgate"></div><div class="error" id="gate-err" hidden style="margin-top:10px"></div></details>' +
+        '<details class="opt" id="opt-ans"><summary>Answers from your AI' + info('p-ans', 'About answers from your AI') + '<span class="state" id="ss-ans"></span></summary>' +
+        '<p class="small muted">Paste here the answer your own AI gave to a prompt written in Gatehouse. Qualcite reads it in the return form the prompt ends with, and keeps it beside the prompt.</p>' +
+        '<label for="ans-prompt">The prompt it answers</label><select id="ans-prompt"></select>' +
+        '<label for="ans-text">The answer</label><textarea id="ans-text" rows="8" spellcheck="false" placeholder="Paste the whole answer here, as your AI gave it."></textarea>' +
+        '<p><button type="button" class="primary" id="ans-read">Read the answer</button>' + info('p-ans-read', 'About reading the answer') + '</p>' +
+        '<div id="ans-out"></div>' +
+        '<details class="opt" id="opt-rb"><summary>Roll back the codebook' + info('p-rb', 'About rolling back the codebook') + '<span class="state" id="ss-rb"></span></summary>' +
+        '<div id="rb-list"></div></details></details></div></div>' +
       DIALOGS();
 
     /* ----- what each i button says ----- */
     function DIALOGS() {
       var g = S.sum.groups.length;
-      return infoDialog('p-0', 'Step 1: Zoom files', '<p class="lead">Everything from Zoom can identify people. It is kept in the locked store in OneDrive, never in the project folder.</p><table><tr><td>Add Zoom files from this computer</td><td>Choose the files you downloaded from Zoom: transcripts (<code>.vtt</code>), recordings and chat files, as many at once as you like. Qualcite copies each into the <code>inbox</code>. A file of a kind Zoom does not make, or with the name of one already stored, is not copied, and you are told why. The files you chose stay where they were: delete them there once they are counted here.</td></tr><tr><td><code>inbox</code></td><td>Where new Zoom files wait to be sorted. You can also put files there yourself in File Explorer (<em>Open the inbox</em>).</td></tr><tr><td>Sort the inbox</td><td>Moves each file to the folder for its kind. Nothing is copied or overwritten. A file that clashes with one already stored stays in the inbox.</td></tr><tr><td><code>raw</code></td><td>Transcripts (<code>.vtt</code>). Only <code>.vtt</code> is read. For a Word transcript, or a video with no transcript, see <a href="#/help/word">Help</a>.</td></tr><tr><td><code>recordings</code></td><td>Video (<code>.mp4</code>). The site plays each interview from this.</td></tr><tr><td><code>audio</code></td><td>Audio-only files (<code>.m4a</code>). Used only for an interview with no video.</td></tr><tr><td><code>chat</code></td><td>Zoom chat files. Kept, never read.</td></tr><tr><td>Count again</td><td>Use after adding files.</td></tr><tr><td>Interviews in the project have a recording</td><td>Counts the interviews already in the project, not the files in <code>raw</code>. A new transcript is counted after steps 2 to 4.</td></tr></table><p>The numbers need not be equal. Zoom may keep two videos of one meeting, and a video may have no transcript. To see what goes with what, run <code>tools\\recordings_check.py</code> (see Help, <em>If something goes wrong</em>).</p><p>Do not rename Zoom files. A recording is matched to its transcript by the start of its name.</p><p>To play recordings on the site, download them first: in File Explorer, right-click <code>Qualcite-locked</code> and choose <em>Always keep on this device</em>.</p>') +
+      return infoDialog('p-ans', 'Answers from your AI', '<p class="lead">Where the answer to a Gatehouse prompt comes back into Qualcite. Every prompt Gatehouse writes ends with a return form; this box reads that form.</p><table>' +
+          '<tr><td>Themes, memos and notes</td><td>Kept beside the prompt, and shown on the Themes page of the site. The words quoted are not checked: check them yourself against the interview.</td></tr>' +
+          '<tr><td>Codebook changes</td><td>New codes, new names, new descriptions, codes moved, two codes made one. Applied at once, all or none. Before they are applied Qualcite keeps a dated copy of the codebook and its codings, which <em>Roll back the codebook</em> can restore. No change removes a coding.</td></tr>' +
+          '<tr><td>Codings</td><td>Imported as <em>Import codings</em> imports them, and recorded under the name set for an AI\'s codings.</td></tr>' +
+          '<tr><td>What is refused</td><td>An answer that is not in the form its prompt asked for. Qualcite says why, and changes and keeps nothing.</td></tr></table>') +
+        infoDialog('p-ans-read', 'Read the answer', '<p class="lead">Reads what you pasted, for the prompt chosen above.</p><p>If it fits the return form, it is acted on at once (see the i button beside <em>Answers from your AI</em>) and kept in the project, in the prompt\'s folder under <code>gatehouse/dialogues</code>. If it does not fit, nothing is changed and the reason is shown.</p><p>Paste the whole answer. Qualcite takes the one block of JSON in it.</p>') +
+        infoDialog('p-rb', 'Roll back the codebook', '<p class="lead">Every time codebook changes are pasted, Qualcite first keeps a dated copy of the codebook and its codings. They are listed here and never deleted.</p><table>' +
+          '<tr><td>Restore</td><td>Puts the codebook and codings back as they were in that copy.</td></tr>' +
+          '<tr><td>Coding done since</td><td>A coding made after the copy was kept is carried over if its code is in the copy. One on a code the copy does not have is not carried over: the page says how many.</td></tr>' +
+          '<tr><td>Nothing is lost</td><td>Before restoring, Qualcite keeps a copy of the present, which appears in this list. So a roll back can itself be undone.</td></tr></table>') +
+        infoDialog('p-0', 'Step 1: Zoom files', '<p class="lead">Everything from Zoom can identify people. It is kept in the locked store in OneDrive, never in the project folder.</p><table><tr><td>Add Zoom files from this computer</td><td>Choose the files you downloaded from Zoom: transcripts (<code>.vtt</code>), recordings and chat files, as many at once as you like. Qualcite copies each into the <code>inbox</code>. A file of a kind Zoom does not make, or with the name of one already stored, is not copied, and you are told why. The files you chose stay where they were: delete them there once they are counted here.</td></tr><tr><td><code>inbox</code></td><td>Where new Zoom files wait to be sorted. You can also put files there yourself in File Explorer (<em>Open the inbox</em>).</td></tr><tr><td>Sort the inbox</td><td>Moves each file to the folder for its kind. Nothing is copied or overwritten. A file that clashes with one already stored stays in the inbox.</td></tr><tr><td><code>raw</code></td><td>Transcripts (<code>.vtt</code>). Only <code>.vtt</code> is read. For a Word transcript, or a video with no transcript, see <a href="#/help/word">Help</a>.</td></tr><tr><td><code>recordings</code></td><td>Video (<code>.mp4</code>). The site plays each interview from this.</td></tr><tr><td><code>audio</code></td><td>Audio-only files (<code>.m4a</code>). Used only for an interview with no video.</td></tr><tr><td><code>chat</code></td><td>Zoom chat files. Kept, never read.</td></tr><tr><td>Count again</td><td>Use after adding files.</td></tr><tr><td>Interviews in the project have a recording</td><td>Counts the interviews already in the project, not the files in <code>raw</code>. A new transcript is counted after steps 2 to 4.</td></tr></table><p>The numbers need not be equal. Zoom may keep two videos of one meeting, and a video may have no transcript. To see what goes with what, run <code>tools\\recordings_check.py</code> (see Help, <em>If something goes wrong</em>).</p><p>Do not rename Zoom files. A recording is matched to its transcript by the start of its name.</p><p>To play recordings on the site, download them first: in File Explorer, right-click <code>Qualcite-locked</code> and choose <em>Always keep on this device</em>.</p>') +
         infoDialog('p-1', 'Step 2: Draft the table', '<p class="lead">Qualcite reads the raw transcripts and lists every speaker and every likely identifier (names, places, organisations, emails, phone numbers, dates) in a review workbook. You decide each one in Excel.</p>' +
           '<table><tr><td>Find the names</td><td>Writes or refreshes the workbook. Decisions you have already made are kept.</td></tr>' +
           '<tr><td>Open the review workbook</td><td>On <b>Speakers</b>, set each person as participant or researcher' + (g ? ', and choose the <b>Group</b> of each participant' : '') + '. On <b>Candidates</b>, mark each row replace, keep or ignore. Save and close Excel.</td></tr>' +
@@ -1176,7 +1194,9 @@
         if (keep) $$('p.counts', main).forEach(function (p) { if (!p.hidden && p.id) kept[p.id] = [p.textContent, p.className]; });
         st = both[0]; R = both[1];
         draw();
-        loadGate();
+        loadGate(); loadAns();
+        var oa = $('#opt-ans');                          /* a prompt written in Gatehouse since the page loaded is listed when the part is opened */
+        if (oa && !oa.dataset.watched) { oa.dataset.watched = '1'; oa.addEventListener('toggle', function () { if (oa.open) loadAns(); }); }
         Object.keys(kept).forEach(function (id) { var p = document.getElementById(id); if (p) { p.hidden = false; p.textContent = kept[id][0]; p.className = kept[id][1]; } });
         return api(P('site/status'), null, true).then(showSite, function () {}).then(function () {
           if (!opened) { opened = true; if (nowAt) goTo(nowAt, true); else if (SI && SI.exists) goTo('sitepart', true); }      /* the step to do next is the one that is open; with nothing to do, what was made */
@@ -1191,10 +1211,37 @@
       $('#bgate').innerHTML = w.running
         ? '<p class="small muted">Gatehouse is running for this project, as a separate program. Its page has its settings and the dialogue that writes prompts.</p>' +
           '<p><a class="btn" id="gate-open" href="http://localhost:' + w.port + '/" target="_blank" rel="noopener">Open Gatehouse</a> <button type="button" id="gate-stop" data-gate="stop">Stop Gatehouse</button></p>'
-        : '<p class="small muted">A separate program for working out prompts with an outside AI. It can read this project\'s AI export and a folder of its own, and nothing else. In this version it has its settings; the dialogue is not built yet.</p>' +
+        : '<p class="small muted">A separate program for working out prompts with an outside AI. It can read this project\'s AI export and a folder of its own, and nothing else. On its page you hold a dialogue with an outside AI that ends in a prompt for your own AI.</p>' +
           '<p><button type="button" id="gate-start" data-gate="start">Start Gatehouse</button></p>';
     }
     function loadGate() { return api(P('gatehouse'), null, true).then(drawGate, function () {}); }
+    /* Answers from your AI (Gatehouse, step 3): the kept prompts and the codebook's copies, read from the
+       project's files. Only the list and the result are drawn again; what is pasted is never swept away. */
+    var KIND_NAMES = { themes: 'Theme development', question: 'A question of the data', codebook: 'Reorganising the codebook', coding: 'Improving the coding prompt' };
+    function whenStamp(st) { return st.slice(6, 8).replace(/^0/, '') + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(st.slice(4, 6)) - 1] + ' ' + st.slice(0, 4) + ', ' + st.slice(9, 11) + ':' + st.slice(11, 13); }
+    function drawAns(d) {
+      if (!$('#ans-prompt')) return;
+      var keep = $('#ans-prompt').value;
+      $('#ans-prompt').innerHTML = d.prompts.length ? d.prompts.map(function (p) {
+        var v = p.dialogue + '|' + p.stamp;
+        return '<option value="' + esc(v) + '"' + (v === keep ? ' selected' : '') + '>' + esc(whenStamp(p.stamp)) + ': ' + esc(KIND_NAMES[p.kind] || p.kind) +
+          (p.edited ? ', edited' : '') + (p.answers ? ' (' + p.answers + ' answer' + (p.answers === 1 ? '' : 's') + ' kept)' : '') + '</option>';
+      }).join('') : '<option value="">No prompt is kept yet. Write one in Gatehouse.</option>';
+      $('#ans-read').disabled = !d.prompts.length;
+      $('#ss-ans').textContent = d.prompts.length ? d.prompts.length + ' prompt' + (d.prompts.length === 1 ? '' : 's') + ' kept' : 'none yet';
+      $('#ss-rb').textContent = d.copies.length ? d.copies.length + ' cop' + (d.copies.length === 1 ? 'y' : 'ies') : 'none yet';
+      $('#rb-list').innerHTML = d.copies.length ? '<table class="plain" id="rb-table">' + d.copies.map(function (c) {
+        return '<tr><td>' + esc(whenStamp(c.name)) + '</td><td>' + esc(c.why) + '<br><span class="small muted">' + c.codes + ' codes, ' + c.codings + ' codings</span></td>' +
+          '<td><button type="button" data-rb="' + esc(c.name) + '">Restore</button></td></tr>';
+      }).join('') + '</table>' : '<p class="small muted" id="rb-none">No copies yet. One is kept each time codebook changes are pasted.</p>';
+    }
+    function loadAns() { return api(P('answers'), null, true).then(drawAns, function () {}); }
+    function ansSaid(r) {
+      if (r.form === 'themes') return 'Kept: ' + r.entries + ' (' + r.themes + ' theme' + (r.themes === 1 ? '' : 's') + ', ' + r.memos + ' memo' + (r.memos === 1 ? '' : 's') + ', ' + r.notes + ' note' + (r.notes === 1 ? '' : 's') + '), citing ' + r.passages + ' passage' + (r.passages === 1 ? '' : 's') + '. The words quoted are not checked: check them against the interviews. They appear on the Themes page when the site is next built.';
+      if (r.form === 'codebook') return 'Applied: ' + r.changes + ' change' + (r.changes === 1 ? '' : 's') + ' (' + ['new', 'rename', 'describe', 'move', 'merge'].map(function (k) { return r['made ' + k] + ' ' + k; }).join(', ') + '). Codings before ' + r['codings before'] + ', after ' + r['codings after'] +
+        (r.joined ? ' (' + r.joined + ' passage' + (r.joined === 1 ? ' was' : 's were') + ' coded to both merged codes and now ' + (r.joined === 1 ? 'has' : 'have') + ' one coding, with both notes)' : '') + '. A copy of the codebook as it was is kept: see Roll back the codebook.';
+      return 'Imported: ' + r.added + ' coding' + (r.added === 1 ? '' : 's') + ' added, ' + r.duplicates + ' already there, ' + r.failures + ' not placed.' + (r.failures_listed && r.failures_listed.length ? ' ' + r.failures_listed.join('; ') : '');
+    }
     function say(n, r, line) {
       var pc = $('#sc-' + n), pre = $('#so-' + n);
       if (pc) { pc.hidden = !line; pc.textContent = (r.ok === false ? 'Not finished. ' : '') + line; pc.className = 'counts' + (r.ok === false ? ' bad' : ''); }
@@ -1311,6 +1358,30 @@
           rb.disabled = true;
           api(P('prep/run'), { action: rb.dataset.run }).then(function (r) { st.run = r; draw(); }, function () { rb.disabled = false; });
         });
+        return;
+      }
+      if (e.target.id === 'ans-read') {
+        var pv = ($('#ans-prompt').value || '').split('|'), rb0 = e.target;
+        rb0.disabled = true;
+        api(P('answers/read'), { dialogue: pv[0], stamp: pv[1], text: $('#ans-text').value }, true).then(function (r) {
+          rb0.disabled = false; $('#ans-text').value = '';
+          $('#ans-out').innerHTML = '<div class="good" id="ans-said">' + esc(ansSaid(r)) + '</div>';
+          drawAns(r);
+        }, function (err) {
+          rb0.disabled = false;
+          $('#ans-out').innerHTML = '<div class="error" id="ans-said">' + esc(err.message) + ' Nothing was changed or kept.</div>';
+        });
+        return;
+      }
+      var rbb = e.target.closest('[data-rb]');
+      if (rbb) {
+        rbb.disabled = true;
+        api(P('answers/rollback'), { name: rbb.dataset.rb }, true).then(function (r) {
+          $('#ans-out').innerHTML = '<div class="good" id="ans-said">' + esc('Restored the copy of ' + whenStamp(r.restored) + ': ' + r.codes + ' codes, ' + r.codings + ' codings, of which ' + r['carried over'] +
+            ' made since the copy were carried over' + (r['not carried (their code is not in the copy)'] ? ', and ' + r['not carried (their code is not in the copy)'] + ' were not, because their code is not in the copy' : '') +
+            '. The codebook as it was a moment ago is kept as a copy too, at the top of the list.') + '</div>';
+          loadAns();
+        }, function (err) { rbb.disabled = false; $('#ans-out').innerHTML = '<div class="error" id="ans-said">' + esc(err.message) + '</div>'; });
         return;
       }
       var sb = e.target.closest('[data-gate]');

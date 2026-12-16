@@ -232,3 +232,16 @@ body.qc-codes .turn .body mark{cursor:pointer}
 .turn .ednote{margin:6px 0 0;padding:5px 8px;background:#f0fdf4;border-left:3px solid #16a34a;color:#14532d}
 .turn .ednote.bad{background:#fffbeb;border-left-color:#d97706;color:#78350f}
 .turn .editor,.turn .ednote{grid-column:2;min-width:0}
+
+/* Themes, memos and notes (Gatehouse, step 4) */
+.theme-item{border:1px solid var(--border,#d5dbe1);border-radius:8px;padding:10px 14px;margin:10px 0}
+.theme-item h3{margin:2px 0 4px;text-transform:none;letter-spacing:0;color:inherit;font-size:17px}
+.th-kind{font-size:13px;color:#5b6570;text-transform:none}
+.th-meta{font-size:13px;color:#5b6570;margin:4px 0 0}
+.th-archive{margin:18px 0}
+.th-quote{border-left:3px solid #0b5cad;margin:12px 0;padding:4px 0 4px 12px}
+.th-where{font-size:13px;color:#5b6570;margin-bottom:2px}
+.th-prompt pre{white-space:pre-wrap;font-size:12.5px;background:#f6f8fa;border:1px solid #d5dbe1;border-radius:6px;padding:8px 10px}
+.th-disk,.th-archive .muted,.theme-item .muted,main .muted{color:#5b6570}
+main .small{font-size:13px}
+.th-disk[hidden],.th-act[hidden]{display:none}

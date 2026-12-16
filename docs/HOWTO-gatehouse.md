@@ -6,7 +6,7 @@ which does the work on the anonymised interviews, and paste its answer back into
 charged by use, so it is used only to write the prompt; your subscription does the heavy reading.
 
 The design is `docs/DESIGN.md` section 18. Built so far: the wall (3.2.2), the dialogue and *Write the
-prompt* (3.2.5). The paste box and the Themes page are to come.
+prompt* (3.2.5), what comes back (3.2.6) and the Themes page (3.2.7).
 
 ## Before the first dialogue
 
@@ -39,6 +39,45 @@ prompt* (3.2.5). The paste box and the Themes page are to come.
 6. Click **Copy**, and paste into your own AI, with the files of the AI export attached or its folder
    connected (for a coding prompt, the project folder connected, as now).
 
+## When the answer comes back
+
+1. On Qualcite's Workflow page, under *Coding by an outside AI*, open **Answers from your AI**.
+2. Choose **the prompt it answers**: newest first, by date and kind.
+3. Paste the whole answer into **The answer** and click **Read the answer**. Qualcite takes the one block
+   of JSON in it.
+   - *Themes, memos and notes* are kept beside the prompt, for the Themes page of the site. The words
+     quoted are not checked: check them yourself against the interview.
+   - *Codebook changes* are applied at once, all or none. First Qualcite keeps a dated copy of the
+     codebook and its codings. No change removes a coding: where two codes made one were on the same
+     passage, it keeps one coding, with both notes.
+   - *Codings* are imported as *Import codings* imports them.
+4. If the answer does not fit its form, the reason is shown and nothing is changed or kept. Correct it,
+   or ask your AI to give it again in the form, and read it again.
+
+**To see that a copy was made** before codebook changes: the line under the box names it, and *Roll back
+the codebook* lists it at the top, with how many codes and codings it holds. The file is in the project's
+`backups/codebook` folder.
+
+**Roll back the codebook**: click *Restore* beside a copy. Qualcite first keeps a copy of the present, so
+you can undo the roll back. Coding you did since the copy is carried over where its code is in the copy;
+the page says how many could not be (their code was made by the change).
+
+## The Themes page
+
+Themes, memos and notes you paste back appear on the project's site, under **Themes** in its menu, the
+next time a page is asked for (with the site open from Open-site) or the site is built.
+
+- The landing page lists each entry with its summary. *Archive* takes one off the list and keeps it under
+  *Archive* at the foot of the page, with *Restore*. Nothing is deleted, and the mark stays when the site
+  is built again.
+- An entry's page has its body, its cited passages and the prompt it answers. Each passage links to its
+  turn by participant code and time; with the site opened from Open-site, the recording plays from there.
+  A passage whose participant or time is not in the interviews is shown without a link.
+- Everything in a theme is shown as pasted, with participants by code. **The words quoted are not
+  checked**: check each against its turn before you use it.
+- Archive and Restore need the site opened with Open-site. From `index.html` on disk the buttons are not
+  shown.
+
 ## When interview text is held
 
 While step 3 of the Workflow page has a row the local model added that is not checked, or a suggestion
@@ -53,5 +92,8 @@ In the project folder, `gatehouse/`:
 - `study.md`: the study's description.
 - `dialogues/<date>-<kind>/dialogue.json`: what was sent, what came back, and what each turn cost.
 - `dialogues/<date>-<kind>/prompt-<date>.md`: each prompt as it is copied, with its return form.
+- `dialogues/<date>-<kind>/returned-<date>-<date>.json`: each answer read back for that prompt.
+
+And in `backups/codebook/`: the copies of the codebook and its codings, never deleted.
 
 Your API key is not there: it is kept on this computer in `%LOCALAPPDATA%\Qualcite-gatehouse`.

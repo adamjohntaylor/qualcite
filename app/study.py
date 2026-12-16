@@ -209,14 +209,25 @@ class Study:
         self.d["codings"] = [c for c in self.codings if c["code"] not in ids]
         self.save()
 
-    def merge_code(self, src, dst):
+    def merge_code(self, src, dst, save=True):
+        """Make two codes one: the codings of `src` go to `dst`, and `src` is taken out of
+        the codebook. No coding is removed (Adam, 2026-12-16, decision 14 of docs/DESIGN.md
+        section 18: "Keep one, join notes"): where both codes are on exactly the same
+        passage, the passage keeps one coding under `dst`, and what the other said (its coder
+        and its note) is joined to that coding's note. Returns how many were joined."""
         if src == dst or dst in self.descendants(src):
             raise ValueError("Choose a different code to merge into.")
-        have = {(c["source"], c["start"], c["end"]) for c in self.codings if c["code"] == dst}
-        keep = []
+        have = {(c["source"], c["start"], c["end"]): c for c in self.codings if c["code"] == dst}
+        src_name = self.code_path(src)
+        keep, joined = [], 0
         for c in self.codings:
             if c["code"] == src:
-                if (c["source"], c["start"], c["end"]) in have:
+                kept = have.get((c["source"], c["start"], c["end"]))
+                if kept is not None:
+                    said = "Also coded to %s by %s" % (src_name, c.get("user") or "someone")
+                    said += (": " + c["note"].strip()) if (c.get("note") or "").strip() else "."
+                    kept["note"] = ((kept.get("note") or "").strip() + "\n" + said).strip()
+                    joined += 1
                     continue
                 c["code"] = dst
             keep.append(c)
@@ -225,7 +236,9 @@ class Study:
             if c.get("parent") == src:
                 c["parent"] = dst
         self.d["codebook"] = [c for c in self.codes if c["id"] != src]
-        self.save()
+        if save:
+            self.save()
+        return joined
 
     # -- codings --------------------------------------------------------
     def add_codings(self, sid, start, end, code_ids, note="", user=None):

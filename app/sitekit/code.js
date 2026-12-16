@@ -62,6 +62,23 @@
     });
   }
 
+  /* The Themes page (Gatehouse, step 4): Archive and Restore, offered only when the site's own program
+     shows the page. An archived entry leaves the list and is kept; nothing is deleted. */
+  function themesPage() {
+    var disk = document.querySelector('.th-disk');
+    if (disk) disk.hidden = true;
+    Array.prototype.forEach.call(document.querySelectorAll('.th-act'), function (b) {
+      b.hidden = false;
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        var on = !!b.dataset.archive;
+        send('theme/archive', { key: on ? b.dataset.archive : b.dataset.restore, archived: on }).then(function () {
+          location.reload();
+        }, function (e) { b.disabled = false; b.textContent = e.message; });
+      });
+    });
+  }
+
   function begin(st) {
     S = st;
     var note = document.getElementById('qc-note');
@@ -78,6 +95,7 @@
     }
     if (panel && tx) interview();
     if (book) codebook();
+    if (document.getElementById('themes')) themesPage();
   }
   if (window.QualciteSite) begin(window.QualciteSite);
   else document.addEventListener('qualcite-site', function (e) { begin(e.detail); });

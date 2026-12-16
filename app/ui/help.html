@@ -289,6 +289,17 @@
 <tr><td>Write the prompt</td><td>The outside AI writes the prompt from the dialogue. You can edit it. Qualcite adds a fixed return form to the end, which the dialogue cannot change and editing does not remove. <em>Copy</em> copies both.</td></tr>
 <tr><td>What is kept</td><td>Each dialogue, dated, in the project's <code>gatehouse/dialogues</code> folder: what was sent, what came back, and what it cost; and each prompt written from it. Nothing in a dialogue is checked against the transcripts.</td></tr>
 </table>
+<p>When your AI has answered, the answer comes back on Qualcite's Workflow page, under <em>Coding by an outside AI</em>, in <em>Answers from your AI</em>:</p>
+<table class="plain">
+<tr><td>The prompt it answers</td><td>Choose the kept prompt, newest first. The answer is kept beside it.</td></tr>
+<tr><td>Read the answer</td><td>Paste the whole answer and click it. Qualcite takes the one block of JSON in it, in the return form the prompt ended with. What does not fit is refused with the reason; nothing is changed or kept.</td></tr>
+<tr><td>Themes, memos and notes</td><td>Kept, for the Themes page of the site. Each cited passage names a participant by code (such as P3) and a time. <strong>The words quoted are not checked</strong>: check them yourself.</td></tr>
+<tr><td>Codebook changes</td><td>Applied at once, all or none, after Qualcite keeps a dated copy of the codebook and its codings. No change removes a coding: where two codes made one were on the same passage, it keeps one coding, with both notes. The same is true of a merge on the site.</td></tr>
+<tr><td>Codings</td><td>Imported as <em>Import codings</em> imports them.</td></tr>
+<tr><td>The Themes page</td><td>On the site, <em>Themes</em> in the menu: each theme, memo and note pasted back, with its summary; a page for each, with its body, its cited passages and the prompt it answers. Each passage links to its turn by participant code and time; opened with Open-site, the recording plays from there. Nothing in a theme is changed to real names: it is shown as pasted.</td></tr>
+<tr><td>Archive and Restore</td><td>On the Themes page, <em>Archive</em> takes an entry off the list and keeps it under <em>Archive</em>, with <em>Restore</em>. Nothing is deleted, and the mark stays when the site is built again. They work when the site is opened with Open-site; from <code>index.html</code> on disk nothing can be saved.</td></tr>
+<tr><td>Roll back the codebook</td><td>Lists the copies, newest first, never deleted. <em>Restore</em> first keeps a copy of the present, then puts back the chosen copy, carrying over coding done since where its code is in the copy, and says how many could not be carried.</td></tr>
+</table>
 <h3>With Claude</h3>
 <ol>
 <li>Click <strong>Write the AI export</strong>. It writes the interviews, your codebook and instructions into the project folder.</li>

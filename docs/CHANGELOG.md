@@ -1,5 +1,23 @@
 # Qualcite: changes
 
+- 3.2.7 (2026-12-16): **Gatehouse, step 4 of five: the Themes page** (`docs/DESIGN.md` section 18, "Step 4 as built"). Pushed together with 3.2.6 (step 3), in one change: the two share `app/answers.py`.
+  - **What you see on the site.** *Themes* in the menu once anything has been pasted back. The landing page lists each theme, memo and note that is not archived, with its kind, the date pasted and its brief summary; *Archive (n)* at the foot lists the archived ones, each with *Restore*. Each has a page of its own: its body, its cited passages, and the prompt it answers.
+  - **Each cited passage** links to its turn by participant code and time alone, found in the anonymised project: the participant's turn at that time, or the one under way then. Opened with Open-site, the recording plays from there. A passage with no such turn is shown without a link and says so.
+  - **Nothing is changed to real names** in a theme: it is shown as pasted, with participants by code. The words quoted are not checked.
+  - **Archive and Restore** work when the site is opened with Open-site. The mark is kept in the project file, so it stays when the site is built again. Nothing is deleted. From `index.html` on disk the buttons are not shown.
+  - The site's format number is 5: a site built before is shown as behind until it is built again.
+  - Checks, in the session's workspace on the invented study: the full unittest run, 507 of 507 (three new for the Themes page); browser checks 182 of 182 (four new: listed, archived, restored, an entry's page). Not run on Windows.
+
+- 3.2.6 (2026-12-16): **Gatehouse, step 3 of five: what comes back** (`docs/DESIGN.md` section 18, "Step 3 as built").
+  - **What you see.** On the Workflow page, under *Coding by an outside AI*, a closed part *Answers from your AI*: choose the prompt the answer is for (newest first), paste the whole answer, click *Read the answer*. Inside it, *Roll back the codebook*. Each has an i button.
+  - **Themes, memos and notes** are kept beside their prompt, for the Themes page. Each cited passage needs a participant code (one word, as the transcript names the speaker) and a time as hh:mm:ss. The words quoted are not checked.
+  - **Codebook changes** (new, rename, describe, move, merge) are applied at once, all or none. First a dated copy of the codebook and its codings is kept in the project's `backups/codebook`. The line under the box names the copy.
+  - **No change removes a coding** (Adam: "Keep one, join notes"). Where two codes made one were on the same passage, the passage keeps one coding, with the other's coder and note joined to its note. A merge on the site's Codebook page now does the same.
+  - **Roll back the codebook** lists the copies, never deleted. *Restore* first keeps a copy of the present, then puts the chosen copy back, carrying over coding done since where its code is in the copy (Adam: "Carry later coding over"); the page says how many could not be.
+  - **Codings** are imported as *Import codings* imports them.
+  - What does not fit is refused with the reason, naming the entry, passage or change. Nothing is changed or kept.
+  - Checks: in 3.2.7, with step 4.
+
 - 3.2.5 (2026-12-16): **Gatehouse, step 2 of five: the dialogue and *Write the prompt*** (`docs/DESIGN.md` section 18, "Step 2 as built"; the design approved by Adam on 2026-12-16).
   - **What you see.** On Gatehouse's page, a third card, *The dialogue*: *The study, in a few sentences*; the kept dialogues; *Kind of prompt* (theme development, a question of the data, reorganising the codebook, improving the coding prompt) and *Start a dialogue*. In a dialogue: *Add interview text* (an interview, or the passages coded to a code, each with its words), *Your turn*, *Send*, *Write the prompt*, and the prompt in a box to edit, with Qualcite's return form below it, *Copy* and *Save my edits*. Every element that takes a decision has an i button.
   - **What every turn sends:** Gatehouse's instructions for the kind, the study's description, the codebook and numbers about the interviews, and the dialogue so far. **Interview text only where you add it**, with the words shown before the send. What you type is sent as typed.

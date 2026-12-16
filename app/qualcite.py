@@ -82,6 +82,7 @@ if APP_DIR not in sys.path:
 
 import draft                                      # noqa: E402
 import edits                                      # noqa: E402
+import answers                                    # noqa: E402
 import exchange                                   # noqa: E402
 import handover                                   # noqa: E402
 import localmodel                                 # noqa: E402
@@ -1736,6 +1737,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(AUTO.status(st))
         if what == "gatehouse":                           # is Gatehouse running, and at which port
             return self.send_json(DOOR.status(st))
+        if what == "answers":                             # the kept prompts and the codebook's copies
+            return self.send_json({"prompts": answers.prompts(st), "copies": answers.copies(st)})
         if what == "handover":
             return self.send_json(handover_report(st))
         if what == "paste/tidy":
@@ -1769,6 +1772,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(DOOR.start(st))
         if what == "gatehouse/stop":
             return self.send_json(DOOR.stop(st))
+        if what == "answers/read":                       # the paste box (step 3 of Gatehouse; decision 10)
+            def import_codings(spec):
+                return exchange.ai_import(st, spec, st.ai_user())
+            try:
+                r = answers.read_answer(st, d.get("dialogue"), d.get("stamp"), d.get("text"), import_codings)
+            except answers.NotRead as err:
+                raise ValueError(str(err))
+            st.mtime = st.stamp()
+            return self.send_json(dict(r, prompts=answers.prompts(st), copies=answers.copies(st)))
+        if what == "answers/rollback":                   # decision 14: Roll back
+            try:
+                r = answers.roll_back(st, d.get("name"))
+            except answers.NotRead as err:
+                raise ValueError(str(err))
+            st.mtime = st.stamp()
+            return self.send_json(dict(r, copies=answers.copies(st)))
         if what.startswith("prep/"):
             return self.send_json(prep_do(st, what[5:], d))
         if what == "settings":

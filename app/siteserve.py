@@ -49,6 +49,7 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
+import answers                                    # noqa: E402
 import edits                                      # noqa: E402
 import media                                      # noqa: E402
 import model                                      # noqa: E402
@@ -123,7 +124,8 @@ class Desk:
         st = self.study.fresh()
         stamp = (st.mtime, tuple(sorted((s["id"], os.path.getmtime(st.text_path(s)))
                                         for s in st.sources
-                                        if st.text_path(s) and os.path.isfile(st.text_path(s)))), self._records())
+                                        if st.text_path(s) and os.path.isfile(st.text_path(s)))), self._records(),
+                 answers.stamp_of_themes(st))                # answers pasted back since (Gatehouse, step 4)
         if self._site is None or stamp != self._stamp:
             pic, self._maps, _counts, mark = sitebuild.restored(st, self.locked())
             self._site = sitebuild.Site(pic, VERSION)
@@ -228,6 +230,12 @@ class Desk:
             elif what == "code/delete":
                 st.delete_code(d["id"])
                 out = {"ok": True}
+            elif what == "theme/archive":            # decision 13: archived and restored; nothing is deleted
+                try:
+                    out = answers.set_archived(st, d.get("key"), bool(d.get("archived")))
+                except answers.NotRead as err:
+                    raise ValueError(str(err))
+                self._site = None
             elif what == "code/merge":
                 st.merge_code(d["from"], d["into"])
                 out = {"ok": True}

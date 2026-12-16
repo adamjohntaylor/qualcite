@@ -121,7 +121,7 @@ def main():
                   and page.locator("#ss-2").is_visible(), open_now + " | " + text("#now"))
             check("optional parts are closed until asked for",
                   page.evaluate("[...document.querySelectorAll('#main details.opt')].map(d => d.id + ':' + d.open).join(' ')")
-                  == "opt-1:false opt-2:false opt-nv:false opt-qin:false opt-site:false opt-look:false opt-gate:false")
+                  == "opt-1:false opt-2:false opt-nv:false opt-qin:false opt-site:false opt-look:false opt-gate:false opt-ans:false opt-rb:false")
             shot(page, "00-workflow-as-opened")
             page.click("#st-3 > h2")
             check("a click on a step's heading opens it", page.locator("#run-go").is_visible())
@@ -561,6 +561,35 @@ def main():
             page.click("#gate-stop")
             page.wait_for_selector("#gate-start")
             check("Stop Gatehouse stops it", text("#ss-gate") == "not started" and page.locator("#gate-open").count() == 0)
+            # ---- Answers from your AI: the paste box (Gatehouse, step 3) -------------------
+            # closed and opened again (every optional part is open in these checks), the part lists what Gatehouse kept since
+            page.evaluate("() => { const d = document.querySelector('#opt-ans'); d.open = false; }")
+            page.wait_for_timeout(300)
+            page.click("#opt-ans > summary")
+            page.wait_for_function("document.querySelectorAll('#ans-prompt option').length >= 1 && document.querySelector('#ans-prompt').value !== ''")
+            check("the paste box lists the prompt kept in Gatehouse when it is opened, and says no codebook copy is kept yet",
+                  page.locator("#ans-prompt option").count() == 1 and "Theme development" in text("#ans-prompt")
+                  and "1 prompt kept" in text("#ss-ans") and page.locator("#rb-none").count() == 1, text("#ans-prompt"))
+            entry = {"kind": "theme", "heading": "An invented theme", "summary": "A sentence.", "body": "A body.",
+                     "passages": [{"participant": "Dorothea Pemberton", "time": "00:01:07", "quote": "x"}]}
+            page.fill("#ans-text", json.dumps({"qualcite": "themes-1", "entries": [entry]}))
+            page.click("#ans-read")
+            page.wait_for_selector("#ans-said")
+            check("an answer that does not fit is refused with the reason, and the paste is left to correct",
+                  "must be a code" in text("#ans-said") and "Nothing was changed or kept" in text("#ans-said")
+                  and page.input_value("#ans-text") != "", text("#ans-said"))
+            entry["passages"][0]["participant"] = "VOL1"
+            page.fill("#ans-text", "Here is the answer.\n```json\n" + json.dumps({"qualcite": "themes-1", "entries": [entry]}) + "\n```")
+            page.click("#ans-read")
+            page.wait_for_function("document.querySelector('#ans-said').textContent.startsWith('Kept')")
+            check("an answer that fits is kept beside its prompt, and the box is emptied",
+                  "1 theme" in text("#ans-said") and page.input_value("#ans-text") == ""
+                  and "1 answer kept" in text("#ans-prompt")
+                  and len([n for d, _x, ns in os.walk(os.path.join(p["root"], "gatehouse")) for n in ns if n.startswith("returned-")]) == 1,
+                  text("#ans-said"))
+            check("the paste box and Roll back each have an i button",
+                  page.locator("#opt-ans > summary button.info").count() == 1 and page.locator("#opt-rb > summary button.info").count() == 1
+                  and page.locator("#ans-read + button.info").count() == 1)
             check("the pages asked for nothing outside this computer", outside == [], str(outside[:3]))
             check("no errors in the browser console", errors == [], str(errors[:3]))
 
@@ -646,6 +675,29 @@ def main():
             check("closing the pane stops the recording",
                   sp.evaluate("document.querySelector('#pane-player audio, #pane-player video').paused") is True
                   and sp.evaluate("document.getElementById('pane-player').hidden") is True)
+            # the Themes page (Gatehouse, step 4): what was pasted back above, archived and restored on the site
+            sp.goto(sbase + "themes.html")
+            sp.wait_for_selector(".theme-item .th-act:not([hidden])")
+            check("the Themes page lists what was pasted back, with Archive offered by the site's program",
+                  "an invented theme" in sp.inner_text("#themes").lower() and sp.locator(".th-disk").is_hidden()
+                  and "Themes" in sp.inner_text("nav.site-nav"),
+                  repr(("an invented theme" in sp.inner_text("#themes").lower(), sp.locator(".th-disk").is_hidden(),
+                        sp.inner_text("nav.site-nav"))))
+            sp.click(".theme-item [data-archive]")
+            sp.wait_for_selector("#th-archive [data-restore]:not([hidden])", state="attached")
+            check("Archive takes it off the list and keeps it under Archive, with Restore",
+                  sp.locator(".theme-item").count() == 0 and "Archive (1)" in sp.inner_text("#th-archive summary"))
+            sp.evaluate("document.getElementById('th-archive').open = true")
+            sp.click("#th-archive [data-restore]")
+            sp.wait_for_selector(".theme-item")
+            check("Restore puts it back on the list", sp.locator(".theme-item").count() == 1
+                  and "Archive (0)" in sp.inner_text("#th-archive summary"))
+            sp.click(".theme-item h3 a")
+            sp.wait_for_selector(".th-quote")
+            check("an entry's page shows its summary, its cited passage as pasted, and its prompt",
+                  "A sentence." in sp.inner_text("main") and "VOL1, 00:01:07" in sp.inner_text(".th-quote")
+                  and sp.locator(".th-prompt").count() == 1, sp.inner_text("main")[:300])
+            shot(sp, "04c-themes")
             # the codebook
             sp.goto(sbase + "codebook.html")
             sp.wait_for_selector("#codebook-edit:not([hidden])")

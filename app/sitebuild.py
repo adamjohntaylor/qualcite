@@ -45,12 +45,13 @@ from urllib.parse import quote_plus
 
 sys.dont_write_bytecode = True
 
+import answers                                      # noqa: E402
 import model                                        # noqa: E402
 import qdpx                                         # noqa: E402
 import restore                                      # noqa: E402
 from text import PARA_RX, natural, parse_turns      # noqa: E402
 
-FORMAT = 4                                          # raised when the pages themselves change, so a site built
+FORMAT = 5                                          # raised when the pages themselves change, so a site built
                                                     # by an earlier Qualcite is shown as out of date
 KIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sitekit")
 RECORD = "site.json"                                # in records/: when the site was last built, in numbers
@@ -181,7 +182,49 @@ def picture(study):
     pic = qdpx.picture(study)
     pic["researchers"] = list(study.researchers())
     pic["site"] = {k: v for k, v in site_text(study.p).items() if k in DEFAULT_TEXT}
+    pic["themes"] = themes_of(study, pic)
     return pic
+
+
+TIME_RX = re.compile(r"^(\d{1,2}):(\d{2}):(\d{2})")
+
+
+def themes_of(study, pic):
+    """The themes, memos and notes pasted back (answers.themes; Gatehouse, step 4), each
+    cited passage linked to its turn by participant code and time alone (decision 12).
+    The link is found here, in the anonymised picture, where a participant's turns carry
+    their code as the speaker: the interview with a turn of that participant at that time,
+    or failing that the participant's turn under way at that time. A passage with no such
+    turn is shown without a link. Nothing of the restored wording is used, and the restoring
+    of names (restore.picture) never touches these entries."""
+    out = []
+    archived = set(answers.archived(study))
+    turns_of = {}
+    for s in pic["sources"]:
+        turns_of[s["id"]] = [t for t in parse_turns(s["text"], pic.get("researchers") or []) if not t["researcher"]]
+    prompts = {}
+    for e in answers.themes(study):
+        e = dict(e, archived=e["key"] in archived, passages=[dict(p) for p in e.get("passages") or []])
+        pk = (e["dialogue"], e.get("prompt") or "")
+        if pk not in prompts:
+            prompts[pk] = answers.prompt_text(study, *pk)
+        e["prompt_text"] = prompts[pk]
+        for p in e["passages"]:
+            m = TIME_RX.match(p.get("time") or "")
+            want = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else None
+            exact, under = None, None
+            for s in pic["sources"]:
+                mine = [t for t in turns_of[s["id"]] if t["speaker"] == p.get("participant")]
+                for i, t in enumerate(mine):
+                    if t["ts"] == p.get("time") and exact is None:
+                        exact = (s["id"], t["tsf"])
+                    nxt = mine[i + 1]["t"] if i + 1 < len(mine) else None
+                    if want is not None and t["t"] <= want and (nxt is None or want < nxt) and under is None:
+                        under = (s["id"], t["tsf"])
+            hit = exact or under
+            p["source"], p["tsf"] = hit if hit else (None, None)
+        out.append(e)
+    return out
 
 
 def fingerprint(pic):
@@ -193,7 +236,10 @@ def fingerprint(pic):
             "codes": [[c["id"], c["name"], c.get("parent"), c.get("description") or "", c.get("color")]
                       for c in pic["codes"]],
             "codings": sorted([c["id"], c["source"], c["code"], int(c["start"]), int(c["end"]), c.get("user") or "",
-                               c.get("note") or ""] for c in pic["codings"])}
+                               c.get("note") or ""] for c in pic["codings"]),
+            "themes": [[e["key"], e["archived"], e["heading"], e["summary"], e["body"], e["kind"],
+                        [[p["participant"], p["time"], p["quote"], p["source"], p["tsf"]] for p in e["passages"]]]
+                       for e in pic.get("themes") or []]}
     return hashlib.sha1(json.dumps(what, sort_keys=True, ensure_ascii=True).encode("ascii")).hexdigest()
 
 
@@ -355,6 +401,10 @@ class Site:
         for top in self.tops:
             below(top)
 
+        # ---- themes, memos and notes pasted back through Gatehouse (step 4): newest first
+        self.themes = [dict(e) for e in pic.get("themes") or []]
+        unique_slugs(self.themes, lambda e: e["heading"])
+
     # ---- what a source is filed under ---------------------------------
     def group_label(self, s):
         if s.get("group"):
@@ -371,6 +421,8 @@ class Site:
                ("codebook.html", "Codebook")]
         if self.groups:
             nav.append(("groups.html", "Groups"))
+        if self.themes:
+            nav.append(("themes.html", "Themes"))
         nav += [("search.html", "Search"), ("ethics.html", "Ethics"), ("about.html", "About")]
         links = "\n".join('    <a href="%s%s">%s</a>' % (root, href, label) for href, label in nav)
         return ('<!doctype html>\n<html lang="en" data-root="%s">\n<head>\n<meta charset="utf-8">\n'
@@ -1005,6 +1057,81 @@ class Site:
         return "".join(out)
 
     # ---- every file of the site ----------------------------------------
+    # ---- themes, memos and notes (Gatehouse, step 4; decisions 12 and 13) --------
+    KIND_LABEL = {"theme": "Theme", "memo": "Memo", "note": "Note"}
+
+    def pasted_on(self, e):
+        if not e.get("pasted"):
+            return ""
+        d = datetime.datetime.fromtimestamp(int(e["pasted"]))
+        return "%d %s %d" % (d.day, d.strftime("%B"), d.year)
+
+    def page_themes(self):
+        shown = [e for e in self.themes if not e["archived"]]
+        kept = [e for e in self.themes if e["archived"]]
+        p = [self.open("Themes"),
+             '<div class="crumbs"><a href="index.html">Overview</a>%sThemes</div>\n' % RSEP,
+             '<h1>Themes, memos and notes</h1>\n',
+             '<p class="lede">%s, written by an outside AI from the anonymised interviews and pasted back into Qualcite. '
+             'Participants are named by their codes, as the AI gave them. The words quoted have not been checked '
+             'against the interviews: check each against its turn before you use it.</p>\n'
+             % esc(plural(len(shown), "entry", "entries")),
+             '<p class="th-disk small muted">Archive and Restore work when the site is opened with Open-site in its folder.</p>\n',
+             '<div id="themes">\n']
+        if not shown:
+            p.append('<p class="empty">Nothing to show: every entry is archived.</p>\n' if kept else
+                     '<p class="empty">Nothing has been pasted back yet.</p>\n')
+        for e in shown:
+            p.append('<div class="theme-item" id="th-%s"><div class="th-kind">%s &middot; %s</div>'
+                     '<h3><a href="themes/%s.html">%s</a></h3><p>%s</p>'
+                     '<p class="th-meta">%s &middot; <button type="button" class="th-act" data-archive="%s" hidden>Archive</button></p></div>\n'
+                     % (esc(e["slug"]), esc(self.KIND_LABEL.get(e["kind"], e["kind"])), esc(self.pasted_on(e)),
+                        esc(e["slug"]), esc(e["heading"]), esc(e["summary"]),
+                        esc(plural(len(e["passages"]), "cited passage")), esc(e["key"])))
+        p.append('</div>\n<details class="th-archive" id="th-archive"><summary>Archive (%d)</summary>\n' % len(kept))
+        if kept:
+            p.append("<ul>\n%s\n</ul>\n" % "\n".join(
+                '<li><a href="themes/%s.html">%s</a> <span class="muted">(%s)</span> '
+                '<button type="button" class="th-act" data-restore="%s" hidden>Restore</button></li>'
+                % (esc(e["slug"]), esc(e["heading"]), esc(self.KIND_LABEL.get(e["kind"], e["kind"]).lower()), esc(e["key"]))
+                for e in kept))
+        else:
+            p.append('<p class="muted">Nothing is archived. An archived entry leaves the list above and is kept here.</p>\n')
+        p.append("</details>\n")
+        p.append(self.close())
+        return "".join(p)
+
+    def page_theme(self, e):
+        p = [self.open(e["heading"], depth=1),
+             '<div class="crumbs"><a href="../index.html">Overview</a>%s<a href="../themes.html">Themes</a>%s%s</div>\n'
+             % (RSEP, RSEP, esc(e["heading"])),
+             '<h1>%s</h1>\n' % esc(e["heading"]),
+             '<p class="th-kind">%s &middot; pasted %s%s</p>\n'
+             % (esc(self.KIND_LABEL.get(e["kind"], e["kind"])), esc(self.pasted_on(e)),
+                " &middot; archived" if e["archived"] else ""),
+             '<p class="lede">%s</p>\n' % esc(e["summary"])]
+        if (e.get("body") or "").strip():
+            p.append('<div class="words">%s</div>\n' % rich(e["body"]))
+        p.append('<h2>Cited passages</h2>\n')
+        if not e["passages"]:
+            p.append('<p class="muted">None.</p>\n')
+        p.append('<p class="small muted">The words quoted are as the AI gave them, and have not been checked. The link '
+                 'opens the turn at that time; the recording plays from there when the site is opened with Open-site.</p>\n')
+        for x in e["passages"]:
+            s = self.source.get(x.get("source")) if x.get("source") else None
+            where = "%s, %s" % (esc(x["participant"]), esc(x["time"]))
+            if s and x.get("tsf"):
+                where = '<a href="../sources/%s.html#ts-%s">%s</a>' % (esc(s["slug"]), re.sub(r"[^0-9]", "-", x["tsf"]), where)
+            else:
+                where += ' <span class="muted">(no turn of that participant at that time was found)</span>'
+            p.append('<blockquote class="th-quote"><div class="th-where">%s</div>%s</blockquote>\n'
+                     % (where, esc(x["quote"]).replace("\n", "<br>\n")))
+        if e.get("prompt_text"):
+            p.append('<details class="th-prompt"><summary>The prompt it answers</summary><pre>%s</pre></details>\n'
+                     % esc(e["prompt_text"]))
+        p.append(self.close(depth=1))
+        return "".join(p)
+
     def routes(self):
         """{name in the site: a function that writes that page}. One page can be made
         without making the rest, which is how the site's own program shows the project
@@ -1020,6 +1147,10 @@ class Site:
             out["sources/%s.html" % s["slug"]] = (lambda s=s: self.page_source(s))
         for c in self.codes:
             out["codes/%s.html" % c["slug"]] = (lambda c=c: self.page_code(c))
+        if self.themes:
+            out["themes.html"] = self.page_themes
+            for e in self.themes:
+                out["themes/%s.html" % e["slug"]] = (lambda e=e: self.page_theme(e))
         return out
 
     def files(self, each=None):
@@ -1033,7 +1164,8 @@ class Site:
         return out
 
     def counts(self):
-        return {"pages": 6 + (1 if self.groups else 0) + len(self.sources) + len(self.codes),
+        return {"pages": 6 + (1 if self.groups else 0) + len(self.sources) + len(self.codes)
+                + ((1 + len(self.themes)) if self.themes else 0),
                 "interviews": len(self.sources), "codes": len(self.codes), "coded passages": len(self.codings),
                 "groups": len(self.groups)}
 
