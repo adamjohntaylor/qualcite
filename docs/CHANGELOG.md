@@ -1,5 +1,7 @@
 # Qualcite: changes
 
+- **3.3.0** (2026-12-16): **Gatehouse, all five steps, checked on Windows.** The program is 3.2.8 with the number changed. Adam ran the Windows check at 3.2.8 on the laptop: "506 passed, 0 failed, 1 skipped", the figure expected. The tag `v3.3.0` is his. Not yet tried by Adam on Governance, and no real call to Anthropic has been made.
+
 - 3.2.8 (2026-12-16): **Gatehouse, step 5 of five: the words**. All five steps of Gatehouse are built; it is 3.3.0 when the Windows check is clean.
   - **Help** (*Gatehouse*) has a part of its own, *What Anthropic says, read on 16 December 2026*: training; how long what is sent is kept, with the privacy centre's statement and the developer pages' statement given side by side, since they differ; how API use is paid for; the Ultra plan's US$200 a month and how to claim it; prices; what a dialogue costs, measured on a real study's numbers; each refusal in plain words. Each with its address.
   - **What had changed on Anthropic's pages** since the start prompt was written: more models now need 30-day data retention (Fable 5.2, Mythos 5.2, Fable 5.1, Mythos 5.1, Fable 5, Mythos 5), the setting is *Standard data retention*; no credit left and a model needing retention both answer 400; 409 is listed; 429 is also a monthly spending cap. Gatehouse's plain words for each refusal follow them.
