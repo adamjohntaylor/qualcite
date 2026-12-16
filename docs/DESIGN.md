@@ -793,3 +793,7 @@ Adam, with a screenshot: once a dialogue had been opened, its row in *Kept dialo
 ### Windows checks recorded (2026-12-17)
 
 At Adam's word ("record all checks to date as passed"), every version to date, through 3.3.5, is recorded as having passed the Windows check. Every "Not yet run on Windows" in this section and those before it is superseded.
+
+### *New dialogue* (3.3.6, 2026-12-17)
+
+Adam: "change 'Kind of prompt' to 'New dialogue' in a font that matches 'Kept dialogues' above it. Keep the info popup". The label of the list of kinds is now a heading, *New dialogue* (`h3#h-new`, as *Kept dialogues*), with its i button (`i-kind`); the list keeps *Kind of prompt* as its title for a screen reader. Browser checks 191 of 191.

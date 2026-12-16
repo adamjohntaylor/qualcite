@@ -532,6 +532,10 @@ def main():
                 check("opened again, the study's box shows all of its text, and its scroll bar remains hidden",
                       wp.evaluate(no_bar) and wp.input_value("#f-study") == study,
                       repr(wp.evaluate("[document.querySelector('#f-study').scrollHeight, document.querySelector('#f-study').clientHeight]")))
+                check("the heading above the kinds of prompt is New dialogue, set as Kept dialogues is, with its i button",
+                      wp.inner_text("#h-new").split("\n")[0].strip() == "New dialogue" and wp.evaluate(
+                          "(() => { const a = getComputedStyle(document.querySelector('#h-new')), h = [...document.querySelectorAll('#c-talk h3')].find(x => x.textContent.trim() === 'Kept dialogues'); const b = getComputedStyle(h); return a.fontSize === b.fontSize && a.fontWeight === b.fontWeight && a.color === b.color; })()")
+                      and wp.locator('#h-new button[data-dialog="i-kind"]').count() == 1, wp.inner_text("#h-new"))
                 wp.select_option("#f-kind", "themes")
                 wp.click("#b-new")
                 wp.wait_for_selector("#d-now:not([hidden])")

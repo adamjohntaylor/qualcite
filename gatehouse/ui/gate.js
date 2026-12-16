@@ -144,8 +144,8 @@
           '<textarea id="f-study" rows="4" spellcheck="true" placeholder="The study\'s aim, its questions, who was interviewed and how."></textarea>' +
           '<p class="small muted">What you type is sent as typed. <button type="button" id="b-study">Save the description</button></p>' +
           '<h3>Kept dialogues</h3><div id="d-list"></div>' +
-          '<div class="row"><div><label for="f-kind">Kind of prompt' + info('i-kind', 'About the kinds of prompt') + '</label>' +
-          '<select id="f-kind"></select></div><button type="button" class="primary" id="b-new">Start a dialogue</button></div>' +
+          '<h3 id="h-new">New dialogue' + info('i-kind', 'About the kinds of prompt') + '</h3>' +       /* as Kept dialogues above it (3.3.6) */
+          '<div class="row"><select id="f-kind" aria-labelledby="h-new" title="Kind of prompt"></select><button type="button" class="primary" id="b-new">Start a dialogue</button></div>' +
         '</div>' +
         '<div id="d-hold" hidden><div id="d-now" hidden>' +    /* an opened dialogue sits under its own row of Kept dialogues (3.3.5) */
           '<div id="d-body">' +

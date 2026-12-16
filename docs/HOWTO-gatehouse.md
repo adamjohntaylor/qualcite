@@ -28,7 +28,7 @@ key are on Qualcite's Settings page, and are kept in `O:\Qualcite-gatehouse`.
 1. **The study, in a few sentences.** Its aim, its questions, who was interviewed and how. It goes with
    every turn of every dialogue. What you type is sent as typed: write it as for a stranger. *Save the
    description*.
-2. **Choose a kind of prompt** and click *Start a dialogue*:
+2. Under **New dialogue**, choose a kind of prompt and click *Start a dialogue*:
    - *Theme development*: themes, memos and notes, each grounded in quoted passages.
    - *A question of the data*: memos or notes answering one question.
    - *Reorganising the codebook*: a list of changes to the codebook.
