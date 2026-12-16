@@ -250,7 +250,9 @@ class TheThemesPage(unittest.TestCase):
              "body": "## A heading in the body\nA paragraph.\n\n- one\n- two",
              "passages": [{"participant": "Helena", "time": "00:00:12", "quote": cls.quote},
                           {"participant": "Helena", "time": "00:00:13", "quote": "under way"},
-                          {"participant": "Nobody1", "time": "00:00:12", "quote": "no such participant"}]},
+                          {"participant": "Nobody1", "time": "00:00:12", "quote": "no such participant"},
+                          {"participant": "COORD_Helena", "time": "00:00:10", "quote": "by the interview's name"},
+                          {"participant": "helena", "time": "09:00:00", "quote": "a time not in it"}]},
             {"kind": "note", "heading": "A note to archive", "summary": "To be archived.", "body": "", "passages": []}]}
         cls.r = cls.s.post(cls.P + "answers/read", {"dialogue": did, "stamp": stamp, "text": json.dumps(answer)})
         cls.site = cls.s.site(cls.pid)
@@ -281,8 +283,11 @@ class TheThemesPage(unittest.TestCase):
         self.assertIn("<li>one</li>", page)
         links = re.findall(r'href="\.\./sources/([\w-]+)\.html#ts-([0-9-]+)">([^<]+)</a>', page)
         self.assertEqual([(a, b[:8], c) for a, b, c in links],
-                         [("COORD-Helena", "00-00-12", "Helena, 00:00:12"), ("COORD-Helena", "00-00-12", "Helena, 00:00:13")])
-        self.assertIn("no turn of that participant at that time was found", page)
+                         [("COORD-Helena", "00-00-12", "Helena, 00:00:12"), ("COORD-Helena", "00-00-12", "Helena, 00:00:13"),
+                          ("COORD-Helena", "00-00-10", "COORD_Helena, 00:00:10")])     # 3.3.1: by the interview's name
+        self.assertIn("no interview or participant of that name was found", page)
+        self.assertIn('<a href="../sources/COORD-Helena.html">helena, 09:00:00</a>', page)    # the interview, where the time is not
+        self.assertIn("the link opens the interview", page)
         self.assertIn(">Hi [Researcher 2].<", page.replace("&#x27;", "'"))       # as pasted: nothing put back into it
         self.assertIn("The prompt it answers", page)
         self.assertIn("An invented prompt.", page)

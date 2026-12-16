@@ -1,5 +1,12 @@
 # Qualcite: changes
 
+- 3.3.1 (2026-12-16): **on the Themes page, a cited passage named by its interview links to it** (Adam, with a piece of the Governance site's Themes page where a passage shown as `SL10_2, 00:07:54` had no link: "making the label/timestamps into hyperlinks that lead back to the video page").
+  - **Why it had no link:** the AI named the passage by its interview (`SL10_2`), where the transcript names the speaker `SL10`. Qualcite looked only for a speaker of that name.
+  - **Now** a passage is looked for first in an interview of that name (any speaker), then wherever that participant speaks; capitals do not matter. In each, the turn that starts at that time, or else the turn under way then. The link opens the interview's page at that turn, where the recording plays from there.
+  - **Where the interview is found but not the time**, the link opens the interview and says so. Only a name that is neither an interview nor a speaker is left without a link.
+  - Build the site again (or open a page with the site opened from Open-site) to see the links.
+  - Checks, in the session's workspace on the invented study: unittest 507 of 507 (the Themes page's check now has a passage named by its interview, one in other capitals at a time past its end, and one by no known name); browser checks 182 of 182. Not run on Windows.
+
 - **3.3.0** (2026-12-16): **Gatehouse, all five steps, checked on Windows.** The program is 3.2.8 with the number changed. Adam ran the Windows check at 3.2.8 on the laptop: "506 passed, 0 failed, 1 skipped", the figure expected. The tag `v3.3.0` is his. Not yet tried by Adam on Governance, and no real call to Anthropic has been made.
 
 - 3.2.8 (2026-12-16): **Gatehouse, step 5 of five: the words**. All five steps of Gatehouse are built; it is 3.3.0 when the Windows check is clean.

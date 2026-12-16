@@ -761,3 +761,7 @@ Pages made by `app/sitebuild.py` (`themes_of`, `Site.page_themes`, `Site.page_th
 ### 3.3.0 (2026-12-16)
 
 The Windows check at 3.2.8 on the laptop: "506 passed, 0 failed, 1 skipped" (Adam). The number is 3.3.0; nothing else changed. **Still untried:** the dialogue, the paste box, codebook changes and the Themes page on Governance; the real provider (the first call, *Check the key*, is Adam's, once his plan's API credits are claimed).
+
+### Links from the Themes page (3.3.1, 2026-12-16)
+
+Adam, with a piece of the Governance site's Themes page (a passage shown as `SL10_2, 00:07:54`, unlinked): "making the label/timestamps into hyperlinks that lead back to the video page". The AI had named the passage by its interview where the transcript names the speaker `SL10`. `sitebuild.find_turn` now looks first in an interview of that name (any speaker), then wherever that participant speaks, capitals ignored; in each, the turn starting at that time, else the turn under way then (the last turn of an interview runs on at most five minutes). Where the interview is found and the time is not, the link opens the interview and says so; only a name that is neither an interview nor a speaker is shown without a link. Still found in the anonymised picture; nothing restored.

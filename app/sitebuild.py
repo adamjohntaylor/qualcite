@@ -193,15 +193,11 @@ def themes_of(study, pic):
     """The themes, memos and notes pasted back (answers.themes; Gatehouse, step 4), each
     cited passage linked to its turn by participant code and time alone (decision 12).
     The link is found here, in the anonymised picture, where a participant's turns carry
-    their code as the speaker: the interview with a turn of that participant at that time,
-    or failing that the participant's turn under way at that time. A passage with no such
-    turn is shown without a link. Nothing of the restored wording is used, and the restoring
-    of names (restore.picture) never touches these entries."""
+    their code as the speaker (find_turn). Nothing of the restored wording is used, and the
+    restoring of names (restore.picture) never touches these entries."""
     out = []
     archived = set(answers.archived(study))
-    turns_of = {}
-    for s in pic["sources"]:
-        turns_of[s["id"]] = [t for t in parse_turns(s["text"], pic.get("researchers") or []) if not t["researcher"]]
+    turns_of = {s["id"]: parse_turns(s["text"], pic.get("researchers") or []) for s in pic["sources"]}
     prompts = {}
     for e in answers.themes(study):
         e = dict(e, archived=e["key"] in archived, passages=[dict(p) for p in e.get("passages") or []])
@@ -210,21 +206,44 @@ def themes_of(study, pic):
             prompts[pk] = answers.prompt_text(study, *pk)
         e["prompt_text"] = prompts[pk]
         for p in e["passages"]:
-            m = TIME_RX.match(p.get("time") or "")
-            want = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else None
-            exact, under = None, None
-            for s in pic["sources"]:
-                mine = [t for t in turns_of[s["id"]] if t["speaker"] == p.get("participant")]
-                for i, t in enumerate(mine):
-                    if t["ts"] == p.get("time") and exact is None:
-                        exact = (s["id"], t["tsf"])
-                    nxt = mine[i + 1]["t"] if i + 1 < len(mine) else None
-                    if want is not None and t["t"] <= want and (nxt is None or want < nxt) and under is None:
-                        under = (s["id"], t["tsf"])
-            hit = exact or under
-            p["source"], p["tsf"] = hit if hit else (None, None)
+            p["source"], p["tsf"] = find_turn(pic["sources"], turns_of, p.get("participant"), p.get("time"))
         out.append(e)
     return out
+
+
+def find_turn(sources, turns_of, who, when):
+    """(source id, the turn's full time) for a cited passage, or (source id, None) where the
+    interview is known and the time is not in it, or (None, None).
+
+    Where to look (3.3.1: an AI often names a passage by its interview, as SL10_2, where the
+    transcript names the speaker SL10): first an interview whose name is `who`, any speaker;
+    then every interview in which `who` is a participant speaking. In each, the turn that
+    starts at exactly that time; failing that, the turn under way at that time."""
+    who = str(who or "").strip()
+    m = TIME_RX.match(str(when or ""))
+    want = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else None
+    exact_ts = "%02d:%02d:%02d" % (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else ""
+    low = who.casefold()
+    looks = [(s, None) for s in sources if s["name"].casefold() == low]
+    looks += [(s, low) for s in sources
+              if any(not t["researcher"] and t["speaker"].casefold() == low for t in turns_of[s["id"]])]
+    if not looks:
+        return None, None
+    for s, speaker in looks:                          # a turn that starts then
+        turns = turns_of[s["id"]]
+        mine = [t for t in turns if speaker is None or t["speaker"].casefold() == speaker]
+        hit = next((t for t in mine if t["ts"] == exact_ts and not t["researcher"]), None) or \
+            next((t for t in mine if t["ts"] == exact_ts), None)
+        if hit:
+            return s["id"], hit["tsf"]
+    if want is not None:
+        for s, speaker in looks:                      # the turn under way then
+            turns = turns_of[s["id"]]
+            for i, t in enumerate(turns):
+                nxt = turns[i + 1]["t"] if i + 1 < len(turns) else None
+                if t["t"] <= want and (want < nxt if nxt is not None else want - t["t"] <= 300):
+                    return s["id"], t["tsf"]          # the last turn runs on at most five minutes
+    return looks[0][0]["id"], None
 
 
 def fingerprint(pic):
@@ -1122,8 +1141,11 @@ class Site:
             where = "%s, %s" % (esc(x["participant"]), esc(x["time"]))
             if s and x.get("tsf"):
                 where = '<a href="../sources/%s.html#ts-%s">%s</a>' % (esc(s["slug"]), re.sub(r"[^0-9]", "-", x["tsf"]), where)
+            elif s:
+                where = ('<a href="../sources/%s.html">%s</a> <span class="muted">(that time is not in the interview: '
+                         'the link opens the interview)</span>' % (esc(s["slug"]), where))
             else:
-                where += ' <span class="muted">(no turn of that participant at that time was found)</span>'
+                where += ' <span class="muted">(no interview or participant of that name was found)</span>'
             p.append('<blockquote class="th-quote"><div class="th-where">%s</div>%s</blockquote>\n'
                      % (where, esc(x["quote"]).replace("\n", "<br>\n")))
         if e.get("prompt_text"):

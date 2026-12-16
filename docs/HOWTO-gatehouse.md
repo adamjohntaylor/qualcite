@@ -72,7 +72,8 @@ next time a page is asked for (with the site open from Open-site) or the site is
   is built again.
 - An entry's page has its body, its cited passages and the prompt it answers. Each passage links to its
   turn by participant code and time; with the site opened from Open-site, the recording plays from there.
-  A passage whose participant or time is not in the interviews is shown without a link.
+  A passage named by its interview (such as SL10_2) links too. Where the time is not in the interview,
+  the link opens the interview; only a name that is neither an interview nor a participant has no link.
 - Everything in a theme is shown as pasted, with participants by code. **The words quoted are not
   checked**: check each against its turn before you use it.
 - Archive and Restore need the site opened with Open-site. From `index.html` on disk the buttons are not
