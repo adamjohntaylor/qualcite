@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""wall.py - the wall round the Gatehouse (docs/DESIGN.md section 18).
+"""wall.py - the wall round Gatehouse (docs/DESIGN.md section 18).
 
-The Gatehouse is the one part of Qualcite that may reach an outside AI. This file
-keeps it to what it was given. Once the wall is up, for as long as the Gatehouse
+Gatehouse is the one part of Qualcite that may reach an outside AI. This file
+keeps it to what it was given. Once the wall is up, for as long as Gatehouse
 runs, Python itself refuses:
 
-  FILES     reading a file or listing a folder anywhere but the Gatehouse's own
-            program folder, the project's AI export folder, the Gatehouse's own
+  FILES     reading a file or listing a folder anywhere but Gatehouse's own
+            program folder, the project's AI export folder, Gatehouse's own
             folder in the project, its settings folder, and Python's own files;
             writing, making, renaming or removing anything anywhere but the
             gatehouse's own folder in the project and its settings folder.
@@ -46,7 +46,7 @@ _WRITE_FLAGS = 0
 for _name in ("O_WRONLY", "O_RDWR", "O_CREAT", "O_TRUNC", "O_APPEND"):
     _WRITE_FLAGS |= getattr(os, _name, 0)
 
-# What is never done by the Gatehouse at all.
+# What is never done by Gatehouse at all.
 _NEVER = {"subprocess.Popen": "starting another program", "os.system": "starting another program",
           "os.exec": "starting another program", "os.posix_spawn": "starting another program",
           "os.spawn": "starting another program", "os.startfile": "opening a file with another program",
@@ -79,7 +79,7 @@ def _own_python():
 def _refuse(what):
     with _LOCK:
         _S["refused"] += 1
-    raise Refused("The wall round the Gatehouse refused: %s." % what)
+    raise Refused("The wall round Gatehouse refused: %s." % what)
 
 
 def _path_ok(path, writing):
@@ -104,21 +104,21 @@ def _hook(event, args):
             path, mode, flags = (tuple(args) + (None, None, None))[:3]
             writing = bool(mode and any(c in str(mode) for c in "wax+")) or bool((flags or 0) & _WRITE_FLAGS)
             if not _path_ok(path, writing):
-                _refuse("writing a file outside the Gatehouse's own folders" if writing
-                        else "opening a file outside the folders the Gatehouse was given")
+                _refuse("writing a file outside Gatehouse's own folders" if writing
+                        else "opening a file outside the folders Gatehouse was given")
         elif event in _READS:
             if not _path_ok(args[0] if args else None, False):
-                _refuse("listing a folder outside the folders the Gatehouse was given")
+                _refuse("listing a folder outside the folders Gatehouse was given")
         elif event in _WRITES:
             if not _path_ok(args[0] if args else None, True):
-                _refuse("changing something outside the Gatehouse's own folders")
+                _refuse("changing something outside Gatehouse's own folders")
         elif event in ("os.rename", "shutil.move", "shutil.copyfile", "shutil.copytree"):
             if not (_path_ok(args[0], event != "shutil.copyfile" and event != "shutil.copytree")
                     and _path_ok(args[1], True)):
-                _refuse("moving or copying a file outside the Gatehouse's own folders")
+                _refuse("moving or copying a file outside Gatehouse's own folders")
         elif event == "shutil.rmtree":
             if not _path_ok(args[0], True):
-                _refuse("removing a folder outside the Gatehouse's own folders")
+                _refuse("removing a folder outside Gatehouse's own folders")
         elif event == "socket.getaddrinfo":
             host = str(args[0] or "").lower()
             if not _S["host"] or (host != _S["host"] and host.split("%")[0] not in _S["ips"]):
@@ -151,7 +151,7 @@ def raise_wall(read=(), write=()):
 
 
 def set_address(host, port):
-    """The one address the Gatehouse may reach: the host and port of its settings.
+    """The one address Gatehouse may reach: the host and port of its settings.
     An address looked up before this is forgotten."""
     with _LOCK:
         _S["host"], _S["port"], _S["ips"] = str(host or "").lower(), int(port or 0), frozenset()
@@ -162,13 +162,13 @@ def lookup():
     connect to. A host that names this computer must lead to this computer."""
     host, port = _S["host"], _S["port"]
     if not host:
-        raise Refused("The Gatehouse has no address in its settings.")
+        raise Refused("Gatehouse has no address in its settings.")
     try:
         found = sorted({a[4][0].split("%")[0] for a in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)})
     except OSError as err:
-        raise Refused("The address in the Gatehouse's settings could not be looked up: %s" % err)
+        raise Refused("The address in Gatehouse's settings could not be looked up: %s" % err)
     if not found:
-        raise Refused("The address in the Gatehouse's settings leads nowhere.")
+        raise Refused("The address in Gatehouse's settings leads nowhere.")
     if host in LOCAL_HOSTS and not all(ipaddress.ip_address(ip).is_loopback for ip in found):
         raise Refused("Refused: %s does not lead to this computer." % host)
     with _LOCK:

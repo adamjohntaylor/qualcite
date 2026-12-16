@@ -244,7 +244,7 @@
 </table>
 
 <h2 id="handover">Coding by an outside AI (optional)</h2>
-<p>The main workflow uses no outside AI. If you wish, an AI can read the anonymised copies of the interviews and suggest coded passages. Qualcite never contacts an AI itself: you hand the material over. The one exception is a separate program, <a href="#/help/gatehouse">the Gatehouse</a>, described below.</p>
+<p>The main workflow uses no outside AI. If you wish, an AI can read the anonymised copies of the interviews and suggest coded passages. Qualcite never contacts an AI itself: you hand the material over. The one exception is a separate program, <a href="#/help/gatehouse">Gatehouse</a>, described below.</p>
 <p>Nothing is exported until two things are true: every row the local model added has been checked, and no suggestion in step 3 is waiting for a decision. The page says which one is holding the export up.</p>
 <h3 id="look">An optional check of the anonymised copies</h3>
 <p>You can have the local model read each anonymised copy before you export, and list anything that could still identify someone. It is your choice: the export does not wait for it. It is a closed part at the foot of the outside coding card, <em>Optional: have the local model check the anonymised copies first</em>, which says how many copies have been checked.</p>
@@ -255,21 +255,21 @@
 <tr><td>For your records</td><td>Each export notes, in numbers, how many copies had been checked (the <code>records</code> folder of the project).</td></tr>
 </table>
 <p>Whether or not you take it, read the anonymised transcripts yourself.</p>
-<h3 id="gatehouse">The Gatehouse</h3>
-<p>The Gatehouse is a separate program that comes with Qualcite. It is for working out a prompt in a dialogue with an outside AI. You then copy the prompt into your own AI subscription, which does the work on the anonymised copies. <strong>The dialogue is not built yet.</strong> This version has the Gatehouse's settings and the rules that keep it apart.</p>
+<h3 id="gatehouse">Gatehouse</h3>
+<p>Gatehouse is a separate program that comes with Qualcite. It is for working out a prompt in a dialogue with an outside AI. You then copy the prompt into your own AI subscription, which does the work on the anonymised copies. <strong>The dialogue is not built yet.</strong> This version has Gatehouse's settings and the rules that keep it apart.</p>
 <table class="plain">
-<tr><td>Start it</td><td>On the Workflow page, in <em>Coding by an outside AI</em>, open <em>The Gatehouse</em> and click <em>Start the Gatehouse</em>.</td></tr>
-<tr><td>Open it</td><td>Click <em>Open the Gatehouse</em>. Its page opens in a new tab, at an address of its own on this computer.</td></tr>
-<tr><td>Stop it</td><td>Click <em>Stop the Gatehouse</em>. It also stops when Qualcite is closed.</td></tr>
+<tr><td>Start it</td><td>On the Workflow page, in <em>Coding by an outside AI</em>, open <em>Gatehouse</em> and click <em>Start Gatehouse</em>.</td></tr>
+<tr><td>Open it</td><td>Click <em>Open Gatehouse</em>. Its page opens in a new tab, at an address of its own on this computer.</td></tr>
+<tr><td>Stop it</td><td>Click <em>Stop Gatehouse</em>. It also stops when Qualcite is closed.</td></tr>
 </table>
 <p>How it is kept apart from the rest of Qualcite:</p>
 <table class="plain">
 <tr><td>What it can read</td><td>Two folders of the project: the AI export (<code>ai_export</code>), which it never changes, and a folder of its own (<code>gatehouse</code>). It is told of no other place. It cannot read the locked store, the table of names or the site: the program refuses.</td></tr>
 <tr><td>Where it can reach</td><td>One address: the one on its Settings card. The program refuses every other. The address must begin <code>https://</code>.</td></tr>
-<tr><td>Qualcite itself</td><td>Still never contacts an AI. Qualcite starts the Gatehouse and stops it, and the two exchange nothing else.</td></tr>
-<tr><td>The limit of this</td><td>The two programs run under the same Windows account. The separation is made by how the Gatehouse is written and checked, not by Windows.</td></tr>
+<tr><td>Qualcite itself</td><td>Still never contacts an AI. Qualcite starts Gatehouse and stops it, and the two exchange nothing else.</td></tr>
+<tr><td>The limit of this</td><td>The two programs run under the same Windows account. The separation is made by how Gatehouse is written and checked, not by Windows.</td></tr>
 </table>
-<p>The Gatehouse's Settings card:</p>
+<p>Gatehouse's Settings card:</p>
 <table class="plain">
 <tr><td>Provider, address, model</td><td>Which outside AI answers. Anthropic (Claude) is the only provider built. Leave the address as it is unless the provider gives you another.</td></tr>
 <tr><td>Your API key</td><td>You make it in the provider's console and type or paste it on the card. It is kept in one file on this computer, outside Qualcite's folder, outside every project folder and outside OneDrive. The card shows where. It is sent only to the address on the card, and it is never shown again.</td></tr>

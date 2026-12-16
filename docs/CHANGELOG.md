@@ -1,5 +1,7 @@
 # Qualcite: changes
 
+- 3.2.4 (2026-12-16): **the name is Gatehouse, with no article** (Adam: "you have called it The Gatehouse. Drop the definite article"). On the Workflow page: *Gatehouse*, *Start Gatehouse*, *Open Gatehouse*, *Stop Gatehouse*. Its page is *Qualcite: Gatehouse*. Help, the i buttons, the README and the design say "Gatehouse", never "the Gatehouse". Wording only: nothing it does, and no file or folder, changed. The entry below keeps the wording of its day. Checks, in the session's workspace on the invented study: the full unittest run, 493 of 493; browser checks 167 of 167. **Not run on Windows.**
+
 - 3.2.3 (2026-12-16): **the prompt workshop is renamed the Gatehouse, and has its own icon** (Adam: "Rename the feature to gatehouse and create its own icon"). Nothing it does changed.
   - **What you see.** In *Coding by an outside AI* the closed part is *The Gatehouse*, with *Start the Gatehouse*, *Open the Gatehouse* and *Stop the Gatehouse*. Its page is *Qualcite: the Gatehouse*. Help, the i buttons, the README and the design use the new name. Entries below this one keep the name of their day.
   - **The icon.** A gatehouse: two towers, a wall between them, and an arched gate with its portcullis down, in Qualcite's blue. It is in the heading of the Gatehouse's page, on its browser tab (so the tab can be told from Qualcite's), and beside *The Gatehouse* on the Workflow page. One drawing, `gatehouse/ui/gatehouse.svg`; nothing is fetched from anywhere.

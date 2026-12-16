@@ -1,4 +1,4 @@
-/* The Gatehouse's page. Plain JavaScript, no build step, nothing fetched from anywhere but the Gatehouse itself. */
+/* Gatehouse's page. Plain JavaScript, no build step, nothing fetched from anywhere but Gatehouse itself. */
 (function () {
   'use strict';
   var $ = function (s, el) { return (el || document).querySelector(s); };
@@ -16,7 +16,7 @@
     t.textContent = msg; t.className = bad ? 'err' : ''; t.hidden = false;
     clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, bad ? 6000 : 2200);
   }
-  /* Every request carries the key this run of the Gatehouse gave the page. */
+  /* Every request carries the key this run of Gatehouse gave the page. */
   function api(path, body) {
     var opt = body === undefined ? { headers: { 'X-Qualcite-Key': KEY } } : {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Qualcite': '1', 'X-Qualcite-Key': KEY }, body: JSON.stringify(body)
@@ -49,12 +49,12 @@
 
   var DIALOGS =
     dialog('i-set', 'The outside AI',
-      '<p>The Gatehouse is the only part of Qualcite that can reach an outside AI. These three settings say which one.</p>' +
-      '<p>The Gatehouse reaches the address below and no other. Everything else is refused by the program itself.</p>') +
+      '<p>Gatehouse is the only part of Qualcite that can reach an outside AI. These three settings say which one.</p>' +
+      '<p>Gatehouse reaches the address below and no other. Everything else is refused by the program itself.</p>') +
     dialog('i-provider', 'Provider',
-      '<p>Whose AI the Gatehouse speaks to. Anthropic (Claude) is the only one built so far.</p>') +
+      '<p>Whose AI Gatehouse speaks to. Anthropic (Claude) is the only one built so far.</p>') +
     dialog('i-address', 'Address',
-      '<p>The one address the Gatehouse may reach. It must begin <code>https://</code>.</p>' +
+      '<p>The one address Gatehouse may reach. It must begin <code>https://</code>.</p>' +
       '<p>Leave it as it is unless the provider gives you a different one. A changed address is used from the next call.</p>') +
     dialog('i-model', 'Model',
       '<p>Which of the provider\'s models answers. Type the name the provider gives it, or choose one from the list.</p>' +
@@ -68,16 +68,16 @@
       '<p>Asks the provider for its list of models. The key is sent. Nothing from any project is sent.</p>' +
       '<p>It says whether the provider accepted the key, and whether the model named above is on its list.</p>') +
     dialog('i-forget', 'Forget the key',
-      '<p>Deletes the key from this computer. The Gatehouse can then call nothing until you save a key again.</p>' +
+      '<p>Deletes the key from this computer. Gatehouse can then call nothing until you save a key again.</p>' +
       '<p>The key itself still works at the provider. To end it altogether, delete it in the provider\'s console as well.</p>') +
-    dialog('i-seen', 'What the Gatehouse can see',
-      '<p>The Gatehouse is given two folders of the project and nothing else.</p>' +
-      '<p><strong>The AI export</strong>: the anonymised copies and the codebook that <em>Write the AI export</em> makes in Qualcite. The Gatehouse reads it and never changes it.</p>' +
+    dialog('i-seen', 'What Gatehouse can see',
+      '<p>Gatehouse is given two folders of the project and nothing else.</p>' +
+      '<p><strong>The AI export</strong>: the anonymised copies and the codebook that <em>Write the AI export</em> makes in Qualcite. Gatehouse reads it and never changes it.</p>' +
       '<p><strong>Its own folder</strong>, <code>gatehouse</code>, in the project folder: the only place in the project it writes.</p>' +
       '<p>It cannot read the locked store, the table of names or the site. If it tried, the program would refuse, and the count on this card would go up.</p>') +
     dialog('i-talk', 'The dialogue',
       '<p>The dialogue is where you and the outside AI work out a prompt. It is not built yet.</p>' +
-      '<p>Until it is, the Gatehouse sends nothing from a project to anyone.</p>');
+      '<p>Until it is, Gatehouse sends nothing from a project to anyone.</p>');
 
   function draw() {
     var s = S, p = s.providers.filter(function (x) { return x.id === s.provider; })[0] || s.providers[0];
@@ -101,16 +101,16 @@
         '<div id="o-key"></div>' +
         '<p class="small muted">The settings and the key are kept on this computer in:</p><div class="kept"><code id="k-place">' + esc(s.kept_in) + '</code></div>' +
       '</div>' +
-      '<div class="card" id="c-seen"><h2>What the Gatehouse can see' + info('i-seen', 'About what the Gatehouse can see') + '</h2>' +
+      '<div class="card" id="c-seen"><h2>What Gatehouse can see' + info('i-seen', 'About what Gatehouse can see') + '</h2>' +
         '<table class="facts">' +
         '<tr><td>The AI export</td><td id="n-export">' + (seen.interviews || seen.codebook
           ? plural(seen.interviews, 'interview') + (seen.codebook ? ' and the codebook, written ' + esc(when(seen.written)) : ', and no codebook')
           : 'None yet. In Qualcite, under <em>Coding by an outside AI</em>, click <em>Write the AI export</em>.') + '</td></tr>' +
-        '<tr><td>Kept in the Gatehouse\'s own folder</td><td id="n-kept">' + plural(seen.kept, 'file') + '</td></tr>' +
-        '<tr><td>Refused by the wall since the Gatehouse was started</td><td id="n-refused">' + s.refused + '</td></tr>' +
+        '<tr><td>Kept in Gatehouse\'s own folder</td><td id="n-kept">' + plural(seen.kept, 'file') + '</td></tr>' +
+        '<tr><td>Refused by the wall since Gatehouse was started</td><td id="n-refused">' + s.refused + '</td></tr>' +
         '</table></div>' +
       '<div class="card" id="c-talk"><h2>The dialogue' + info('i-talk', 'About the dialogue') + '</h2>' +
-        '<p id="talk-none">Not built yet. This version of the Gatehouse has its settings and its wall. It sends nothing from the project to anyone.</p></div>' +
+        '<p id="talk-none">Not built yet. This version of Gatehouse has its settings and its wall. It sends nothing from the project to anyone.</p></div>' +
       DIALOGS;
 
     function fail(box, e) { var b = $(box); b.hidden = false; b.textContent = e.message; }

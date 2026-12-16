@@ -181,7 +181,7 @@ class Desk:
 DESK = Desk()
 
 
-# The Gatehouse: a program of its own, started and stopped from the Workflow page and
+# Gatehouse: a program of its own, started and stopped from the Workflow page and
 # never spoken to (app/gatehousedoor.py; docs/DESIGN.md section 18).
 DOOR = gatehousedoor.Door()
 
@@ -1714,7 +1714,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(dict(LOOKING.status(st), state=secondlook.state(st)))
         if what == "qdpx/status":
             return self.send_json(AUTO.status(st))
-        if what == "gatehouse":                           # is the Gatehouse running, and at which port
+        if what == "gatehouse":                           # is Gatehouse running, and at which port
             return self.send_json(DOOR.status(st))
         if what == "handover":
             return self.send_json(handover_report(st))

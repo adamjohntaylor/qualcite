@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""settings.py - the Gatehouse's own settings and the API key (docs/DESIGN.md section 18).
+"""settings.py - Gatehouse's own settings and the API key (docs/DESIGN.md section 18).
 
 TWO FILES, in a folder that is this computer's own and is neither in Qualcite's
 program folder nor in any project folder nor in OneDrive:
@@ -52,12 +52,12 @@ def check_place(place, keep_out):
     for other in keep_out:
         o = wall.norm(other)
         if wall.inside(p, o) or wall.inside(o, p):
-            raise NotKept("The Gatehouse's settings and key must be kept outside Qualcite's own folder and outside "
+            raise NotKept("Gatehouse's settings and key must be kept outside Qualcite's own folder and outside "
                           "the project folder.")
     for name in ("OneDrive", "OneDriveCommercial", "OneDriveConsumer"):
         root = os.environ.get(name)
         if root and wall.inside(p, wall.norm(root)):
-            raise NotKept("The Gatehouse's settings and key must not be kept in a OneDrive folder.")
+            raise NotKept("Gatehouse's settings and key must not be kept in a OneDrive folder.")
     return place
 
 
@@ -110,7 +110,7 @@ class Settings:
         self.d.update(provider=provider, address=address, model=model)
         wall.set_address(host, port)
         if keep:
-            about = ("This computer's own. The Gatehouse's provider, address and model. The API key is in "
+            about = ("This computer's own. Gatehouse's provider, address and model. The API key is in "
                      "key.txt beside this file. Never share either file.")
             self._write(self.file, json.dumps(dict(self.d, _about=about), indent=1) + "\n")
         return self

@@ -1,4 +1,4 @@
-/* The Gatehouse's own page. It shares no file with Qualcite's page; the look is kept the same by hand. */
+/* Gatehouse's own page. It shares no file with Qualcite's page; the look is kept the same by hand. */
 :root{--fg:#1f2328;--muted:#5b6570;--bg:#fff;--panel:#f6f8fa;--border:#d5dbe1;--link:#0b5cad;--accent:#0b5cad}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}

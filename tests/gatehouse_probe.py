@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""gatehouse_probe.py - tries the wall round the Gatehouse from the inside
+"""gatehouse_probe.py - tries the wall round Gatehouse from the inside
 (gatehouse/wall.py; docs/DESIGN.md section 18). Run by tests/test_gatehouse.py in a
 process of its own, because a wall once up cannot be taken down in the same run.
 
 It is given, as one JSON argument, the folders a Gatehouse would be given and some places
-it must not touch. It puts the wall up exactly as the Gatehouse does, then tries each act
+it must not touch. It puts the wall up exactly as Gatehouse does, then tries each act
 and prints, as JSON, what became of it: "done", "refused" (by the wall), or the error.
 """
 import json
@@ -64,7 +64,7 @@ def main():
     wall.set_address(a["host"], a["port"])
     own_file, place_file = os.path.join(a["own"], "kept.txt"), os.path.join(a["place"], "settings.json")
 
-    # -- what the Gatehouse does, and must still be able to do ----------------
+    # -- what Gatehouse does, and must still be able to do ----------------
     attempt("allowed: read the AI export", lambda: read(a["export_file"]))
     attempt("allowed: list the AI export", lambda: os.listdir(a["export"]))
     attempt("allowed: write in its own folder", lambda: write(own_file))

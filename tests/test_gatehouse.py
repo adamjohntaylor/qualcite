@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""The Gatehouse, step 1 of five: the wall (docs/DESIGN.md section 18; Adam, 2026-12-16).
+"""Gatehouse, step 1 of five: the wall (docs/DESIGN.md section 18; Adam, 2026-12-16).
 
-The Gatehouse (the folder `gatehouse`) is a program of its own and the one part of Qualcite
+Gatehouse (the folder `gatehouse`) is a program of its own and the one part of Qualcite
 that may reach an outside AI. These checks hold what keeps it apart:
 
     TheOneAddress        the rule on the address, in gatehouse/outside.py
     TheSettingsAndTheKey where the key is kept, and that it is never given back
     TheWall              every file opening outside its folders refused, and every address
                          but the set one, tried from inside (tests/gatehouse_probe.py)
-    TheProgram           the Gatehouse itself, started as it is in use, against a stand-in
+    TheProgram           Gatehouse itself, started as it is in use, against a stand-in
                          for the provider (tests/fake_provider.py): no check makes a paid call
     ApartFromTheApp      nothing shared with the app, read from the code
     FromTheWorkflowPage  started and stopped by the main program, on the invented study
@@ -36,9 +36,9 @@ for sub in ("app", "tools", "tests", "gatehouse"):
 
 import make_synthetic_study as syn      # noqa: E402
 import model                            # noqa: E402
-import outside                          # noqa: E402   (the Gatehouse's)
-import settings as gate_settings        # noqa: E402   (the Gatehouse's)
-import wall                             # noqa: E402   (the Gatehouse's; never put up in this process)
+import outside                          # noqa: E402   (Gatehouse's)
+import settings as gate_settings        # noqa: E402   (Gatehouse's)
+import wall                             # noqa: E402   (Gatehouse's; never put up in this process)
 import gatehousedoor                     # noqa: E402   (the app's)
 from fake_provider import Provider      # noqa: E402
 from test_app import Server, leaks_in   # noqa: E402
@@ -57,7 +57,7 @@ def free_port():
 
 
 def a_project(tmp, interviews=2):
-    """A project folder as the Gatehouse sees one: an AI export, other files it must not
+    """A project folder as Gatehouse sees one: an AI export, other files it must not
     touch, and beside it a locked store and a machine file it must never read."""
     root = os.path.join(tmp, "research", "Study")
     os.makedirs(os.path.join(root, "ai_export", "turns"))
@@ -93,7 +93,7 @@ def digest_of(folder):
 
 
 class Gate:
-    """The Gatehouse, started as the main program starts it."""
+    """Gatehouse, started as the main program starts it."""
 
     def __init__(self, p, export=None, own=None, place=None, port=None):
         env = dict(os.environ)
@@ -375,7 +375,7 @@ class TheWall(unittest.TestCase):
 
 
 class TheProgram(unittest.TestCase):
-    """The Gatehouse itself, as it is started in use, against the stand-in for the provider."""
+    """Gatehouse itself, as it is started in use, against the stand-in for the provider."""
     longMessage = False
 
     def setUp(self):
@@ -442,7 +442,7 @@ class TheProgram(unittest.TestCase):
         said.append(s.post("/api/check"))
         self.assertEqual(said[4][1]["has_model"], False)
         said.append(s.get("/api/state"))
-        self.assertEqual(said[5][1]["refused"], 0)                   # the wall stopped nothing the Gatehouse does
+        self.assertEqual(said[5][1]["refused"], 0)                   # the wall stopped nothing Gatehouse does
         # what the provider was sent: the list of models was asked for twice, with the key, and nothing else
         self.assertEqual([(a["method"], a["path"].split("?")[0], a["body"]) for a in self.fake.asked],
                          [("GET", "/v1/models", "")] * 2)
@@ -457,7 +457,7 @@ class TheProgram(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.p["place"])), ["key.txt", "settings.json"])
         self.assertEqual(leaks_in(self.p["root"], [A_KEY]), [])
         self.assertEqual(leaks_in(os.path.join(ROOT, "gatehouse"), [A_KEY]), [])
-        # the project: its AI export and the locked store as they were; the Gatehouse's folder holds its note only
+        # the project: its AI export and the locked store as they were; Gatehouse's folder holds its note only
         self.assertEqual((digest_of(self.p["export"]), digest_of(self.p["locked"])), before)
         self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "gatehouse", "records"])
         self.assertEqual(os.listdir(self.p["own"]), ["README.txt"])
@@ -488,7 +488,7 @@ class TheProgram(unittest.TestCase):
     def test_4_it_starts_only_for_a_projects_two_folders_with_its_settings_outside(self):
         other = os.path.join(self.tmp, "research", "Other")
         os.makedirs(os.path.join(other, "ai_export"))
-        for k in ({"own": os.path.join(self.p["root"], "records")},                     # not the Gatehouse's folder
+        for k in ({"own": os.path.join(self.p["root"], "records")},                     # not Gatehouse's folder
                   {"export": self.p["locked"]},                                          # not an AI export
                   {"export": os.path.join(self.p["root"], "records")},
                   {"export": os.path.join(other, "ai_export")},                          # another project's
@@ -504,7 +504,7 @@ class TheProgram(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "records"])   # nothing was made
 
     def test_6_the_folders_of_3_2_2_are_carried_to_their_new_names_once(self):
-        """In 3.2.2 the Gatehouse was the prompt workshop: `workshop` in the project, and its settings
+        """In 3.2.2 Gatehouse was the prompt workshop: `workshop` in the project, and its settings
         in `Qualcite-prompt-workshop`. Each is renamed where it is, so a key already typed is not left behind."""
         old_own = os.path.join(self.p["root"], "workshop")
         old_place = os.path.join(os.path.dirname(self.p["place"]), "Qualcite-prompt-workshop")
@@ -525,7 +525,7 @@ class TheProgram(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "gatehouse", "records"])
         self.assertEqual(sorted(os.listdir(self.p["own"])), ["README.txt", "dialogues"])
         with open(os.path.join(self.p["own"], "README.txt"), encoding="utf-8") as f:
-            self.assertIn("The Gatehouse's own folder", f.read())                  # its note says its present name
+            self.assertIn("Gatehouse's own folder", f.read())                  # its note says its present name
         self.assertEqual(os.listdir(os.path.dirname(self.p["place"])), ["Qualcite-gatehouse"])
         s.stop()
         os.makedirs(old_own)                                                       # an old folder beside a new one is left alone
@@ -549,7 +549,7 @@ class TheProgram(unittest.TestCase):
 
 
 class ApartFromTheApp(unittest.TestCase):
-    """Read from the code: the Gatehouse and the app share nothing."""
+    """Read from the code: Gatehouse and the app share nothing."""
     longMessage = False
     OWN = {"wall", "outside", "settings"}
 
@@ -638,7 +638,7 @@ class ApartFromTheApp(unittest.TestCase):
                                    "--own", os.path.join(os.sep + "research", "Study", "gatehouse"), "--stay"])
 
     def test_7_the_icon_is_one_drawing_in_both_programs(self):
-        """The Gatehouse has its own icon. Its page loads the file; Qualcite's page draws the same
+        """Gatehouse has its own icon. Its page loads the file; Qualcite's page draws the same
         shapes itself, since the two programs share no file."""
         with open(os.path.join(ROOT, "gatehouse", "ui", "gatehouse.svg"), encoding="utf-8") as f:
             svg = f.read()
@@ -722,7 +722,7 @@ class FromTheWorkflowPage(unittest.TestCase):
         self.assertTrue(again["running"])
         self.assertEqual(self.ping(again["port"])["app"], "Qualcite Gatehouse")
         s.stop()                                                     # Qualcite goes, however it goes
-        self.assertTrue(self.gone(again["port"]))                    # and the Gatehouse goes with it
+        self.assertTrue(self.gone(again["port"]))                    # and Gatehouse goes with it
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gatehouse.py - the Gatehouse: a program of its own, walled off from the rest of
+"""gatehouse.py - Gatehouse: a program of its own, walled off from the rest of
 Qualcite (docs/DESIGN.md section 18; Adam, 2026-12-16).
 
 The main program never calls an AI. This program is the one part of Qualcite that
@@ -17,7 +17,7 @@ may, and it is kept apart:
   - gatehouse/wall.py makes Python refuse anything else for as long as it runs.
 
 AS BUILT SO FAR (3.2.3, step 1 of five; named the prompt workshop in 3.2.2): the wall, the Settings card (provider,
-address, model, the API key), and what the Gatehouse can see of the project in
+address, model, the API key), and what Gatehouse can see of the project in
 numbers. The dialogue and *Write the prompt* are steps to come; nothing here sends
 any text of a project to anyone yet. The one call it can make, *Check the key*,
 asks the provider for its list of models and sends the key and nothing else.
@@ -47,7 +47,7 @@ import outside                             # noqa: E402
 import settings as settings_file           # noqa: E402
 import wall                                # noqa: E402
 
-VERSION = "3.2.3"                          # kept in step with app/model.py by tests/test_gatehouse.py
+VERSION = "3.2.4"                          # kept in step with app/model.py by tests/test_gatehouse.py
 DEFAULT_PORT = 8795                        # Qualcite itself is 8791; a site's own program takes the next ones
 PORT_TRIES = 10
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"
@@ -55,9 +55,9 @@ OLD_OWN, OLD_PLACE = "workshop", "Qualcite-prompt-workshop"     # its names in 3
 KEY = secrets.token_urlsafe(24)            # made afresh at every start; the page is given it when it loads
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
-README = ("The Gatehouse's own folder (Qualcite). The Gatehouse keeps here what it makes: the dialogues and\n"
+README = ("Gatehouse's own folder (Qualcite). Gatehouse keeps here what it makes: the dialogues and\n"
           "the prompts written from them. It holds anonymised material only, like the rest of this project folder.\n"
-          "The Gatehouse's settings and the API key are NOT here: they are kept on the computer, outside the\n"
+          "Gatehouse's settings and the API key are NOT here: they are kept on the computer, outside the\n"
           "project folder and outside Qualcite's own folder.\n")
 
 
@@ -66,14 +66,14 @@ class NotStarted(Exception):
 
 
 class Gate:
-    """What this run of the Gatehouse was given, and its settings."""
+    """What this run of Gatehouse was given, and its settings."""
 
     def __init__(self, export, own, place=None):
         self.export, self.own = os.path.abspath(export), os.path.abspath(own)
         project = os.path.dirname(self.own)
         if os.path.basename(self.own) != OWN_NAME or os.path.basename(self.export) != EXPORT_NAME \
                 or os.path.dirname(self.export) != project:
-            raise NotStarted("The Gatehouse is given a project's %s folder and its %s folder, and nothing else."
+            raise NotStarted("Gatehouse is given a project's %s folder and its %s folder, and nothing else."
                              % (EXPORT_NAME, OWN_NAME))
         if not os.path.isdir(project):
             raise NotStarted("The project folder is not there.")
@@ -99,7 +99,7 @@ class Gate:
         self.lock = threading.Lock()
 
     def carry_old_names(self):
-        """Once, before the wall goes up: in 3.2.2 the Gatehouse was the prompt workshop, with
+        """Once, before the wall goes up: in 3.2.2 Gatehouse was the prompt workshop, with
         a folder `workshop` in the project and its settings in `Qualcite-prompt-workshop`. Each
         is renamed where it is, if the new one is not there yet, so that an API key already
         typed is not left behind in a folder nothing reads. Nothing is copied or deleted."""
@@ -114,7 +114,7 @@ class Gate:
 
     # -- what the page is told: never the key ---------------------------
     def seen(self):
-        """What the Gatehouse can see of the project, in whole numbers."""
+        """What Gatehouse can see of the project, in whole numbers."""
         turns = os.path.join(self.export, "turns")
         try:
             names = [n for n in os.listdir(turns) if n.lower().endswith(".txt")]
@@ -211,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.local_only():
-            return self.fail(403, "The Gatehouse answers on this computer only.")
+            return self.fail(403, "Gatehouse answers on this computer only.")
         path = urlparse(self.path).path
         try:
             if path in ("/", "/index.html"):
@@ -235,12 +235,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(404, "Not found")
         except wall.Refused as err:
             return self.fail(403, str(err))
-        except Exception as err:                        # keep the Gatehouse alive, tell the page
+        except Exception as err:                        # keep Gatehouse alive, tell the page
             return self.fail(500, "%s: %s" % (type(err).__name__, err))
 
     def do_POST(self):
         if not self.local_only():
-            return self.fail(403, "The Gatehouse answers on this computer only.")
+            return self.fail(403, "Gatehouse answers on this computer only.")
         if self.headers.get("X-Qualcite") != "1":       # blocks a form posted from another site
             return self.fail(403, "Missing X-Qualcite header")
         if not self.keyed():
@@ -283,7 +283,7 @@ class LocalServer(ThreadingHTTPServer):
 
 
 def say(line):
-    """One line for the program that started the Gatehouse. Never anything of a project."""
+    """One line for the program that started Gatehouse. Never anything of a project."""
     try:
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
@@ -296,7 +296,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Qualcite's Gatehouse: a program of its own, started from "
                                              "the Workflow page of Qualcite.")
     ap.add_argument("--export", required=True, help="the project's ai_export folder (read only)")
-    ap.add_argument("--own", required=True, help="the project's gatehouse folder (the Gatehouse's own)")
+    ap.add_argument("--own", required=True, help="the project's gatehouse folder (Gatehouse's own)")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--stay", action="store_true",
                     help="stop when the program that started this one closes its end (or goes away)")

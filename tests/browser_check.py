@@ -47,7 +47,7 @@ def main():
     from playwright.sync_api import sync_playwright
     tmp = tempfile.mkdtemp(prefix="qualcite-browser-")
     p = syn.build(os.path.join(tmp, "study"), "raw", quiet=True)
-    # the Gatehouse keeps its settings and key on the computer; for the checks, in a place of their own
+    # Gatehouse keeps its settings and key on the computer; for the checks, in a place of their own
     os.environ["QUALCITE_GATEHOUSE_SETTINGS"] = os.path.join(tmp, "this-computer", "Qualcite-gatehouse")
     server = Server(p["machine"])
     base = "http://localhost:%d/" % server.port
@@ -432,16 +432,16 @@ def main():
             page.wait_for_selector("#sm-why")
             check("a server started without a key is named as a fault", "without a key" in text("#sm-why") and "NO" in text("#sm-table"))
             mfake.stop()
-            # ---- the Gatehouse: a program of its own, started from the page (3.2.2) -------
+            # ---- Gatehouse: a program of its own, started from the page (3.2.2) -------
             fresh(base + "#/p/" + pid)
             page.wait_for_selector("#gate-start")
-            check("the Gatehouse is a part of the outside coding card, not started, with an i button of its own",
+            check("Gatehouse is a part of the outside coding card, not started, with an i button of its own",
                   text("#ss-gate") == "not started" and page.locator("#st-side #opt-gate > summary button.info").count() == 1
                   and "Gatehouse" in text("#opt-gate > summary") and page.locator("#opt-gate > summary svg.gate-icon").is_visible(), text("#opt-gate > summary"))
             page.click("#gate-start")
             page.wait_for_selector("#gate-open")
             href = page.get_attribute("#gate-open", "href")
-            check("Start the Gatehouse starts it, and the page links to its own address on this computer",
+            check("Start Gatehouse starts it, and the page links to its own address on this computer",
                   text("#ss-gate") == "started" and re.match(r"http://localhost:\d+/$", href) is not None
                   and href.rstrip("/").rsplit(":", 1)[1] != str(server.port) and page.locator("#gate-stop").is_visible(), str(href))
             pfake = Provider(key="sk-test-" + "b7" * 20)
@@ -455,15 +455,15 @@ def main():
             try:
                 wp.goto(href)
                 wp.wait_for_selector("#c-set")
-                check("the Gatehouse's page has its settings, what it can see of the AI export in numbers, and says plainly that the dialogue is not built",
+                check("Gatehouse's page has its settings, what it can see of the AI export in numbers, and says plainly that the dialogue is not built",
                       wp.locator(".card").count() == 3 and wp.input_value("#f-address") == "https://api.anthropic.com"
                       and "No key is kept yet" in wp.inner_text("#k-state") and "Not built yet" in wp.inner_text("#talk-none")
                       and wp.inner_text("#n-refused") == "0" and "4 interviews and the codebook, written" in wp.inner_text("#n-export"),
                       repr((wp.input_value("#f-address"), wp.inner_text("#k-state"), wp.inner_text("#n-refused"), wp.inner_text("#n-export"))))
-                check("the Gatehouse's page shows its own icon, in its heading and for its tab, from the Gatehouse itself",
+                check("Gatehouse's page shows its own icon, in its heading and for its tab, from Gatehouse itself",
                       wp.evaluate("() => { const i = document.querySelector('#gate-icon'); return i.complete && i.naturalWidth > 0; }")
-                      and wp.get_attribute('link[rel="icon"]', "href") == "/ui/gatehouse.svg" and wp.title() == "Qualcite: the Gatehouse")
-                check("every setting and button of the Gatehouse has an i button, and each opens",
+                      and wp.get_attribute('link[rel="icon"]', "href") == "/ui/gatehouse.svg" and wp.title() == "Qualcite: Gatehouse")
+                check("every setting and button of Gatehouse has an i button, and each opens",
                       wp.locator("#main button.info").count() == 9 and wp.locator("dialog.say").count() == 9
                       and wp.locator("#b-check").is_disabled() and wp.locator("#b-forget").is_disabled())
                 wp.click('button[data-dialog="i-key"]')
@@ -498,19 +498,19 @@ def main():
                 check("Forget the key takes it off this computer",
                       not os.path.exists(os.path.join(os.environ["QUALCITE_GATEHOUSE_SETTINGS"], "key.txt")))
                 shot(wp, "00b-the-gatehouse")
-                check("the Gatehouse's page asked for nothing but the Gatehouse itself", outside3 == [], str(outside3[:3]))
-                check("no errors in the Gatehouse's console", errors3 == [], str(errors3[:3]))
-                check("the Gatehouse left the key nowhere in the project folder, and made only its own folder there",
+                check("Gatehouse's page asked for nothing but Gatehouse itself", outside3 == [], str(outside3[:3]))
+                check("no errors in Gatehouse's console", errors3 == [], str(errors3[:3]))
+                check("Gatehouse left the key nowhere in the project folder, and made only its own folder there",
                       leaks_in(p["root"], [pfake.key]) == [] and os.listdir(os.path.join(p["root"], "gatehouse")) == ["README.txt"])
             except Exception:
-                print("the Gatehouse's page when the check stopped: %r | %r | %r" % (wp.inner_text("#e-set"), wp.inner_text("#o-key"), errors3[:4]))
+                print("Gatehouse's page when the check stopped: %r | %r | %r" % (wp.inner_text("#e-set"), wp.inner_text("#o-key"), errors3[:4]))
                 raise
             finally:
                 wp.close()
                 pfake.stop()
             page.click("#gate-stop")
             page.wait_for_selector("#gate-start")
-            check("Stop the Gatehouse stops it", text("#ss-gate") == "not started" and page.locator("#gate-open").count() == 0)
+            check("Stop Gatehouse stops it", text("#ss-gate") == "not started" and page.locator("#gate-open").count() == 0)
             check("the pages asked for nothing outside this computer", outside == [], str(outside[:3]))
             check("no errors in the browser console", errors == [], str(errors[:3]))
 

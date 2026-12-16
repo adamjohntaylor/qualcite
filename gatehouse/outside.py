@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""outside.py - the Gatehouse's one connection out (docs/DESIGN.md section 18).
+"""outside.py - Gatehouse's one connection out (docs/DESIGN.md section 18).
 
-This is the only file of the Gatehouse that speaks to anything beyond this
-computer, and it speaks to one place: the address in the Gatehouse's settings.
+This is the only file of Gatehouse that speaks to anything beyond this
+computer, and it speaks to one place: the address in Gatehouse's settings.
 
 THE RULE.
   - The address must begin https://. (The one exception is an address on this
@@ -52,7 +52,7 @@ class Refused(Exception):
 
 
 def one_address(url):
-    """(scheme, host, port) for an address the Gatehouse may be set to, or Refused."""
+    """(scheme, host, port) for an address Gatehouse may be set to, or Refused."""
     text = str(url or "").strip()
     try:
         u = urlsplit(text)
@@ -138,7 +138,7 @@ class Outside:
         finally:
             conn.close()
         if 300 <= r.status < 400:
-            raise Refused("Refused: %s answered with a redirect (%d). The Gatehouse follows none." % (self.host, r.status))
+            raise Refused("Refused: %s answered with a redirect (%d). Gatehouse follows none." % (self.host, r.status))
         said = ""
         try:
             d = json.loads(raw.decode("utf-8"))

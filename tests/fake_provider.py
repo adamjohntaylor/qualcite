@@ -6,8 +6,8 @@ gatehouse is pointed at this, on 127.0.0.1, in place of the provider.
 It answers GET /v1/models as Anthropic's API was documented on 2026-12-16 (a key as
 "Authorization: Bearer", the header anthropic-version), and keeps every request it was
 sent (method, path, headers, body) in `asked`, so that a test can see exactly what left
-the Gatehouse. Modes: "ok", "redirect" (answers 302 to another address), "down" (500).
-Step 1 of the Gatehouse needs no more; /v1/messages is for the steps to come.
+Gatehouse. Modes: "ok", "redirect" (answers 302 to another address), "down" (500).
+Step 1 of Gatehouse needs no more; /v1/messages is for the steps to come.
 """
 import json
 import sys
