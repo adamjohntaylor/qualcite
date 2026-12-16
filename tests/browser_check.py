@@ -12,6 +12,7 @@ in tests/archive for reference; they are not run.
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -28,7 +29,8 @@ import model                            # noqa: E402
 import qdpx                             # noqa: E402
 import unattended                       # noqa: E402
 from fake_model import Fake             # noqa: E402
-from test_app import Server, Site       # noqa: E402
+from fake_provider import Provider      # noqa: E402
+from test_app import Server, Site, leaks_in       # noqa: E402
 
 RESULTS = []
 
@@ -45,6 +47,8 @@ def main():
     from playwright.sync_api import sync_playwright
     tmp = tempfile.mkdtemp(prefix="qualcite-browser-")
     p = syn.build(os.path.join(tmp, "study"), "raw", quiet=True)
+    # the prompt workshop keeps its settings and key on the computer; for the checks, in a place of their own
+    os.environ["QUALCITE_WORKSHOP_SETTINGS"] = os.path.join(tmp, "this-computer", "Qualcite-prompt-workshop")
     server = Server(p["machine"])
     base = "http://localhost:%d/" % server.port
     pid = model.Project(p["root"]).id
@@ -117,7 +121,7 @@ def main():
                   and page.locator("#ss-2").is_visible(), open_now + " | " + text("#now"))
             check("optional parts are closed until asked for",
                   page.evaluate("[...document.querySelectorAll('#main details.opt')].map(d => d.id + ':' + d.open).join(' ')")
-                  == "opt-1:false opt-2:false opt-nv:false opt-qin:false opt-site:false opt-look:false")
+                  == "opt-1:false opt-2:false opt-nv:false opt-qin:false opt-site:false opt-look:false opt-shop:false")
             shot(page, "00-workflow-as-opened")
             page.click("#st-3 > h2")
             check("a click on a step's heading opens it", page.locator("#run-go").is_visible())
@@ -428,6 +432,82 @@ def main():
             page.wait_for_selector("#sm-why")
             check("a server started without a key is named as a fault", "without a key" in text("#sm-why") and "NO" in text("#sm-table"))
             mfake.stop()
+            # ---- the prompt workshop: a program of its own, started from the page (3.2.2) -------
+            fresh(base + "#/p/" + pid)
+            page.wait_for_selector("#shop-start")
+            check("the prompt workshop is a part of the outside coding card, not started, with an i button of its own",
+                  text("#ss-shop") == "not started" and page.locator("#st-side #opt-shop > summary button.info").count() == 1
+                  and "prompt workshop" in text("#opt-shop > summary"), text("#opt-shop > summary"))
+            page.click("#shop-start")
+            page.wait_for_selector("#shop-open")
+            href = page.get_attribute("#shop-open", "href")
+            check("Start the prompt workshop starts it, and the page links to its own address on this computer",
+                  text("#ss-shop") == "started" and re.match(r"http://localhost:\d+/$", href) is not None
+                  and href.rstrip("/").rsplit(":", 1)[1] != str(server.port) and page.locator("#shop-stop").is_visible(), str(href))
+            pfake = Provider(key="sk-test-" + "b7" * 20)
+            wp = browser.new_page(viewport={"width": 1100, "height": 900})
+            errors3, outside3 = [], []
+            wp.on("console", lambda m: errors3.append(m.text) if m.type == "error" and "status of 400" not in m.text else None)
+            wp.on("pageerror", lambda e: errors3.append(str(e)))
+            wp.on("request", lambda r: outside3.append(r.url) if not r.url.startswith(href) else None)
+            wp.on("requestfailed", lambda r: errors3.append("request failed: %s %s" % (r.url, r.failure)))
+            wp.on("response", lambda r: errors3.append("%d %s" % (r.status, r.url)) if r.status >= 500 else None)
+            try:
+                wp.goto(href)
+                wp.wait_for_selector("#c-set")
+                check("the workshop's page has its settings, what it can see of the AI export in numbers, and says plainly that the dialogue is not built",
+                      wp.locator(".card").count() == 3 and wp.input_value("#f-address") == "https://api.anthropic.com"
+                      and "No key is kept yet" in wp.inner_text("#k-state") and "Not built yet" in wp.inner_text("#talk-none")
+                      and wp.inner_text("#n-refused") == "0" and "4 interviews and the codebook, written" in wp.inner_text("#n-export"),
+                      repr((wp.input_value("#f-address"), wp.inner_text("#k-state"), wp.inner_text("#n-refused"), wp.inner_text("#n-export"))))
+                check("every setting and button of the workshop has an i button, and each opens",
+                      wp.locator("#main button.info").count() == 9 and wp.locator("dialog.say").count() == 9
+                      and wp.locator("#b-check").is_disabled() and wp.locator("#b-forget").is_disabled())
+                wp.click('button[data-dialog="i-key"]')
+                check("the i button beside the key says where it is kept and that it is never shown again",
+                      wp.locator("#i-key").is_visible() and "never shown" in wp.inner_text("#i-key"), wp.inner_text("#i-key")[:200])
+                wp.click("#i-key [data-close]")
+                wp.fill("#f-address", "http://example.com")
+                wp.click("#b-save")
+                wp.wait_for_selector("#e-set:not([hidden])")
+                check("an address that does not begin https:// is refused on the card, with the reason",
+                      "https://" in wp.inner_text("#e-set"), wp.inner_text("#e-set"))
+                wp.fill("#f-address", pfake.url)                   # the stand-in for the provider, on this computer
+                wp.click("#b-save")
+                # the page is drawn again when the answer comes: wait for that, or what is typed next is swept away
+                wp.wait_for_function("!document.querySelector('#toast').hidden && document.querySelector('#toast').textContent === 'Settings saved'")
+                check("an address on this computer is kept, for the checks' stand-in", wp.input_value("#f-address") == pfake.url
+                      and wp.locator("#e-set").is_hidden(), wp.input_value("#f-address"))
+                wp.fill("#f-key", pfake.key)
+                wp.click("#b-key")
+                wp.wait_for_function("document.querySelector('#k-state').textContent.includes('A key is kept')")
+                check("a key typed on the card is kept on this computer and is not shown again",
+                      pfake.key not in wp.content() and wp.input_value("#f-key") == "" and not wp.locator("#b-check").is_disabled()
+                      and os.path.isfile(os.path.join(os.environ["QUALCITE_WORKSHOP_SETTINGS"], "key.txt")))
+                wp.click("#b-check")
+                wp.wait_for_selector("#o-key-said")
+                check("Check the key says whether the provider took it and lists the model, and sends nothing of the project",
+                      "accepted the key" in wp.inner_text("#o-key-said") and "4 models" in wp.inner_text("#o-key-said")
+                      and "is on the list" in wp.inner_text("#o-key-said") and len(pfake.asked) == 1
+                      and pfake.asked[0]["body"] == "" and pfake.asked[0]["path"].startswith("/v1/models"), wp.inner_text("#o-key-said"))
+                wp.click("#b-forget")
+                wp.wait_for_function("document.querySelector('#k-state').textContent.includes('No key is kept yet')")
+                check("Forget the key takes it off this computer",
+                      not os.path.exists(os.path.join(os.environ["QUALCITE_WORKSHOP_SETTINGS"], "key.txt")))
+                shot(wp, "00b-the-prompt-workshop")
+                check("the workshop's page asked for nothing but the workshop itself", outside3 == [], str(outside3[:3]))
+                check("no errors in the workshop's console", errors3 == [], str(errors3[:3]))
+                check("the workshop left the key nowhere in the project folder, and made only its own folder there",
+                      leaks_in(p["root"], [pfake.key]) == [] and os.listdir(os.path.join(p["root"], "workshop")) == ["README.txt"])
+            except Exception:
+                print("the workshop's page when the check stopped: %r | %r | %r" % (wp.inner_text("#e-set"), wp.inner_text("#o-key"), errors3[:4]))
+                raise
+            finally:
+                wp.close()
+                pfake.stop()
+            page.click("#shop-stop")
+            page.wait_for_selector("#shop-start")
+            check("Stop the prompt workshop stops it", text("#ss-shop") == "not started" and page.locator("#shop-open").count() == 0)
             check("the pages asked for nothing outside this computer", outside == [], str(outside[:3]))
             check("no errors in the browser console", errors == [], str(errors[:3]))
 
@@ -481,7 +561,6 @@ def main():
             check("the coding is in the project file", "Belonging" in [c["name"] for c in d["codebook"]] and len(d["codings"]) == 2)
             with open(p["key"], encoding="utf-8") as f:
                 leaks = json.load(f)["leaks"]
-            from test_app import leaks_in
             check("and nothing with a real name reached the project folder", leaks_in(p["root"], leaks) == [], str(leaks_in(p["root"], leaks)[:3]))
             check("and the .qdpx file followed", server.get(P + "qdpx/status")["counts"]["codings"] == 2 or site.desk.qdpx_error == "",
                   site.desk.qdpx_error)

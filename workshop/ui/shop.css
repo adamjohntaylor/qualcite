@@ -1,0 +1,43 @@
+/* The prompt workshop's own page. It shares no file with Qualcite's page; the look is kept the same by hand. */
+:root{--fg:#1f2328;--muted:#5b6570;--bg:#fff;--panel:#f6f8fa;--border:#d5dbe1;--link:#0b5cad;--accent:#0b5cad}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--border);border-radius:6px;padding:5px 12px;cursor:pointer}
+button:hover{background:var(--panel)}
+button:disabled{opacity:.55;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{filter:brightness(1.1)}
+input[type=text],input[type=password],select{border:1px solid var(--border);border-radius:6px;padding:6px 9px;background:#fff;width:100%}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 3px}
+h2{font-size:17px;margin:0 0 8px;display:flex;align-items:center;gap:6px}
+h3{font-size:15px;margin:20px 0 4px;display:flex;align-items:center;gap:6px}
+p{margin:8px 0}
+code{background:var(--panel);border-radius:4px;padding:1px 5px;font-size:13px}
+.muted{color:var(--muted)}.small{font-size:13px}
+#top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:22px;padding:9px 20px;background:var(--panel);border-bottom:1px solid var(--border)}
+.brand{font-weight:700;font-size:17px}
+#where{margin-left:auto;font-size:13px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:1px 10px;background:#fff}
+main{max-width:860px;margin:0 auto;padding:22px 20px 40px}
+#credit{max-width:860px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:13px}
+.card{border:1px solid var(--border);border-radius:8px;padding:14px 16px;background:#fff;margin:12px 0}
+.row{display:flex;gap:10px;align-items:end}.row>*{flex:1}.row>button{flex:0 0 auto}
+.pill{display:inline-block;font-size:12.5px;border:1px solid var(--border);border-radius:999px;padding:1px 10px;color:var(--muted);background:var(--panel)}
+.pill.ok{color:#166534;border-color:#bbf7d0;background:#f0fdf4}
+.pill.warn{color:#92400e;border-color:#fde68a;background:#fffbeb}
+.notice{background:#fffbeb;border:1px solid #fde68a;color:#78350f;border-radius:8px;padding:9px 12px;margin:10px 0}
+.error{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:9px 12px;margin:10px 0}
+.good{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:8px;padding:9px 12px;margin:10px 0}
+.kept{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:6px 10px;word-break:break-all}
+.kept code{background:none;padding:0}
+table.facts{border-collapse:collapse;width:100%}
+table.facts td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--border);vertical-align:top}
+table.facts td:first-child{color:var(--muted);width:46%}
+button.info{width:18px;height:18px;padding:0;border-radius:50%;font:italic 600 11px Georgia,serif;color:var(--accent);flex:0 0 auto;vertical-align:middle}
+dialog.say{border:1px solid var(--border);border-radius:10px;padding:16px 20px;max-width:640px;box-shadow:0 12px 40px #0004}
+dialog.say::backdrop{background:#0005}
+dialog.say p{font-size:14px;margin:10px 0 0}
+.say-head{display:flex;justify-content:space-between;align-items:center;gap:20px}
+.say-head .close{border:0;background:none;font-size:20px;line-height:1;padding:0 4px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1f2328;color:#fff;padding:8px 16px;border-radius:8px;z-index:60;max-width:80vw}
+#toast.err{background:#b42318}
