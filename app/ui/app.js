@@ -378,8 +378,6 @@
       '<div class="card wf" id="st-side"><h2 style="margin-top:0"><span class="num">+</span>Coding by an outside AI<span class="wf-what">Export the anonymised copies, import the codings</span>' + info('p-4', 'About coding by an outside AI') + '</h2><div class="body"><div id="bside"></div>' + job('d', 'A first pass at coding', 'p-4d', 'pc') + '<div id="side-site"></div>' +
         '<details class="opt" id="opt-look"><summary>Optional: have the local model check the anonymised copies first' + info('p-look', 'About the optional check') + '<span class="state" id="ss-look"></span></summary>' +
         '<div id="blook"></div><p><span id="look-state" class="small muted"></span></p><div id="look-out"></div></details>' +
-        '<details class="opt" id="opt-gate"><summary>' + GATE_ICON + 'Gatehouse' + info('p-gate', 'About Gatehouse') + '<span class="state" id="ss-gate"></span></summary>' +
-        '<div id="bgate"></div><div class="error" id="gate-err" hidden style="margin-top:10px"></div></details>' +
         '<details class="opt" id="opt-ans"><summary>Answers from your AI' + info('p-ans', 'About answers from your AI') + '<span class="state" id="ss-ans"></span></summary>' +
         '<p class="small muted">Paste here the answer your own AI gave to a prompt written in Gatehouse. Qualcite reads it in the return form the prompt ends with, and keeps it beside the prompt.</p>' +
         '<label for="ans-prompt">The prompt it answers</label><select id="ans-prompt"></select>' +
@@ -388,6 +386,9 @@
         '<div id="ans-out"></div>' +
         '<details class="opt" id="opt-rb"><summary>Roll back the codebook' + info('p-rb', 'About rolling back the codebook') + '<span class="state" id="ss-rb"></span></summary>' +
         '<div id="rb-list"></div></details></details></div></div>' +
+      /* 3.3.7 (Adam): Gatehouse is a card of its own under the outside coding card, its heading set as that card's. */
+      '<div class="card wf" id="st-gate"><h2 style="margin-top:0">' + GATE_ICON + 'Gatehouse' + info('p-gate', 'About Gatehouse') + '<span class="state" id="ss-gate"></span></h2>' +
+        '<div class="body"><div id="bgate"></div><div class="error" id="gate-err" hidden style="margin-top:10px"></div></div></div>' +
       DIALOGS();
 
     /* ----- what each i button says ----- */
@@ -1248,7 +1249,7 @@
       printed(n, r.out, r.ok === false);
     }
     function goTo(n, quiet) {
-      var named = { store: 'wf-store', side: 'st-side', site: 'st-3', report: 'st-3', sitepart: 'st-3' };
+      var named = { store: 'wf-store', side: 'st-side', gate: 'st-gate', site: 'st-3', report: 'st-3', sitepart: 'st-3' };
       var id = named[n] || (String(n).length > 1 ? 'job-' + String(n).slice(1) : 'st-' + n), e = document.getElementById(id);
       if (!e) return;
       if ((n === 'sitepart' || n === 'site') && selPart !== 7) selectPart(7);            /* the site is built by itself from its segment of the bar */

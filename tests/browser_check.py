@@ -121,7 +121,7 @@ def main():
                   and page.locator("#ss-2").is_visible(), open_now + " | " + text("#now"))
             check("optional parts are closed until asked for",
                   page.evaluate("[...document.querySelectorAll('#main details.opt')].map(d => d.id + ':' + d.open).join(' ')")
-                  == "opt-1:false opt-2:false opt-nv:false opt-qin:false opt-site:false opt-look:false opt-gate:false opt-ans:false opt-rb:false")
+                  == "opt-1:false opt-2:false opt-nv:false opt-qin:false opt-site:false opt-look:false opt-ans:false opt-rb:false")
             shot(page, "00-workflow-as-opened")
             page.click("#st-3 > h2")
             check("a click on a step's heading opens it", page.locator("#run-go").is_visible())
@@ -141,10 +141,10 @@ def main():
             check("every old address of a project leads to the workflow", page.locator("#st-1").count() == 1)
             names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 4)]
             check("four steps, in order, Zoom files the first, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("1234+")
-                  and page.locator(".card.wf").count() == 5 and "Zoom files" in page.locator("#wf-store h2").inner_text(), str(names))
+                  and page.locator(".card.wf").count() == 6 and "Zoom files" in page.locator("#wf-store h2").inner_text(), str(names))
             order = page.evaluate("""() => [...document.querySelectorAll('#main > .zone, #main > .card.wf')].map(e => e.id || e.className)""")
             check("the main line of four steps, then the side line behind the lock, and nothing else",
-                  order == ["zone yours", "wf-store", "st-1", "st-2", "st-3", "zone lock", "st-side"], str(order))
+                  order == ["zone yours", "wf-store", "st-1", "st-2", "st-3", "zone lock", "st-side", "st-gate"], str(order))
             check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in
                   ((1, "Draft the table"), (2, "Check the table"), (3, "The run"))), str(names))
             page.evaluate("() => { document.querySelectorAll('#stages .stage').forEach(d => { d.hidden = true; }); }")
@@ -478,9 +478,11 @@ def main():
             # ---- Gatehouse: a program of its own, started from the page (3.2.2) -------
             fresh(base + "#/p/" + pid)
             page.wait_for_selector("#gate-start")
-            check("Gatehouse is a part of the outside coding card, not started, with an i button of its own",
-                  text("#ss-gate") == "not started" and page.locator("#st-side #opt-gate > summary button.info").count() == 1
-                  and "Gatehouse" in text("#opt-gate > summary") and page.locator("#opt-gate > summary svg.gate-icon").is_visible(), text("#opt-gate > summary"))
+            check("Gatehouse is a card of its own under the outside coding card, its heading set as that card's, with its icon and i button, not started",
+                  text("#ss-gate") == "not started" and page.locator("#st-gate > h2 button.info").count() == 1 and page.locator("#st-side #bgate").count() == 0
+                  and "Gatehouse" in text("#st-gate > h2") and page.locator("#st-gate > h2 svg.gate-icon").is_visible()
+                  and page.evaluate("[getComputedStyle(document.querySelector('#st-gate > h2')).font, getComputedStyle(document.querySelector('#st-side > h2')).font].reduce((a, b) => a === b)")
+                  and page.evaluate("document.querySelector('#st-side').nextElementSibling.id") == "st-gate", text("#st-gate > h2"))
             page.click("#gate-start")
             page.wait_for_selector("#gate-open")
             href = page.get_attribute("#gate-open", "href")
