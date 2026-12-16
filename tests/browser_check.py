@@ -502,7 +502,7 @@ def main():
                       wp.evaluate("document.querySelector('#c-set').open") is False and wp.locator("#s-address").is_hidden())
                 wp.click("#c-set > summary")
                 check("Gatehouse's page shows the outside AI set on Qualcite's Settings page, and the dialogue, with none kept yet",
-                      wp.locator(".card").count() == 4 and pfake.url in wp.inner_text("#s-address")
+                      wp.locator(".card").count() == 3 and pfake.url in wp.inner_text("#s-address")
                       and "A key is kept" in wp.inner_text("#k-state") and wp.locator("#c-talk").is_visible()
                       and wp.locator("#f-key").count() == 0 and "Settings page" in wp.inner_text("#c-set")
                       and wp.locator("#d-now").is_hidden() and wp.locator("#f-kind option").count() == 4,
@@ -535,19 +535,25 @@ def main():
                 wp.select_option("#f-kind", "themes")
                 wp.click("#b-new")
                 wp.wait_for_selector("#d-now:not([hidden])")
-                check("Start a dialogue opens it, with nothing sent yet and the four interviews of the export to add",
-                      "Theme development" in wp.inner_text("#d-title") and wp.locator("#d-empty").is_visible()
-                      and wp.locator("#f-int option").count() == 4 and len(pfake.asked) == 1, wp.inner_text("#d-title"))
-                wp.click("#b-fold")
-                check("Fold folds the open dialogue to its heading, and Unfold opens it again",
-                      wp.locator("#d-msgs").is_hidden() and wp.locator("#d-title").is_visible() and wp.inner_text("#b-fold") == "Unfold")
-                wp.click("#b-fold")
-                check("unfolded, the dialogue is as it was", wp.locator("#b-add-int").is_visible() and wp.inner_text("#b-fold") == "Fold")
-                wp.click("#b-fold2")
-                check("the Fold button at the foot of the dialogue does the same as the one at its top",
-                      wp.locator("#d-msgs").is_hidden() and wp.inner_text("#b-fold") == "Unfold" and wp.locator("#b-fold2").is_hidden())
-                wp.click("#b-fold")
-                check("unfolded again, both Fold buttons are there", wp.locator("#b-fold2").is_visible() and wp.inner_text("#b-fold") == "Fold")
+                row = '#d-list tr:has(button[data-open])'
+                check("Start a dialogue opens it under its own row of Kept dialogues, with nothing sent yet and the four interviews of the export to add",
+                      "Theme development" in wp.inner_text(row) and wp.locator("#d-open-row #d-now").count() == 1
+                      and wp.locator("#d-list button[data-open]").count() == 1 and wp.inner_text("#d-list button[data-open]") == "Close"
+                      and wp.locator("#d-title").count() == 0 and wp.locator("#d-empty").is_visible()
+                      and wp.locator("#f-int option").count() == 4 and len(pfake.asked) == 1, wp.inner_text("#d-list")[:200])
+                wp.click("#d-list button[data-open]")
+                check("Close on its row folds the dialogue back into the row, which stays, with Open",
+                      wp.locator("#d-now").is_hidden() and wp.locator("#d-open-row").count() == 0
+                      and wp.inner_text("#d-list button[data-open]") == "Open" and "Theme development" in wp.inner_text(row))
+                wp.click("#d-list button[data-open]")
+                wp.wait_for_selector("#d-open-row #d-now:not([hidden])")
+                check("Open on the row opens it under the row again, as it was",
+                      wp.locator("#b-add-int").is_visible() and wp.inner_text("#d-list button[data-open]") == "Close")
+                wp.click("#b-close2")
+                check("the Close button at the foot of the dialogue does the same as Close on its row",
+                      wp.locator("#d-now").is_hidden() and wp.inner_text("#d-list button[data-open]") == "Open")
+                wp.click("#d-list button[data-open]")
+                wp.wait_for_selector("#d-open-row #d-now:not([hidden])")
                 wp.click("#b-add-int")
                 wp.wait_for_selector("#d-pending table")
                 wp.fill("#f-say", "Themes about the council, please.")

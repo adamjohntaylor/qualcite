@@ -43,9 +43,8 @@ key are on Qualcite's Settings page, and are kept in `O:\Qualcite-gatehouse`.
 6. Click **Copy**, and paste into your own AI, with the files of the AI export attached or its folder
    connected (for a coding prompt, the project folder connected, as now).
 
-A kept dialogue is listed under *Kept dialogues*; *Open* opens it below. Beside its heading, **Fold** folds
-it away to that heading, and **Unfold** opens it again (3.3.2). A second **Fold** at its bottom right does the
-same (3.3.4).
+A kept dialogue is listed under *Kept dialogues*. **Open** opens it beneath its own row, and the row's button
+becomes **Close**, which folds it back into the row. The **Close** at its bottom right does the same (3.3.5).
 
 ## When the answer comes back
 

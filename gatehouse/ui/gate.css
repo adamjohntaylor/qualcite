@@ -53,8 +53,8 @@ details.fold>summary::before{content:"\25B8";color:var(--accent);font-size:13px;
 details.fold[open]>summary::before{content:"\25BE"}
 details.fold>summary h2{margin:0}
 details.fold[open]>summary{margin-bottom:8px}
-.d-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.d-head h2{margin:0}
-#d-now .d-head{margin-bottom:8px}
+#d-list tr.on>td{font-weight:600;color:var(--fg);border-bottom:0}      /* the row of the opened dialogue (3.3.5) */
+#d-open-row>td{width:auto;color:var(--fg);padding:0 0 12px;border-bottom:1px solid var(--border)}
+#d-now{border-left:3px solid var(--accent);padding:2px 0 2px 14px}
 #f-study{overflow-y:hidden;min-height:5.5em}      /* the study: as tall as its text; the scroll bar remains hidden (3.3.4) */
 .d-foot{display:flex;justify-content:flex-end;margin-top:10px}

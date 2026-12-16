@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var $ = function (s, el) { return (el || document).querySelector(s); };
+  var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   var main = $('#main');
   /* Drawn once: the cards that are drawn again sit in #top-cards; the dialogue has its own card,
      drawn once, whose parts are filled in place, so that nothing being typed is ever swept away. */
@@ -146,8 +147,7 @@
           '<div class="row"><div><label for="f-kind">Kind of prompt' + info('i-kind', 'About the kinds of prompt') + '</label>' +
           '<select id="f-kind"></select></div><button type="button" class="primary" id="b-new">Start a dialogue</button></div>' +
         '</div>' +
-        '<div class="card" id="d-now" hidden>' +
-          '<div class="d-head"><h2 id="d-title"></h2><button type="button" id="b-fold" aria-expanded="true" title="Fold this dialogue away, or open it again">Fold</button></div>' +
+        '<div id="d-hold" hidden><div id="d-now" hidden>' +    /* an opened dialogue sits under its own row of Kept dialogues (3.3.5) */
           '<div id="d-body">' +
           '<div id="d-msgs"></div>' +
           '<h3>Add interview text' + info('i-add', 'About adding interview text') + '</h3>' +
@@ -167,13 +167,14 @@
             '<pre id="d-form"></pre>' +
             '<p><button type="button" class="primary" id="b-copy">Copy</button> &nbsp; <button type="button" id="b-psave">Save my edits</button></p>' +
           '</div>' +
-          '<div class="d-foot"><button type="button" id="b-fold2" title="Fold this dialogue away">Fold</button></div>' +
+          '<div class="d-foot"><button type="button" id="b-close2" title="Close this dialogue; it stays in the list">Close</button></div>' +
           '</div>' +
-        '</div>';
-      $('#b-fold').onclick = function () { Talk.fold(!$('#d-body').hidden); };
-      $('#b-fold2').onclick = function () {     /* the same as the one at the top; then the heading is brought into view (3.3.4) */
-        Talk.fold(true);
-        $('#d-now').scrollIntoView({ block: 'nearest' });
+        '</div></div>';
+      $('#b-close2').onclick = function () {    /* the same as Close on its row; then the row is brought into view */
+        var id = T.now && T.now.id;
+        Talk.close();
+        var row = id && $('#d-list [data-open="' + id + '"]');
+        if (row) row.scrollIntoView({ block: 'nearest' });
       };
       $('#f-study').oninput = function () { grow(this); };
       window.addEventListener('resize', function () { grow($('#f-study')); });
@@ -181,7 +182,7 @@
         api('/api/study', { text: $('#f-study').value }).then(function () { toast('Description saved'); }, function (e) { toast(e.message, true); });
       };
       $('#b-new').onclick = function () {
-        api('/api/dialogue/new', { kind: $('#f-kind').value }).then(function (d) { Talk.open(d); Talk.refresh(); }, function (e) { toast(e.message, true); });
+        api('/api/dialogue/new', { kind: $('#f-kind').value }).then(function (d) { return Talk.refresh().then(function () { Talk.open(d); }); }, function (e) { toast(e.message, true); });
       };
       $('#b-add-int').onclick = function () { Talk.add('interview', $('#f-int').value); };
       $('#b-add-code').onclick = function () { Talk.add('code', $('#f-code').value); };
@@ -198,6 +199,7 @@
       };
       $('#d-list').addEventListener('click', function (e) {
         var b = e.target.closest('[data-open]');
+        if (b && T.now && T.now.id === b.dataset.open) { Talk.close(); return; }
         if (b) api('/api/dialogue?id=' + encodeURIComponent(b.dataset.open)).then(function (d) { Talk.open(d); }, function (e2) { toast(e2.message, true); });
       });
       $('#d-pending').addEventListener('click', function (e) {
@@ -226,23 +228,40 @@
         }).join('') : '<option value="">No coded passages in the AI export yet</option>';
         $('#b-add-int').disabled = !r.interviews.length;
         $('#b-add-code').disabled = !r.codes.length;
+        $('#d-hold').appendChild($('#d-now'));    /* kept safe while the list is drawn again */
         $('#d-list').innerHTML = r.dialogues.length ? '<table class="facts" id="d-table">' + r.dialogues.map(function (d) {
-          return '<tr><td>' + esc(when(d.started)) + '</td><td>' + esc(kindName(d.kind)) + ', ' + plural(d.turns, 'turn') + ', ' +
-            plural(d.prompts, 'prompt') + ', ' + money(d.cost) + '</td><td><button type="button" data-open="' + esc(d.id) + '">Open</button></td></tr>';
+          var on = T.now && T.now.id === d.id;
+          return '<tr' + (on ? ' class="on"' : '') + '><td>' + esc(when(d.started)) + '</td><td>' + esc(kindName(d.kind)) + ', ' + plural(d.turns, 'turn') + ', ' +
+            plural(d.prompts, 'prompt') + ', ' + money(d.cost) + '</td><td><button type="button" data-open="' + esc(d.id) + '" aria-expanded="' + (on ? 'true' : 'false') + '">' + (on ? 'Close' : 'Open') + '</button></td></tr>';
         }).join('') + '</table>' : '<p class="muted" id="d-none">None yet. Choose a kind of prompt and start one.</p>';
+        Talk.place();
         if (T.now) Talk.pending();
       });
     },
-    fold: function (folded) {                 /* an opened dialogue folds to its heading, and opens again (3.3.2) */
-      $('#d-body').hidden = folded;
-      $('#b-fold').textContent = folded ? 'Unfold' : 'Fold';
-      $('#b-fold').setAttribute('aria-expanded', folded ? 'false' : 'true');
+    place: function () {                      /* the opened dialogue goes in a row of its own under its row in the list */
+      var b = T.now && $('#d-list [data-open="' + T.now.id + '"]');
+      $$('#d-list [data-open]').forEach(function (x) {
+        var on = !!b && x === b;
+        x.textContent = on ? 'Close' : 'Open';
+        x.setAttribute('aria-expanded', on ? 'true' : 'false');
+        x.closest('tr').classList.toggle('on', on);
+      });
+      var old = $('#d-open-row');
+      if (!b) { $('#d-hold').appendChild($('#d-now')); $('#d-now').hidden = true; if (old) old.remove(); return; }
+      var tr = old || document.createElement('tr');
+      tr.id = 'd-open-row';
+      if (!old) { var td = document.createElement('td'); td.colSpan = 3; tr.appendChild(td); }
+      b.closest('tr').after(tr);
+      tr.firstChild.appendChild($('#d-now'));
+      $('#d-now').hidden = false;
+    },
+    close: function () {                      /* Close: the dialogue folds back into its row, which stays in the list */
+      T.now = null; T.prompt = null;
+      Talk.place();
     },
     open: function (d) {
       T.now = d; T.prompt = null;
-      $('#d-now').hidden = false;
-      Talk.fold(false);
-      $('#d-title').textContent = kindName(d.kind) + ': started ' + when(d.started);
+      Talk.place();
       $('#d-prompt').hidden = true;
       $('#d-said').innerHTML = '';
       Talk.messages(); Talk.pending();
@@ -250,7 +269,8 @@
         var last = d.prompts[d.prompts.length - 1];
         api('/api/prompt?id=' + encodeURIComponent(d.id) + '&stamp=' + encodeURIComponent(last.stamp)).then(Talk.showPrompt, function () {});
       }
-      $('#d-now').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var row = $('#d-list [data-open="' + d.id + '"]');
+      (row ? row.closest('tr') : $('#d-now')).scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
     messages: function () {
       var d = T.now, prompts = d.prompts || [];
