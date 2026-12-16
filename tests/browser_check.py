@@ -432,6 +432,49 @@ def main():
             page.wait_for_selector("#sm-why")
             check("a server started without a key is named as a fault", "without a key" in text("#sm-why") and "NO" in text("#sm-table"))
             mfake.stop()
+            # ---- Gatehouse's settings, on this Settings page (3.3.2) ----------------
+            pfake = Provider(key="sk-test-" + "b7" * 20)
+            gplace = os.environ["QUALCITE_GATEHOUSE_SETTINGS"]
+            page.wait_for_selector("#sgh-save")
+            check("the Settings page has Gatehouse's card, with its icon, its address and no key yet",
+                  page.locator("#sgh-card h2 svg.gate-icon").count() == 1 and page.input_value("#sgh-address") == "https://api.anthropic.com"
+                  and "no key is kept yet" in text("#sgh-state").lower() and page.locator("#sgh-check").is_disabled()
+                  and page.locator("#sgh-forget").is_disabled() and gplace in text("#sgh-place"),
+                  repr((page.locator("#sgh-card h2 svg.gate-icon").count(), page.input_value("#sgh-address"), text("#sgh-state"),
+                        page.locator("#sgh-check").is_disabled(), page.locator("#sgh-forget").is_disabled(), text("#sgh-place"))))
+            page.click('button[data-dialog="se-i-gate"]')
+            check("its i button says where the key is kept and that it is never shown again",
+                  page.locator("#se-i-gate").is_visible() and "never shown" in page.inner_text("#se-i-gate"), page.inner_text("#se-i-gate")[:200])
+            page.click("#se-i-gate [data-close]")
+            page.fill("#sgh-address", "http://example.com")
+            page.click("#sgh-save")
+            page.wait_for_selector("#sgh-err:not([hidden])")
+            check("an address that does not begin https:// is refused on the card, with the reason",
+                  "https://" in text("#sgh-err"), text("#sgh-err"))
+            page.fill("#sgh-address", pfake.url)                   # the stand-in for the provider, on this computer
+            page.click("#sgh-save")
+            page.wait_for_function("!document.querySelector('#toast').hidden && document.querySelector('#toast').textContent === \"Gatehouse's settings saved\"")
+            check("an address on this computer is kept, for the checks' stand-in", page.input_value("#sgh-address") == pfake.url
+                  and page.locator("#sgh-err").is_hidden(), page.input_value("#sgh-address"))
+            page.fill("#sgh-key", pfake.key)
+            page.click("#sgh-keygo")
+            page.wait_for_function("document.querySelector('#sgh-state').textContent.includes('A key is kept')")
+            check("a key typed on the card is kept on this computer and is not shown again",
+                  pfake.key not in page.content() and page.input_value("#sgh-key") == "" and not page.locator("#sgh-check").is_disabled()
+                  and os.path.isfile(os.path.join(gplace, "key.txt")))
+            page.click("#sgh-check")
+            page.wait_for_selector("#sgh-said")
+            check("Check the key says whether the provider took it and lists the model, and sends nothing of the project",
+                  "accepted the key" in text("#sgh-said") and "4 models" in text("#sgh-said")
+                  and "is on the list" in text("#sgh-said") and len(pfake.asked) == 1
+                  and pfake.asked[0]["body"] == "" and pfake.asked[0]["path"].startswith("/v1/models"), text("#sgh-said"))
+            page.click("#sgh-forget")
+            page.wait_for_function("document.querySelector('#sgh-state').textContent.includes('No key is kept yet')")
+            check("Forget the key takes it off this computer", not os.path.exists(os.path.join(gplace, "key.txt")))
+            page.fill("#sgh-key", pfake.key)
+            page.click("#sgh-keygo")
+            page.wait_for_function("document.querySelector('#sgh-state').textContent.includes('A key is kept')")
+            shot(page, "00a-settings-gatehouse")
             # ---- Gatehouse: a program of its own, started from the page (3.2.2) -------
             fresh(base + "#/p/" + pid)
             page.wait_for_selector("#gate-start")
@@ -444,7 +487,6 @@ def main():
             check("Start Gatehouse starts it, and the page links to its own address on this computer",
                   text("#ss-gate") == "started" and re.match(r"http://localhost:\d+/$", href) is not None
                   and href.rstrip("/").rsplit(":", 1)[1] != str(server.port) and page.locator("#gate-stop").is_visible(), str(href))
-            pfake = Provider(key="sk-test-" + "b7" * 20)
             wp = browser.new_page(viewport={"width": 1100, "height": 900})
             errors3, outside3 = [], []
             wp.on("console", lambda m: errors3.append(m.text) if m.type == "error" and "status of 400" not in m.text else None)
@@ -456,45 +498,23 @@ def main():
                 wp.goto(href)
                 wp.wait_for_selector("#c-set")
                 wp.wait_for_selector("#d-none")
-                check("Gatehouse's page has its settings, what it can see of the AI export in numbers, and the dialogue, with none kept yet",
-                      wp.locator(".card").count() == 4 and wp.input_value("#f-address") == "https://api.anthropic.com"
-                      and "No key is kept yet" in wp.inner_text("#k-state") and wp.locator("#c-talk").is_visible()
-                      and wp.locator("#d-now").is_hidden() and wp.locator("#f-kind option").count() == 4
-                      and wp.inner_text("#n-refused") == "0" and "4 interviews and the codebook, written" in wp.inner_text("#n-export"),
-                      repr((wp.input_value("#f-address"), wp.inner_text("#k-state"), wp.inner_text("#n-refused"), wp.inner_text("#n-export"))))
+                check("Gatehouse's page shows the outside AI set on Qualcite's Settings page, and the dialogue, with none kept yet",
+                      wp.locator(".card").count() == 4 and pfake.url in wp.inner_text("#s-address")
+                      and "A key is kept" in wp.inner_text("#k-state") and wp.locator("#c-talk").is_visible()
+                      and wp.locator("#f-key").count() == 0 and "Settings page" in wp.inner_text("#c-set")
+                      and wp.locator("#d-now").is_hidden() and wp.locator("#f-kind option").count() == 4,
+                      repr((wp.inner_text("#s-address"), wp.inner_text("#k-state"))))
+                check("What Gatehouse can see starts closed",
+                      wp.evaluate("document.querySelector('#c-seen').open") is False and wp.locator("#n-export").is_hidden())
+                wp.click("#c-seen > summary")
+                check("opened, it gives the AI export in numbers and the wall's count",
+                      wp.locator("#n-export").is_visible() and wp.inner_text("#n-refused") == "0"
+                      and "4 interviews and the codebook, written" in wp.inner_text("#n-export"), wp.inner_text("#n-export"))
                 check("Gatehouse's page shows its own icon, in its heading and for its tab, from Gatehouse itself",
                       wp.evaluate("() => { const i = document.querySelector('#gate-icon'); return i.complete && i.naturalWidth > 0; }")
                       and wp.get_attribute('link[rel="icon"]', "href") == "/ui/gatehouse.svg" and wp.title() == "Qualcite: Gatehouse")
-                check("every setting and button of Gatehouse has an i button, and each opens",
-                      wp.locator("#main button.info").count() == 15 and wp.locator("dialog.say").count() == 15
-                      and wp.locator("#b-check").is_disabled() and wp.locator("#b-forget").is_disabled())
-                wp.click('button[data-dialog="i-key"]')
-                check("the i button beside the key says where it is kept and that it is never shown again",
-                      wp.locator("#i-key").is_visible() and "never shown" in wp.inner_text("#i-key"), wp.inner_text("#i-key")[:200])
-                wp.click("#i-key [data-close]")
-                wp.fill("#f-address", "http://example.com")
-                wp.click("#b-save")
-                wp.wait_for_selector("#e-set:not([hidden])")
-                check("an address that does not begin https:// is refused on the card, with the reason",
-                      "https://" in wp.inner_text("#e-set"), wp.inner_text("#e-set"))
-                wp.fill("#f-address", pfake.url)                   # the stand-in for the provider, on this computer
-                wp.click("#b-save")
-                # the page is drawn again when the answer comes: wait for that, or what is typed next is swept away
-                wp.wait_for_function("!document.querySelector('#toast').hidden && document.querySelector('#toast').textContent === 'Settings saved'")
-                check("an address on this computer is kept, for the checks' stand-in", wp.input_value("#f-address") == pfake.url
-                      and wp.locator("#e-set").is_hidden(), wp.input_value("#f-address"))
-                wp.fill("#f-key", pfake.key)
-                wp.click("#b-key")
-                wp.wait_for_function("document.querySelector('#k-state').textContent.includes('A key is kept')")
-                check("a key typed on the card is kept on this computer and is not shown again",
-                      pfake.key not in wp.content() and wp.input_value("#f-key") == "" and not wp.locator("#b-check").is_disabled()
-                      and os.path.isfile(os.path.join(os.environ["QUALCITE_GATEHOUSE_SETTINGS"], "key.txt")))
-                wp.click("#b-check")
-                wp.wait_for_selector("#o-key-said")
-                check("Check the key says whether the provider took it and lists the model, and sends nothing of the project",
-                      "accepted the key" in wp.inner_text("#o-key-said") and "4 models" in wp.inner_text("#o-key-said")
-                      and "is on the list" in wp.inner_text("#o-key-said") and len(pfake.asked) == 1
-                      and pfake.asked[0]["body"] == "" and pfake.asked[0]["path"].startswith("/v1/models"), wp.inner_text("#o-key-said"))
+                check("every part of Gatehouse's page has an i button, and each opens",
+                      wp.locator("#main button.info").count() == 9 and wp.locator("dialog.say").count() == 9)
                 # ---- the dialogue (step 2, 3.2.5) ----
                 wp.fill("#f-study", "An invented study of volunteer councils.")
                 wp.click("#b-study")
@@ -505,18 +525,17 @@ def main():
                 check("Start a dialogue opens it, with nothing sent yet and the four interviews of the export to add",
                       "Theme development" in wp.inner_text("#d-title") and wp.locator("#d-empty").is_visible()
                       and wp.locator("#f-int option").count() == 4 and len(pfake.asked) == 1, wp.inner_text("#d-title"))
+                wp.click("#b-fold")
+                check("Fold folds the open dialogue to its heading, and Unfold opens it again",
+                      wp.locator("#d-msgs").is_hidden() and wp.locator("#d-title").is_visible() and wp.inner_text("#b-fold") == "Unfold")
+                wp.click("#b-fold")
+                check("unfolded, the dialogue is as it was", wp.locator("#b-add-int").is_visible() and wp.inner_text("#b-fold") == "Fold")
                 wp.click("#b-add-int")
                 wp.wait_for_selector("#d-pending table")
                 wp.fill("#f-say", "Themes about the council, please.")
                 check("the words a send would carry are shown before it is sent, and nothing has gone yet",
                       "5 words you typed" in wp.inner_text("#d-words") and "of interview text added now" in wp.inner_text("#d-words")
                       and len(pfake.asked) == 1, wp.inner_text("#d-words"))
-                wp.fill("#f-model", "claude-opus-5-5")
-                wp.click("#b-save")                                # the settings card is drawn again...
-                wp.wait_for_function("document.querySelector('#toast').textContent === 'Settings saved'")
-                check("what is being typed in the dialogue is not swept away when the settings card is drawn again",
-                      wp.input_value("#f-say") == "Themes about the council, please."
-                      and wp.input_value("#f-study") == "An invented study of volunteer councils.")
                 wp.click("#b-send")
                 wp.wait_for_selector("#d-msgs .turn.ai")
                 sent = json.loads(pfake.asked[-1]["body"])
@@ -542,10 +561,6 @@ def main():
                       wp.locator("#i-add").is_visible() and "step 3" in wp.inner_text("#i-add"), wp.inner_text("#i-add")[:200])
                 wp.click("#i-add [data-close]")
                 shot(wp, "00c-the-gatehouse-dialogue")
-                wp.click("#b-forget")
-                wp.wait_for_function("document.querySelector('#k-state').textContent.includes('No key is kept yet')")
-                check("Forget the key takes it off this computer",
-                      not os.path.exists(os.path.join(os.environ["QUALCITE_GATEHOUSE_SETTINGS"], "key.txt")))
                 shot(wp, "00b-the-gatehouse")
                 check("Gatehouse's page asked for nothing but Gatehouse itself", outside3 == [], str(outside3[:3]))
                 check("no errors in Gatehouse's console", errors3 == [], str(errors3[:3]))
@@ -553,7 +568,7 @@ def main():
                       leaks_in(p["root"], [pfake.key]) == [] and sorted(os.listdir(os.path.join(p["root"], "gatehouse")))
                       == ["README.txt", "dialogues", "study.md"] and leaks_in(os.path.join(p["root"], "gatehouse"), syn.LEAKS) == [])
             except Exception:
-                print("Gatehouse's page when the check stopped: %r | %r | %r" % (wp.inner_text("#e-set"), wp.inner_text("#o-key"), errors3[:4]))
+                print("Gatehouse's page when the check stopped: %r | %r" % (wp.inner_text("#c-set"), errors3[:4]))
                 raise
             finally:
                 wp.close()

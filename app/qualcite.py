@@ -1641,6 +1641,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(DESK.listing())
             if path == "/api/model":
                 return self.send_json(model_status(qs.get("digest") == "1"))
+            if path == "/api/gatehouse/settings":        # Gatehouse's settings, by Gatehouse itself (3.3.2)
+                return self.send_json(gatehousedoor.settings({"do": "state"}))
             if path == "/api/fs":
                 exts = tuple(x for x in qs.get("ext", "").lower().split(",") if x)
                 return self.send_json(list_folder(qs.get("path", ""), exts))
@@ -1681,6 +1683,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True})
             if path == "/api/model/setup":
                 return self.send_json(model_setup(data))
+            if path == "/api/gatehouse/settings":        # save, key, forget or check: Gatehouse does it (3.3.2)
+                return self.send_json(gatehousedoor.settings(data))
             if path == "/api/onedrive":
                 m = DESK.machine()
                 m.set_onedrive_root((data.get("folder") or "").strip().strip('"'))

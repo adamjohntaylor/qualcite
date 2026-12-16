@@ -1,5 +1,13 @@
 # Qualcite: changes
 
+- 3.3.2 (2026-12-17): **Gatehouse's settings are on Qualcite's Settings page, and are kept in `O:\Qualcite-gatehouse`** (Adam: "move all the settings for Gateway onto the settings page of Qualcite"; "I want this changed to O:\Qualcite-gatehouse").
+  - **What you see.** On the Settings page, a card *Gatehouse: the outside AI*: provider, address, model, *Save the settings*; your API key with *Save the key*, *Check the key* and *Forget the key*; where they are kept. One set serves every project. Gatehouse need not be running to use it.
+  - **Gatehouse's page** no longer has a Settings card: *The outside AI* shows the provider, address, model and whether a key is kept, and says where to change them. A change on the Settings page is used from Gatehouse's next call, even while it runs; reload its page (F5) to see it.
+  - **Where the key is kept.** `O:\Qualcite-gatehouse`, at the root of OneDrive beside `Qualcite-locked`, so both computers share one key. Until now OneDrive was refused for it; it no longer is. OneDrive synchronises the key like any other file. A key kept in `%LOCALAPPDATA%\Qualcite-gatehouse` is moved there (not copied) the first time Gatehouse runs on that computer. If O: is not mapped, the card says so.
+  - **How the wall is kept.** Qualcite still reaches no outside AI and never reads the key file: each button runs Gatehouse once (`gatehouse.py --settings`), which reads or writes its settings behind its wall, and for *Check the key* asks the provider for its list of models.
+  - **Also on Gatehouse's page:** *What Gatehouse can see* starts closed (click its heading to open it); an opened kept dialogue has a *Fold* button beside its heading (*Unfold* opens it again).
+  - Checks, in the session's workspace on the invented study: unittest 509 of 509; browser checks 186 of 186. No paid call. Not run on Windows.
+
 - 3.3.1 (2026-12-16): **on the Themes page, a cited passage named by its interview links to it** (Adam, with a piece of the Governance site's Themes page where a passage shown as `SL10_2, 00:07:54` had no link: "making the label/timestamps into hyperlinks that lead back to the video page").
   - **Why it had no link:** the AI named the passage by its interview (`SL10_2`), where the transcript names the speaker `SL10`. Qualcite looked only for a speaker of that name.
   - **Now** a passage is looked for first in an interview of that name (any speaker), then wherever that participant speaks; capitals do not matter. In each, the turn that starts at that time, or else the turn under way then. The link opens the interview's page at that turn, where the recording plays from there.

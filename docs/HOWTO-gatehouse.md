@@ -6,7 +6,8 @@ which does the work on the anonymised interviews, and paste its answer back into
 charged by use, so it is used only to write the prompt; your subscription does the heavy reading.
 
 The design is `docs/DESIGN.md` section 18. Built so far: the wall (3.2.2), the dialogue and *Write the
-prompt* (3.2.5), what comes back (3.2.6) and the Themes page (3.2.7).
+prompt* (3.2.5), what comes back (3.2.6) and the Themes page (3.2.7). Since 3.3.2 its settings and the API
+key are on Qualcite's Settings page, and are kept in `O:\Qualcite-gatehouse`.
 
 ## Before the first dialogue
 
@@ -14,10 +15,13 @@ prompt* (3.2.5), what comes back (3.2.6) and the Themes page (3.2.7).
    Gatehouse makes no call until you ask it to.
 2. **Write the AI export.** On Qualcite's Workflow page, under *Coding by an outside AI*, click *Write the
    AI export*. Gatehouse reads only the export. Write it again after coding changes.
-3. **Start Gatehouse.** In the same card, open *Gatehouse*, click *Start Gatehouse*, then
-   *Open Gatehouse*. Its page opens in a new tab.
-4. **Your API key.** On Gatehouse's Settings card, paste the key and click *Save the key*, then
-   *Check the key*. That call sends the key and nothing from the project.
+3. **Your API key.** On Qualcite's **Settings** page, card *Gatehouse: the outside AI*, paste the key and
+   click *Save the key*, then *Check the key*. That call sends the key and nothing from the project. The
+   provider, address and model are on the same card. One set serves every project, on both computers.
+   Each button runs Gatehouse for a moment; it need not be started. A change is used from its next call.
+4. **Start Gatehouse.** On the Workflow page, under *Coding by an outside AI*, open *Gatehouse*, click
+   *Start Gatehouse*, then *Open Gatehouse*. Its page opens in a new tab. It shows the outside AI that is
+   set, and *What Gatehouse can see* as a closed section (click its heading to open it).
 
 ## A dialogue
 
@@ -38,6 +42,9 @@ prompt* (3.2.5), what comes back (3.2.6) and the Themes page (3.2.7).
    *Save my edits*. Qualcite's return form stays at the end, unchanged.
 6. Click **Copy**, and paste into your own AI, with the files of the AI export attached or its folder
    connected (for a coding prompt, the project folder connected, as now).
+
+A kept dialogue is listed under *Kept dialogues*; *Open* opens it below. Beside its heading, **Fold** folds
+it away to that heading, and **Unfold** opens it again (3.3.2).
 
 ## When the answer comes back
 
@@ -97,4 +104,7 @@ In the project folder, `gatehouse/`:
 
 And in `backups/codebook/`: the copies of the codebook and its codings, never deleted.
 
-Your API key is not there: it is kept on this computer in `%LOCALAPPDATA%\Qualcite-gatehouse`.
+Your API key is not there: it is kept in `O:\Qualcite-gatehouse`, at the root of OneDrive beside
+`Qualcite-locked` (Adam, 2026-12-17), so both computers use the same key. OneDrive synchronises it like any
+other file. A key kept in `%LOCALAPPDATA%\Qualcite-gatehouse` before 3.3.2 is moved there the first time
+Gatehouse is run on that computer. Never connect `O:\Qualcite-gatehouse` to an AI session.

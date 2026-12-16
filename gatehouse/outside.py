@@ -61,11 +61,11 @@ PROVIDERS = {
 # follow, so the page says which.
 SAID = {400: "did not accept the request. A spending limit you set in the Console may have been reached, the "
              "credit may have run out, or the model may need data retention turned on in the Console.",
-        401: "did not accept the API key. Check the key on the Settings card.",
+        401: "did not accept the API key. Check the key on Qualcite's Settings page.",
         402: "refused for billing: the account has no credit left. Buy credits, or claim your plan's "
              "monthly credits, in the Console.",
         403: "said the key does not have permission for this. Check the key's workspace in the Console.",
-        404: "does not know what was asked for. Check the model's name on the Settings card.",
+        404: "does not know what was asked for. Check the model's name on Qualcite's Settings page.",
         409: "said the request conflicts with something else in progress. Try again.",
         413: "said the request was too large. Send less transcript text.",
         429: "is limiting how fast or how much can be sent (a rate limit, or the monthly spending cap of your "
@@ -136,7 +136,7 @@ class Outside:
     def call(self, method, path, body=None):
         """One request to the one address. Returns the answer, read as JSON."""
         if not self.key:
-            raise Refused("No API key is kept on this computer yet. Type it on the Settings card.")
+            raise Refused("No API key is kept on this computer yet. Type it on Qualcite's Settings page (Gatehouse: the outside AI).")
         wall.set_address(self.host, self.port)
         try:
             ip, port = wall.lookup()

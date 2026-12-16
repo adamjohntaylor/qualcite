@@ -16,15 +16,22 @@ may, and it is kept apart:
   - It reaches one address: the one in its settings (gatehouse/outside.py).
   - gatehouse/wall.py makes Python refuse anything else for as long as it runs.
 
-AS BUILT SO FAR (3.2.5, step 2 of five; the wall was step 1, 3.2.2, named the prompt workshop
-until 3.2.3): the wall, the Settings card (provider, address, model, the API key), what
-Gatehouse can see of the project in numbers, and the dialogue with *Write the prompt*
-(dialogue.py). *Check the key* asks the provider for its list of models and sends the key
-and nothing else. A turn of the dialogue sends Gatehouse's instructions, the study's
+AS BUILT (3.3.0; the wall was step 1, 3.2.2, named the prompt workshop until 3.2.3): the
+wall, what Gatehouse can see of the project in numbers, and the dialogue with *Write the
+prompt* (dialogue.py).
+
+ITS SETTINGS (provider, address, model, the API key) are set on Qualcite's Settings page
+since 3.3.2 (Adam, 2026-12-17). The main program never connects to Gatehouse, so it runs
+this program once for each thing asked there, with --settings: one line of JSON in,
+one line of JSON out, behind a wall that lets it read and write its settings folder and
+nothing else of the computer, and reach only the address of its settings. *Check the key*
+asks the provider for its list of models and sends the key and nothing else. A running
+Gatehouse reads its settings again whenever settings.json has changed. A turn of the dialogue sends Gatehouse's instructions, the study's
 description, the codebook, numbers about the collection and the dialogue so far; transcript
 text only where the researcher adds it, and never while the AI export is held.
 
     python -B gatehouse/gatehouse.py --export "<project>/ai_export" --own "<project>/gatehouse"
+    python -B gatehouse/gatehouse.py --settings      (one JSON line on its input)
 
 Standard library only.
 """
@@ -50,7 +57,7 @@ import outside                             # noqa: E402
 import settings as settings_file           # noqa: E402
 import wall                                # noqa: E402
 
-VERSION = "3.3.1"                          # kept in step with app/model.py by tests/test_gatehouse.py
+VERSION = "3.3.2"                          # kept in step with app/model.py by tests/test_gatehouse.py
 DEFAULT_PORT = 8795                        # Qualcite itself is 8791; a site's own program takes the next ones
 PORT_TRIES = 10
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"
@@ -87,6 +94,7 @@ class Gate:
         except settings_file.NotKept as err:
             raise NotStarted(str(err))
         self.carry_old_names()
+        settings_file.carry_from_this_computer(self.place)
         os.makedirs(self.place, exist_ok=True)
         os.makedirs(self.own, exist_ok=True)
         wall.raise_wall(read=(HERE, self.export), write=(self.own, self.place))
@@ -99,9 +107,25 @@ class Gate:
         if not current:
             with open(readme, "w", encoding="utf-8", newline="\n") as f:
                 f.write(README)
-        self.settings = settings_file.Settings(self.place)
+        self._settings = settings_file.Settings(self.place)
+        self._stamp = self._settings.stamp()
         self.talk = dialogue.Dialogues(self.own, self.export)
         self.lock = threading.Lock()
+
+    @property
+    def settings(self):
+        """The settings, read again if Qualcite's Settings page has changed them since."""
+        now = self._file_stamp()
+        if now != self._stamp:
+            self._settings, self._stamp = settings_file.Settings(self.place), now
+        return self._settings
+
+    def _file_stamp(self):
+        try:
+            st = os.stat(os.path.join(self.place, "settings.json"))
+            return (st.st_mtime_ns, st.st_size)
+        except OSError:
+            return None
 
     def carry_old_names(self):
         """Once, before the wall goes up: in 3.2.2 Gatehouse was the prompt workshop, with
@@ -139,41 +163,9 @@ class Gate:
 
     def state(self):
         s = self.settings
-        return {"version": VERSION, "provider": s.provider, "address": s.address, "model": s.model,
-                "providers": [{"id": k, "label": v["label"], "address": v["address"], "models": v["models"],
-                               "notes": v.get("notes") or {}}
-                              for k, v in sorted(outside.PROVIDERS.items())],
-                "has_key": s.has_key(), "kept_in": self.place, "seen": self.seen(), "refused": wall.refused()}
-
-    def save(self, d):
-        with self.lock:
-            try:
-                self.settings.set(d.get("provider"), d.get("address"), d.get("model"))
-            except settings_file.NotKept as err:
-                raise ValueError(str(err))
-        return self.state()
-
-    def key(self, d):
-        with self.lock:
-            try:
-                self.settings.set_key(d.get("key"))
-            except settings_file.NotKept as err:
-                raise ValueError(str(err))
-        return self.state()
-
-    def forget(self):
-        with self.lock:
-            self.settings.forget_key()
-        return self.state()
-
-    def check(self):
-        """Ask the provider for its list of models. The key is sent; nothing of a project is."""
-        s = self.settings
-        try:
-            ids = outside.Outside(s.provider, s.address, s.read_key()).models()
-        except outside.Refused as err:
-            raise ValueError(str(err))
-        return {"ok": True, "models": len(ids), "has_model": s.model in ids}
+        return {"version": VERSION, "provider": s.provider, "label": outside.PROVIDERS[s.provider]["label"],
+                "address": s.address, "model": s.model, "has_key": s.has_key(), "seen": self.seen(),
+                "refused": wall.refused()}
 
     # -- the dialogue (step 2) ---------------------------------------------
     def outside(self):
@@ -316,14 +308,6 @@ class Handler(BaseHTTPRequestHandler):
             d = json.loads(self.rfile.read(n).decode("utf-8")) if n else {}
             if not isinstance(d, dict):
                 raise ValueError("Not understood.")
-            if path == "/api/settings":
-                return self.send_json(GATE.save(d))
-            if path == "/api/key":
-                return self.send_json(GATE.key(d))
-            if path == "/api/key/forget":
-                return self.send_json(GATE.forget())
-            if path == "/api/check":
-                return self.send_json(GATE.check())
             if path.startswith(("/api/dialogue/", "/api/prompt/")) or path == "/api/study":
                 try:
                     return self.send_json(GATE.act(path, d))
@@ -350,6 +334,71 @@ class LocalServer(ThreadingHTTPServer):
         self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
 
 
+# -- the settings, asked for by Qualcite's Settings page (3.3.2) ------------------
+def settings_state(s, place):
+    return {"provider": s.provider, "address": s.address, "model": s.model, "has_key": s.has_key(),
+            "kept_in": place,
+            "providers": [{"id": k, "label": v["label"], "address": v["address"], "models": v["models"],
+                           "notes": v.get("notes") or {}} for k, v in sorted(outside.PROVIDERS.items())]}
+
+
+def settings_once(request, place=None):
+    """One thing asked of Gatehouse's settings, behind the wall: `do` is state, save, key,
+    forget or check. Returns a dict for the page; the key is never in it. Raises ValueError
+    with the reason in plain words."""
+    place = place or settings_file.folder()
+    try:
+        settings_file.check_place(place, (PROGRAM, ))
+    except settings_file.NotKept as err:
+        raise ValueError(str(err))
+    old = os.path.join(os.path.dirname(place),
+                       OLD_PLACE if os.path.basename(place) == settings_file.FOLDER_NAME else OLD_PLACE.lower())
+    if os.path.isdir(old) and not os.path.lexists(place):
+        try:
+            os.rename(old, place)                        # as Gate.carry_old_names, for the settings alone
+        except OSError:
+            pass
+    settings_file.carry_from_this_computer(place)
+    os.makedirs(place, exist_ok=True)
+    wall.raise_wall(read=(HERE, ), write=(place, ))
+    s = settings_file.Settings(place)
+    do = request.get("do")
+    try:
+        if do == "save":
+            s.set(request.get("provider"), request.get("address"), request.get("model"))
+        elif do == "key":
+            s.set_key(request.get("key"))
+        elif do == "forget":
+            s.forget_key()
+        elif do == "check":
+            try:
+                ids = outside.Outside(s.provider, s.address, s.read_key()).models()
+            except outside.Refused as err:
+                raise ValueError(str(err))
+            return {"ok": True, "models": len(ids), "has_model": s.model in ids, "model": s.model}
+        elif do != "state":
+            raise ValueError("Not understood.")
+    except settings_file.NotKept as err:
+        raise ValueError(str(err))
+    return settings_state(s, place)
+
+
+def settings_main():
+    """--settings: one line of JSON in, one line of JSON out, and stop."""
+    try:
+        line = sys.stdin.buffer.readline(100000)
+        request = json.loads(line.decode("utf-8") or "{}")
+        if not isinstance(request, dict):
+            raise ValueError("Not understood.")
+        answer = settings_once(request)
+    except (ValueError, wall.Refused) as err:
+        answer = {"error": str(err)}
+    except Exception as err:                         # said plainly; never the key, which no message holds
+        answer = {"error": "%s: %s" % (type(err).__name__, err)}
+    say(json.dumps(answer, ensure_ascii=True))
+    return 0 if "error" not in answer else 2
+
+
 def say(line):
     """One line for the program that started Gatehouse. Never anything of a project."""
     try:
@@ -363,12 +412,19 @@ def main(argv=None):
     global GATE
     ap = argparse.ArgumentParser(description="Qualcite's Gatehouse: a program of its own, started from "
                                              "the Workflow page of Qualcite.")
-    ap.add_argument("--export", required=True, help="the project's ai_export folder (read only)")
-    ap.add_argument("--own", required=True, help="the project's gatehouse folder (Gatehouse's own)")
+    ap.add_argument("--export", help="the project's ai_export folder (read only)")
+    ap.add_argument("--own", help="the project's gatehouse folder (Gatehouse's own)")
+    ap.add_argument("--settings", action="store_true",
+                    help="do one thing asked of its settings (a line of JSON on its input) and stop")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--stay", action="store_true",
                     help="stop when the program that started this one closes its end (or goes away)")
     a = ap.parse_args(argv)
+    if a.settings:
+        return settings_main()
+    if not (a.export and a.own):
+        say("not started: Gatehouse is given a project's %s folder and its %s folder." % (EXPORT_NAME, OWN_NAME))
+        return 2
     try:
         GATE = Gate(a.export, a.own)
     except (NotStarted, OSError) as err:

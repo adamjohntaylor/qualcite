@@ -265,16 +265,16 @@
 <p>How it is kept apart from the rest of Qualcite:</p>
 <table class="plain">
 <tr><td>What it can read</td><td>Two folders of the project: the AI export (<code>ai_export</code>), which it never changes, and a folder of its own (<code>gatehouse</code>). It is told of no other place. It cannot read the locked store, the table of names or the site: the program refuses.</td></tr>
-<tr><td>Where it can reach</td><td>One address: the one on its Settings card. The program refuses every other. The address must begin <code>https://</code>.</td></tr>
-<tr><td>Qualcite itself</td><td>Still never contacts an AI. Qualcite starts Gatehouse and stops it, and the two exchange nothing else.</td></tr>
+<tr><td>Where it can reach</td><td>One address: the one set on the Settings page, card <em>Gatehouse: the outside AI</em>. The program refuses every other. The address must begin <code>https://</code>.</td></tr>
+<tr><td>Qualcite itself</td><td>Still never contacts an AI. Qualcite starts Gatehouse and stops it, and runs it for a moment for each button of its card on the Settings page; the two exchange nothing else.</td></tr>
 <tr><td>The limit of this</td><td>The two programs run under the same Windows account. The separation is made by how Gatehouse is written and checked, not by Windows.</td></tr>
 </table>
-<p>Gatehouse's Settings card:</p>
+<p>Gatehouse's settings, on Qualcite's Settings page (card <em>Gatehouse: the outside AI</em>; since 3.3.2). One set serves every project. Each button runs Gatehouse for a moment, which reads or writes its settings and answers; Gatehouse need not be running. A change is used from its next call, even if it is running.</p>
 <table class="plain">
 <tr><td>Provider, address, model</td><td>Which outside AI answers. Anthropic (Claude) is the only provider built. Leave the address as it is unless the provider gives you another.</td></tr>
-<tr><td>Your API key</td><td>You make it in the provider's console and type or paste it on the card. It is kept in one file on this computer, outside Qualcite's folder, outside every project folder and outside OneDrive. The card shows where. It is sent only to the address on the card, and it is never shown again.</td></tr>
+<tr><td>Your API key</td><td>You make it in the provider's console and type or paste it on the card. It is kept in one file, <code>key.txt</code>, in <code>O:\Qualcite-gatehouse</code>: at the root of OneDrive, beside <code>Qualcite-locked</code>, so both computers use the same key; outside Qualcite's folder and every project folder. OneDrive synchronises it like any other file. The card shows where. It is sent only to the address on the card, and it is never shown again. A key kept on this computer before 3.3.2 is moved there the first time.</td></tr>
 <tr><td>Check the key</td><td>Asks the provider for its list of models. The key is sent; nothing from a project is. It says whether the key was accepted and whether the provider lists the model you named.</td></tr>
-<tr><td>Forget the key</td><td>Deletes the key from this computer. To end the key altogether, delete it in the provider's console as well.</td></tr>
+<tr><td>Forget the key</td><td>Deletes the key from <code>O:\Qualcite-gatehouse</code>, so from both computers once OneDrive has synchronised. To end the key altogether, delete it in the provider's console as well.</td></tr>
 </table>
 <p>Never paste your API key into a conversation with an AI, and never connect the folder it is kept in to one.</p>
 <h4 id="gatehouse-anthropic">What Anthropic says, read on 16 December 2026</h4>
@@ -289,7 +289,7 @@
 <tr><td>What a dialogue costs</td><td>Measured on a study of 36 interviews (about 327,000 words): six turns and <em>Write the prompt</em> on Opus 5.5 cost about US$0.09 with no interview text, US$0.25 with two interviews added, US$0.10 with the passages of one code, when each turn follows the last within five minutes (otherwise about US$0.13, US$0.86 and US$0.21). The page shows the cost of each answer.</td></tr>
 <tr><td>When a call is refused</td><td>Gatehouse says why in plain words, followed by the provider's own: a spending limit, no credit left or a model that needs data retention (400); the key (401); billing (402); permission (403); a model's name (404); too large (413); a rate limit or monthly cap (429); the provider's own fault or overload (500, 504, 529). Nothing is kept of a refused send. If your very first call is refused for the key, tell the session that built Gatehouse: the way the key is sent is the first thing to check.</td></tr>
 </table>
-<p>The dialogue, on Gatehouse's page:</p>
+<p>The dialogue, on Gatehouse's page. The page shows the outside AI that is set, and <em>What Gatehouse can see</em> as a closed section; click its heading to open it. An opened kept dialogue has a <em>Fold</em> button beside its heading, which folds it away (<em>Unfold</em> opens it again).</p>
 <table class="plain">
 <tr><td>First</td><td>In Qualcite, click <em>Write the AI export</em>. Gatehouse reads only the export: the anonymised interviews, the codebook, each interview's group and the passages coded to each code. Write it again after coding changes.</td></tr>
 <tr><td>The study, in a few sentences</td><td>Its aim, its questions, who was interviewed. Sent with every turn of every dialogue. What you type is sent as typed: it is not checked for real names.</td></tr>

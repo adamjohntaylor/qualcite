@@ -17,7 +17,7 @@ Every project has two places, and neither is inside the other.
 - Qualcite refuses any arrangement in which one place is inside the other, and stops if a raw transcript, a recording or an anonymisation workbook is found in the project folder.
 - Where a project's locked store is on this computer is recorded in `config/projects.json` here, never in the project. On a second computer the store is confirmed once on the Settings page.
 
-- **Gatehouse's settings and your API key** (since 3.2.2) are in neither place: they are kept on the computer, in `%LOCALAPPDATA%\Qualcite-gatehouse`. In the project folder Gatehouse has a folder of its own, `gatehouse/`, for what it makes (anonymised material only).
+- **Gatehouse's settings and your API key** (since 3.2.2) are in neither place: since 3.3.2 they are set on the Settings page (card *Gatehouse: the outside AI*) and kept in `O:\Qualcite-gatehouse`, at the root of OneDrive beside `Qualcite-locked`, so both computers share them (until 3.3.2, `%LOCALAPPDATA%\Qualcite-gatehouse`, moved across once). In the project folder Gatehouse has a folder of its own, `gatehouse/`, for what it makes (anonymised material only).
 
 **What must never be connected to an AI:** the OneDrive folder, a drive letter that stands for it (such as `O:`), or `Qualcite-locked`. An outside AI is given the project folder and nothing else.
 

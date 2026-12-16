@@ -1,15 +1,26 @@
 #!/usr/bin/env python3
 """settings.py - Gatehouse's own settings and the API key (docs/DESIGN.md section 18).
 
-TWO FILES, in a folder that is this computer's own and is neither in Qualcite's
-program folder nor in any project folder nor in OneDrive:
+TWO FILES, in a folder that is neither in Qualcite's program folder nor in any project
+folder:
 
     settings.json   the provider, the address and the model
-    key.txt         the API key, as the researcher typed it on the Settings card
+    key.txt         the API key, as the researcher typed it on Qualcite's Settings page
 
-On Windows the folder is  %LOCALAPPDATA%\\Qualcite-gatehouse ; elsewhere
-~/.config/qualcite-gatehouse . (The checks put it somewhere of their own
-with the environment variable QUALCITE_GATEHOUSE_SETTINGS.)
+Since 3.3.2 the settings and the key are set on Qualcite's Settings page (card Gatehouse:
+the outside AI). The main program does not write these files itself: it runs
+`gatehouse.py --settings` once for each thing asked, which reads and writes them here,
+behind the wall. A running Gatehouse reads the settings again when settings.json changes.
+
+On Windows the folder is  O:\\Qualcite-gatehouse , at the root of OneDrive beside
+Qualcite-locked, so that both of Adam's computers use the same settings and key
+(Adam, 2026-12-17; until 3.3.2 it was %LOCALAPPDATA%\\Qualcite-gatehouse and OneDrive was
+refused). A key kept there is synchronised by OneDrive like any other file. Elsewhere
+~/.config/qualcite-gatehouse . (The checks put it somewhere of their own with the
+environment variable QUALCITE_GATEHOUSE_SETTINGS.)
+
+Settings and a key kept in the earlier place on this computer are moved to the new one
+the first time Gatehouse is run, if the new one has neither (carry_from_this_computer).
 
 The key is read only to be sent to the one address. It is never returned by a
 function that the page can reach, never printed and never written anywhere but
@@ -18,6 +29,7 @@ key.txt. An AI session never opens either file. Standard library only.
 import json
 import os
 import re
+import shutil
 import sys
 
 sys.dont_write_bytecode = True
@@ -26,6 +38,9 @@ import outside                             # noqa: E402
 import wall                                # noqa: E402
 
 FOLDER_NAME = "Qualcite-gatehouse"
+WINDOWS_PLACE = "O:\\" + FOLDER_NAME            # the root of OneDrive, as O: is mapped on both computers
+OLD_NAMES = (FOLDER_NAME, "Qualcite-prompt-workshop")   # in %LOCALAPPDATA%, until 3.3.2 (the second until 3.2.3)
+FROM_ENV = "QUALCITE_GATEHOUSE_FROM"            # the checks name the earlier place with this
 ENV = "QUALCITE_GATEHOUSE_SETTINGS"
 MODEL_SHAPE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@-]{0,99}$")
 KEY_SHAPE = re.compile(r"^[\x21-\x7e]{8,400}$")           # printing characters, no space
@@ -40,25 +55,57 @@ def folder():
     if given:
         return os.path.abspath(given)
     if os.name == "nt":
-        base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
-        return os.path.join(base, FOLDER_NAME)
+        return WINDOWS_PLACE
     return os.path.join(os.path.expanduser("~"), ".config", FOLDER_NAME.lower())
 
 
 def check_place(place, keep_out):
     """Refuse a settings folder that is inside, or holds, any folder of `keep_out`
-    (Qualcite's program folder; the project folder), or that is in OneDrive."""
+    (Qualcite's program folder; the project folder), or whose drive is not on this
+    computer (O: not mapped)."""
     p = wall.norm(place)
     for other in keep_out:
         o = wall.norm(other)
         if wall.inside(p, o) or wall.inside(o, p):
             raise NotKept("Gatehouse's settings and key must be kept outside Qualcite's own folder and outside "
                           "the project folder.")
-    for name in ("OneDrive", "OneDriveCommercial", "OneDriveConsumer"):
-        root = os.environ.get(name)
-        if root and wall.inside(p, wall.norm(root)):
-            raise NotKept("Gatehouse's settings and key must not be kept in a OneDrive folder.")
+    drive = os.path.splitdrive(os.path.abspath(place))[0]
+    if drive and not os.path.isdir(drive + os.sep):
+        raise NotKept("Gatehouse keeps its settings and key in %s, and the drive %s is not on this computer. Map %s "
+                      "to the OneDrive folder as usual, then try again." % (place, drive, drive))
     return place
+
+
+def carry_from_this_computer(place):
+    """Once: if `place` holds neither file yet, move settings.json and key.txt from the
+    place they were kept on this computer until 3.3.2. Nothing is copied or deleted: the
+    files are moved, and the earlier folder is left where it is, empty."""
+    if any(os.path.exists(os.path.join(place, n)) for n in ("settings.json", "key.txt")):
+        return False
+    given = os.environ.get(FROM_ENV)
+    if given:
+        olds = [given]
+    elif os.environ.get(ENV):                   # a place of the checks' own: nothing of this computer's is moved
+        olds = []
+    elif os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+        olds = [os.path.join(base, n) for n in OLD_NAMES]
+    else:
+        olds = []
+    for old in olds:
+        if os.path.normcase(os.path.abspath(old)) == os.path.normcase(os.path.abspath(place)):
+            continue
+        files = [n for n in ("settings.json", "key.txt") if os.path.isfile(os.path.join(old, n))]
+        if not files:
+            continue
+        os.makedirs(place, exist_ok=True)
+        for n in files:
+            try:
+                shutil.move(os.path.join(old, n), os.path.join(place, n))
+            except OSError:
+                pass
+        return True
+    return False
 
 
 class Settings:
@@ -66,6 +113,7 @@ class Settings:
         self.place = place or folder()
         p = outside.PROVIDERS[outside.DEFAULT_PROVIDER]
         self.d = {"format": 1, "provider": outside.DEFAULT_PROVIDER, "address": p["address"], "model": p["model"]}
+        self.set(self.d["provider"], self.d["address"], self.d["model"], keep=False)    # the wall knows the address
         try:
             with open(self.file, encoding="utf-8") as f:
                 d = json.load(f)
@@ -80,6 +128,14 @@ class Settings:
     provider = property(lambda self: self.d["provider"])
     address = property(lambda self: self.d["address"])
     model = property(lambda self: self.d["model"])
+
+    def stamp(self):
+        """What changes when settings.json is written: a running Gatehouse reads it again then."""
+        try:
+            st = os.stat(self.file)
+            return (st.st_mtime_ns, st.st_size)
+        except OSError:
+            return None
 
     def _write(self, path, text):
         os.makedirs(self.place, exist_ok=True)

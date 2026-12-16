@@ -15,11 +15,20 @@ WHAT PASSES BETWEEN THE TWO PROGRAMS, and nothing else:
   - the closing of Gatehouse's input, which is how it is told to stop, and how it
     learns that Qualcite itself has gone.
 
+AND, SINCE 3.3.2 (Adam, 2026-12-17: Gatehouse's settings on Qualcite's Settings page):
+Gatehouse is run once for each thing asked on that card, with --settings and no folder of
+any project: one line of JSON on its input (what to do; the provider, address and model;
+or the API key as typed, which passes through and is kept nowhere here), and one line of
+JSON back (the settings and whether a key is kept, never the key; or the reason in plain
+words). Gatehouse reads and writes its own settings folder and, for *Check the key*, asks
+the provider for its list of models. This program still connects to nothing.
+
 The main program never connects to Gatehouse and Gatehouse never connects to the
 main program: this module makes no connection of any kind (tests/test_localmodel.py and
 tests/test_gatehouse.py hold that). The browser opens Gatehouse's own page at its own
 address. Standard library only.
 """
+import json
 import os
 import subprocess
 import sys
@@ -32,6 +41,8 @@ import model                               # noqa: E402
 PROGRAM_FILE = os.path.join(model.PROGRAM, "gatehouse", "gatehouse.py")
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"
 START_WAIT = 20                            # seconds for Gatehouse to say it is listening
+SETTINGS_WAIT = 90                         # seconds for one thing asked of its settings (a check reaches out)
+SETTINGS_DO = ("state", "save", "key", "forget", "check")
 
 
 def command(project):
@@ -39,6 +50,42 @@ def command(project):
     folder and no other path."""
     return [sys.executable, "-B", PROGRAM_FILE, "--export", project.path(EXPORT_NAME),
             "--own", project.path(OWN_NAME), "--stay"]
+
+
+def settings_command():
+    """The command for one thing asked of Gatehouse's settings: no path at all."""
+    return [sys.executable, "-B", PROGRAM_FILE, "--settings"]
+
+
+def settings(request):
+    """Ask Gatehouse to do one thing with its settings (`do`: state, save, key, forget,
+    check). Returns what it answers; ValueError with its reason in plain words."""
+    do = (request or {}).get("do") or "state"
+    if do not in SETTINGS_DO:
+        raise ValueError("Not understood.")
+    line = {"do": do}
+    for name in {"save": ("provider", "address", "model"), "key": ("key", )}.get(do, ()):
+        line[name] = str(request.get(name) or "")
+    if not os.path.isfile(PROGRAM_FILE):
+        raise ValueError("Gatehouse's program is not in Qualcite's folder. Run Qualcite-UPDATE.cmd.")
+    try:
+        done = subprocess.run(settings_command(), cwd=model.PROGRAM, input=(json.dumps(line) + "\n").encode("utf-8"),
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=SETTINGS_WAIT,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        raise ValueError("Gatehouse did not answer within %d seconds." % SETTINGS_WAIT)
+    except OSError as err:
+        raise ValueError("Gatehouse could not be started: %s" % err)
+    said = done.stdout.decode("utf-8", "replace").strip().splitlines()
+    try:
+        answer = json.loads(said[-1]) if said else None
+    except ValueError:
+        answer = None
+    if not isinstance(answer, dict):
+        raise ValueError("Gatehouse gave no answer.")
+    if "error" in answer:
+        raise ValueError(str(answer["error"]))
+    return answer
 
 
 class Door:

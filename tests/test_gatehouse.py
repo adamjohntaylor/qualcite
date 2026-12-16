@@ -145,6 +145,18 @@ class Gate:
         return code, printed
 
 
+def once(place, request, keep_env=None):
+    """Gatehouse run once with --settings, as Qualcite's Settings page runs it: (exit code, answer, all printed)."""
+    env = dict(os.environ)
+    env[ENV] = place
+    env.pop("QUALCITE_GATEHOUSE_FROM", None)
+    env.update(keep_env or {})
+    r = subprocess.run([sys.executable, "-B", GATE, "--settings"], input=(json.dumps(request) + "\n").encode("utf-8"),
+                       capture_output=True, env=env, timeout=60)
+    printed = (r.stdout + r.stderr).decode("utf-8")
+    return r.returncode, json.loads(r.stdout.decode("utf-8").strip().splitlines()[-1]), printed
+
+
 class Watched:
     """Every address a socket of this process connects to, while in use."""
 
@@ -299,7 +311,7 @@ class TheSettingsAndTheKey(unittest.TestCase):
         self.assertFalse(s.has_key())
         s.forget_key()                                               # nothing to forget is not an error
 
-    def test_3_the_place_is_outside_the_program_the_project_and_onedrive(self):
+    def test_3_the_place_is_outside_the_program_and_the_project_and_may_be_in_onedrive(self):
         project = os.path.join(self.tmp, "research", "Study")
         os.makedirs(project)
         keep_out = (ROOT, project)
@@ -308,13 +320,8 @@ class TheSettingsAndTheKey(unittest.TestCase):
             with self.assertRaises(gate_settings.NotKept, msg=bad):
                 gate_settings.check_place(bad, keep_out)
         gate_settings.check_place(self.place, keep_out)
-        old = os.environ.get("OneDrive")
-        os.environ["OneDrive"] = os.path.join(self.tmp, "OneDrive")
-        try:
-            with self.assertRaises(gate_settings.NotKept):
-                gate_settings.check_place(os.path.join(self.tmp, "OneDrive", "Qualcite-gatehouse"), keep_out)
-        finally:
-            os.environ.pop("OneDrive", None) if old is None else os.environ.__setitem__("OneDrive", old)
+        gate_settings.check_place(os.path.join(self.tmp, "OneDrive", "Qualcite-gatehouse"), keep_out)  # beside it (3.3.2)
+        self.assertEqual(gate_settings.WINDOWS_PLACE, "O:\\Qualcite-gatehouse")                  # Adam, 2026-12-17
         old = os.environ.pop(ENV, None)
         try:
             usual = gate_settings.folder()
@@ -322,7 +329,28 @@ class TheSettingsAndTheKey(unittest.TestCase):
             if old is not None:
                 os.environ[ENV] = old
         self.assertEqual(os.path.basename(usual).lower(), "qualcite-gatehouse")
-        gate_settings.check_place(usual, (ROOT, ))                   # where it is kept in use is outside the program
+        if os.name == "nt":
+            self.assertEqual(usual, "O:\\Qualcite-gatehouse")
+        else:
+            gate_settings.check_place(usual, (ROOT, ))               # where it is kept in use is outside the program
+
+    def test_4_the_earlier_place_on_this_computer_is_moved_once(self):
+        old = os.path.join(self.tmp, "LocalAppData", "Qualcite-gatehouse")
+        os.makedirs(old)
+        with open(os.path.join(old, "key.txt"), "w", encoding="utf-8") as f:
+            f.write(A_KEY + "\n")
+        with open(os.path.join(old, "settings.json"), "w", encoding="utf-8") as f:
+            json.dump({"provider": "anthropic", "address": "https://api.anthropic.com", "model": "claude-sonnet-5-5"}, f)
+        code, d, printed = once(self.place, {"do": "state"}, {"QUALCITE_GATEHOUSE_FROM": old})
+        self.assertEqual((code, d["has_key"], d["model"]), (0, True, "claude-sonnet-5-5"))
+        self.assertEqual(os.listdir(old), [])                        # moved, not copied; the folder left where it is
+        self.assertEqual(sorted(os.listdir(self.place)), ["key.txt", "settings.json"])
+        with open(os.path.join(old, "key.txt"), "w", encoding="utf-8") as f:
+            f.write("x" * 30 + "\n")
+        once(self.place, {"do": "state"}, {"QUALCITE_GATEHOUSE_FROM": old})
+        with open(os.path.join(self.place, "key.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), A_KEY + "\n")                # once only: what is there already is kept
+        self.assertNotIn(A_KEY, printed + json.dumps(d))
 
 
 class TheWall(unittest.TestCase):
@@ -406,8 +434,10 @@ class TheProgram(unittest.TestCase):
         self.assertEqual(s.raw("GET", "/", host="example.com")[0], 403)                 # asked for under another name
         self.assertEqual(s.raw("GET", "/api/state")[0], 403)                            # no key
         self.assertEqual(s.raw("GET", "/api/state", headers={"X-Qualcite-Key": "x" * 32})[0], 403)
-        self.assertEqual(s.raw("POST", "/api/key", {"key": A_KEY}, {"X-Qualcite-Key": s.key})[0], 403)   # a form from another site
-        self.assertEqual(s.raw("POST", "/api/key", {"key": A_KEY}, {"X-Qualcite": "1"})[0], 403)
+        self.assertEqual(s.raw("POST", "/api/study", {"text": "x"}, {"X-Qualcite-Key": s.key})[0], 403)   # a form from another site
+        self.assertEqual(s.raw("POST", "/api/study", {"text": "x"}, {"X-Qualcite": "1"})[0], 403)
+        for path in ("/api/settings", "/api/key", "/api/key/forget", "/api/check"):      # set on Qualcite's Settings page (3.3.2)
+            self.assertEqual(s.post(path, {"key": A_KEY})[0], 404, path)
         self.assertFalse(os.path.exists(os.path.join(self.p["place"], "key.txt")))
         for path in ("/ui/gate.js", "/ui/gate.css"):
             self.assertEqual(s.raw("GET", path)[0], 200)
@@ -416,35 +446,39 @@ class TheProgram(unittest.TestCase):
         status, d = s.get("/api/state")
         self.assertEqual((status, d["version"], d["provider"], d["address"], d["has_key"], d["refused"]),
                          (200, model.VERSION, "anthropic", "https://api.anthropic.com", False, 0))
+        self.assertNotIn("kept_in", d)
         self.assertEqual(d["seen"]["interviews"], 2)
         self.assertTrue(d["seen"]["codebook"])
         self.assertEqual(d["seen"]["kept"], 0)
-        self.assertEqual(d["kept_in"], self.p["place"])
         page = s.raw("GET", "/")[1] + s.raw("GET", "/ui/gate.js")[1] + s.raw("GET", "/ui/gate.css")[1]
         self.assertEqual(re.findall(r"""(?:src|href)=["'](?:https?:)?//""", page), [])   # nothing fetched from elsewhere
         self.assertNotIn("@import", page)
 
     def test_2_the_key_is_typed_kept_outside_the_project_and_never_given_back(self):
-        s = self.gate()
+        """Set as Qualcite's Settings page sets them (3.3.2): Gatehouse run once for each thing asked."""
+        place = self.p["place"]
         before = digest_of(self.p["export"]), digest_of(self.p["locked"])
-        status, d = s.post("/api/settings", {"provider": "anthropic", "address": "http://example.com", "model": "claude-opus-5-5"})
-        self.assertEqual(status, 400)
+        code, d, _ = once(place, {"do": "save", "provider": "anthropic", "address": "http://example.com", "model": "claude-opus-5-5"})
+        self.assertEqual(code, 2)
         self.assertIn("https://", d["error"])
-        status, d = s.post("/api/check")
-        self.assertEqual(status, 400)
-        self.assertIn("No API key", d["error"])
-        self.assertEqual(s.post("/api/key", {"key": "not a key"})[0], 400)
-        said = [s.post("/api/settings", {"provider": "anthropic", "address": self.fake.url, "model": "claude-opus-5-5"}),
-                s.post("/api/key", {"key": A_KEY})]
-        self.assertEqual([x[0] for x in said], [200, 200])
+        self.assertIn("No API key", once(place, {"do": "check"})[1]["error"])
+        self.assertIn("error", once(place, {"do": "key", "key": "not a key"})[1])
+        self.assertIn("error", once(place, {"do": "anything"})[1])
+        said = [once(place, {"do": "save", "provider": "anthropic", "address": self.fake.url, "model": "claude-opus-5-5"}),
+                once(place, {"do": "key", "key": A_KEY})]
+        self.assertEqual([x[0] for x in said], [0, 0])
         self.assertTrue(said[1][1]["has_key"])
-        said.append(s.post("/api/check"))
-        self.assertEqual(said[2], (200, {"ok": True, "models": 4, "has_model": True}))
-        said.append(s.post("/api/settings", {"provider": "anthropic", "address": self.fake.url, "model": "claude-of-my-own"}))
-        said.append(s.post("/api/check"))
+        self.assertEqual(said[1][1]["kept_in"], place)
+        said.append(once(place, {"do": "check"}))
+        self.assertEqual(said[2][1], {"ok": True, "models": 4, "has_model": True, "model": "claude-opus-5-5"})
+        s = self.gate()                                              # a running Gatehouse sees what was set
+        d = s.get("/api/state")[1]
+        self.assertEqual((d["has_key"], d["address"], d["model"]), (True, self.fake.url, "claude-opus-5-5"))
+        said.append(once(place, {"do": "save", "provider": "anthropic", "address": self.fake.url, "model": "claude-of-my-own"}))
+        self.assertEqual(s.get("/api/state")[1]["model"], "claude-of-my-own")    # read again when the file changed
+        said.append(once(place, {"do": "check"}))
         self.assertEqual(said[4][1]["has_model"], False)
-        said.append(s.get("/api/state"))
-        self.assertEqual(said[5][1]["refused"], 0)                   # the wall stopped nothing Gatehouse does
+        self.assertEqual(s.get("/api/state")[1]["refused"], 0)
         # what the provider was sent: the list of models was asked for twice, with the key, and nothing else
         self.assertEqual([(a["method"], a["path"].split("?")[0], a["body"]) for a in self.fake.asked],
                          [("GET", "/v1/models", "")] * 2)
@@ -452,11 +486,11 @@ class TheProgram(unittest.TestCase):
         code, printed = s.stop()
         self.assertEqual(code, 0)
         # the key: in its one file, and nowhere it could be read from
-        self.assertNotIn(A_KEY, json.dumps(said))
+        self.assertNotIn(A_KEY, json.dumps([x[1] for x in said]) + "".join(x[2] for x in said))
         self.assertNotIn(A_KEY, printed)
-        with open(os.path.join(self.p["place"], "key.txt"), encoding="utf-8") as f:
+        with open(os.path.join(place, "key.txt"), encoding="utf-8") as f:
             self.assertEqual(f.read(), A_KEY + "\n")
-        self.assertEqual(sorted(os.listdir(self.p["place"])), ["key.txt", "settings.json"])
+        self.assertEqual(sorted(os.listdir(place)), ["key.txt", "settings.json"])
         self.assertEqual(leaks_in(self.p["root"], [A_KEY]), [])
         self.assertEqual(leaks_in(os.path.join(ROOT, "gatehouse"), [A_KEY]), [])
         # the project: its AI export and the locked store as they were; Gatehouse's folder holds its note only
@@ -464,24 +498,23 @@ class TheProgram(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "gatehouse", "records"])
         self.assertEqual(os.listdir(self.p["own"]), ["README.txt"])
         # a key forgotten is gone, and the page is told so
+        self.assertFalse(once(place, {"do": "forget"})[1]["has_key"])
+        self.assertFalse(os.path.exists(os.path.join(place, "key.txt")))
         s2 = self.gate()
-        self.assertTrue(s2.get("/api/state")[1]["has_key"])
-        self.assertEqual(s2.get("/api/state")[1]["address"], self.fake.url)          # the settings were kept
-        self.assertFalse(s2.post("/api/key/forget")[1]["has_key"])
-        self.assertFalse(os.path.exists(os.path.join(self.p["place"], "key.txt")))
+        self.assertFalse(s2.get("/api/state")[1]["has_key"])
 
     def test_3_a_changed_address_is_the_only_one_reached(self):
-        s, second = self.gate(), Provider(key=A_KEY)
+        place, second = self.p["place"], Provider(key=A_KEY)
         try:
-            s.post("/api/key", {"key": A_KEY})
-            s.post("/api/settings", {"provider": "anthropic", "address": self.fake.url, "model": "claude-opus-5-5"})
-            self.assertEqual(s.post("/api/check")[0], 200)
-            s.post("/api/settings", {"provider": "anthropic", "address": second.url, "model": "claude-opus-5-5"})
-            self.assertEqual(s.post("/api/check")[0], 200)
+            once(place, {"do": "key", "key": A_KEY})
+            once(place, {"do": "save", "provider": "anthropic", "address": self.fake.url, "model": "claude-opus-5-5"})
+            self.assertEqual(once(place, {"do": "check"})[0], 0)
+            once(place, {"do": "save", "provider": "anthropic", "address": second.url, "model": "claude-opus-5-5"})
+            self.assertEqual(once(place, {"do": "check"})[0], 0)
             self.assertEqual((len(self.fake.asked), len(second.asked)), (1, 1))
             second.mode = "redirect"                                 # the provider points elsewhere: not followed
-            status, d = s.post("/api/check")
-            self.assertEqual(status, 400)
+            code, d, _ = once(place, {"do": "check"})
+            self.assertEqual(code, 2)
             self.assertIn("redirect", d["error"])
             self.assertEqual((len(self.fake.asked), len(second.asked)), (1, 2))
         finally:
@@ -521,9 +554,9 @@ class TheProgram(unittest.TestCase):
         s = self.gate()
         self.assertTrue(s.port, s.line)
         d = s.get("/api/state")[1]
-        self.assertEqual((d["has_key"], d["address"], d["model"], d["kept_in"], d["refused"]),
-                         (True, self.fake.url, "claude-sonnet-5-5", self.p["place"], 0))
-        self.assertEqual(s.post("/api/check")[1], {"ok": True, "models": 4, "has_model": True})   # the key came with it
+        self.assertEqual((d["has_key"], d["address"], d["model"], d["refused"]),
+                         (True, self.fake.url, "claude-sonnet-5-5", 0))
+        self.assertEqual(once(self.p["place"], {"do": "check"})[1]["ok"], True)                    # the key came with it
         self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "gatehouse", "records"])
         self.assertEqual(sorted(os.listdir(self.p["own"])), ["README.txt", "dialogues"])
         with open(os.path.join(self.p["own"], "README.txt"), encoding="utf-8") as f:
@@ -584,8 +617,8 @@ class TheDialogue(unittest.TestCase):
     def start(self, holds=(0, 0)):
         with_export(self.p, holds)
         self.s = Gate(self.p)
-        self.s.post("/api/settings", {"provider": "anthropic", "address": self.fake.url, "model": "claude-opus-5-5"})
-        self.s.post("/api/key", {"key": A_KEY})
+        once(self.p["place"], {"do": "save", "provider": "anthropic", "address": self.fake.url, "model": "claude-opus-5-5"})
+        once(self.p["place"], {"do": "key", "key": A_KEY})
         return self.s
 
     def sent(self, i=-1):
@@ -864,7 +897,10 @@ class ApartFromTheApp(unittest.TestCase):
         with open(os.path.join(ROOT, "app", "gatehousedoor.py"), encoding="utf-8") as fh:
             text = fh.read()
         self.assertEqual(re.findall(r"http\.client|urllib|import socket|import ssl|webbrowser|startfile", text), [])
-        self.assertEqual(self.imports(os.path.join(ROOT, "app", "gatehousedoor.py")), {"os", "subprocess", "sys", "threading", "model"})
+        self.assertEqual(self.imports(os.path.join(ROOT, "app", "gatehousedoor.py")),
+                         {"json", "os", "subprocess", "sys", "threading", "model"})
+        self.assertEqual(gatehousedoor.settings_command(), [sys.executable, "-B", os.path.join(ROOT, "gatehouse", "gatehouse.py"),
+                                                            "--settings"])                    # no path of any project
 
     def test_5_the_command_names_two_folders_of_the_project_and_no_other_path(self):
         class Project:
@@ -961,6 +997,26 @@ class FromTheWorkflowPage(unittest.TestCase):
         self.assertEqual(self.ping(again["port"])["app"], "Qualcite Gatehouse")
         s.stop()                                                     # Qualcite goes, however it goes
         self.assertTrue(self.gone(again["port"]))                    # and Gatehouse goes with it
+
+    def test_then_its_settings_are_set_on_the_settings_page(self):
+        """3.3.2: the Settings page asks Gatehouse, run once, and is told the settings; never the key."""
+        s = Server(self.p["machine"])
+        try:
+            d = s.get("/api/gatehouse/settings")
+            self.assertEqual((d["provider"], d["model"], d["has_key"], d["kept_in"]),
+                             ("anthropic", "claude-opus-5-5", False, self.place))
+            d = s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY})
+            self.assertTrue(d["has_key"])
+            self.assertNotIn(A_KEY, json.dumps(d))
+            d = s.post("/api/gatehouse/settings", {"do": "save", "provider": "anthropic",
+                                                   "address": "https://api.anthropic.com", "model": "claude-sonnet-5-5"})
+            self.assertEqual(d["model"], "claude-sonnet-5-5")
+            self.assertEqual(s.get("/api/gatehouse/settings")["model"], "claude-sonnet-5-5")
+            self.assertFalse(s.post("/api/gatehouse/settings", {"do": "forget"})["has_key"])
+            self.assertEqual(leaks_in(self.p["root"], [A_KEY]), [])
+            self.assertEqual(leaks_in(os.path.join(ROOT, "config"), [A_KEY]) if os.path.isdir(os.path.join(ROOT, "config")) else [], [])
+        finally:
+            s.stop()
 
 
 if __name__ == "__main__":
