@@ -243,6 +243,10 @@
     return '<dialog id="' + id + '" class="syntax"><div class="syntax-head"><strong>' + title +
       '</strong><button type="button" class="close" data-close aria-label="Close">&times;</button></div>' + body + '</dialog>';
   }
+  /* The Gatehouse's icon. The same drawing as gatehouse/ui/gatehouse.svg, kept here as well because the two
+     programs share no file (tests/test_gatehouse.py holds the two alike). */
+  var GATE_ICON = '<svg class="gate-icon" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 28V6h2v2h1.5V6h2v2H10V6h2v7h1.5v-2H15v2h2v-2h1.5v2H20V6h2v2h1.5V6h2v2H27V6h2v22zM13 28v-7a3 3 0 0 1 6 0v7zM6.75 13h1.5v5h-1.5zM23.75 13h1.5v5h-1.5z"/>' +
+    '<path fill="none" stroke="currentColor" stroke-width="1" d="M15 18.2V28M17 18.2V28M13 23h6M13 25.5h6"/></svg>';
   function info(id, label) {
     return '<button type="button" class="info small" data-dialog="' + id + '" title="' + label + '" aria-label="' + label + '">i</button>';
   }
@@ -374,8 +378,8 @@
       '<div class="card wf" id="st-side"><h2 style="margin-top:0"><span class="num">+</span>Coding by an outside AI<span class="wf-what">Export the anonymised copies, import the codings</span>' + info('p-4', 'About coding by an outside AI') + '</h2><div class="body"><div id="bside"></div>' + job('d', 'A first pass at coding', 'p-4d', 'pc') + '<div id="side-site"></div>' +
         '<details class="opt" id="opt-look"><summary>Optional: have the local model check the anonymised copies first' + info('p-look', 'About the optional check') + '<span class="state" id="ss-look"></span></summary>' +
         '<div id="blook"></div><p><span id="look-state" class="small muted"></span></p><div id="look-out"></div></details>' +
-        '<details class="opt" id="opt-shop"><summary>The prompt workshop' + info('p-shop', 'About the prompt workshop') + '<span class="state" id="ss-shop"></span></summary>' +
-        '<div id="bshop"></div><div class="error" id="shop-err" hidden style="margin-top:10px"></div></details></div></div>' +
+        '<details class="opt" id="opt-gate"><summary>' + GATE_ICON + 'The Gatehouse' + info('p-gate', 'About the Gatehouse') + '<span class="state" id="ss-gate"></span></summary>' +
+        '<div id="bgate"></div><div class="error" id="gate-err" hidden style="margin-top:10px"></div></details></div></div>' +
       DIALOGS();
 
     /* ----- what each i button says ----- */
@@ -397,7 +401,7 @@
         infoDialog('p-4', 'Coding by an outside AI (optional)', '<p class="lead">The main workflow uses no outside AI. This optional part gives the anonymised copies of the interviews to an AI, which suggests coded passages. Its suggestions are then brought back.</p><table><tr><td>With Claude</td><td>Qualcite writes the interviews, your codebook and instructions into the project folder. You connect that folder to Claude and give it one sentence.</td></tr><tr><td>By copy and paste</td><td>For an AI that cannot be given a folder. You paste each section in and paste the reply back.</td></tr><tr><td>No AI</td><td>You code by hand on the site.</td></tr><tr><td>Afterwards</td><td>Imported codings show on the site the next time you open it. The card says where to build the site, to rewrite the pages in its folder as well.</td></tr><tr><td>What the AI may see</td><td>The project folder only. It holds anonymised material. <strong>Never connect</strong> the OneDrive folder, a drive letter that stands for it, or <code>Qualcite-locked</code>.</td></tr><tr><td>Before anything is exported</td><td>Two things must be true. Qualcite checks them when you click <em>Write the AI export</em> and says which one is holding it up.<br>1. Every row the local model added has been checked (step 3).<br>2. Every suggestion in step 3 has been accepted or rejected.</td></tr><tr><td>An optional check</td><td>You can have the local model read the anonymised copies first. It is your choice: the export does not wait for it. See its own <span class="i">i</span> box.</td></tr></table><p>Anonymised does not mean unidentifiable. Check that your ethics approval allows anonymised text to go to the AI you use.</p>') +
         infoDialog('p-report', 'The bar of the run, and the report', '<p class="lead">The run does eight things in order. The bar in step 4 has a segment for each, and a ninth for the report. It stays on the page after the run, and each segment is a button.</p><table><tr><td>The colours</td><td>Green: the part finished in the last run. Amber: the part being done now. Red: the run stopped there. Grey: not reached.</td></tr><tr><td>The second bar</td><td>While a part is being done, a thinner bar under the first shows how far that part has got: one segment for each interview, each transcript, or each step of the part. The line above it says which. It goes when the part ends. A short part may show it only for a moment.</td></tr><tr><td>Click a segment</td><td>It opens under the bar: what the part does, how long it took and what it counted in the last run, and a button to do that part again by itself.</td></tr><tr><td>site</td><td>Open the site, build it again, and its details and words.</td></tr><tr><td>qdpx</td><td>The anonymised <code>.qdpx</code> file, the NVivo file with recordings, and the way back from NVivo.</td></tr><tr><td>Doing one part by itself</td><td>Rarely needed: the run does them all, and redoes only what has changed. One part by itself is not a run, so the report is not changed by it.</td></tr><tr><td>The last segment: report</td><td>Green once a run has ended. Click it for the totals of the last run, and the model, prompts and settings used, for your methods section. It does not open by itself. The same record is kept in the <code>run</code> folder of the locked store.</td></tr><tr><td>Kept and reverted (tidy)</td><td>A tidied passage is kept only if it passes every check. Otherwise the original wording stays, and the counts say which check failed.</td></tr><tr><td>transcripts not written (apply)</td><td>A speaker is not in the table. Find the names again (step 2), fill in the new speaker, and build the table.</td></tr><tr><td>ambiguous (apply)</td><td>A first name shared by a researcher and a participant. Qualcite decided by who was speaking. Check the audit file.</td></tr><tr><td>possible leftovers (apply)</td><td>A term from the table still appears in another form, often as an ordinary word. Check the audit file.</td></tr><tr><td>interviewee not identified (apply)</td><td>No speaker in the transcript matches a participant in the table. The note in step 4 says how to fix it.</td></tr></table><p>The numbers contain no wording from any interview. They describe the run at the moment it ended; work you have done since, such as reviewing rows, is shown in step 3. The audit folder holds real names: never show it to an AI.</p>') +
         infoDialog('p-look', 'The optional check of the anonymised copies', '<p class="lead">The local model reads each anonymised copy and lists anything that could still identify someone. Nothing leaves this computer. It is a choice, not a requirement: the export is written whether or not you take it.</p><table><tr><td>Why you might</td><td>It is the only check that reads the text an outside AI will be given, after tidying and after your corrections. It can find a name typed without a capital, or a detail left beside a replacement.</td></tr><tr><td>Why you might not</td><td>The same model has already read the transcripts for names, in step 2 and in the run. A first check of a whole study can take hours. Most of what it lists is not a real find.</td></tr><tr><td>What it finds</td><td>Appears as suggestions in step 3. The export waits until each is accepted or rejected. If you accept any, start the run again, then write the export again.</td></tr><tr><td>What it cannot place</td><td>Sometimes the model points to wording that tidying has changed. Those places are counted, and listed in <code>work/twin/second-look.json</code> in the project folder for you to check.</td></tr><tr><td>Only what has changed</td><td>A copy already checked in its present wording is not read again.</td></tr><tr><td>For your records</td><td>Each export notes, in numbers, how many copies had been checked. The note is in the <code>records</code> folder of the project.</td></tr></table><p>It is a safeguard, not a guarantee. Read the anonymised transcripts yourself as well.</p>') +
-        infoDialog('p-shop', 'The prompt workshop', '<p class="lead">A separate program from Qualcite, for working out prompts with an outside AI. It is the only part of Qualcite that can reach an outside AI. Qualcite itself still never does.</p><table><tr><td>What it is for</td><td>A dialogue with an outside AI that ends in a prompt. You copy the prompt into your own AI subscription, which does the work on the anonymised copies. The dialogue is not built yet: this version has the workshop\'s settings and nothing more.</td></tr><tr><td>What it can read</td><td>Two folders of this project: the AI export, and a folder of its own, <code>workshop</code>. It cannot read the locked store, the table of names or the site.</td></tr><tr><td>Where it can reach</td><td>One address: the one on its own Settings card. The program refuses every other.</td></tr><tr><td>Your API key</td><td>You type it on the workshop\'s Settings card. It is kept on this computer, outside Qualcite\'s folder and outside the project.</td></tr><tr><td>Start and stop</td><td><em>Start the prompt workshop</em> starts it for this project. <em>Open the prompt workshop</em> shows its page in a new tab. <em>Stop the prompt workshop</em> stops it. It also stops when Qualcite is closed.</td></tr></table>') +
+        infoDialog('p-gate', 'The Gatehouse', '<p class="lead">A separate program from Qualcite, for working out prompts with an outside AI. It is the only part of Qualcite that can reach an outside AI. Qualcite itself still never does.</p><table><tr><td>What it is for</td><td>A dialogue with an outside AI that ends in a prompt. You copy the prompt into your own AI subscription, which does the work on the anonymised copies. The dialogue is not built yet: this version has the Gatehouse\'s settings and nothing more.</td></tr><tr><td>What it can read</td><td>Two folders of this project: the AI export, and a folder of its own, <code>gatehouse</code>. It cannot read the locked store, the table of names or the site.</td></tr><tr><td>Where it can reach</td><td>One address: the one on its own Settings card. The program refuses every other.</td></tr><tr><td>Your API key</td><td>You type it on the Gatehouse\'s Settings card. It is kept on this computer, outside Qualcite\'s folder and outside the project.</td></tr><tr><td>Start and stop</td><td><em>Start the Gatehouse</em> starts it for this project. <em>Open the Gatehouse</em> shows its page in a new tab. <em>Stop the Gatehouse</em> stops it. It also stops when Qualcite is closed.</td></tr></table>') +
         infoDialog('p-4c', 'Build into the project', '<p class="lead">Updates the text of each interview in the project from its anonymised copy. The run does this for you.</p><table><tr><td>Your coding</td><td>Is kept and moved onto the new wording. Coding that cannot be placed is listed in the <code>backups</code> folder of the project.</td></tr><tr><td>Safe to repeat</td><td>Building again changes nothing unless a transcript has changed.</td></tr></table>') +
         infoDialog('p-4d', 'A first pass at coding', '<p class="lead">An AI reads the anonymised interviews and your codebook and suggests coded passages. Treat the result as a draft.</p>' +
           '<table><tr><td>Write the AI export</td><td>Writes the interviews, your codebook and the instructions into the project folder. Do it again whenever the transcripts or the codebook change.</td></tr>' +
@@ -1172,25 +1176,25 @@
         if (keep) $$('p.counts', main).forEach(function (p) { if (!p.hidden && p.id) kept[p.id] = [p.textContent, p.className]; });
         st = both[0]; R = both[1];
         draw();
-        loadShop();
+        loadGate();
         Object.keys(kept).forEach(function (id) { var p = document.getElementById(id); if (p) { p.hidden = false; p.textContent = kept[id][0]; p.className = kept[id][1]; } });
         return api(P('site/status'), null, true).then(showSite, function () {}).then(function () {
           if (!opened) { opened = true; if (nowAt) goTo(nowAt, true); else if (SI && SI.exists) goTo('sitepart', true); }      /* the step to do next is the one that is open; with nothing to do, what was made */
         });
       });
     }
-    /* The prompt workshop: a separate program. This page starts it, links to its own page, and stops it. */
-    function drawShop(w) {
-      if (!$('#bshop')) return;
-      var el = $('#ss-shop');
+    /* The Gatehouse: a separate program. This page starts it, links to its own page, and stops it. */
+    function drawGate(w) {
+      if (!$('#bgate')) return;
+      var el = $('#ss-gate');
       el.textContent = w.running ? 'started' : 'not started'; el.className = 'state' + (w.running ? ' done' : '');
-      $('#bshop').innerHTML = w.running
-        ? '<p class="small muted">The prompt workshop is running for this project, as a separate program. Its page has its settings. The dialogue is not built yet.</p>' +
-          '<p><a class="btn" id="shop-open" href="http://localhost:' + w.port + '/" target="_blank" rel="noopener">Open the prompt workshop</a> <button type="button" id="shop-stop" data-shop="stop">Stop the prompt workshop</button></p>'
+      $('#bgate').innerHTML = w.running
+        ? '<p class="small muted">The Gatehouse is running for this project, as a separate program. Its page has its settings. The dialogue is not built yet.</p>' +
+          '<p><a class="btn" id="gate-open" href="http://localhost:' + w.port + '/" target="_blank" rel="noopener">Open the Gatehouse</a> <button type="button" id="gate-stop" data-gate="stop">Stop the Gatehouse</button></p>'
         : '<p class="small muted">A separate program for working out prompts with an outside AI. It can read this project\'s AI export and a folder of its own, and nothing else. In this version it has its settings; the dialogue is not built yet.</p>' +
-          '<p><button type="button" id="shop-start" data-shop="start">Start the prompt workshop</button></p>';
+          '<p><button type="button" id="gate-start" data-gate="start">Start the Gatehouse</button></p>';
     }
-    function loadShop() { return api(P('workshop'), null, true).then(drawShop, function () {}); }
+    function loadGate() { return api(P('gatehouse'), null, true).then(drawGate, function () {}); }
     function say(n, r, line) {
       var pc = $('#sc-' + n), pre = $('#so-' + n);
       if (pc) { pc.hidden = !line; pc.textContent = (r.ok === false ? 'Not finished. ' : '') + line; pc.className = 'counts' + (r.ok === false ? ' bad' : ''); }
@@ -1309,10 +1313,10 @@
         });
         return;
       }
-      var sb = e.target.closest('[data-shop]');
+      var sb = e.target.closest('[data-gate]');
       if (sb) {
-        sb.disabled = true; $('#shop-err').hidden = true;
-        api(P('workshop/' + sb.dataset.shop), {}, true).then(drawShop, function (err) { sb.disabled = false; $('#shop-err').hidden = false; $('#shop-err').textContent = err.message; });
+        sb.disabled = true; $('#gate-err').hidden = true;
+        api(P('gatehouse/' + sb.dataset.gate), {}, true).then(drawGate, function (err) { sb.disabled = false; $('#gate-err').hidden = false; $('#gate-err').textContent = err.message; });
         return;
       }
       var lb = e.target.closest('[data-look]');

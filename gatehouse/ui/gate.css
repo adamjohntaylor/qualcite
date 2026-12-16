@@ -1,4 +1,4 @@
-/* The prompt workshop's own page. It shares no file with Qualcite's page; the look is kept the same by hand. */
+/* The Gatehouse's own page. It shares no file with Qualcite's page; the look is kept the same by hand. */
 :root{--fg:#1f2328;--muted:#5b6570;--bg:#fff;--panel:#f6f8fa;--border:#d5dbe1;--link:#0b5cad;--accent:#0b5cad}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif}
@@ -16,7 +16,7 @@ p{margin:8px 0}
 code{background:var(--panel);border-radius:4px;padding:1px 5px;font-size:13px}
 .muted{color:var(--muted)}.small{font-size:13px}
 #top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:22px;padding:9px 20px;background:var(--panel);border-bottom:1px solid var(--border)}
-.brand{font-weight:700;font-size:17px}
+.brand{font-weight:700;font-size:17px;display:flex;align-items:center;gap:8px}
 #where{margin-left:auto;font-size:13px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:1px 10px;background:#fff}
 main{max-width:860px;margin:0 auto;padding:22px 20px 40px}
 #credit{max-width:860px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:13px}

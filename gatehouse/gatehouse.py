@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""workshop.py - the prompt workshop: a program of its own, walled off from the rest of
+"""gatehouse.py - the Gatehouse: a program of its own, walled off from the rest of
 Qualcite (docs/DESIGN.md section 18; Adam, 2026-12-16).
 
 The main program never calls an AI. This program is the one part of Qualcite that
@@ -8,21 +8,21 @@ may, and it is kept apart:
   - It is started by the main program (the Workflow page, Coding by an outside AI)
     and shares no code with it: nothing here imports anything from app/.
   - It is given two folders and no other path: the project's AI export folder,
-    which it only reads, and a folder of its own in the project, `workshop`, which
+    which it only reads, and a folder of its own in the project, `gatehouse`, which
     is the only place in the project it writes. It knows nothing of the locked
     store, of config/projects.json or of the Anonymisation Table.
   - It listens on 127.0.0.1 only, at its own port, with a key made afresh at each
     start that its own page is given when it loads.
-  - It reaches one address: the one in its settings (workshop/outside.py).
-  - workshop/wall.py makes Python refuse anything else for as long as it runs.
+  - It reaches one address: the one in its settings (gatehouse/outside.py).
+  - gatehouse/wall.py makes Python refuse anything else for as long as it runs.
 
-AS BUILT SO FAR (3.2.2, step 1 of five): the wall, the Settings card (provider,
-address, model, the API key), and what the workshop can see of the project in
+AS BUILT SO FAR (3.2.3, step 1 of five; named the prompt workshop in 3.2.2): the wall, the Settings card (provider,
+address, model, the API key), and what the Gatehouse can see of the project in
 numbers. The dialogue and *Write the prompt* are steps to come; nothing here sends
 any text of a project to anyone yet. The one call it can make, *Check the key*,
 asks the provider for its list of models and sends the key and nothing else.
 
-    python -B workshop/workshop.py --export "<project>/ai_export" --own "<project>/workshop"
+    python -B gatehouse/gatehouse.py --export "<project>/ai_export" --own "<project>/gatehouse"
 
 Standard library only.
 """
@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 sys.dont_write_bytecode = True
-HERE = os.path.dirname(os.path.abspath(__file__))          # <Qualcite>/workshop
+HERE = os.path.dirname(os.path.abspath(__file__))          # <Qualcite>/gatehouse
 PROGRAM = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
@@ -47,16 +47,17 @@ import outside                             # noqa: E402
 import settings as settings_file           # noqa: E402
 import wall                                # noqa: E402
 
-VERSION = "3.2.2"                          # kept in step with app/model.py by tests/test_workshop.py
+VERSION = "3.2.3"                          # kept in step with app/model.py by tests/test_gatehouse.py
 DEFAULT_PORT = 8795                        # Qualcite itself is 8791; a site's own program takes the next ones
 PORT_TRIES = 10
-EXPORT_NAME, OWN_NAME = "ai_export", "workshop"
+EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"
+OLD_OWN, OLD_PLACE = "workshop", "Qualcite-prompt-workshop"     # its names in 3.2.2, when it was the prompt workshop
 KEY = secrets.token_urlsafe(24)            # made afresh at every start; the page is given it when it loads
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
-README = ("The prompt workshop's own folder (Qualcite). The workshop keeps here what it makes: the dialogues and\n"
+README = ("The Gatehouse's own folder (Qualcite). The Gatehouse keeps here what it makes: the dialogues and\n"
           "the prompts written from them. It holds anonymised material only, like the rest of this project folder.\n"
-          "The workshop's settings and the API key are NOT here: they are kept on the computer, outside the\n"
+          "The Gatehouse's settings and the API key are NOT here: they are kept on the computer, outside the\n"
           "project folder and outside Qualcite's own folder.\n")
 
 
@@ -64,15 +65,15 @@ class NotStarted(Exception):
     pass
 
 
-class Shop:
-    """What this run of the workshop was given, and its settings."""
+class Gate:
+    """What this run of the Gatehouse was given, and its settings."""
 
     def __init__(self, export, own, place=None):
         self.export, self.own = os.path.abspath(export), os.path.abspath(own)
         project = os.path.dirname(self.own)
         if os.path.basename(self.own) != OWN_NAME or os.path.basename(self.export) != EXPORT_NAME \
                 or os.path.dirname(self.export) != project:
-            raise NotStarted("The workshop is given a project's %s folder and its %s folder, and nothing else."
+            raise NotStarted("The Gatehouse is given a project's %s folder and its %s folder, and nothing else."
                              % (EXPORT_NAME, OWN_NAME))
         if not os.path.isdir(project):
             raise NotStarted("The project folder is not there.")
@@ -81,19 +82,39 @@ class Shop:
             settings_file.check_place(self.place, (PROGRAM, project))
         except settings_file.NotKept as err:
             raise NotStarted(str(err))
+        self.carry_old_names()
         os.makedirs(self.place, exist_ok=True)
         os.makedirs(self.own, exist_ok=True)
         wall.raise_wall(read=(HERE, self.export), write=(self.own, self.place))
         readme = os.path.join(self.own, "README.txt")
-        if not os.path.isfile(readme):
+        try:
+            with open(readme, encoding="utf-8") as f:
+                current = f.read() == README
+        except OSError:
+            current = False
+        if not current:
             with open(readme, "w", encoding="utf-8", newline="\n") as f:
                 f.write(README)
         self.settings = settings_file.Settings(self.place)
         self.lock = threading.Lock()
 
+    def carry_old_names(self):
+        """Once, before the wall goes up: in 3.2.2 the Gatehouse was the prompt workshop, with
+        a folder `workshop` in the project and its settings in `Qualcite-prompt-workshop`. Each
+        is renamed where it is, if the new one is not there yet, so that an API key already
+        typed is not left behind in a folder nothing reads. Nothing is copied or deleted."""
+        old_place = OLD_PLACE if os.path.basename(self.place) == settings_file.FOLDER_NAME else OLD_PLACE.lower()
+        for old, new in ((os.path.join(os.path.dirname(self.own), OLD_OWN), self.own),
+                         (os.path.join(os.path.dirname(self.place), old_place), self.place)):
+            if os.path.isdir(old) and not os.path.lexists(new):
+                try:
+                    os.rename(old, new)
+                except OSError:
+                    pass
+
     # -- what the page is told: never the key ---------------------------
     def seen(self):
-        """What the workshop can see of the project, in whole numbers."""
+        """What the Gatehouse can see of the project, in whole numbers."""
         turns = os.path.join(self.export, "turns")
         try:
             names = [n for n in os.listdir(turns) if n.lower().endswith(".txt")]
@@ -147,11 +168,11 @@ class Shop:
         return {"ok": True, "models": len(ids), "has_model": s.model in ids}
 
 
-SHOP = None
+GATE = None
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Qualcite-prompt-workshop/" + VERSION
+    server_version = "Qualcite-gatehouse/" + VERSION
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *args):
@@ -190,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.local_only():
-            return self.fail(403, "The prompt workshop answers on this computer only.")
+            return self.fail(403, "The Gatehouse answers on this computer only.")
         path = urlparse(self.path).path
         try:
             if path in ("/", "/index.html"):
@@ -204,22 +225,22 @@ class Handler(BaseHTTPRequestHandler):
                 with open(os.path.join(HERE, "ui", m.group(1)), "rb") as f:
                     return self.send_bytes(f.read(), TYPES[os.path.splitext(m.group(1))[1]])
             if path == "/api/ping":
-                return self.send_json({"app": "Qualcite prompt workshop", "version": VERSION})
+                return self.send_json({"app": "Qualcite Gatehouse", "version": VERSION})
             if not self.keyed():
                 return self.fail(403, "This page is out of date. Reload it (F5).")
             if path == "/api/state":
-                return self.send_json(SHOP.state())
+                return self.send_json(GATE.state())
             return self.fail(404, "Not found")
         except FileNotFoundError:
             return self.fail(404, "Not found")
         except wall.Refused as err:
             return self.fail(403, str(err))
-        except Exception as err:                        # keep the workshop alive, tell the page
+        except Exception as err:                        # keep the Gatehouse alive, tell the page
             return self.fail(500, "%s: %s" % (type(err).__name__, err))
 
     def do_POST(self):
         if not self.local_only():
-            return self.fail(403, "The prompt workshop answers on this computer only.")
+            return self.fail(403, "The Gatehouse answers on this computer only.")
         if self.headers.get("X-Qualcite") != "1":       # blocks a form posted from another site
             return self.fail(403, "Missing X-Qualcite header")
         if not self.keyed():
@@ -233,13 +254,13 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(d, dict):
                 raise ValueError("Not understood.")
             if path == "/api/settings":
-                return self.send_json(SHOP.save(d))
+                return self.send_json(GATE.save(d))
             if path == "/api/key":
-                return self.send_json(SHOP.key(d))
+                return self.send_json(GATE.key(d))
             if path == "/api/key/forget":
-                return self.send_json(SHOP.forget())
+                return self.send_json(GATE.forget())
             if path == "/api/check":
-                return self.send_json(SHOP.check())
+                return self.send_json(GATE.check())
             return self.fail(404, "Not found")
         except ValueError as err:
             return self.fail(400, str(err))
@@ -262,7 +283,7 @@ class LocalServer(ThreadingHTTPServer):
 
 
 def say(line):
-    """One line for the program that started the workshop. Never anything of a project."""
+    """One line for the program that started the Gatehouse. Never anything of a project."""
     try:
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
@@ -271,17 +292,17 @@ def say(line):
 
 
 def main(argv=None):
-    global SHOP
-    ap = argparse.ArgumentParser(description="Qualcite's prompt workshop: a program of its own, started from "
+    global GATE
+    ap = argparse.ArgumentParser(description="Qualcite's Gatehouse: a program of its own, started from "
                                              "the Workflow page of Qualcite.")
     ap.add_argument("--export", required=True, help="the project's ai_export folder (read only)")
-    ap.add_argument("--own", required=True, help="the project's workshop folder (the workshop's own)")
+    ap.add_argument("--own", required=True, help="the project's gatehouse folder (the Gatehouse's own)")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--stay", action="store_true",
                     help="stop when the program that started this one closes its end (or goes away)")
     a = ap.parse_args(argv)
     try:
-        SHOP = Shop(a.export, a.own)
+        GATE = Gate(a.export, a.own)
     except (NotStarted, OSError) as err:
         say("not started: %s" % err)
         return 2

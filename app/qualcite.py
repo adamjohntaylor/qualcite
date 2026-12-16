@@ -97,7 +97,7 @@ import sources                                    # noqa: E402
 import tidying                                    # noqa: E402
 import twin                                       # noqa: E402
 import unattended                                 # noqa: E402
-import workshopdoor                               # noqa: E402
+import gatehousedoor                               # noqa: E402
 from model import ModelError                      # noqa: E402
 from study import Study                  # noqa: E402
 
@@ -181,9 +181,9 @@ class Desk:
 DESK = Desk()
 
 
-# The prompt workshop: a program of its own, started and stopped from the Workflow page and
-# never spoken to (app/workshopdoor.py; docs/DESIGN.md section 18).
-DOOR = workshopdoor.Door()
+# The Gatehouse: a program of its own, started and stopped from the Workflow page and
+# never spoken to (app/gatehousedoor.py; docs/DESIGN.md section 18).
+DOOR = gatehousedoor.Door()
 
 
 # ==========================================================================
@@ -1669,7 +1669,7 @@ class Handler(BaseHTTPRequestHandler):
                 st = DESK.study(m.group(1))
                 with st.lock:
                     if m.group(2) not in ("qdpx/check", "site/build", "site/open", "site/folder", "nvivo/build",
-                                          "inbox/offer", "workshop/start", "workshop/stop"):
+                                          "inbox/offer", "gatehouse/start", "gatehouse/stop"):
                         AUTO.touch(st)                 # the .qdpx file follows, a moment after the change
                     return self.project_post(st, m.group(2), data)
             return self.fail(404, "Not found")
@@ -1714,7 +1714,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(dict(LOOKING.status(st), state=secondlook.state(st)))
         if what == "qdpx/status":
             return self.send_json(AUTO.status(st))
-        if what == "workshop":                           # is the prompt workshop running, and at which port
+        if what == "gatehouse":                           # is the Gatehouse running, and at which port
             return self.send_json(DOOR.status(st))
         if what == "handover":
             return self.send_json(handover_report(st))
@@ -1744,9 +1744,9 @@ class Handler(BaseHTTPRequestHandler):
             if not DESK.locked(st):
                 raise ModelError(NO_STORE)
             return self.send_json({"files": model.Prepare(st.p, DESK.machine()).inbox_offer(d.get("names"))})
-        if what == "workshop/start":
+        if what == "gatehouse/start":
             return self.send_json(DOOR.start(st))
-        if what == "workshop/stop":
+        if what == "gatehouse/stop":
             return self.send_json(DOOR.stop(st))
         if what.startswith("prep/"):
             return self.send_json(prep_do(st, what[5:], d))
@@ -1996,7 +1996,7 @@ def cmd_serve(a):
     except KeyboardInterrupt:
         pass
     finally:
-        DOOR.stop_all()                              # a prompt workshop this run started goes with it
+        DOOR.stop_all()                              # a Gatehouse this run started goes with it
     return 0
 
 

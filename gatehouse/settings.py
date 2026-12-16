@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""settings.py - the prompt workshop's own settings and the API key (docs/DESIGN.md section 18).
+"""settings.py - the Gatehouse's own settings and the API key (docs/DESIGN.md section 18).
 
 TWO FILES, in a folder that is this computer's own and is neither in Qualcite's
 program folder nor in any project folder nor in OneDrive:
@@ -7,9 +7,9 @@ program folder nor in any project folder nor in OneDrive:
     settings.json   the provider, the address and the model
     key.txt         the API key, as the researcher typed it on the Settings card
 
-On Windows the folder is  %LOCALAPPDATA%\\Qualcite-prompt-workshop ; elsewhere
-~/.config/qualcite-prompt-workshop . (The checks put it somewhere of their own
-with the environment variable QUALCITE_WORKSHOP_SETTINGS.)
+On Windows the folder is  %LOCALAPPDATA%\\Qualcite-gatehouse ; elsewhere
+~/.config/qualcite-gatehouse . (The checks put it somewhere of their own
+with the environment variable QUALCITE_GATEHOUSE_SETTINGS.)
 
 The key is read only to be sent to the one address. It is never returned by a
 function that the page can reach, never printed and never written anywhere but
@@ -25,8 +25,8 @@ sys.dont_write_bytecode = True
 import outside                             # noqa: E402
 import wall                                # noqa: E402
 
-FOLDER_NAME = "Qualcite-prompt-workshop"
-ENV = "QUALCITE_WORKSHOP_SETTINGS"
+FOLDER_NAME = "Qualcite-gatehouse"
+ENV = "QUALCITE_GATEHOUSE_SETTINGS"
 MODEL_SHAPE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@-]{0,99}$")
 KEY_SHAPE = re.compile(r"^[\x21-\x7e]{8,400}$")           # printing characters, no space
 
@@ -52,12 +52,12 @@ def check_place(place, keep_out):
     for other in keep_out:
         o = wall.norm(other)
         if wall.inside(p, o) or wall.inside(o, p):
-            raise NotKept("The workshop's settings and key must be kept outside Qualcite's own folder and outside "
+            raise NotKept("The Gatehouse's settings and key must be kept outside Qualcite's own folder and outside "
                           "the project folder.")
     for name in ("OneDrive", "OneDriveCommercial", "OneDriveConsumer"):
         root = os.environ.get(name)
         if root and wall.inside(p, wall.norm(root)):
-            raise NotKept("The workshop's settings and key must not be kept in a OneDrive folder.")
+            raise NotKept("The Gatehouse's settings and key must not be kept in a OneDrive folder.")
     return place
 
 
@@ -110,7 +110,7 @@ class Settings:
         self.d.update(provider=provider, address=address, model=model)
         wall.set_address(host, port)
         if keep:
-            about = ("This computer's own. The prompt workshop's provider, address and model. The API key is in "
+            about = ("This computer's own. The Gatehouse's provider, address and model. The API key is in "
                      "key.txt beside this file. Never share either file.")
             self._write(self.file, json.dumps(dict(self.d, _about=about), indent=1) + "\n")
         return self

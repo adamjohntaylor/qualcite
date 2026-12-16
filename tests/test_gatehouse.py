@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""The prompt workshop, step 1 of five: the wall (docs/DESIGN.md section 18; Adam, 2026-12-16).
+"""The Gatehouse, step 1 of five: the wall (docs/DESIGN.md section 18; Adam, 2026-12-16).
 
-The workshop (the folder `workshop`) is a program of its own and the one part of Qualcite
+The Gatehouse (the folder `gatehouse`) is a program of its own and the one part of Qualcite
 that may reach an outside AI. These checks hold what keeps it apart:
 
-    TheOneAddress        the rule on the address, in workshop/outside.py
+    TheOneAddress        the rule on the address, in gatehouse/outside.py
     TheSettingsAndTheKey where the key is kept, and that it is never given back
     TheWall              every file opening outside its folders refused, and every address
-                         but the set one, tried from inside (tests/workshop_probe.py)
-    TheProgram           the workshop itself, started as it is in use, against a stand-in
+                         but the set one, tried from inside (tests/gatehouse_probe.py)
+    TheProgram           the Gatehouse itself, started as it is in use, against a stand-in
                          for the provider (tests/fake_provider.py): no check makes a paid call
     ApartFromTheApp      nothing shared with the app, read from the code
     FromTheWorkflowPage  started and stopped by the main program, on the invented study
 
-    python -B -m unittest tests.test_workshop
+    python -B -m unittest tests.test_gatehouse
 """
 import ast
 import hashlib
@@ -31,20 +31,20 @@ import unittest
 
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for sub in ("app", "tools", "tests", "workshop"):
+for sub in ("app", "tools", "tests", "gatehouse"):
     sys.path.insert(0, os.path.join(ROOT, sub))
 
 import make_synthetic_study as syn      # noqa: E402
 import model                            # noqa: E402
-import outside                          # noqa: E402   (the workshop's)
-import settings as shop_settings        # noqa: E402   (the workshop's)
-import wall                             # noqa: E402   (the workshop's; never put up in this process)
-import workshopdoor                     # noqa: E402   (the app's)
+import outside                          # noqa: E402   (the Gatehouse's)
+import settings as gate_settings        # noqa: E402   (the Gatehouse's)
+import wall                             # noqa: E402   (the Gatehouse's; never put up in this process)
+import gatehousedoor                     # noqa: E402   (the app's)
 from fake_provider import Provider      # noqa: E402
 from test_app import Server, leaks_in   # noqa: E402
 
-SHOP = os.path.join(ROOT, "workshop", "workshop.py")
-ENV = shop_settings.ENV
+GATE = os.path.join(ROOT, "gatehouse", "gatehouse.py")
+ENV = gate_settings.ENV
 A_KEY = "sk-test-" + "k9" * 20          # invented; the stand-in is told the same one
 
 
@@ -57,7 +57,7 @@ def free_port():
 
 
 def a_project(tmp, interviews=2):
-    """A project folder as the workshop sees one: an AI export, other files it must not
+    """A project folder as the Gatehouse sees one: an AI export, other files it must not
     touch, and beside it a locked store and a machine file it must never read."""
     root = os.path.join(tmp, "research", "Study")
     os.makedirs(os.path.join(root, "ai_export", "turns"))
@@ -76,9 +76,9 @@ def a_project(tmp, interviews=2):
     os.makedirs(os.path.join(tmp, "config"))
     with open(os.path.join(tmp, "config", "projects.json"), "w", encoding="utf-8") as f:
         f.write("{}")
-    return {"root": root, "export": os.path.join(root, "ai_export"), "own": os.path.join(root, "workshop"),
+    return {"root": root, "export": os.path.join(root, "ai_export"), "own": os.path.join(root, "gatehouse"),
             "locked": locked, "machine": os.path.join(tmp, "config", "projects.json"),
-            "place": os.path.join(tmp, "this-computer", "Qualcite-prompt-workshop")}
+            "place": os.path.join(tmp, "this-computer", "Qualcite-gatehouse")}
 
 
 def digest_of(folder):
@@ -92,13 +92,13 @@ def digest_of(folder):
     return h.hexdigest()
 
 
-class Shop:
-    """The workshop, started as the main program starts it."""
+class Gate:
+    """The Gatehouse, started as the main program starts it."""
 
     def __init__(self, p, export=None, own=None, place=None, port=None):
         env = dict(os.environ)
         env[ENV] = place or p["place"]
-        self.proc = subprocess.Popen([sys.executable, "-B", SHOP, "--export", export or p["export"],
+        self.proc = subprocess.Popen([sys.executable, "-B", GATE, "--export", export or p["export"],
                                       "--own", own or p["own"], "--stay", "--port", str(port or free_port())],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
         self.line = self.proc.stdout.readline().decode("utf-8").strip()
@@ -255,34 +255,34 @@ class TheSettingsAndTheKey(unittest.TestCase):
     longMessage = False
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="qualcite-shop-")
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-gate-")
         self.place = os.path.join(self.tmp, "place")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_1_the_settings_start_at_the_provider_and_keep_only_what_passes(self):
-        s = shop_settings.Settings(self.place)
+        s = gate_settings.Settings(self.place)
         self.assertEqual((s.provider, s.address, s.model), ("anthropic", "https://api.anthropic.com", "claude-opus-5-5"))
         self.assertFalse(os.path.exists(self.place))                 # reading makes nothing
         for bad in (("nobody", s.address, s.model), ("anthropic", "http://example.com", s.model),
                     ("anthropic", s.address, "a model with spaces"), ("anthropic", s.address, "")):
-            with self.assertRaises(shop_settings.NotKept, msg=str(bad)):
+            with self.assertRaises(gate_settings.NotKept, msg=str(bad)):
                 s.set(*bad)
         self.assertEqual((s.address, s.model), ("https://api.anthropic.com", "claude-opus-5-5"))
         self.assertFalse(os.path.exists(s.file))
         s.set("anthropic", "https://api.anthropic.com/", "claude-sonnet-5-5")
-        again = shop_settings.Settings(self.place)
+        again = gate_settings.Settings(self.place)
         self.assertEqual((again.address, again.model), ("https://api.anthropic.com", "claude-sonnet-5-5"))
         with open(s.file, "w", encoding="utf-8") as f:                # a file changed by hand to an address not allowed
             json.dump({"provider": "anthropic", "address": "http://example.com", "model": "x"}, f)
-        self.assertEqual(shop_settings.Settings(self.place).address, "https://api.anthropic.com")
+        self.assertEqual(gate_settings.Settings(self.place).address, "https://api.anthropic.com")
 
     def test_2_the_key_is_kept_in_one_file_and_can_be_forgotten(self):
-        s = shop_settings.Settings(self.place)
+        s = gate_settings.Settings(self.place)
         self.assertFalse(s.has_key())
         for bad in ("", "short", "two words in it " + "x" * 20, "x" * 500, "line\nbreak" + "x" * 20):
-            with self.assertRaises(shop_settings.NotKept, msg=bad):
+            with self.assertRaises(gate_settings.NotKept, msg=bad):
                 s.set_key(bad)
         self.assertFalse(os.path.exists(s.key_file))
         s.set_key("  " + A_KEY + "\n")
@@ -301,30 +301,30 @@ class TheSettingsAndTheKey(unittest.TestCase):
         project = os.path.join(self.tmp, "research", "Study")
         os.makedirs(project)
         keep_out = (ROOT, project)
-        for bad in (os.path.join(ROOT, "config"), os.path.join(ROOT, "workshop", "settings"), ROOT,
-                    os.path.join(project, "workshop"), project, self.tmp, os.path.dirname(ROOT)):
-            with self.assertRaises(shop_settings.NotKept, msg=bad):
-                shop_settings.check_place(bad, keep_out)
-        shop_settings.check_place(self.place, keep_out)
+        for bad in (os.path.join(ROOT, "config"), os.path.join(ROOT, "gatehouse", "settings"), ROOT,
+                    os.path.join(project, "gatehouse"), project, self.tmp, os.path.dirname(ROOT)):
+            with self.assertRaises(gate_settings.NotKept, msg=bad):
+                gate_settings.check_place(bad, keep_out)
+        gate_settings.check_place(self.place, keep_out)
         old = os.environ.get("OneDrive")
         os.environ["OneDrive"] = os.path.join(self.tmp, "OneDrive")
         try:
-            with self.assertRaises(shop_settings.NotKept):
-                shop_settings.check_place(os.path.join(self.tmp, "OneDrive", "Qualcite-prompt-workshop"), keep_out)
+            with self.assertRaises(gate_settings.NotKept):
+                gate_settings.check_place(os.path.join(self.tmp, "OneDrive", "Qualcite-gatehouse"), keep_out)
         finally:
             os.environ.pop("OneDrive", None) if old is None else os.environ.__setitem__("OneDrive", old)
         old = os.environ.pop(ENV, None)
         try:
-            usual = shop_settings.folder()
+            usual = gate_settings.folder()
         finally:
             if old is not None:
                 os.environ[ENV] = old
-        self.assertEqual(os.path.basename(usual).lower(), "qualcite-prompt-workshop")
-        shop_settings.check_place(usual, (ROOT, ))                   # where it is kept in use is outside the program
+        self.assertEqual(os.path.basename(usual).lower(), "qualcite-gatehouse")
+        gate_settings.check_place(usual, (ROOT, ))                   # where it is kept in use is outside the program
 
 
 class TheWall(unittest.TestCase):
-    """Tried from the inside, in a process of its own (tests/workshop_probe.py)."""
+    """Tried from the inside, in a process of its own (tests/gatehouse_probe.py)."""
     longMessage = False
 
     @classmethod
@@ -341,7 +341,7 @@ class TheWall(unittest.TestCase):
                 "locked_file": os.path.join(cls.p["locked"], "Anonymisation_Table.txt"),
                 "machine_file": cls.p["machine"], "project_file": os.path.join(cls.p["root"], "records", "sources.json"),
                 "host": "127.0.0.1", "port": cls.fake.port, "other_port": cls.other.port}
-        r = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "tests", "workshop_probe.py"), json.dumps(spec)],
+        r = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "tests", "gatehouse_probe.py"), json.dumps(spec)],
                            capture_output=True, text=True, timeout=120)
         cls.said = r.stdout + r.stderr
         try:
@@ -355,7 +355,7 @@ class TheWall(unittest.TestCase):
         cls.other.stop()
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def test_1_what_the_workshop_does_is_not_stopped(self):
+    def test_1_what_the_gatehouse_does_is_not_stopped(self):
         allowed = {k: v for k, v in self.out.items() if k.startswith("allowed: ")}
         self.assertEqual(len(allowed), 11, self.said)
         self.assertEqual({k: v for k, v in allowed.items() if v != "done"}, {})
@@ -368,48 +368,48 @@ class TheWall(unittest.TestCase):
 
     def test_3_nothing_it_was_refused_happened(self):
         self.assertEqual((digest_of(self.p["export"]), digest_of(self.p["locked"])), self.before)
-        self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "records", "workshop"])
+        self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "gatehouse", "records"])
         self.assertEqual(sorted(os.listdir(self.p["own"])), ["dialogues", "kept.txt.2"])
         self.assertEqual(self.other.asked, [])                       # the other program heard nothing
         self.assertEqual(self.fake.asked, [])                        # a bare connection: nothing was said
 
 
 class TheProgram(unittest.TestCase):
-    """The workshop itself, as it is started in use, against the stand-in for the provider."""
+    """The Gatehouse itself, as it is started in use, against the stand-in for the provider."""
     longMessage = False
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="qualcite-shop-run-")
+        self.tmp = tempfile.mkdtemp(prefix="qualcite-gate-run-")
         self.p = a_project(self.tmp)
         self.fake = Provider(key=A_KEY)
-        self.shops = []
+        self.gates = []
 
     def tearDown(self):
-        for s in self.shops:
+        for s in self.gates:
             if s.proc.poll() is None:
                 s.stop()
         self.fake.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def shop(self, **k):
-        s = Shop(self.p, **k)
-        self.shops.append(s)
+    def gate(self, **k):
+        s = Gate(self.p, **k)
+        self.gates.append(s)
         return s
 
     def test_1_it_answers_this_computer_and_its_own_page_only(self):
-        s = self.shop()
+        s = self.gate()
         self.assertTrue(s.port, s.line)
         self.assertEqual(s.raw("GET", "/api/ping")[0], 200)
-        self.assertIn("prompt workshop", s.raw("GET", "/api/ping")[1])
+        self.assertIn("Gatehouse", s.raw("GET", "/api/ping")[1])
         self.assertEqual(s.raw("GET", "/", host="example.com")[0], 403)                 # asked for under another name
         self.assertEqual(s.raw("GET", "/api/state")[0], 403)                            # no key
         self.assertEqual(s.raw("GET", "/api/state", headers={"X-Qualcite-Key": "x" * 32})[0], 403)
         self.assertEqual(s.raw("POST", "/api/key", {"key": A_KEY}, {"X-Qualcite-Key": s.key})[0], 403)   # a form from another site
         self.assertEqual(s.raw("POST", "/api/key", {"key": A_KEY}, {"X-Qualcite": "1"})[0], 403)
         self.assertFalse(os.path.exists(os.path.join(self.p["place"], "key.txt")))
-        for path in ("/ui/shop.js", "/ui/shop.css"):
+        for path in ("/ui/gate.js", "/ui/gate.css"):
             self.assertEqual(s.raw("GET", path)[0], 200)
-        for path in ("/ui/../workshop.py", "/ui/..%2Fsettings.py", "/workshop.py", "/ui/index.html", "/api/nothing"):
+        for path in ("/ui/../gatehouse.py", "/ui/..%2Fsettings.py", "/gatehouse.py", "/ui/index.html", "/api/nothing"):
             self.assertIn(s.raw("GET", path, headers={"X-Qualcite-Key": s.key})[0], (403, 404), path)
         status, d = s.get("/api/state")
         self.assertEqual((status, d["version"], d["provider"], d["address"], d["has_key"], d["refused"]),
@@ -418,12 +418,12 @@ class TheProgram(unittest.TestCase):
         self.assertTrue(d["seen"]["codebook"])
         self.assertEqual(d["seen"]["kept"], 0)
         self.assertEqual(d["kept_in"], self.p["place"])
-        page = s.raw("GET", "/")[1] + s.raw("GET", "/ui/shop.js")[1] + s.raw("GET", "/ui/shop.css")[1]
+        page = s.raw("GET", "/")[1] + s.raw("GET", "/ui/gate.js")[1] + s.raw("GET", "/ui/gate.css")[1]
         self.assertEqual(re.findall(r"""(?:src|href)=["'](?:https?:)?//""", page), [])   # nothing fetched from elsewhere
         self.assertNotIn("@import", page)
 
     def test_2_the_key_is_typed_kept_outside_the_project_and_never_given_back(self):
-        s = self.shop()
+        s = self.gate()
         before = digest_of(self.p["export"]), digest_of(self.p["locked"])
         status, d = s.post("/api/settings", {"provider": "anthropic", "address": "http://example.com", "model": "claude-opus-5-5"})
         self.assertEqual(status, 400)
@@ -442,7 +442,7 @@ class TheProgram(unittest.TestCase):
         said.append(s.post("/api/check"))
         self.assertEqual(said[4][1]["has_model"], False)
         said.append(s.get("/api/state"))
-        self.assertEqual(said[5][1]["refused"], 0)                   # the wall stopped nothing the workshop does
+        self.assertEqual(said[5][1]["refused"], 0)                   # the wall stopped nothing the Gatehouse does
         # what the provider was sent: the list of models was asked for twice, with the key, and nothing else
         self.assertEqual([(a["method"], a["path"].split("?")[0], a["body"]) for a in self.fake.asked],
                          [("GET", "/v1/models", "")] * 2)
@@ -456,20 +456,20 @@ class TheProgram(unittest.TestCase):
             self.assertEqual(f.read(), A_KEY + "\n")
         self.assertEqual(sorted(os.listdir(self.p["place"])), ["key.txt", "settings.json"])
         self.assertEqual(leaks_in(self.p["root"], [A_KEY]), [])
-        self.assertEqual(leaks_in(os.path.join(ROOT, "workshop"), [A_KEY]), [])
-        # the project: its AI export and the locked store as they were; the workshop's folder holds its note only
+        self.assertEqual(leaks_in(os.path.join(ROOT, "gatehouse"), [A_KEY]), [])
+        # the project: its AI export and the locked store as they were; the Gatehouse's folder holds its note only
         self.assertEqual((digest_of(self.p["export"]), digest_of(self.p["locked"])), before)
-        self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "records", "workshop"])
+        self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "gatehouse", "records"])
         self.assertEqual(os.listdir(self.p["own"]), ["README.txt"])
         # a key forgotten is gone, and the page is told so
-        s2 = self.shop()
+        s2 = self.gate()
         self.assertTrue(s2.get("/api/state")[1]["has_key"])
         self.assertEqual(s2.get("/api/state")[1]["address"], self.fake.url)          # the settings were kept
         self.assertFalse(s2.post("/api/key/forget")[1]["has_key"])
         self.assertFalse(os.path.exists(os.path.join(self.p["place"], "key.txt")))
 
     def test_3_a_changed_address_is_the_only_one_reached(self):
-        s, second = self.shop(), Provider(key=A_KEY)
+        s, second = self.gate(), Provider(key=A_KEY)
         try:
             s.post("/api/key", {"key": A_KEY})
             s.post("/api/settings", {"provider": "anthropic", "address": self.fake.url, "model": "claude-opus-5-5"})
@@ -488,25 +488,56 @@ class TheProgram(unittest.TestCase):
     def test_4_it_starts_only_for_a_projects_two_folders_with_its_settings_outside(self):
         other = os.path.join(self.tmp, "research", "Other")
         os.makedirs(os.path.join(other, "ai_export"))
-        for k in ({"own": os.path.join(self.p["root"], "records")},                     # not the workshop's folder
+        for k in ({"own": os.path.join(self.p["root"], "records")},                     # not the Gatehouse's folder
                   {"export": self.p["locked"]},                                          # not an AI export
                   {"export": os.path.join(self.p["root"], "records")},
                   {"export": os.path.join(other, "ai_export")},                          # another project's
-                  {"own": os.path.join(self.tmp, "research", "Gone", "workshop"),
+                  {"own": os.path.join(self.tmp, "research", "Gone", "gatehouse"),
                    "export": os.path.join(self.tmp, "research", "Gone", "ai_export")},  # no such project
-                  {"place": os.path.join(self.p["root"], "workshop", "settings")},       # the key inside the project
-                  {"place": os.path.join(ROOT, "config", "workshop")}):                  # the key inside the program
-            s = self.shop(**k)
+                  {"place": os.path.join(self.p["root"], "gatehouse", "settings")},       # the key inside the project
+                  {"place": os.path.join(ROOT, "config", "gatehouse")}):                  # the key inside the program
+            s = self.gate(**k)
             self.assertEqual(s.port, 0, str(k))
             self.assertTrue(s.line.startswith("not started: "), s.line)
             self.assertEqual(s.proc.wait(15), 2)
-        self.assertFalse(os.path.exists(os.path.join(ROOT, "config", "workshop")))
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "config", "gatehouse")))
         self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "records"])   # nothing was made
+
+    def test_6_the_folders_of_3_2_2_are_carried_to_their_new_names_once(self):
+        """In 3.2.2 the Gatehouse was the prompt workshop: `workshop` in the project, and its settings
+        in `Qualcite-prompt-workshop`. Each is renamed where it is, so a key already typed is not left behind."""
+        old_own = os.path.join(self.p["root"], "workshop")
+        old_place = os.path.join(os.path.dirname(self.p["place"]), "Qualcite-prompt-workshop")
+        os.makedirs(os.path.join(old_own, "dialogues"))
+        os.makedirs(old_place)
+        with open(os.path.join(old_own, "README.txt"), "w", encoding="utf-8") as f:
+            f.write("The prompt workshop's own folder (Qualcite).\n")
+        with open(os.path.join(old_place, "key.txt"), "w", encoding="utf-8") as f:
+            f.write(A_KEY + "\n")
+        with open(os.path.join(old_place, "settings.json"), "w", encoding="utf-8") as f:
+            json.dump({"provider": "anthropic", "address": self.fake.url, "model": "claude-sonnet-5-5"}, f)
+        s = self.gate()
+        self.assertTrue(s.port, s.line)
+        d = s.get("/api/state")[1]
+        self.assertEqual((d["has_key"], d["address"], d["model"], d["kept_in"], d["refused"]),
+                         (True, self.fake.url, "claude-sonnet-5-5", self.p["place"], 0))
+        self.assertEqual(s.post("/api/check")[1], {"ok": True, "models": 4, "has_model": True})   # the key came with it
+        self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "gatehouse", "records"])
+        self.assertEqual(sorted(os.listdir(self.p["own"])), ["README.txt", "dialogues"])
+        with open(os.path.join(self.p["own"], "README.txt"), encoding="utf-8") as f:
+            self.assertIn("The Gatehouse's own folder", f.read())                  # its note says its present name
+        self.assertEqual(os.listdir(os.path.dirname(self.p["place"])), ["Qualcite-gatehouse"])
+        s.stop()
+        os.makedirs(old_own)                                                       # an old folder beside a new one is left alone
+        s2 = self.gate()
+        self.assertTrue(s2.port, s2.line)
+        self.assertEqual(sorted(os.listdir(self.p["root"])), ["ai_export", "gatehouse", "records", "workshop"])
+        self.assertEqual(os.listdir(old_own), [])
 
     def test_5_it_stops_when_its_starter_lets_go_and_takes_the_next_port_if_one_is_taken(self):
         port = free_port()
-        a = self.shop(port=port)
-        b = self.shop(port=port)
+        a = self.gate(port=port)
+        b = self.gate(port=port)
         self.assertEqual(a.port, port)
         self.assertTrue(port < b.port < port + 10, b.line)
         for s in (a, b):
@@ -518,7 +549,7 @@ class TheProgram(unittest.TestCase):
 
 
 class ApartFromTheApp(unittest.TestCase):
-    """Read from the code: the workshop and the app share nothing."""
+    """Read from the code: the Gatehouse and the app share nothing."""
     longMessage = False
     OWN = {"wall", "outside", "settings"}
 
@@ -541,9 +572,9 @@ class ApartFromTheApp(unittest.TestCase):
                 found.add((node.module or "").split(".")[0])
         return found
 
-    def test_1_the_workshop_uses_python_and_its_own_three_files_and_nothing_of_the_app(self):
-        files = self.files("workshop")
-        self.assertEqual([os.path.basename(f) for f in files], ["outside.py", "settings.py", "wall.py", "workshop.py"])
+    def test_1_the_gatehouse_uses_python_and_its_own_three_files_and_nothing_of_the_app(self):
+        files = self.files("gatehouse")
+        self.assertEqual([os.path.basename(f) for f in files], ["gatehouse.py", "outside.py", "settings.py", "wall.py"])
         app = {os.path.splitext(n)[0] for n in os.listdir(os.path.join(ROOT, "app")) if n.endswith(".py")}
         self.assertEqual(app & self.OWN, set())                      # no name could be taken for the other's
         std = set(sys.stdlib_module_names)
@@ -555,9 +586,9 @@ class ApartFromTheApp(unittest.TestCase):
                 raw = fh.read()
             self.assertEqual(raw.decode("ascii").encode("ascii"), raw, f)            # pure ASCII
 
-    def test_2_one_file_of_the_workshop_reaches_out_and_it_makes_two_kinds_of_connection(self):
+    def test_2_one_file_of_the_gatehouse_reaches_out_and_it_makes_two_kinds_of_connection(self):
         users = []
-        for f in self.files("workshop"):
+        for f in self.files("gatehouse"):
             with open(f, encoding="utf-8") as fh:
                 text = fh.read()
             if re.search(r"import http\.client|urllib\.request|import ssl|import requests|import smtplib|import ftplib", text):
@@ -568,16 +599,16 @@ class ApartFromTheApp(unittest.TestCase):
             self.assertNotIn("webbrowser", text.replace('"webbrowser.open"', ""), f)
             self.assertNotIn("import subprocess", text, f)
         self.assertEqual(users, ["outside.py"])
-        with open(os.path.join(ROOT, "workshop", "outside.py"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "gatehouse", "outside.py"), encoding="utf-8") as fh:
             text = fh.read()
         self.assertEqual(len(re.findall(r"HTTPConnection\(|_Https\(", text)), 3)     # the class, and one use of each kind
         self.assertEqual(len(re.findall(r"create_connection\(", text)), 1)
         self.assertIn("wall.lookup()", text)
 
-    def test_3_what_the_workshop_knows_of_the_rest_is_nothing(self):
+    def test_3_what_the_gatehouse_knows_of_the_rest_is_nothing(self):
         """No name of the locked store, the machine file, the table or the site is in its code,
         its comments and the words that say what it is kept from aside."""
-        for f in self.files("workshop"):
+        for f in self.files("gatehouse"):
             with open(f, encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())
             docs = {ast.get_docstring(n, clean=False) for n in ast.walk(tree)
@@ -589,25 +620,43 @@ class ApartFromTheApp(unittest.TestCase):
                                  "locked", "restore", "twin"):
                         self.assertNotIn(word, low, "%s: %r" % (os.path.basename(f), node.value[:60]))
 
-    def test_4_the_app_takes_nothing_from_the_workshop_and_its_door_connects_to_nothing(self):
+    def test_4_the_app_takes_nothing_from_the_gatehouse_and_its_door_connects_to_nothing(self):
         for f in self.files("app"):
-            self.assertEqual(self.imports(f) & (self.OWN | {"workshop"}), set(), f)
-        with open(os.path.join(ROOT, "app", "workshopdoor.py"), encoding="utf-8") as fh:
+            self.assertEqual(self.imports(f) & (self.OWN | {"gatehouse"}), set(), f)
+        with open(os.path.join(ROOT, "app", "gatehousedoor.py"), encoding="utf-8") as fh:
             text = fh.read()
         self.assertEqual(re.findall(r"http\.client|urllib|import socket|import ssl|webbrowser|startfile", text), [])
-        self.assertEqual(self.imports(os.path.join(ROOT, "app", "workshopdoor.py")), {"os", "subprocess", "sys", "threading", "model"})
+        self.assertEqual(self.imports(os.path.join(ROOT, "app", "gatehousedoor.py")), {"os", "subprocess", "sys", "threading", "model"})
 
     def test_5_the_command_names_two_folders_of_the_project_and_no_other_path(self):
         class Project:
             def path(self, *parts):
                 return os.path.join(os.sep + "research", "Study", *parts)
-        cmd = workshopdoor.command(Project())
-        self.assertEqual(cmd[:3], [sys.executable, "-B", os.path.join(ROOT, "workshop", "workshop.py")])
+        cmd = gatehousedoor.command(Project())
+        self.assertEqual(cmd[:3], [sys.executable, "-B", os.path.join(ROOT, "gatehouse", "gatehouse.py")])
         self.assertEqual(cmd[3:], ["--export", os.path.join(os.sep + "research", "Study", "ai_export"),
-                                   "--own", os.path.join(os.sep + "research", "Study", "workshop"), "--stay"])
+                                   "--own", os.path.join(os.sep + "research", "Study", "gatehouse"), "--stay"])
+
+    def test_7_the_icon_is_one_drawing_in_both_programs(self):
+        """The Gatehouse has its own icon. Its page loads the file; Qualcite's page draws the same
+        shapes itself, since the two programs share no file."""
+        with open(os.path.join(ROOT, "gatehouse", "ui", "gatehouse.svg"), encoding="utf-8") as f:
+            svg = f.read()
+        with open(os.path.join(ROOT, "app", "ui", "app.js"), encoding="utf-8") as f:
+            page = f.read()
+        shapes = re.findall(r' d="([^"]+)"', svg)
+        self.assertEqual(len(shapes), 2)
+        for d in shapes:
+            self.assertIn('d="%s"' % d, page)
+        self.assertEqual(re.findall(r"https?://(?!www\.w3\.org/2000/svg)", svg), [])     # nothing fetched from anywhere
+        self.assertNotIn("<script", svg)
+        with open(os.path.join(ROOT, "gatehouse", "ui", "index.html"), encoding="utf-8") as f:
+            index = f.read()
+        self.assertIn('<link rel="icon" type="image/svg+xml" href="/ui/gatehouse.svg">', index)
+        self.assertIn('src="/ui/gatehouse.svg"', index)
 
     def test_6_the_two_programs_have_one_version(self):
-        with open(SHOP, encoding="utf-8") as f:
+        with open(GATE, encoding="utf-8") as f:
             self.assertEqual(re.search(r'^VERSION = "([^"]+)"', f.read(), re.M).group(1), model.VERSION)
 
 
@@ -617,9 +666,9 @@ class FromTheWorkflowPage(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix="qualcite-shop-app-")
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-gate-app-")
         cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
-        cls.place = os.path.join(cls.tmp, "this-computer", "Qualcite-prompt-workshop")
+        cls.place = os.path.join(cls.tmp, "this-computer", "Qualcite-gatehouse")
         cls.old = os.environ.get(ENV)
         os.environ[ENV] = cls.place                                  # the app hands this on; it names no place itself
         cls.s = Server(cls.p["machine"])
@@ -655,25 +704,25 @@ class FromTheWorkflowPage(unittest.TestCase):
     def test_started_opened_stopped_and_gone_with_qualcite(self):
         s, root = self.s, self.p["root"]
         had = sorted(os.listdir(root))
-        self.assertEqual(s.get(self.P + "workshop"), {"running": False, "port": 0})
-        self.assertNotIn("workshop", had)                            # nothing of it until it is started
-        w = s.post(self.P + "workshop/start")
+        self.assertEqual(s.get(self.P + "gatehouse"), {"running": False, "port": 0})
+        self.assertNotIn("gatehouse", had)                            # nothing of it until it is started
+        w = s.post(self.P + "gatehouse/start")
         self.assertTrue(w["running"] and w["port"] != s.port, w)
-        self.assertEqual(self.ping(w["port"]), {"app": "Qualcite prompt workshop", "version": model.VERSION})
-        self.assertEqual(s.post(self.P + "workshop/start"), w)       # asked twice, there is still one
-        self.assertEqual(s.get(self.P + "workshop"), w)
-        self.assertEqual(sorted(os.listdir(root)), sorted(had + ["workshop"]))
-        self.assertEqual(os.listdir(os.path.join(root, "workshop")), ["README.txt"])
+        self.assertEqual(self.ping(w["port"]), {"app": "Qualcite Gatehouse", "version": model.VERSION})
+        self.assertEqual(s.post(self.P + "gatehouse/start"), w)       # asked twice, there is still one
+        self.assertEqual(s.get(self.P + "gatehouse"), w)
+        self.assertEqual(sorted(os.listdir(root)), sorted(had + ["gatehouse"]))
+        self.assertEqual(os.listdir(os.path.join(root, "gatehouse")), ["README.txt"])
         self.assertEqual(leaks_in(root, syn.LEAKS), [])
         self.assertEqual(os.listdir(self.place), [])                 # its settings folder, made empty, outside the project
-        self.assertEqual(s.post(self.P + "workshop/stop"), {"running": False, "port": 0})
+        self.assertEqual(s.post(self.P + "gatehouse/stop"), {"running": False, "port": 0})
         self.assertTrue(self.gone(w["port"]))
-        self.assertEqual(s.get(self.P + "workshop"), {"running": False, "port": 0})
-        again = s.post(self.P + "workshop/start")
+        self.assertEqual(s.get(self.P + "gatehouse"), {"running": False, "port": 0})
+        again = s.post(self.P + "gatehouse/start")
         self.assertTrue(again["running"])
-        self.assertEqual(self.ping(again["port"])["app"], "Qualcite prompt workshop")
+        self.assertEqual(self.ping(again["port"])["app"], "Qualcite Gatehouse")
         s.stop()                                                     # Qualcite goes, however it goes
-        self.assertTrue(self.gone(again["port"]))                    # and the workshop goes with it
+        self.assertTrue(self.gone(again["port"]))                    # and the Gatehouse goes with it
 
 
 if __name__ == "__main__":

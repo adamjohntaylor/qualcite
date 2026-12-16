@@ -365,3 +365,4 @@ dialog.syntax.ask p.ask-go{margin:18px 0 0}
 ol.segs.pick li:not([data-part]){cursor:default}
 ol.segs.pick li:not([data-part]):hover{background:none}
 a.btn{display:inline-block;background:var(--accent);border:1px solid var(--accent);color:#fff;border-radius:6px;padding:5px 12px}a.btn:hover{text-decoration:none;filter:brightness(1.1)}
+svg.gate-icon{color:var(--accent);vertical-align:-3px;margin-right:6px}
