@@ -54,6 +54,8 @@ MEDIA = "media"                                     # the recordings, inside SIT
 ID_RX = re.compile(r"[^A-Za-z0-9_-]+")
 NAME_RX = re.compile(r"[^A-Za-z0-9 ._-]+")
 LIMIT = 300                                         # characters, for the approval reference and the holders
+CHUNK = 8 << 20                                     # bytes copied between reports of progress
+STAGES = ("pages", "recordings", "zip")             # the segments of the bar on the card (3.4.1)
 STORED = (".mp4", ".m4v", ".mov", ".webm", ".m4a", ".mp3", ".aac", ".ogg", ".oga", ".flac", ".ico")   # already packed
 
 
@@ -195,6 +197,41 @@ def bundle_js(files, states, slugs):
             "window.QualciteBundle = %s;\n" % json.dumps(data, indent=1, sort_keys=True))
 
 
+def copy_counted(src, dst, tick):
+    """Copy a file a chunk at a time, telling `tick(bytes)` as it goes, so a long video
+    shows on the bar while it is copied. Returns the SHA-256 of what was copied: the
+    checksum is made from the same reading, not by reading the copy again."""
+    h = hashlib.sha256()
+    with open(src, "rb") as a, open(dst, "wb") as b:
+        for block in iter(lambda: a.read(CHUNK), b""):
+            b.write(block)
+            h.update(block)
+            tick(len(block))
+    shutil.copystat(src, dst)
+    return h.hexdigest()
+
+
+class Progress:
+    """How far a bundle has got, for the bar on its card: which stage (STAGES), how much
+    of it is done (0 to 1), and in words. Numbers and the stage's name only."""
+
+    def __init__(self, each, zip_too):
+        self.each = each or (lambda info: None)
+        self.stages = list(STAGES if zip_too else STAGES[:-1])
+        self.bytes = self.of = self.item = self.items = 0
+
+    def tell(self, stage, part, what):
+        self.each({"stage": self.stages.index(stage), "stages": self.stages, "fill": max(0.0, min(1.0, part)),
+                   "what": what, "bytes": self.bytes, "of_bytes": self.of, "item": self.item, "items": self.items})
+
+    def counted(self, stage, what):
+        """A tick for copy_counted: fills the stage by bytes."""
+        def tick(n):
+            self.bytes += n
+            self.tell(stage, self.bytes / self.of if self.of else 1.0, what())
+        return tick
+
+
 def sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -205,9 +242,9 @@ def sha256(path):
 
 def write(study, locked, dest, approval, holders, version="", make_zip=True, site_dir="", each=None):
     """Write a bundle into `dest`: a new folder, and a zip of it unless asked not to.
-    Returns what was written: the folder, the zip and counts. `each(done, of, what)` is
-    told how far it has got."""
-    each = each or (lambda *a: None)
+    Returns what was written: the folder, the zip and counts. `each(info)` is told how
+    far it has got, often (Progress)."""
+    bar = Progress(each, make_zip)
     if not locked:
         raise ModelError("Qualcite does not know where this project's locked store is on this computer. The "
                          "bundle is made from the site and the recordings there. Confirm the locked store on "
@@ -218,7 +255,7 @@ def write(study, locked, dest, approval, holders, version="", make_zip=True, sit
     when = datetime.datetime.now()
     name = name_for(study.p, dest, when)
     folder = os.path.join(dest, name)
-    each(0, 4, "reading the project")
+    bar.tell("pages", 0.0, "reading the project")
     with study.lock:
         rpic, _maps, restoring, _mark = sitebuild.restored(study, locked)
         recs = recordings(study, locked)
@@ -226,7 +263,7 @@ def write(study, locked, dest, approval, holders, version="", make_zip=True, sit
     if not site.sources:
         raise ValueError("The project has no interviews in it yet, so there is nothing to put in a bundle. "
                          "Start the run (step 4) first.")
-    each(1, 4, "making the pages")
+    bar.tell("pages", 0.1, "making the pages")
     pages = site.files()
     slugs = {s["id"]: s["slug"] for s in site.sources}
     recs = {sid: v for sid, v in recs.items() if sid in slugs}     # only an interview the site has a page for
@@ -235,9 +272,10 @@ def write(study, locked, dest, approval, holders, version="", make_zip=True, sit
     work = folder + ".writing"
     shutil.rmtree(work, ignore_errors=True)
     try:
-        each(2, 4, "writing the pages")
         root = os.path.join(work, SITE)
-        for rel, text in sorted(pages.items()):
+        for k, (rel, text) in enumerate(sorted(pages.items())):
+            if k % 25 == 0:
+                bar.tell("pages", 0.2 + 0.8 * k / len(pages), "writing page %d of %d" % (k + 1, len(pages)))
             path = os.path.join(root, *rel.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -248,12 +286,16 @@ def write(study, locked, dest, approval, holders, version="", make_zip=True, sit
             path = os.path.join(root, *rel.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             shutil.copyfile(src, path)
+        sums = {}
+        bar.bytes, bar.of, bar.items = 0, sum(os.path.getsize(src) for _sid, src in copy), len(copy)
+        bar.tell("recordings", 0.0 if copy else 1.0, "copying the recordings")
+        tick = bar.counted("recordings", lambda: "copying recording %d of %d" % (bar.item, bar.items))
         for j, (sid, src) in enumerate(copy):
-            each(3, 4, "copying recording %d of %d" % (j + 1, len(copy)), j, len(copy))
+            bar.item = j + 1
             rel = "%s/%s%s" % (MEDIA, ID_RX.sub("-", sid), os.path.splitext(src)[1].lower())
             path = os.path.join(root, *rel.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            shutil.copyfile(src, path)
+            sums["%s/%s" % (SITE, rel)] = copy_counted(src, path, tick)
             files[sid] = rel
         with open(os.path.join(root, "assets", "bundle.js"), "w", encoding="utf-8", newline="\n") as f:
             f.write(bundle_js(files, recs, slugs))
@@ -271,12 +313,12 @@ def write(study, locked, dest, approval, holders, version="", make_zip=True, sit
             f.write(launch_text(shortcut))
         with open(os.path.join(work, "README.txt"), "w", encoding="utf-8", newline="") as f:
             f.write(readme_text(info))
-        sums = {}
         for d, _dirs, names in os.walk(work):
             for n in names:
                 p = os.path.join(d, n)
                 rel = os.path.relpath(p, work).replace(os.sep, "/")
-                sums[rel] = sha256(p)
+                if rel not in sums:                  # a recording's checksum was made as it was copied
+                    sums[rel] = sha256(p)
                 sizes["media" if "/%s/" % MEDIA in "/" + rel else "pages"] += os.path.getsize(p)
         model.write_json(os.path.join(work, "bundle.json"),
                          dict(info, _about="A read-only copy of a Qualcite site, with real names and recordings. "
@@ -290,16 +332,25 @@ def write(study, locked, dest, approval, holders, version="", make_zip=True, sit
     zpath = ""
     if make_zip:
         zpath = folder + ".zip"
-        each(4, 4, "making the zip")
         part = zpath + ".writing"
+        todo = []
+        for d, _dirs, names in os.walk(folder):
+            for n in sorted(names):
+                todo.append(os.path.join(d, n))
+        bar.bytes, bar.of, bar.item, bar.items = 0, sum(os.path.getsize(p) for p in todo), 0, len(todo)
+        bar.tell("zip", 0.0, "making the zip")
+        tick = bar.counted("zip", lambda: "making the zip: file %d of %d" % (bar.item, bar.items))
         try:
             with zipfile.ZipFile(part, "w", allowZip64=True) as z:
-                for d, _dirs, names in os.walk(folder):
-                    for n in sorted(names):
-                        p = os.path.join(d, n)
-                        arc = os.path.join(name, os.path.relpath(p, folder)).replace(os.sep, "/")
-                        packed = zipfile.ZIP_STORED if n.lower().endswith(STORED) else zipfile.ZIP_DEFLATED
-                        z.write(p, arc, compress_type=packed)
+                for j, p in enumerate(todo):
+                    bar.item = j + 1
+                    arc = os.path.join(name, os.path.relpath(p, folder)).replace(os.sep, "/")
+                    zi = zipfile.ZipInfo.from_file(p, arc)
+                    zi.compress_type = zipfile.ZIP_STORED if p.lower().endswith(STORED) else zipfile.ZIP_DEFLATED
+                    with open(p, "rb") as src, z.open(zi, "w", force_zip64=True) as out:
+                        for block in iter(lambda: src.read(CHUNK), b""):
+                            out.write(block)
+                            tick(len(block))
             os.replace(part, zpath)
         except BaseException:
             try:

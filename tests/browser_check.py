@@ -856,6 +856,31 @@ def main():
             check("the bundle has a card of its own, the last on the Workflow page", cards[-1] == "st-bundle", str(cards))
             if "folded" in (page.get_attribute("#st-bundle", "class") or ""):
                 page.click("#st-bundle > h2")
+            # The bar while a bundle is written (3.4.1): shown here from a status part-way through the recordings,
+            # since the invented study's recordings are copied too fast to be seen.
+            mid = {"running": True, "what": "copying recording 3 of 4", "error": "", "stage": 1,
+                   "stages": ["pages", "recordings", "zip"], "fill": 0.4, "bytes": 400000000, "of_bytes": 1000000000,
+                   "item": 3, "items": 4, "last": None, "store": True, "written": []}
+            bstat = re.compile(r".*/bundle/status(\?.*)?$")
+            page.route(bstat, lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                       body=json.dumps(mid)))
+            fresh(base + "#/p/" + pid, reload=True)
+            page.wait_for_selector("#st-bundle")
+            if "folded" in (page.get_attribute("#st-bundle", "class") or ""):
+                page.click("#st-bundle > h2")
+            page.wait_for_selector("#bd-bar")
+            segs = page.evaluate("""() => Array.prototype.map.call(document.querySelectorAll('#bd-bar li'), function (li) {
+                return [li.className, li.querySelector('i').style.width, li.textContent]; })""")
+            check("while a bundle is written its card shows a bar, with Write a bundle closed: the pages done, the recordings filling, the zip to come",
+                  segs == [["done", "100%", "pages"], ["doing", "40%", "recordings"], ["", "0%", "zip"]]
+                  and "400 MB of 1.0 GB (40%)" in page.inner_text("#bd-said")
+                  and page.is_disabled("#bd-write"), str(segs) + " " + page.inner_text("#bd-said"))
+            shot(page, "07b-a-bundle-being-written")
+            page.unroute(bstat)
+            fresh(base + "#/p/" + pid, reload=True)
+            page.wait_for_selector("#st-bundle")
+            if "folded" in (page.get_attribute("#st-bundle", "class") or ""):
+                page.click("#st-bundle > h2")
             page.evaluate("document.querySelector('#opt-bundle').open = true")
             out_dir = os.path.join(tmp, "bundles")
             os.makedirs(out_dir, exist_ok=True)

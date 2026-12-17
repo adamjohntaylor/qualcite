@@ -400,7 +400,7 @@
         '<label for="bd-folder">The folder to write it into</label><div class="row"><input type="text" id="bd-folder" spellcheck="false">' + browse('bd-folder', 'dir') + '</div>' +
         '<label class="check"><input type="checkbox" id="bd-zip" checked> Also make a zip of it, to send</label>' +
         '<p><button type="button" class="primary" id="bd-write">Write the bundle</button>' + info('p-bundle-write', 'About writing the bundle') + '</p>' +
-        '<div id="bd-out"></div></details><div id="bd-list"></div></div></div>' +
+        '</details><div id="bd-out"></div><div id="bd-list"></div></div></div>' +   /* the bar shows with Write a bundle closed too */
       DIALOGS();
 
     /* ----- what each i button says ----- */
@@ -414,7 +414,7 @@
           '<tr><td>Real names leave your hands</td><td>A bundle puts real wording and recordings on another person\'s computer, and it cannot be called back. Only give it to people your ethics approval allows, on storage it allows.</td></tr></table>') +
         infoDialog('p-bundle-ref', 'The ethics approval reference', '<p class="lead">The reference of the approval that allows this copy to be given to the people named below it.</p><p>Both are asked for every time. They are written on every page of the bundle, in its README and in its <code>bundle.json</code>, and in the record of bundles kept in the locked store.</p>') +
         infoDialog('p-bundle-write', 'Writing the bundle', '<p class="lead">Qualcite makes the pages afresh from the project as it is now, copies every recording, and writes the bundle into a new folder named after the project and today\'s date.</p><table>' +
-          '<tr><td>How long</td><td>Copying the recordings takes the time: for a study of many video interviews, several minutes. The line below the button says how far it has got. You can go on working meanwhile.</td></tr>' +
+          '<tr><td>How long</td><td>Copying the recordings takes the time: for a study of many video interviews, several minutes. A bar under the button shows how far it has got: the pages, the recordings and the zip, each filling as it goes, with how much has been copied. You can go on working meanwhile.</td></tr>' +
           '<tr><td>The zip</td><td>Made beside the folder, for sending. It is as large as the recordings. Send it through a shared institutional folder, not by email.</td></tr>' +
           '<tr><td>Where it may go</td><td>Anywhere on this computer except the project folder, the site\'s own folder and Qualcite\'s folder.</td></tr>' +
           '<tr><td>Nothing is written over</td><td>A second bundle on the same day gets a folder of its own.</td></tr></table>') +
@@ -1244,14 +1244,30 @@
        of progress and the list of bundles are drawn again, every second while one is being written. */
     function sizeOf(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB'; }
     var bundleTimer = null;
+    /* 3.4.1 (Adam: "The writing of the bundle needs a progress tracker"): a bar of segments, as the run's,
+       one for each stage: the pages, the recordings, the zip. Done green, the one in hand amber and filling.
+       The recordings and the zip fill by the bytes copied, so one long video still moves. */
+    var BUNDLE_STAGE = { pages: 'the pages', recordings: 'the recordings', zip: 'the zip' };
+    function bundleBar(d) {
+      return '<ol class="segs" id="bd-bar" aria-label="Writing the bundle: ' + esc(BUNDLE_STAGE[d.stages[d.stage]] || '') + '">' + d.stages.map(function (k, i) {
+        var cls = i < d.stage ? 'done' : i > d.stage ? '' : d.error ? 'failed' : 'doing';
+        var fill = i < d.stage ? 1 : i > d.stage ? 0 : d.error ? 1 : d.fill;
+        return '<li class="' + cls + '"><span class="seg"><i style="width:' + Math.round(fill * 100) + '%"></i></span><span class="lab">' + esc(k) + '</span></li>';
+      }).join('') + '</ol>';
+    }
+    function bundleLine(d) {
+      var k = d.stages[d.stage], s = 'Writing the bundle: ' + esc(d.what);
+      if ((k === 'recordings' || k === 'zip') && d.of_bytes) s += ', ' + sizeOf(d.bytes) + ' of ' + sizeOf(d.of_bytes) + ' (' + Math.round(100 * d.bytes / d.of_bytes) + '%)';
+      return s + '. You can go on working meanwhile.';
+    }
     function drawBundle(d) {
       if (!$('#bd-list')) return;
       var w = d.written || [];
       $('#ss-bundle').textContent = d.running ? 'writing' : w.length ? plural(w.length, 'bundle') + ' written' : '';
       $('#bd-write').disabled = !!d.running || !d.store;
       $('#bd-out').innerHTML = !d.store ? '<p class="small muted" id="bd-said">Qualcite does not know where this project\'s locked store is on this computer. Confirm it on the Settings page.</p>'
-        : d.running ? '<p class="counts" id="bd-said">Writing the bundle: ' + esc(d.what) + (d.of ? ' (' + d.done + ' of ' + d.of + ')' : '') + '.</p>'
-        : d.error ? '<div class="error" id="bd-said">' + esc(d.error) + '</div>'
+        : d.running ? bundleBar(d) + '<p class="counts" id="bd-said">' + bundleLine(d) + '</p>'
+        : d.error ? (d.stages.length ? bundleBar(d) : '') + '<div class="error" id="bd-said">' + esc(d.error) + '</div>'
         : d.last ? '<div class="good" id="bd-said">The bundle is written: ' + plural(d.last.counts.interviews, 'interview') + ', ' + d.last.counts['with a recording'] + ' with a recording (' + d.last.counts.video + ' video, ' + d.last.counts.audio + ' audio only), ' + sizeOf(d.last.bytes) + '.' +
             (d.last.counts['without a recording'] ? ' ' + plural(d.last.counts['without a recording'], 'interview') + ' had no recording to copy.' : '') + '</div>' : '';
       $('#bd-list').innerHTML = w.length ? '<h3>Bundles written</h3><table class="plain" id="bd-table">' + w.map(function (b, i) {
@@ -1260,7 +1276,7 @@
           '<td><button type="button" data-bundle="' + i + '" data-what="folder"' + (b.folder_there ? '' : ' disabled') + '>Open the folder</button></td></tr>';
       }).join('') + '</table>' : '';
       clearTimeout(bundleTimer);
-      if (d.running) bundleTimer = setTimeout(function () { if ($('#bd-list')) loadBundle(); }, 1000);
+      bundleTimer = d.running ? setTimeout(function () { if ($('#bd-list')) loadBundle(); }, 1000) : null;
     }
     function loadBundle() { return api(P('bundle/status'), null, true).then(drawBundle, function () {}); }
     /* Answers from your AI (Gatehouse, step 3): the kept prompts and the codebook's copies, read from the

@@ -695,8 +695,10 @@ class Bundling:
     def status(self, st):
         j = self.jobs.get(st.p.id) or {}
         locked = DESK.machine().locked_for(st.p)
-        return {"running": bool(j.get("running")), "what": j.get("what") or "", "done": j.get("done", 0),
-                "of": j.get("of", 0), "error": j.get("error") or "", "last": j.get("last"),
+        return {"running": bool(j.get("running")), "what": j.get("what") or "", "error": j.get("error") or "",
+                "stage": j.get("stage", 0), "stages": j.get("stages") or [], "fill": j.get("fill", 0.0),
+                "bytes": j.get("bytes", 0), "of_bytes": j.get("of_bytes", 0), "item": j.get("item", 0),
+                "items": j.get("items", 0), "last": j.get("last"),
                 "store": bool(locked), "written": bundle.written(locked)}
 
     def start(self, st, d):
@@ -711,16 +713,18 @@ class Bundling:
         with self.guard:
             if (self.jobs.get(st.p.id) or {}).get("running"):
                 raise ValueError("A bundle is already being written for this project. Wait for it to finish.")
-            job = self.jobs[st.p.id] = {"running": True, "what": "starting", "done": 0, "of": 0, "error": "",
-                                        "last": None}
+            zip_too = d.get("zip", True) is not False
+            job = self.jobs[st.p.id] = {"running": True, "what": "starting", "error": "", "last": None,
+                                        "stage": 0, "stages": list(bundle.STAGES if zip_too else bundle.STAGES[:-1]),
+                                        "fill": 0.0}
 
-        def say(step, steps, what, j=0, n=0):
-            job.update(what=what, done=j if n else step, of=n if n else steps)
+        def say(info):                                   # bundle.Progress: the stage, how full, in words
+            job.update(info)
 
         def work():
             try:
                 job["last"] = bundle.write(st, locked, dest, approval, holders, VERSION,
-                                           make_zip=d.get("zip", True) is not False, site_dir=m.site_for(st.p),
+                                           make_zip=zip_too, site_dir=m.site_for(st.p),
                                            each=say)
                 job.update(what="finished")
             except (ModelError, ValueError, OSError) as err:

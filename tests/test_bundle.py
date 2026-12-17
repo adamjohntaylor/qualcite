@@ -226,6 +226,57 @@ class ABundle(unittest.TestCase):
                                                ok=400)["error"])
 
 
+class TheProgressOfABundle(unittest.TestCase):
+    """3.4.1: the card's bar is fed stage by stage, and the recordings and the zip fill by bytes."""
+
+    def test_it_goes_forward_through_its_stages_to_full(self):
+        from study import Study
+        tmp = tempfile.mkdtemp(prefix="qualcite-bundle-bar-")
+        try:
+            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            s = Server(p["machine"])
+            try:
+                pid = model.Project(p["root"]).id
+                s.post("/api/p/%s/prep/finish" % pid, {})
+            finally:
+                s.stop()
+            out = os.path.join(tmp, "out")
+            os.makedirs(out)
+            seen = []
+            bundle.CHUNK, chunk = 4096, bundle.CHUNK          # small chunks, so a recording reports more than once
+            try:
+                rec = bundle.write(Study(p["root"]), p["locked"], out, "HREC 1", "Jo", each=lambda i: seen.append(dict(i)))
+            finally:
+                bundle.CHUNK = chunk
+            self.assertEqual(seen[0]["stages"], ["pages", "recordings", "zip"])
+            order = [(i["stage"], i["fill"]) for i in seen]
+            self.assertEqual(order, sorted(order))              # never goes back
+            self.assertEqual([i["stage"] for i in seen][-1], 2)
+            self.assertAlmostEqual(seen[-1]["fill"], 1.0)
+            copying = [i for i in seen if i["stage"] == 1]
+            self.assertGreater(len(copying), 4)
+            self.assertEqual(copying[-1]["bytes"], copying[-1]["of_bytes"])
+            self.assertEqual(copying[-1]["of_bytes"], sum(os.path.getsize(os.path.join(p["recordings"], n))
+                                                           for n in os.listdir(p["recordings"])))
+            self.assertIn("copying recording 4 of 4", copying[-1]["what"])
+            for i in seen:                                       # numbers and the stage's name only
+                self.assertEqual(set(i), {"stage", "stages", "fill", "what", "bytes", "of_bytes", "item", "items"})
+                self.assertNotIn(tmp, json.dumps(i))
+            with zipfile.ZipFile(rec["zip"]) as z:
+                self.assertIsNone(z.testzip())
+            with open(os.path.join(rec["folder"], "bundle.json"), encoding="utf-8") as f:
+                info = json.load(f)
+            import hashlib
+            for rel, digest in info["sha256"].items():            # checksums made while copying are right
+                with open(os.path.join(rec["folder"], *rel.split("/")), "rb") as f:
+                    self.assertEqual(hashlib.sha256(f.read()).hexdigest(), digest, rel)
+            seen.clear()
+            bundle.write(Study(p["root"]), p["locked"], out, "HREC 1", "Jo", make_zip=False, each=lambda i: seen.append(dict(i)))
+            self.assertEqual(seen[-1]["stages"], ["pages", "recordings"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class AProjectWithNoInterviewsYet(unittest.TestCase):
     def test_no_bundle_is_written(self):
         from study import Study

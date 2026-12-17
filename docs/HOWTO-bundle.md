@@ -1,6 +1,6 @@
 # How to give a co-researcher a bundle
 
-For Qualcite 3.4.0. Written 2026-12-17. The design is `docs/DESIGN.md` section 19.
+For Qualcite 3.4.1. Written 2026-12-17. The design is `docs/DESIGN.md` section 19.
 
 A bundle is a read-only copy of the site, with its recordings, that a co-researcher unzips and opens on
 their own Windows computer. It needs no Qualcite, no Python and no program of any kind, and installs
@@ -16,8 +16,12 @@ nothing.
 4. Choose **the folder to write it into**. Qualcite refuses the project folder, the site's own folder
    (`web` in the locked store) and Qualcite's own folder.
 5. Leave **Also make a zip of it, to send** ticked, unless you will hand over the folder another way.
-6. Click **Write the bundle**. The line under the button says how far it has got. For a study of many
-   video interviews this takes several minutes; you can go on working.
+6. Click **Write the bundle**. A bar under the button shows how far it has got, in three parts: *pages*,
+   *recordings* and *zip* (two, if no zip was asked for). A part done is green; the part in hand is
+   amber and fills as it goes. The recordings and the zip fill by the amount copied, so even one long
+   video moves; the line under the bar says which recording, and how much of how much. For a study of
+   many video interviews this takes several minutes; you can go on working. The bar shows with *Write a
+   bundle* closed too.
 7. When it is done, the line says how many interviews and recordings it holds and how large it is, and
    the bundle is listed under **Bundles written**, with **Open the folder**.
 
