@@ -881,6 +881,20 @@ def main():
                   and fp.locator(".edbtn").count() == 0 and ferr == [], str(ferr))
             fp.close()
 
+            # 3.5.1 (Adam): step 4, the run, starts folded each time the Workflow page is opened.
+            np = browser.new_page()
+            np.goto(base + "#/p/" + pid)
+            np.wait_for_selector("#st-3.foldable")
+            check("step 4 starts folded when the Workflow page is opened",
+                  "folded" in np.get_attribute("#st-3", "class"), np.get_attribute("#st-3", "class"))
+            np.click("#st-3 > h2 button.fold")
+            check("its fold button opens it", "folded" not in np.get_attribute("#st-3", "class"))
+            np.reload()
+            np.wait_for_selector("#st-3.foldable")
+            check("opened once, it starts folded again the next time the page is opened",
+                  "folded" in np.get_attribute("#st-3", "class"))
+            np.close()
+
             # ---- a bundle for a co-researcher (3.4.0): written from its card, opened from its own folder ----
             fresh(base + "#/p/" + pid)
             page.wait_for_selector("#st-bundle")
@@ -952,6 +966,20 @@ def main():
                   not gone["coding"] and gone["edbtn"] == 0 and not gone["code"] and not gone["note"] and not gone["silent"]
                   and "Jo Bloggs" in gone["real"] and "HREC 2026-00001" in gone["real"]
                   and "Open-site" not in bp.inner_text("body"), str(gone))
+            # 3.5.1 (Adam): a passage reached from a code's page is centred in the window, not left at its top.
+            bp.set_viewport_size({"width": 1200, "height": 600})
+            bp.goto("file://" + os.path.join(bdir, "codebook.html"))
+            code_href = bp.evaluate("document.querySelector('a[href^=\"codes/\"]').getAttribute('href')")
+            bp.goto("file://" + os.path.join(bdir, *code_href.split("/")))
+            bp.click(".extract .src a")
+            bp.wait_for_load_state("load")
+            bp.wait_for_timeout(400)
+            spot = bp.evaluate("""() => { const t = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+                const r = t.getBoundingClientRect(), h = document.querySelector('.site-header').getBoundingClientRect().bottom;
+                return {mid: (r.top + r.bottom) / 2, top: r.top, head: h, centre: (h + innerHeight) / 2, scrolled: scrollY}; }""")
+            check("a passage reached from its code's page is centred in the window, below the header",
+                  abs(spot["mid"] - spot["centre"]) < 40 and spot["top"] > spot["head"], str(spot))
+            bp.set_viewport_size({"width": 1280, "height": 800})
             bp.goto("file://" + os.path.join(bdir, "search.html"))
             bp.wait_for_selector("#q")
             check("a bundle's search page opens from its folder with no error", berr == [], str(berr))

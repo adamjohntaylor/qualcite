@@ -45,9 +45,19 @@
     var n = document.getElementById('qc-note');
     if (n) { n.textContent = text; n.hidden = false; }
   }
-  function flash(target) {
+  /* 3.5.1 (Adam): a linked passage is centred in the window, not its turn. A long turn centred put its
+     opening lines, and a passage among them, above the top of the window. A passage too tall to centre is
+     put with its start just below the page's header. */
+  function place(el, smooth) {
+    if (!el) return;
+    var head = document.querySelector('.site-header'), top = head ? head.getBoundingClientRect().bottom : 0;
+    var room = window.innerHeight - top, r = el.getBoundingClientRect();
+    window.scrollBy({ top: r.height > room * 0.9 ? r.top - top - 16 : r.top + r.height / 2 - (top + room / 2),
+                      behavior: smooth ? 'smooth' : 'auto' });
+  }
+  function flash(target, at) {
     if (!target) return;
-    target.scrollIntoView({ block: 'center' });
+    place(at || target);
     target.classList.remove('flash');
     void target.offsetWidth;
     target.classList.add('flash');
@@ -60,7 +70,10 @@
     var target = document.getElementById(h);
     if (!target || !tx || !tx.contains(target)) return null;
     var turn = turnOf(target);
-    flash(turn);
+    flash(turn, target);                               /* the turn flashes; the passage itself is centred */
+    if (document.readyState !== 'complete')            /* the browser's own jump to the link, when the page has
+                                                          loaded, would put the passage back at the top */
+      window.addEventListener('load', function () { requestAnimationFrame(function () { place(target); }); }, { once: true });
     return turn;
   }
 
@@ -195,7 +208,7 @@
       t.classList.add('now');
       if (scroll && follow.checked) {
         var r = t.getBoundingClientRect();
-        if (r.top < 90 || r.bottom > window.innerHeight * 0.7) t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        if (r.top < 90 || r.bottom > window.innerHeight * 0.7) place(t, true);   /* a long turn: its start, not its middle */
       }
     }
     media.addEventListener('timeupdate', function () {

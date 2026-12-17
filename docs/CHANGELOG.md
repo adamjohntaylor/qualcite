@@ -1,5 +1,10 @@
 # Qualcite: changes
 
+- 3.5.1 (2026-12-17): two requests from Adam.
+  - **A passage reached by its link is centred in the window.** From a code's page, a passage's link used to centre the passage's whole turn, so in a long answer the passage could be above the top of the window. Now the passage itself is put in the middle of the space below the site's header, or, if it is too tall for that, with its start just below the header. Following the recording does the same for a long turn: its start, not its middle. On the site and in a bundle alike.
+  - **Step 4, the run, starts folded** each time the Workflow page is opened, whatever was left open, and is no longer opened for you when the run or the site is next or nothing needs doing. *Go to step 4* and *Go to the site* on the Now line open it.
+  - Checks: browser checks 210 of 210 (with 3.5.0). Not run on Windows.
+
 - **3.5.0** (2026-12-17): **the size of the video on a site's interview pages can be changed**, as on GenIFER Web's transcript pages (Adam: "there is the facility to change the SIZE of the video. Introduce this feature in to the creation of qualicite project sites").
   - **What you see:** on the bar of the floating player, a **size** button beside the speed and the hide button. Each click makes the video small, medium or large in turn: 300, 460 or 720 pixels wide, the three widths of GenIFER Web's `media_sync.py`. Medium at first. The size chosen is kept in the browser and used on every interview's page. A recording with audio only has no size button. Folded, the video is hidden and the bar keeps the button.
   - **Where:** `app/sitekit/site.js` and `app/sitekit/style.css`, so it is in every site Qualcite builds and in a bundle for a co-researcher. A site shows it once it is built again. Help, *Reading and coding on the site*.

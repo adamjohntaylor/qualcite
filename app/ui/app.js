@@ -1224,7 +1224,9 @@
         if (oa && !oa.dataset.watched) { oa.dataset.watched = '1'; oa.addEventListener('toggle', function () { if (oa.open) loadAns(); }); }
         Object.keys(kept).forEach(function (id) { var p = document.getElementById(id); if (p) { p.hidden = false; p.textContent = kept[id][0]; p.className = kept[id][1]; } });
         return api(P('site/status'), null, true).then(showSite, function () {}).then(function () {
-          if (!opened) { opened = true; if (nowAt) goTo(nowAt, true); else if (SI && SI.exists) goTo('sitepart', true); }      /* the step to do next is the one that is open; with nothing to do, what was made */
+          /* the step to do next is the one that is open. 3.5.1 (Adam): never step 4, the run, which starts folded:
+             not when it is next, and not to show what was made when nothing is left to do. */
+          if (!opened) { opened = true; if (nowAt && nowAt !== 3 && nowAt !== 'sitepart' && nowAt !== 'site') goTo(nowAt, true); }
         });
       });
     }
@@ -1818,6 +1820,10 @@
      section of Help, folds on a click of its heading, with Fold all and Unfold all above them.
      Folding changes nothing but the screen. What is folded is remembered on this computer, page by page. */
   var FOLD = { key: null, map: {} };
+  /* 3.5.1 (Adam): "Step 4 is opening unfolded by default. have it folded by default". These cards start
+     folded each time their page is opened, whatever was left open last time; a click on the heading, or a
+     link into the card, opens them as any other. */
+  var FOLD_FIRST = { 'st-3': true };
   function foldStore() {
     var k = 'qc-folds:' + (location.hash.replace(/^#\/?/, '').split('?')[0].replace(/^help(\/.*)?$/, 'help') || 'home');
     if (k !== FOLD.key) {
@@ -1852,7 +1858,7 @@
         if (!name) return;
         c.dataset.foldname = name;
         c.classList.add('foldable');
-        if (map[name]) c.classList.add('folded');
+        if (map[name] || FOLD_FIRST[name]) c.classList.add('folded');
       }
       if (!$('button.fold', h)) {
         var b = document.createElement('button');

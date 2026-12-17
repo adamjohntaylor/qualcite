@@ -186,8 +186,11 @@ did not finish.
 
 ## How the page opens
 
-Every card is closed except one: the step the **Now** line names. When nothing needs doing,
-step 4 is open with the *site* segment open. *Fold all* and *Unfold all* are at the top.
+The step the **Now** line names is opened for you, unless it is step 4. **Step 4, the run, starts
+folded each time the page is opened** (3.5.1, Adam: "Step 4 is opening unfolded by default. have it
+folded by default"), whatever was left open last time, and also when the run or the site is next or
+nothing needs doing. Click its heading, or *Go to step 4* or *Go to the site* on the Now line, to
+open it. *Fold all* and *Unfold all* are at the top.
 
 ## Settings
 
