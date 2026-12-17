@@ -27,6 +27,7 @@ the scripts in app/pipeline, which need openpyxl.
     qualcite.py export-qdpx <project folder> [<copy to this file>]
     qualcite.py import-qdpx <project folder> <file.qdpx> [--check]
     qualcite.py build-site <project folder>
+    qualcite.py bundle <project folder> --to FOLDER --approval REF --holders NAMES [--no-zip]
     qualcite.py model [--setup] [--new-key] [--url http://127.0.0.1:9931] [--digest]
     qualcite.py draft <project folder>          (the model on this computer adds to the scan)
     siteserve.py <site folder> [--open]         (the site's own program; see that file)
@@ -52,6 +53,7 @@ work is done by the modules beside it:
     paste.py      the copy-and-paste route to an AI (Spark): tidying and coding
     qdpx.py       the .qdpx file: the one writer, and the narrow reading back
     sitebuild.py  the site: pages of the project, written to the site's own folder
+    bundle.py     a read-only copy of the site, with its recordings, for a co-researcher
     localmodel.py the language model on this computer: the one outgoing connection, loopback only
     tidy.py       the checks every answer of that model is put to
     draft.py      the table drafted by that model: what it finds, tied and given replacements by code
@@ -83,6 +85,7 @@ if APP_DIR not in sys.path:
 import draft                                      # noqa: E402
 import edits                                      # noqa: E402
 import answers                                    # noqa: E402
+import bundle                                     # noqa: E402
 import exchange                                   # noqa: E402
 import handover                                   # noqa: E402
 import localmodel                                 # noqa: E402
@@ -678,6 +681,80 @@ def site_status(st):
     d = sitebuild.status(st, site_dir(st), m.locked_for(st.p))
     d["earlier"] = m.earlier_sites(st.p)
     return d
+
+
+class Bundling:
+    """Writing a bundle (bundle.py) in the background: it copies every recording, which
+    for a real study is gigabytes. The page asks how far it has got; numbers only, and
+    the folder it was written to once it is done."""
+
+    def __init__(self):
+        self.guard = threading.Lock()
+        self.jobs = {}
+
+    def status(self, st):
+        j = self.jobs.get(st.p.id) or {}
+        locked = DESK.machine().locked_for(st.p)
+        return {"running": bool(j.get("running")), "what": j.get("what") or "", "done": j.get("done", 0),
+                "of": j.get("of", 0), "error": j.get("error") or "", "last": j.get("last"),
+                "store": bool(locked), "written": bundle.written(locked)}
+
+    def start(self, st, d):
+        m = DESK.machine()
+        locked = m.locked_for(st.p)
+        if not locked:
+            raise ModelError(NO_STORE)
+        # Checked here, before anything is started, so a wrong answer is said at once.
+        approval = bundle.clean(d.get("approval"), "the ethics approval reference")
+        holders = bundle.clean(d.get("holders"), "who may hold this copy")
+        dest = bundle.check_place(st.p, (d.get("folder") or "").strip().strip('"'), locked, m.site_for(st.p))
+        with self.guard:
+            if (self.jobs.get(st.p.id) or {}).get("running"):
+                raise ValueError("A bundle is already being written for this project. Wait for it to finish.")
+            job = self.jobs[st.p.id] = {"running": True, "what": "starting", "done": 0, "of": 0, "error": "",
+                                        "last": None}
+
+        def say(step, steps, what, j=0, n=0):
+            job.update(what=what, done=j if n else step, of=n if n else steps)
+
+        def work():
+            try:
+                job["last"] = bundle.write(st, locked, dest, approval, holders, VERSION,
+                                           make_zip=d.get("zip", True) is not False, site_dir=m.site_for(st.p),
+                                           each=say)
+                job.update(what="finished")
+            except (ModelError, ValueError, OSError) as err:
+                job.update(error=str(err))
+            except Exception as err:                     # the background must not die silently
+                job.update(error="Stopped by a fault in Qualcite (%s). Nothing was left half-written." % type(err).__name__)
+            finally:
+                job.update(running=False)
+        t = threading.Thread(target=work, daemon=True)
+        job["thread"] = t
+        t.start()
+        return self.status(st)
+
+    def wait(self, st, timeout=None):
+        j = self.jobs.get(st.p.id)
+        if j and j.get("thread"):
+            j["thread"].join(timeout)
+
+    def open(self, st, n, what):
+        """Open a bundle's folder, or the folder its zip is in, in File Explorer."""
+        try:
+            b = bundle.written(DESK.machine().locked_for(st.p))[int(n)]
+        except (IndexError, ValueError, TypeError):
+            raise ValueError("That bundle is not in the list.")
+        target = b["folder"] if what == "folder" else os.path.dirname(b.get("zip") or b["folder"])
+        if not os.path.isdir(target):
+            raise ValueError("That folder is no longer there.")
+        if hasattr(os, "startfile"):
+            os.startfile(target)
+            return {"opened": True}
+        return {"opened": False}
+
+
+BUNDLING = Bundling()
 
 
 def site_open(st):
@@ -1756,6 +1833,8 @@ class Handler(BaseHTTPRequestHandler):
                                                                     for c, v in codebook.items()]})
         if what == "site/status":
             return self.send_json(site_status(st))
+        if what == "bundle/status":                     # a read-only copy for a co-researcher (3.4.0)
+            return self.send_json(BUNDLING.status(st))
         if what == "nvivo/status":
             return self.send_json(nvivo_status(st))
         if what == "export.qdpx":                       # the same file the project keeps, made current first
@@ -1848,6 +1927,10 @@ class Handler(BaseHTTPRequestHandler):
         if what == "site/text":
             sitebuild.set_text(st, d)
             return self.send_json(site_status(st))
+        if what == "bundle/write":                      # in the background; the page asks bundle/status
+            return self.send_json(BUNDLING.start(st, d))
+        if what == "bundle/open":
+            return self.send_json(BUNDLING.open(st, d.get("n"), d.get("what")))
         if what == "site/open":                         # the site's own program, in its own window
             return self.send_json(site_open(st))
         if what in ("qdpx/check", "qdpx/import"):
@@ -2104,6 +2187,13 @@ def main(argv=None):
     s.add_argument("project")
     s.add_argument("--from", dest="old", required=True, metavar="FOLDER", help="the older locked store")
     s.add_argument("--copy-recordings", action="store_true", help="copy the recordings and audio, not move them")
+    s = sub.add_parser("bundle", help="write a read-only copy of the site, with its recordings, for a "
+                                      "co-researcher: a folder and a zip, opened by LAUNCH.cmd")
+    s.add_argument("project")
+    s.add_argument("--to", required=True, metavar="FOLDER", help="the folder to write the bundle into")
+    s.add_argument("--approval", required=True, help="the ethics approval reference")
+    s.add_argument("--holders", required=True, help="who may hold this copy")
+    s.add_argument("--no-zip", action="store_true", help="write the folder only")
     sub.add_parser("backups", help="thin the backups of the table: older ones are moved to backups/archive, "
                                    "never deleted").add_argument("project")
     s = sub.add_parser("tidy", help="the language model on this computer tidies the wording of every raw "
@@ -2323,6 +2413,12 @@ def main(argv=None):
             return 0
         if a.cmd == "ai-export":
             print("[ok] %s" % json.dumps(export_do(st), sort_keys=True))
+            return 0
+        if a.cmd == "bundle":
+            m = DESK.machine()
+            r = bundle.write(st, m.locked_for(st.p), a.to, a.approval, a.holders, VERSION,
+                             make_zip=not a.no_zip, site_dir=m.site_for(st.p))
+            print("[ok] bundle written: %s" % json.dumps(r["counts"], sort_keys=True))
             return 0
         if a.cmd == "build-site":
             r = site_build(st)

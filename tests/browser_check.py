@@ -121,7 +121,7 @@ def main():
                   and page.locator("#ss-2").is_visible(), open_now + " | " + text("#now"))
             check("optional parts are closed until asked for",
                   page.evaluate("[...document.querySelectorAll('#main details.opt')].map(d => d.id + ':' + d.open).join(' ')")
-                  == "opt-1:false opt-2:false opt-nv:false opt-qin:false opt-site:false opt-look:false opt-ans:false opt-rb:false")
+                  == "opt-1:false opt-2:false opt-nv:false opt-qin:false opt-site:false opt-look:false opt-ans:false opt-rb:false opt-bundle:false")
             shot(page, "00-workflow-as-opened")
             page.click("#st-3 > h2")
             check("a click on a step's heading opens it", page.locator("#run-go").is_visible())
@@ -141,10 +141,10 @@ def main():
             check("every old address of a project leads to the workflow", page.locator("#st-1").count() == 1)
             names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 4)]
             check("four steps, in order, Zoom files the first, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("1234+")
-                  and page.locator(".card.wf").count() == 6 and "Zoom files" in page.locator("#wf-store h2").inner_text(), str(names))
+                  and page.locator(".card.wf").count() == 7 and "Zoom files" in page.locator("#wf-store h2").inner_text(), str(names))
             order = page.evaluate("""() => [...document.querySelectorAll('#main > .zone, #main > .card.wf')].map(e => e.id || e.className)""")
-            check("the main line of four steps, then the side line behind the lock, and nothing else",
-                  order == ["zone yours", "wf-store", "st-1", "st-2", "st-3", "zone lock", "st-side", "st-gate"], str(order))
+            check("the main line of four steps, then the side line behind the lock, then the bundle with real names, and nothing else",
+                  order == ["zone yours", "wf-store", "st-1", "st-2", "st-3", "zone lock", "st-side", "st-gate", "zone real", "st-bundle"], str(order))
             check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in
                   ((1, "Draft the table"), (2, "Check the table"), (3, "The run"))), str(names))
             page.evaluate("() => { document.querySelectorAll('#stages .stage').forEach(d => { d.hidden = true; }); }")
@@ -848,6 +848,58 @@ def main():
                   "Open-site" in fp.locator("#player").inner_text() and fp.locator("#coding").is_hidden()
                   and fp.locator(".edbtn").count() == 0 and ferr == [], str(ferr))
             fp.close()
+
+            # ---- a bundle for a co-researcher (3.4.0): written from its card, opened from its own folder ----
+            fresh(base + "#/p/" + pid)
+            page.wait_for_selector("#st-bundle")
+            cards = page.evaluate("Array.prototype.map.call(document.querySelectorAll('#main .card.wf'), function (c) { return c.id; })")
+            check("the bundle has a card of its own, the last on the Workflow page", cards[-1] == "st-bundle", str(cards))
+            if "folded" in (page.get_attribute("#st-bundle", "class") or ""):
+                page.click("#st-bundle > h2")
+            page.evaluate("document.querySelector('#opt-bundle').open = true")
+            out_dir = os.path.join(tmp, "bundles")
+            os.makedirs(out_dir, exist_ok=True)
+            page.click("#bd-write")
+            page.wait_for_selector("#bd-said.error")
+            check("without the approval reference the bundle is not written, and the page says why",
+                  "ethics approval reference" in page.inner_text("#bd-said") and not os.listdir(out_dir), page.inner_text("#bd-said"))
+            page.fill("#bd-approval", "HREC 2026-00001")
+            page.fill("#bd-holders", "Jo Bloggs")
+            page.fill("#bd-folder", out_dir)
+            page.click("#bd-write")
+            page.wait_for_selector("#bd-said.good", timeout=120000)
+            written = [n for n in os.listdir(out_dir) if not n.endswith(".zip")]
+            check("Write the bundle writes it, with its zip, and lists it",
+                  len(written) == 1 and os.path.isfile(os.path.join(out_dir, written[0] + ".zip"))
+                  and page.locator("#bd-table tr").count() == 1 and "Jo Bloggs" in page.inner_text("#bd-table")
+                  and "with a recording" in page.inner_text("#bd-said"), page.inner_text("#bd-said"))
+            shot(page, "07c-a-bundle-for-a-co-researcher")
+            bp = browser.new_page()
+            berr, bout = [], []
+            bp.on("pageerror", lambda e: berr.append(str(e)))
+            bp.on("request", lambda r: bout.append(r.url) if not r.url.startswith(("file:", "data:", "blob:")) else None)
+            bdir = os.path.join(out_dir, written[0], "site")
+            bp.goto("file://" + os.path.join(bdir, "sources", "VOL-Julian.html"))
+            bp.wait_for_selector("#player audio, #player video", timeout=15000)
+            bp.wait_for_function("document.querySelector('#player audio, #player video').readyState >= 1", timeout=15000)
+            bp.locator("#tx a.ts").nth(2).click()
+            bp.wait_for_function("document.querySelector('#player audio, #player video').currentTime > 0", timeout=15000)
+            check("a bundle's interview, opened from its own folder, plays its recording from a clicked time",
+                  "media/" in bp.evaluate("document.querySelector('#player audio, #player video').getAttribute('src')")
+                  and berr == [], str(berr))
+            shot(bp, "07d-a-bundle-page")
+            gone = bp.evaluate("""() => ({coding: !!document.querySelector('#coding'), edbtn: document.querySelectorAll('.edbtn').length,
+                code: !!document.querySelector('script[src*="code.js"]'), note: !!document.querySelector('#qc-note'),
+                silent: !!document.querySelector('#player .silent'), real: document.querySelector('.qc-real').textContent})""")
+            check("a bundle's page shows no coding, no Correct, no banner and no word of Open-site, and names who may hold it",
+                  not gone["coding"] and gone["edbtn"] == 0 and not gone["code"] and not gone["note"] and not gone["silent"]
+                  and "Jo Bloggs" in gone["real"] and "HREC 2026-00001" in gone["real"]
+                  and "Open-site" not in bp.inner_text("body"), str(gone))
+            bp.goto("file://" + os.path.join(bdir, "search.html"))
+            bp.wait_for_selector("#q")
+            check("a bundle's search page opens from its folder with no error", berr == [], str(berr))
+            check("a bundle's pages asked for nothing outside their own folder", bout == [], str(bout[:3]))
+            bp.close()
 
             # ---- the unattended run, from the page (version 3, build step 6) -------------
             rcfg = lm.Config(lm.config_path(server.machine))

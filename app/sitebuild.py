@@ -133,6 +133,43 @@ DEFAULT_TEXT = {
         "play from there. Opened straight from index.html, the site can be read and searched but is silent. The Ethics page "
         "says why.\n"),
 }
+# The words a read-only copy (a bundle, bundle.py, 3.4.0) uses in place of the template's, where the
+# researcher has not written their own: the template's say "Open-site" and "the locked store", which
+# are untrue of a copy on another computer.
+BUNDLE_TEXT = {
+    "ethics": (
+        "## This site holds real names\n"
+        "The transcripts on this site show the words as they were spoken: the names of people, organisations and "
+        "places are the real ones, and the recordings are the real recordings. This is a read-only copy, made for "
+        "the people named at the top of each page, under the ethics approval named there. It is not to be copied, "
+        "passed on or published. Nothing from it, text or picture of the screen, is to be pasted into or shown to "
+        "an AI.\n\n"
+        + DEFAULT_TEXT["ethics"].split("## Recordings\n")[0].split("## How the text was made\n")[1].join(
+            ["## How the text was made\n", ""]).replace(", and correct the text on the page where it is wrong.", ".") + 
+        "## Recordings\n"
+        "The recordings are in this copy's own folder, beside its pages. Click a time beside a turn to play the "
+        "recording from there.\n\n"
+        "## Ethics approval\n"
+        "[Name the committee that approved the study, the approval number, and what participants consented to. "
+        + PLACEHOLDER + "]\n\n"
+        "## Use of AI\n"
+        "[Say whether an AI was used, and for what. In Qualcite an AI reads anonymised text only: it never sees a "
+        "raw transcript, a recording, the Anonymisation Table or this site. " + PLACEHOLDER + "]\n"),
+    "about": (
+        "## What this site is\n"
+        "A read-only copy of the project's site: every interview with its real wording, the codebook, and every "
+        "coded passage, linked to one another, with the recordings. It was made by Qualcite on the date at the "
+        "foot of each page, and shows the project as it stood then.\n\n"
+        "## Finding your way\n"
+        "- Corpus lists the interviews. Open one to read it with its coded passages highlighted. Hold the pointer "
+        "over a highlight to see its codes.\n"
+        "- Codebook shows the codes as a tree. Open a code to read every passage coded with it, each with a link "
+        "back to its place in the interview.\n"
+        "- Groups, where the project has participant groups, sets each code against each group.\n"
+        "- Search finds words, phrases, and words near one another, across all the interviews.\n\n"
+        "## Recordings\n"
+        "Each interview plays against its recording: click a time beside a turn to play from there.\n"),
+}
 TEXT_LIMIT = 40000                                  # characters, for any one of the four
 
 
@@ -339,11 +376,24 @@ def u16(text):
 # The project, arranged for the pages
 # --------------------------------------------------------------------------
 class Site:
-    def __init__(self, pic, version="", when=None):
-        self.pic, self.version = pic, version
+    def __init__(self, pic, version="", when=None, bundle=None):
+        """`bundle` (3.4.0): a read-only copy for another computer, {'approval', 'holders'}.
+        Its pages leave out everything that cannot work there (Adam, 2026-12-17): coding,
+        correcting, Archive and Restore, the banner about pages being behind, and every
+        mention of Open-site or the locked store. They play from the copy's own folder."""
+        self.pic, self.version, self.bundle = pic, version, bundle
         when = when or datetime.datetime.now()
         self.when = "%d %s %d" % (when.day, when.strftime("%B"), when.year)
-        self.text = pic["site"]
+        self.text = dict(pic["site"])
+        if bundle:                                   # the template's words are untrue of a copy; the researcher's own stand
+            for k, v in BUNDLE_TEXT.items():
+                if self.text.get(k, "").strip() == DEFAULT_TEXT[k].strip():
+                    self.text[k] = v
+            self.text["about"] = ("## This copy\n"
+                                  "A read-only copy, made on %s for %s, under ethics approval %s. It is the project "
+                                  "as it stood that day. Nothing on it can be changed. Do not copy it, pass it on or "
+                                  "publish it, and never paste or show any of it to an AI.\n\n"
+                                  % (self.when, bundle["holders"], bundle["approval"])) + self.text["about"]
         self.title = self.text.get("title") or pic["name"]
         self.researchers = [r.strip() for r in pic.get("researchers") or [] if r.strip()]
 
@@ -450,21 +500,34 @@ class Site:
                 '<meta name="generator" content="Qualcite">\n<title>%s - %s</title>\n'
                 '<link rel="stylesheet" href="%sassets/style.css">%s\n</head>\n<body%s>\n'
                 '<header class="site-header">\n  <a href="%sindex.html" class="site-title">%s</a>\n'
-                '  <nav class="site-nav">\n%s\n  </nav>\n</header>\n<div class="qc-real">Real names. This site is kept in the locked store: do not share '
-                'or publish it, and never paste or show any of it to an AI.</div>\n'
-                '<div id="qc-note" hidden></div>\n<main%s>\n'
-                % (root, esc(title), esc(self.title), root, head, ' class="%s"' % body_class if body_class else "",
-                   root, esc(self.title), links, ' class="%s"' % main_class if main_class else ""))
+                '  <nav class="site-nav">\n%s\n  </nav>\n</header>\n%s<main%s>\n'
+                % (root, esc(title), esc(self.title), root,
+                   (head + '\n<script src="%sassets/bundle.js"></script>' % root) if self.bundle else head,
+                   ' class="%s"' % body_class if body_class else "",
+                   root, esc(self.title), links, self.real_line(),
+                   ' class="%s"' % main_class if main_class else ""))
+
+    def real_line(self):
+        if self.bundle:                              # a copy: who may hold it, and no banner about pages behind
+            return ('<div class="qc-real">Real names. A read-only copy for %s, under ethics approval %s, made on %s. '
+                    'Do not copy, pass on or publish it, and never paste or show any of it to an AI.</div>\n'
+                    % (esc(self.bundle["holders"]), esc(self.bundle["approval"]), esc(self.when)))
+        return ('<div class="qc-real">Real names. This site is kept in the locked store: do not share '
+                'or publish it, and never paste or show any of it to an AI.</div>\n<div id="qc-note" hidden></div>\n')
 
     def close(self, depth=0, scripts=""):
         root = "../" * depth
-        return ('</main>\n<footer class="site-footer">\n  <p>%s &middot; real names: not to be shared &middot; built by '
-                'Qualcite on %s. Recordings play only when the site is started from its folder on the '
-                'researcher\'s computer.</p>\n  <p class="credit"><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en" rel="license">&copy; Adam J. Taylor%s</a></p>\n'
-                '</footer>\n%s<script src="%sassets/site.js"></script>\n<script src="%sassets/code.js"></script>\n'
-                '</body>\n</html>\n'
-                % (esc(self.title), esc(self.when), (", Version " + esc(self.version)) if self.version else "",
-                   scripts, root, root))
+        if self.bundle:
+            said = ("a read-only copy made by Qualcite on %s, for %s. Recordings play from this copy's own folder."
+                    % (esc(self.when), esc(self.bundle["holders"])))
+            kit = '<script src="%sassets/site.js"></script>\n' % root          # no code.js: nothing can be changed
+        else:
+            said = ("built by Qualcite on %s. Recordings play only when the site is started from its folder on the "
+                    "researcher's computer." % esc(self.when))
+            kit = '<script src="%sassets/site.js"></script>\n<script src="%sassets/code.js"></script>\n' % (root, root)
+        return ('</main>\n<footer class="site-footer">\n  <p>%s &middot; real names: not to be shared &middot; %s</p>\n  <p class="credit"><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en" rel="license">&copy; Adam J. Taylor%s</a></p>\n'
+                '</footer>\n%s%s</body>\n</html>\n'
+                % (esc(self.title), said, (", Version " + esc(self.version)) if self.version else "", scripts, kit))
 
     def group_script(self, depth=0):
         return '<script src="%sassets/group.js"></script>\n' % ("../" * depth)
@@ -494,10 +557,16 @@ class Site:
         p.append('<div class="metric-grid">%s</div>\n' % "".join(
             '<a class="metric" href="%s"><span class="num">%s</span><span class="lbl">%s</span></a>'
             % (href, fmt(n), label) for n, label, href in metrics))
-        p.append('<p class="note"><strong>This site shows the words as they were spoken, with real names.</strong> '
-                 'It is kept in the locked store, for the research team only. Started with Open-site on the '
-                 'researcher\'s computer, each interview plays against its recording; opened straight from its '
-                 'folder, the site can be read and searched but is silent. See <a href="ethics.html">Ethics</a>.</p>\n')
+        if self.bundle:
+            p.append('<p class="note"><strong>This site shows the words as they were spoken, with real names.</strong> '
+                     'It is a read-only copy for %s, under ethics approval %s, and shows the project as it stood on '
+                     '%s. Each interview plays against its recording. See <a href="ethics.html">Ethics</a>.</p>\n'
+                     % (esc(self.bundle["holders"]), esc(self.bundle["approval"]), esc(self.when)))
+        else:
+            p.append('<p class="note"><strong>This site shows the words as they were spoken, with real names.</strong> '
+                     'It is kept in the locked store, for the research team only. Started with Open-site on the '
+                     'researcher\'s computer, each interview plays against its recording; opened straight from its '
+                     'folder, the site can be read and searched but is silent. See <a href="ethics.html">Ethics</a>.</p>\n')
         p.append("<h2>Top-level codes at a glance</h2>\n")
         if self.tops:
             p.append('<ul class="tree">\n')
@@ -572,7 +641,8 @@ class Site:
         else:
             p.append('<p class="empty">No codes yet.</p>\n')
         # The codebook is edited here only when the site's own program is showing the page (assets/code.js).
-        p.append('<div class="coding" id="codebook-edit" hidden></div>\n')
+        if not self.bundle:
+            p.append('<div class="coding" id="codebook-edit" hidden></div>\n')
         p.append(self.close())
         return "".join(p)
 
@@ -639,12 +709,13 @@ class Site:
             if ident in ids:                         # two turns with one time: the first keeps the id
                 ident = "u-%d" % (i + 1)
             ids.add(ident)
-            head, tag = "", EDIT_TAG.get(b.get("edit") or "")
+            head, tag = "", (None if self.bundle else EDIT_TAG.get(b.get("edit") or ""))   # a copy: no word of correcting
             if s["transcript"]:
-                head = ('<div class="head"><a class="ts" href="#t=%s" data-t="%s">%s</a><span class="spk">%s</span>'
-                        '<span class="edtag%s" title="%s">%s</span></div>'
+                head = ('<div class="head"><a class="ts" href="#t=%s" data-t="%s">%s</a><span class="spk">%s</span>%s</div>'
                         % (b["t"], b["t"], esc(b["ts"]), esc(b["speaker"]),
-                           (" " + esc(b["edit"])) if tag else "", esc(tag[1]) if tag else "", esc(tag[0]) if tag else ""))
+                           "" if self.bundle else        # a copy: no place for a correction's tag
+                           '<span class="edtag%s" title="%s">%s</span>'
+                           % ((" " + esc(b["edit"])) if tag else "", esc(tag[1]) if tag else "", esc(tag[0]) if tag else "")))
             p.append('<div class="%s" id="%s"%s%s>%s<div class="body" data-o="%d">%s</div></div>\n'
                      % (cls, ident, ' data-t="%s"' % b["t"] if s["transcript"] else "",
                         ' data-tsf="%s"' % esc(b["tsf"]) if b["tsf"] and ident.startswith("ts-") else "", head, b["o"],
@@ -654,11 +725,13 @@ class Site:
         p.append('  </div></div>\n  <aside class="side">\n')
         if s["transcript"]:
             # The interview's id and nothing else: Qualcite finds the recording by it. No file name, no folder.
-            p.append('    <div class="player" id="player" data-source="%s"><div class="silent"><b>Recording</b>'
-                     'The recording is not part of this site. It plays here when the site is started with Open-site '
-                     'in its folder.</div></div>\n' % esc(s["id"]))
-        # Coding is offered here only when the site's own program is showing the page (assets/code.js).
-        p.append('    <div class="coding" id="coding" data-source="%s" hidden></div>\n' % esc(s["id"]))
+            p.append('    <div class="player" id="player" data-source="%s"><div class="silent"><b>Recording</b>%s</div></div>\n'
+                     % (esc(s["id"]), "The recording plays here." if self.bundle else
+                        "The recording is not part of this site. It plays here when the site is started with Open-site "
+                        "in its folder."))
+        if not self.bundle:
+            # Coding is offered here only when the site's own program is showing the page (assets/code.js).
+            p.append('    <div class="coding" id="coding" data-source="%s" hidden></div>\n' % esc(s["id"]))
         p.append('    <div class="sidebar"><h3>Codes in this interview</h3><ul>')
         used = Counter(c["code"]["id"] for c in codings)
         for cid, n in sorted(used.items(), key=lambda kv: (-kv[1], self.code[kv[0]]["name"].lower())):
@@ -1096,27 +1169,36 @@ class Site:
              'Participants are named by their codes, as the AI gave them. The words quoted have not been checked '
              'against the interviews: check each against its turn before you use it.</p>\n'
              % esc(plural(len(shown), "entry", "entries")),
+             '' if self.bundle else
              '<p class="th-disk small muted">Archive and Restore work when the site is opened with Open-site in its folder.</p>\n',
              '<div id="themes">\n']
+        act = (lambda what, key, label: "") if self.bundle else (
+            lambda what, key, label: '<button type="button" class="th-act" data-%s="%s" hidden>%s</button>' % (what, esc(key), label))
         if not shown:
             p.append('<p class="empty">Nothing to show: every entry is archived.</p>\n' if kept else
                      '<p class="empty">Nothing has been pasted back yet.</p>\n')
         for e in shown:
             p.append('<div class="theme-item" id="th-%s"><div class="th-kind">%s &middot; %s</div>'
                      '<h3><a href="themes/%s.html">%s</a></h3><p>%s</p>'
-                     '<p class="th-meta">%s &middot; <button type="button" class="th-act" data-archive="%s" hidden>Archive</button></p></div>\n'
+                     '<p class="th-meta">%s%s</p></div>\n'
                      % (esc(e["slug"]), esc(self.KIND_LABEL.get(e["kind"], e["kind"])), esc(self.pasted_on(e)),
                         esc(e["slug"]), esc(e["heading"]), esc(e["summary"]),
-                        esc(plural(len(e["passages"]), "cited passage")), esc(e["key"])))
+                        esc(plural(len(e["passages"]), "cited passage")),
+                        "" if self.bundle else " &middot; " + act("archive", e["key"], "Archive")))
+        if self.bundle and not kept:                 # a copy: nothing can be archived in it, so no empty Archive
+            p.append('</div>\n')
+            p.append(self.close())
+            return "".join(p)
         p.append('</div>\n<details class="th-archive" id="th-archive"><summary>Archive (%d)</summary>\n' % len(kept))
         if kept:
             p.append("<ul>\n%s\n</ul>\n" % "\n".join(
-                '<li><a href="themes/%s.html">%s</a> <span class="muted">(%s)</span> '
-                '<button type="button" class="th-act" data-restore="%s" hidden>Restore</button></li>'
-                % (esc(e["slug"]), esc(e["heading"]), esc(self.KIND_LABEL.get(e["kind"], e["kind"]).lower()), esc(e["key"]))
+                '<li><a href="themes/%s.html">%s</a> <span class="muted">(%s)</span>%s</li>'
+                % (esc(e["slug"]), esc(e["heading"]), esc(self.KIND_LABEL.get(e["kind"], e["kind"]).lower()),
+                   (" " + act("restore", e["key"], "Restore")) if not self.bundle else "")
                 for e in kept))
         else:
-            p.append('<p class="muted">Nothing is archived. An archived entry leaves the list above and is kept here.</p>\n')
+            p.append('<p class="muted">Nothing is archived.</p>\n' if self.bundle else
+                     '<p class="muted">Nothing is archived. An archived entry leaves the list above and is kept here.</p>\n')
         p.append("</details>\n")
         p.append(self.close())
         return "".join(p)
@@ -1136,7 +1218,9 @@ class Site:
         if not e["passages"]:
             p.append('<p class="muted">None.</p>\n')
         p.append('<p class="small muted">The words quoted are as the AI gave them, and have not been checked. The link '
-                 'opens the turn at that time; the recording plays from there when the site is opened with Open-site.</p>\n')
+                 'opens the turn at that time; %s</p>\n'
+                 % ("click its time to play the recording from there." if self.bundle else
+                    "the recording plays from there when the site is opened with Open-site."))
         for x in e["passages"]:
             s = self.source.get(x.get("source")) if x.get("source") else None
             where = "%s, %s" % (esc(x["participant"]), esc(x["time"]))

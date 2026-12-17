@@ -1,0 +1,79 @@
+# How to give a co-researcher a bundle
+
+For Qualcite 3.4.0. Written 2026-12-17. The design is `docs/DESIGN.md` section 19.
+
+A bundle is a read-only copy of the site, with its recordings, that a co-researcher unzips and opens on
+their own Windows computer. It needs no Qualcite, no Python and no program of any kind, and installs
+nothing.
+
+## Writing one
+
+1. Open the project in Qualcite, on the Workflow page.
+2. Scroll to the last card, **A bundle for a co-researcher**, and open **Write a bundle**.
+3. Type the **ethics approval reference** and **who may hold this copy**. Both are required. They are
+   written on every page of the bundle, in its `README.txt` and its `bundle.json`, and in the record of
+   bundles in the locked store.
+4. Choose **the folder to write it into**. Qualcite refuses the project folder, the site's own folder
+   (`web` in the locked store) and Qualcite's own folder.
+5. Leave **Also make a zip of it, to send** ticked, unless you will hand over the folder another way.
+6. Click **Write the bundle**. The line under the button says how far it has got. For a study of many
+   video interviews this takes several minutes; you can go on working.
+7. When it is done, the line says how many interviews and recordings it holds and how large it is, and
+   the bundle is listed under **Bundles written**, with **Open the folder**.
+
+A bundle is written into a new folder, `Qualcite-<project>-<date>`, with `-2`, `-3` for a second or
+third the same day. Nothing is ever written over. The zip is beside the folder, with the same name.
+
+The same from the command line:
+
+    py -3 -B app\qualcite.py bundle "the project folder" --to "the folder" --approval "HREC ..." --holders "names"
+
+`--no-zip` writes the folder only.
+
+## What is in it
+
+```
+Qualcite-<project>-<date>\
+  LAUNCH.cmd      opens the site; on its first run also makes the shortcut below
+  README.txt      what this is, who may hold it, how to open it
+  bundle.json     the date, the version, the approval, the holders, counts, a checksum of every file
+  qualcite.ico    the icon the shortcut uses
+  site\          the pages, with assets\bundle.js, and media\ with every recording
+```
+
+- Every interview with its real wording, the codebook, every coded passage, Groups, Themes and Search.
+- The recording of each interview, the one the site plays: the video where there is one, otherwise the
+  audio, at full size. An interview with audio only is included. A recording is named in the bundle by
+  the interview's neutral id, not by Zoom's file name.
+- Zoom's separate audio copies of meetings that also have video, and the chat files, are not in it: the
+  site does not play them.
+
+## What is not in it
+
+- **Nothing that would change something.** No coding, no *Correct* on a turn, no codebook editing, no
+  Archive or Restore on the Themes pages, no line about pages being behind, no mention of Open-site or
+  the locked store. The pages are built without them (`sitebuild.Site` with `bundle`), and `code.js` is
+  not in the bundle at all.
+- **Nothing else of the study.** Not the project folder, the raw transcripts, the Anonymisation Table,
+  the review workbook, the locked store's working folders, the local model or Gatehouse.
+- **No path of your computer** and no key.
+
+## How the co-researcher opens it
+
+1. Right-click the zip, choose *Properties*, tick *Unblock* at the bottom if it is there, and click OK.
+   Otherwise Windows may stop `LAUNCH` from running.
+2. Right-click the zip and choose *Extract All*, into a folder of their own.
+3. Double-click **LAUNCH** in the extracted folder. The site opens in their browser.
+4. The first time, LAUNCH also makes a shortcut, *Qualcite - <study>*, with Qualcite's icon, beside
+   itself. They can use that from then on, or copy it to their Desktop.
+5. In an interview, click the time beside a turn to play the recording from there.
+
+Nothing runs in the background and the pages ask for nothing outside the bundle's folder. Chrome and
+Edge play the recordings.
+
+## Before you give one
+
+A bundle puts real wording and recordings on another person's computer, and it cannot be called back.
+This sets aside, for a bundle, fixed decision 8 ("local storage is not acceptable"). Give one only to
+people your ethics approval allows, for storage it allows. It is the study as it stood on its date:
+after new coding or new interviews, write a new one.

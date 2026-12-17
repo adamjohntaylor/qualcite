@@ -9,6 +9,11 @@
  * spoken is marked, and the page follows it. Coding is then offered too (code.js). Opened straight
  * from its folder, or shown by any other program, the page is silent and says why.
  *
+ * A read-only copy (a bundle, 3.4.0) carries its recordings in its own folder and a file, bundle.js,
+ * loaded before this one, that says which recording goes with which interview. Its pages then play
+ * from that folder, wherever they are opened, and ask no program for anything. Nothing is offered
+ * there that cannot work: a copy's pages do not load code.js at all.
+ *
  * The player and the following of turns were taken from media_sync.py 1.0.1 (AnonTranscripts kit,
  * qdpx-media-sync skill) and from Qualcite's own source page; see app/pipeline/README.md.
  */
@@ -57,6 +62,13 @@
     var turn = turnOf(target);
     flash(turn);
     return turn;
+  }
+
+  var B = window.QualciteBundle;
+  if (B && B.app === 'Qualcite') {                    /* a read-only copy: play from its own folder */
+    if (box) setup(B);
+    else { arrive(); window.addEventListener('hashchange', arrive); }
+    return;
   }
 
   if (location.protocol === 'file:') {
@@ -128,7 +140,8 @@
     var media = document.createElement(md.kind === 'audio' ? 'audio' : 'video');
     media.controls = true;
     media.preload = 'metadata';
-    media.src = root + st.media + encodeURIComponent(sid);      /* by id: the recording is found in the locked store */
+    media.src = st.files ? root + st.files[sid]                  /* a copy: the file beside its pages */
+      : root + st.media + encodeURIComponent(sid);                /* by id: the recording is found in the locked store */
     box.appendChild(media);
     box.appendChild(el('div', 'heard', HEARD));
     document.body.classList.add('qc-plays');
@@ -139,7 +152,8 @@
     rate.onchange = function () { media.playbackRate = parseFloat(rate.value); store('rate', rate.value); };
     media.addEventListener('error', function () {
       if (box.querySelector('.err')) return;
-      box.appendChild(el('div', 'err', 'The recording could not be opened. It may not be downloaded from OneDrive to this ' +
+      box.appendChild(el('div', 'err', st.files ? 'The recording could not be opened. The copy may be incomplete: ' +
+        'check that its media folder was unzipped with the rest.' : 'The recording could not be opened. It may not be downloaded from OneDrive to this ' +
         'computer, or the site may have been stopped and started again: close this tab and double-click Open-site in the site\'s folder.'));
     });
 

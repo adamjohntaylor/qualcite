@@ -157,10 +157,11 @@
       var v = st.sources[id];
       if (v.slug) by[v.slug] = { id: id, state: v.state, kind: v.kind };
     });
-    REC = { media: st.media, by: by };
+    REC = { media: st.media, by: by, files: st.files || null };    /* files: a read-only copy's own (3.4.0) */
     if (ix && paneTurn !== null) openPane(paneTurn, true);     // the pane was drawn before the answer came
   }
-  if (window.QualciteSite) gotSite(window.QualciteSite);
+  if (window.QualciteBundle) gotSite(window.QualciteBundle);
+  else if (window.QualciteSite) gotSite(window.QualciteSite);
   else document.addEventListener("qualcite-site", function (e) { gotSite(e.detail); });
   function stopPlaying() {
     if (playing.media) playing.media.pause();
@@ -197,7 +198,8 @@
       m.addEventListener("error", function () {
         var e = playing.box.querySelector(".err") || playing.box.appendChild(document.createElement("div"));
         e.className = "err";
-        e.textContent = "The recording could not be opened. It may not be downloaded from OneDrive to this computer, or the " +
+        e.textContent = REC.files ? "The recording could not be opened. The copy may be incomplete: check that its media " +
+          "folder was unzipped with the rest." : "The recording could not be opened. It may not be downloaded from OneDrive to this computer, or the " +
           "site may have been stopped and started again: close this tab and double-click Open-site in the site's folder.";
       });
       playing.box.insertBefore(m, playing.box.firstChild);
@@ -207,7 +209,8 @@
     function go() { m.currentTime = at; var p = m.play(); if (p && p.catch) p.catch(function () {}); }
     if (playing.slug !== d.s) {
       playing.slug = d.s;
-      m.src = (document.documentElement.getAttribute("data-root") || "") + REC.media + encodeURIComponent(rec.id);
+      m.src = (document.documentElement.getAttribute("data-root") || "") +
+        (REC.files ? REC.files[rec.id] : REC.media + encodeURIComponent(rec.id));
       m.addEventListener("loadedmetadata", go, { once: true });
     } else if (m.readyState >= 1) go();
     else m.addEventListener("loadedmetadata", go, { once: true });

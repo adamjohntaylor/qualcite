@@ -389,12 +389,36 @@
       /* 3.3.7 (Adam): Gatehouse is a card of its own under the outside coding card, its heading set as that card's. */
       '<div class="card wf" id="st-gate"><h2 style="margin-top:0">' + GATE_ICON + 'Gatehouse' + info('p-gate', 'About Gatehouse') + '<span class="state" id="ss-gate"></span></h2>' +
         '<div class="body"><div id="bgate"></div><div class="error" id="gate-err" hidden style="margin-top:10px"></div></div></div>' +
+      /* 3.4.0 (Adam): a read-only copy of the site, with its recordings, for a co-researcher. A card of its own,
+         at the bottom of the page, closed. Real names: so not under the line above, which is anonymised only. */
+      zone('real', '<span class="padlock" aria-hidden="true">&#128274;</span> Optional &middot; real names and recordings, for a co-researcher') +
+      '<div class="card wf" id="st-bundle"><h2 style="margin-top:0">A bundle for a co-researcher<span class="wf-what">A read-only copy of the site, with its recordings</span>' + info('p-bundle', 'About a bundle for a co-researcher') + '<span class="state" id="ss-bundle"></span></h2>' +
+        '<div class="body"><details class="opt" id="opt-bundle"><summary>Write a bundle</summary>' +
+        '<p class="small muted">A folder, and a zip of it, that a co-researcher unzips on their own Windows computer and opens with LAUNCH. It holds the site, with real names, and the recording of every interview. Nothing in it can be changed, and nothing else of the study is in it.</p>' +
+        '<label for="bd-approval">Ethics approval reference' + info('p-bundle-ref', 'About the ethics approval reference') + '</label><input type="text" id="bd-approval" maxlength="300" placeholder="For example: HREC 2026-12345">' +
+        '<label for="bd-holders">Who may hold this copy</label><input type="text" id="bd-holders" maxlength="300" placeholder="The co-researchers\' names">' +
+        '<label for="bd-folder">The folder to write it into</label><div class="row"><input type="text" id="bd-folder" spellcheck="false">' + browse('bd-folder', 'dir') + '</div>' +
+        '<label class="check"><input type="checkbox" id="bd-zip" checked> Also make a zip of it, to send</label>' +
+        '<p><button type="button" class="primary" id="bd-write">Write the bundle</button>' + info('p-bundle-write', 'About writing the bundle') + '</p>' +
+        '<div id="bd-out"></div></details><div id="bd-list"></div></div></div>' +
       DIALOGS();
 
     /* ----- what each i button says ----- */
     function DIALOGS() {
       var g = S.sum.groups.length;
-      return infoDialog('p-ans', 'Answers from your AI', '<p class="lead">Where the answer to a Gatehouse prompt comes back into Qualcite. Every prompt Gatehouse writes ends with a return form; this box reads that form.</p><table>' +
+      return infoDialog('p-bundle', 'A bundle for a co-researcher', '<p class="lead">A read-only copy of the site, with its recordings, that a co-researcher opens on their own computer. It needs no Qualcite and installs nothing.</p><table>' +
+          '<tr><td>What is in it</td><td>The site as it stands now: every interview with real names, the codebook, every coded passage, Groups, Themes and Search, and the recording of each interview, video or audio only, at full size.</td></tr>' +
+          '<tr><td>What is not</td><td>Anything that could change something: no coding, no correcting, no Archive or Restore. And nothing else of the study: not the project folder, the raw transcripts, the table, the review workbook, the local model or Gatehouse.</td></tr>' +
+          '<tr><td>How it is opened</td><td>The co-researcher unzips it and double-clicks <b>LAUNCH</b>. The site opens in their browser. The first time, LAUNCH also makes a shortcut beside itself with Qualcite\'s icon. The README in the bundle says all of this.</td></tr>' +
+          '<tr><td>It is the study as it stands today</td><td>A bundle is never changed afterwards. After new coding or new interviews, write a new one: each has its own dated folder.</td></tr>' +
+          '<tr><td>Real names leave your hands</td><td>A bundle puts real wording and recordings on another person\'s computer, and it cannot be called back. Only give it to people your ethics approval allows, on storage it allows.</td></tr></table>') +
+        infoDialog('p-bundle-ref', 'The ethics approval reference', '<p class="lead">The reference of the approval that allows this copy to be given to the people named below it.</p><p>Both are asked for every time. They are written on every page of the bundle, in its README and in its <code>bundle.json</code>, and in the record of bundles kept in the locked store.</p>') +
+        infoDialog('p-bundle-write', 'Writing the bundle', '<p class="lead">Qualcite makes the pages afresh from the project as it is now, copies every recording, and writes the bundle into a new folder named after the project and today\'s date.</p><table>' +
+          '<tr><td>How long</td><td>Copying the recordings takes the time: for a study of many video interviews, several minutes. The line below the button says how far it has got. You can go on working meanwhile.</td></tr>' +
+          '<tr><td>The zip</td><td>Made beside the folder, for sending. It is as large as the recordings. Send it through a shared institutional folder, not by email.</td></tr>' +
+          '<tr><td>Where it may go</td><td>Anywhere on this computer except the project folder, the site\'s own folder and Qualcite\'s folder.</td></tr>' +
+          '<tr><td>Nothing is written over</td><td>A second bundle on the same day gets a folder of its own.</td></tr></table>') +
+        infoDialog('p-ans', 'Answers from your AI', '<p class="lead">Where the answer to a Gatehouse prompt comes back into Qualcite. Every prompt Gatehouse writes ends with a return form; this box reads that form.</p><table>' +
           '<tr><td>Themes, memos and notes</td><td>Kept beside the prompt, and shown on the Themes page of the site. The words quoted are not checked: check them yourself against the interview.</td></tr>' +
           '<tr><td>Codebook changes</td><td>New codes, new names, new descriptions, codes moved, two codes made one. Applied at once, all or none. Before they are applied Qualcite keeps a dated copy of the codebook and its codings, which <em>Roll back the codebook</em> can restore. No change removes a coding.</td></tr>' +
           '<tr><td>Codings</td><td>Imported as <em>Import codings</em> imports them, and recorded under the name set for an AI\'s codings.</td></tr>' +
@@ -1195,7 +1219,7 @@
         if (keep) $$('p.counts', main).forEach(function (p) { if (!p.hidden && p.id) kept[p.id] = [p.textContent, p.className]; });
         st = both[0]; R = both[1];
         draw();
-        loadGate(); loadAns();
+        loadGate(); loadAns(); if (!bundleTimer) loadBundle();
         var oa = $('#opt-ans');                          /* a prompt written in Gatehouse since the page loaded is listed when the part is opened */
         if (oa && !oa.dataset.watched) { oa.dataset.watched = '1'; oa.addEventListener('toggle', function () { if (oa.open) loadAns(); }); }
         Object.keys(kept).forEach(function (id) { var p = document.getElementById(id); if (p) { p.hidden = false; p.textContent = kept[id][0]; p.className = kept[id][1]; } });
@@ -1216,6 +1240,29 @@
           '<p><button type="button" id="gate-start" data-gate="start">Start Gatehouse</button></p>';
     }
     function loadGate() { return api(P('gatehouse'), null, true).then(drawGate, function () {}); }
+    /* A bundle for a co-researcher (3.4.0). The boxes are drawn once and never swept away; only the line
+       of progress and the list of bundles are drawn again, every second while one is being written. */
+    function sizeOf(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB'; }
+    var bundleTimer = null;
+    function drawBundle(d) {
+      if (!$('#bd-list')) return;
+      var w = d.written || [];
+      $('#ss-bundle').textContent = d.running ? 'writing' : w.length ? plural(w.length, 'bundle') + ' written' : '';
+      $('#bd-write').disabled = !!d.running || !d.store;
+      $('#bd-out').innerHTML = !d.store ? '<p class="small muted" id="bd-said">Qualcite does not know where this project\'s locked store is on this computer. Confirm it on the Settings page.</p>'
+        : d.running ? '<p class="counts" id="bd-said">Writing the bundle: ' + esc(d.what) + (d.of ? ' (' + d.done + ' of ' + d.of + ')' : '') + '.</p>'
+        : d.error ? '<div class="error" id="bd-said">' + esc(d.error) + '</div>'
+        : d.last ? '<div class="good" id="bd-said">The bundle is written: ' + plural(d.last.counts.interviews, 'interview') + ', ' + d.last.counts['with a recording'] + ' with a recording (' + d.last.counts.video + ' video, ' + d.last.counts.audio + ' audio only), ' + sizeOf(d.last.bytes) + '.' +
+            (d.last.counts['without a recording'] ? ' ' + plural(d.last.counts['without a recording'], 'interview') + ' had no recording to copy.' : '') + '</div>' : '';
+      $('#bd-list').innerHTML = w.length ? '<h3>Bundles written</h3><table class="plain" id="bd-table">' + w.map(function (b, i) {
+        return '<tr><td>' + esc(when(b.made)) + '</td><td>For ' + esc(b.holders) + '<br><span class="small muted">Approval ' + esc(b.approval) + ' &middot; ' + plural(b.counts.interviews, 'interview') + ', ' + b.counts['with a recording'] + ' with a recording &middot; ' + sizeOf(b.bytes) +
+          (b.zip ? (b.zip_there ? ' &middot; zip made' : ' &middot; zip no longer there') : '') + (b.folder_there ? '' : ' &middot; folder no longer there') + '</span></td>' +
+          '<td><button type="button" data-bundle="' + i + '" data-what="folder"' + (b.folder_there ? '' : ' disabled') + '>Open the folder</button></td></tr>';
+      }).join('') + '</table>' : '';
+      clearTimeout(bundleTimer);
+      if (d.running) bundleTimer = setTimeout(function () { if ($('#bd-list')) loadBundle(); }, 1000);
+    }
+    function loadBundle() { return api(P('bundle/status'), null, true).then(drawBundle, function () {}); }
     /* Answers from your AI (Gatehouse, step 3): the kept prompts and the codebook's copies, read from the
        project's files. Only the list and the result are drawn again; what is pasted is never swept away. */
     var KIND_NAMES = { themes: 'Theme development', question: 'A question of the data', codebook: 'Reorganising the codebook', coding: 'Improving the coding prompt' };
@@ -1383,6 +1430,18 @@
             '. The codebook as it was a moment ago is kept as a copy too, at the top of the list.') + '</div>';
           loadAns();
         }, function (err) { rbb.disabled = false; $('#ans-out').innerHTML = '<div class="error" id="ans-said">' + esc(err.message) + '</div>'; });
+        return;
+      }
+      if (e.target.closest('#bd-write')) {
+        var bw = $('#bd-write');
+        bw.disabled = true;
+        api(P('bundle/write'), { approval: $('#bd-approval').value, holders: $('#bd-holders').value, folder: $('#bd-folder').value, zip: $('#bd-zip').checked }, true)
+          .then(drawBundle, function (err) { bw.disabled = false; $('#bd-out').innerHTML = '<div class="error" id="bd-said">' + esc(err.message) + '</div>'; });
+        return;
+      }
+      var bo = e.target.closest('[data-bundle]');
+      if (bo) {
+        api(P('bundle/open'), { n: Number(bo.dataset.bundle), what: bo.dataset.what }, true).then(function () {}, function (err) { toast(err.message, true); });
         return;
       }
       var sb = e.target.closest('[data-gate]');
