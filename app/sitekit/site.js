@@ -135,6 +135,26 @@
     fold.type = 'button';
     fold.title = 'Hide or show the player';
     fold.onclick = function () { box.classList.toggle('folded'); };
+    /* The size button of media_sync.py: small, medium, large in turn, kept between pages. */
+    if (md.kind !== 'audio') {
+      var SIZES = ['s', 'm', 'l'], NAMES = { s: 'small', m: 'medium', l: 'large' };
+      var size = SIZES.indexOf(store('size')) >= 0 ? store('size') : 'm';
+      var sizer = el('button', 'size', 'size');
+      sizer.type = 'button';
+      var setSize = function (z) {
+        SIZES.forEach(function (k) { box.classList.remove('sz-' + k); });
+        box.classList.add('sz-' + z);
+        sizer.title = 'Size of the video: ' + NAMES[z] + '. Click for ' + NAMES[SIZES[(SIZES.indexOf(z) + 1) % 3]] + '.';
+        size = z;
+      };
+      setSize(size);
+      sizer.onclick = function () {
+        var z = SIZES[(SIZES.indexOf(size) + 1) % 3];
+        setSize(z);
+        store('size', z);
+      };
+      bar.appendChild(sizer);
+    }
     bar.appendChild(fold);
     box.appendChild(bar);
     var media = document.createElement(md.kind === 'audio' ? 'audio' : 'video');

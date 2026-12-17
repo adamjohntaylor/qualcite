@@ -211,6 +211,11 @@ body.qc-codes .turn .body mark{cursor:pointer}
   box-shadow:0 6px 24px rgba(0,0,0,.35)}
 .player .fold{background:#2b2b2b;color:#eee;border:1px solid #444;border-radius:4px;font:inherit;
   line-height:1;padding:2px 8px;cursor:pointer}
+/* the size button (site.js): three widths of the video, as media_sync.py */
+.player .size{background:#2b2b2b;color:#eee;border:1px solid #444;border-radius:4px;font:inherit;
+  line-height:1;padding:2px 8px;cursor:pointer}
+.player.sz-s{width:300px}.player.sz-m{width:460px}.player.sz-l{width:720px}
+.player.sz-s video,.player.sz-m video,.player.sz-l video{max-height:70vh}
 .player.folded video,.player.folded audio,.player.folded .heard,.player.folded .err{display:none}
 .player.folded{width:auto}
 @media print{.player,.qc-real{display:none}}

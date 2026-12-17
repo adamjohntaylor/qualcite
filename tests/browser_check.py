@@ -657,6 +657,38 @@ def main():
             check("the player is a floating panel that folds away",
                   sp.evaluate("getComputedStyle(document.getElementById('player')).position") == "fixed"
                   and sp.locator("#player .fold").count() == 1)
+            check("an interview with audio only has no size button", sp.locator("#player .size").count() == 0)
+            # The size button (3.5.0): the invented study has audio only, so the state is told the
+            # recording is a video (a browser plays the audio in a video element just the same).
+            vp = browser.new_page(viewport={"width": 1380, "height": 900})
+            vp.on("pageerror", lambda e: errors2.append(str(e)))
+            def as_video(route):
+                resp = route.fetch()
+                st = resp.json()
+                for v in (st.get("sources") or {}).values():
+                    if v.get("state") == "ok":
+                        v["kind"] = "video"
+                route.fulfill(response=resp, json=st)
+            vp.route("**/_qualcite/state*", as_video)
+            vp.goto(sbase + "sources/VOL-Julian.html")
+            vp.wait_for_selector("#player video", timeout=60000)
+            width = lambda: vp.evaluate("document.getElementById('player').getBoundingClientRect().width")
+            check("a video has a size button, medium at first", vp.locator("#player .size").count() == 1
+                  and abs(width() - 460) < 2, str(width()))
+            vp.click("#player .size")
+            check("the size button makes the video large", abs(width() - 720) < 2, str(width()))
+            vp.reload()
+            vp.wait_for_selector("#player video", timeout=60000)
+            check("the size chosen is kept on the next page", abs(width() - 720) < 2, str(width()))
+            vp.click("#player .size")
+            check("then small", abs(width() - 300) < 2, str(width()))
+            vp.click("#player .fold")
+            check("folded, the video is hidden and the size button stays on the bar",
+                  not vp.locator("#player video").is_visible() and vp.locator("#player .size").is_visible())
+            vp.click("#player .fold")
+            vp.click("#player .size")
+            check("and back to medium", abs(width() - 460) < 2, str(width()))
+            vp.close()
             sp.locator("#tx a.ts").nth(1).click()
             sp.wait_for_function("document.querySelector('#player audio, #player video').currentTime > 0", timeout=60000)
             check("a clicked timestamp plays from there", True)
