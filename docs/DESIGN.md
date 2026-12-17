@@ -828,3 +828,16 @@ Two requests from Adam, outside the bundle.
 
 **Step 4 starts folded** ("Step 4 is opening unfolded by default. have it folded by default"). Two things opened it: on arrival the page opened the step the Now line names, and with nothing to do it opened step 4's *site* segment, so a finished project always arrived with step 4 open. Now that opening never goes to step 4 (`nowAt` 3, `site` or `sitepart`), and `st-3` is folded whenever the page is drawn (`FOLD_FIRST` in `app.js`), whatever was left open last time. The Now line's *Go to step 4* and *Go to the site*, and every link into the step, still open it. Browser checks: folded on arrival; its fold button opens it; folded again when the page is opened again. Browser checks 210 of 210 (with 3.5.0).
 
+### 3.5.2 (2026-12-18): the participant's real name on the Corpus cards
+
+Adam: "can the real name labels go back alongside each code in each card on the corpus page". Qualcite's own Corpus page had not shown them (its card is as it was at 0.12.0), so this is new.
+
+**The name is the table's.** `sitebuild.real_names(study, locked)` reads the Participants sheet with `app/pipeline/anon_table.Table` and pairs each source's `pseudonym` (its participant's code, kept in the project file) with the rows of that code: where rows of two groups share a code, the row of the source's own group. The *Canonical real name* cells, each once, are the names. The speaker's label of the restored transcript was not used: it is what Zoom showed, which can be a device's name. The table is read once for each time it changes (`_NAMES`, by its time and size). No table, no `openpyxl`, or a table that cannot be read: no names, and the pages are made as before.
+
+**Where it goes.** `sitebuild.restored` puts the list on each source of the identifiable picture as `real`; `Site.source_item` writes it beside the interview's name as `span.source-real`. The picture of the project folder (`sitebuild.picture`) has no such key, and nothing is written to the project. A bundle is made from the same picture and shows the names: it already holds real names, for the holders its approval names. The NVivo file reads the same picture and does not use the key.
+
+**When it changes.** The site's own program makes its pages again when a name has changed (`siteserve.Desk.site`: the names are part of its stamp). The mark that says the pages in the folder are behind (`mark_of`) does not include the names: it is worked out each time the Workflow page asks, which is often, and keeping the names out spares that a further reading of the table. So the pages in the folder have the names once the site is next built, and Qualcite does not say they are behind for a name alone. His to overrule, at the cost of that reading.
+
+**Only the Corpus page.** An interview's page, the Search page, the Groups page and the Themes page are as they were (Themes keeps participants by code, decision 12 of section 18).
+
+Checks: `tests/test_twin.py` `test_04a` (the table's name and not Zoom's label; none for an interview with no participant; in a copy for a co-researcher; no key in the project's own picture; no table, no names). unittest 529; browser checks 210 of 210 on the second run.

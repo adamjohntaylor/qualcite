@@ -583,10 +583,16 @@ class Site:
 
     # ---- Sources -------------------------------------------------------
     def source_item(self, s):
+        """One interview's card on the Corpus page. Beside the interview's name, the
+        participant's real name from the table (3.5.2, Adam: "the real name labels ...
+        alongside each code in each card on the corpus page"), where there is one."""
         n = len(self.by_source.get(s["id"], []))
-        return ('  <li><a href="sources/%s.html">%s</a><span class="source-meta">%s &middot; %s</span></li>\n'
-                % (s["slug"], esc(s["name"]), plural(n, "coded passage"),
-                   plural(len(s["blocks"]), "turn" if s["transcript"] else "paragraph")))
+        real = ", ".join(s.get("real") or [])
+        return ('  <li><a href="sources/%s.html">%s</a>%s<span class="source-meta">%s &middot; %s</span></li>\n'
+                % (s["slug"], esc(s["name"]),
+                   '<span class="source-real" title="Real name, from the Participants sheet of the table">%s</span>'
+                   % esc(real) if real else "",
+                   plural(n, "coded passage"), plural(len(s["blocks"]), "turn" if s["transcript"] else "paragraph")))
 
     def page_sources(self):
         n = len(self.sources)
@@ -1338,7 +1344,55 @@ def restored(study, locked):
         held += len([1 for v in (s.get("edited") or {}).values() if v == "held"])
     counts["corrections held"] = held
     counts["corrections set aside"] = sum(len(s["aside"]) for s in rpic["sources"])
+    names = real_names(study, locked)
+    for s in rpic["sources"]:                        # 3.5.2: the participant's real name, for the Corpus page
+        s["real"] = names.get(s["id"]) or []
     return rpic, maps, counts, mark_of(study, pic, locked)
+
+
+_NAMES = {}                                         # the table's names, read once for each time it changes
+
+
+def real_names(study, locked):
+    """{source id: [the participant's real name]}, from the Participants sheet of the
+    Anonymisation Table in the locked store: the row, or rows, whose code is the
+    interview's. For the Corpus page (3.5.2, Adam). IDENTIFIABLE: for pages in the
+    locked store and this computer's own browser only. An interview with no code,
+    a row with no real name, no table, or a table that cannot be read: no name, and
+    the pages are made without one. Take it with the study's lock held."""
+    table = os.path.join(locked or "", model.TABLE_NAME)
+    try:
+        st = os.stat(table)
+    except OSError:
+        return {}
+    groups = tuple(study.p.group_codes())
+    key = (st.st_mtime_ns, st.st_size, groups)
+    hit = _NAMES.get(table)
+    if not hit or hit[0] != key:
+        rows = []
+        try:
+            if model.PIPE not in sys.path:
+                sys.path.insert(0, model.PIPE)
+            import anon_table
+            for rec in anon_table.Table(table, list(groups)).participants.values():
+                code, name = (rec.get("pseudonym") or "").strip(), " ".join((rec.get("canonical") or "").split())
+                if code and name:
+                    rows.append((code, rec.get("group") or None, name))
+        except (Exception, SystemExit):               # the pages do not wait for a table that cannot be read
+            rows = []
+        hit = _NAMES[table] = (key, rows)
+    out = {}
+    for s in study.sources:
+        mine = [r for r in hit[1] if r[0] == (s.get("pseudonym") or "")]
+        if any(r[1] == s.get("group") for r in mine):  # a code two groups share: the row of this interview's group
+            mine = [r for r in mine if r[1] == s.get("group")]
+        names = []
+        for _code, _group, name in mine:
+            if name.lower() not in [n.lower() for n in names]:
+                names.append(name)
+        if names:
+            out[s["id"]] = names
+    return out
 
 
 def mark_of(study, pic, locked):

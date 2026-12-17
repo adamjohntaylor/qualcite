@@ -125,7 +125,9 @@ class Desk:
         stamp = (st.mtime, tuple(sorted((s["id"], os.path.getmtime(st.text_path(s)))
                                         for s in st.sources
                                         if st.text_path(s) and os.path.isfile(st.text_path(s)))), self._records(),
-                 answers.stamp_of_themes(st))                # answers pasted back since (Gatehouse, step 4)
+                 answers.stamp_of_themes(st),                # answers pasted back since (Gatehouse, step 4)
+                 # 3.5.2: the real names on the Corpus page. The table is read again only when it has changed.
+                 tuple(sorted((k, tuple(v)) for k, v in sitebuild.real_names(st, self.locked()).items())))
         if self._site is None or stamp != self._stamp:
             pic, self._maps, _counts, mark = sitebuild.restored(st, self.locked())
             self._site = sitebuild.Site(pic, VERSION)

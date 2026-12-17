@@ -135,6 +135,29 @@ class Twins(unittest.TestCase):
         mine = restore.load_twin(self.L, self.src("Ambrose")["file"])
         self.assertEqual([r["text"] for r in mine], [r["text"] for r in tidied])     # every row was kept here
 
+    def test_04a_the_corpus_page_names_each_participant_from_the_table(self):
+        # 3.5.2 (Adam): "the real name labels ... alongside each code in each card on the corpus page"
+        pic, _maps, _counts, _mark = sitebuild.restored(self.st, self.L)
+        real = {s["name"]: s["real"] for s in pic["sources"]}
+        self.assertEqual(real["COORD_Ambrose"], ["Cornelius Thistlewood"])
+        self.assertEqual(real["VOL_Agnes"], ["Bronwyn Achterberg"])        # the table's name, not Zoom's label
+        self.assertEqual(real["Interview"], [])                            # nobody the table knows: no name
+        page = sitebuild.Site(pic, "0").page_sources()
+        self.assertIn('<a href="sources/VOL-Agnes.html">VOL_Agnes</a><span class="source-real" title="Real name, '
+                      'from the Participants sheet of the table">Bronwyn Achterberg</span>', page)
+        self.assertIn('<a href="sources/Interview.html">Interview</a><span class="source-meta">', page)
+        self.assertEqual(page.count('class="source-real"'), 6)
+        self.assertNotIn("iPad", page)
+        copy = sitebuild.Site(pic, "0", bundle={"approval": "HREC 1", "holders": "A. Reader"}).page_sources()
+        self.assertEqual(copy.count('class="source-real"'), 6)             # in a copy for a co-researcher too
+        # the names are the table's and nowhere in the project: its own picture has none
+        self.assertNotIn("real", sitebuild.picture(self.st)["sources"][0])
+        # no table to read: the pages are made, without names
+        self.assertEqual(sitebuild.real_names(self.st, os.path.join(self.tmp, "no-such-store")), {})
+        for s in pic["sources"]:
+            s.pop("real")
+        self.assertNotIn("source-real", sitebuild.Site(pic, "0").page_sources())
+
     def test_05_a_passage_chosen_in_real_wording_lands_on_the_same_words_in_the_project(self):
         real, m, _c = self.restored("Ambrose")
         anon = self.st.text(self.src("Ambrose"))

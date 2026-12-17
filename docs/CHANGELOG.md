@@ -1,5 +1,14 @@
 # Qualcite: changes
 
+- 3.5.2 (2026-12-18): **on the Corpus page of a site, each interview's card shows the participant's real name beside the code** (Adam: "can the real name labels go back alongside each code in each card on the corpus page").
+  - **What you see:** `P5` and, beside it, the participant's real name; under them the coded passages and turns, as before. An interview with no participant (named `Interview`) shows no name.
+  - **Where the name comes from:** the *Canonical real name* cell of the Participants sheet of your table, on the row whose code is the interview's. Not the speaker's label in the transcript, so a label Zoom gave never appears. Several rows with different real names: each is shown. The table is read on your computer when the pages are made; with no table, or one that cannot be read, the pages are made without names.
+  - **Where it shows:** *Open the site* shows the names at once. The pages kept in the site's folder have them once the site is built again (step 4, the *site* segment, *Build the site again*). A bundle for a co-researcher written from now on has them. Only the Corpus page changed.
+  - **Nothing is added to the project folder,** which still holds codes only. The names are on pages that already hold real names and say so.
+  - Qualcite's own Corpus page had not shown these names before: the page is unchanged since 0.12.0 apart from this.
+  - `docs/HOWTO-corpus-names.md`. Help, *What is on it*.
+  - Checks, in the session's workspace on the invented study: unittest 529, all passing (one new, `tests/test_twin.py`); browser checks 210 of 210 on the second run (the first had 208: two checks on the run's bars, timed out before the run had left its first part; nothing of this change). Not run on Windows.
+
 - 3.5.1 (2026-12-17): two requests from Adam.
   - **A passage reached by its link is centred in the window.** From a code's page, a passage's link used to centre the passage's whole turn, so in a long answer the passage could be above the top of the window. Now the passage itself is put in the middle of the space below the site's header, or, if it is too tall for that, with its start just below the header. Following the recording does the same for a long turn: its start, not its middle. On the site and in a bundle alike.
   - **Step 4, the run, starts folded** each time the Workflow page is opened, whatever was left open, and is no longer opened for you when the run or the site is next or nothing needs doing. *Go to step 4* and *Go to the site* on the Now line open it.
