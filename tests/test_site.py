@@ -113,7 +113,7 @@ class Built(unittest.TestCase):
         nav = read(self.st, "index.html")
         for href in ("corpus.html", "codebook.html", "groups.html", "search.html", "ethics.html", "about.html"):
             self.assertIn('href="%s"' % href, nav)
-        self.assertIn("By ajt, developed with Claude Code. Version 9.9.9</p>", nav)
+        self.assertIn('<p class="credit"><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en" rel="license">&copy; Adam J. Taylor, Version 9.9.9</a></p>', nav)
 
     def test_every_link_between_pages_leads_to_a_page(self):
         sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
@@ -123,6 +123,8 @@ class Built(unittest.TestCase):
                 continue
             here = os.path.dirname(name)
             for target in re.findall(r'(?:href|src)="([^"#?]+)', text):
+                if target == sitebuild.LICENCE:
+                    continue                               # the footer's licence, a link the reader may follow
                 if target.startswith(("http:", "https:")):
                     self.fail("%s points outside the site: %s" % (name, target))
                 self.assertIn(os.path.normpath(os.path.join(here, target)).replace(os.sep, "/"), all_pages,
@@ -343,7 +345,8 @@ class Built(unittest.TestCase):
                 continue                                   # the interviews' own words, as data
             for found in re.findall(r"(?:https?:)?//[A-Za-z0-9.-]+", text):
                 # one address is named, never asked for by the page: where Qualcite itself is, as a link
-                self.assertIn(found, ("http://localhost", "//"), "%s names %s" % (name, found))
+                # and the footer's licence, a link the reader may follow, never fetched
+                self.assertIn(found, ("http://localhost", "//", "https://creativecommons.org"), "%s names %s" % (name, found))
             for ask in ("@import", "url(", "<iframe", "<link rel=\"preconnect\"", "XMLHttpRequest", "WebSocket",
                         "sendBeacon", "<img"):
                 self.assertNotIn(ask, text, name)

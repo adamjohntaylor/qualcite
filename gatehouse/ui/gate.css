@@ -20,6 +20,7 @@ code{background:var(--panel);border-radius:4px;padding:1px 5px;font-size:13px}
 #where{margin-left:auto;font-size:13px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:1px 10px;background:#fff}
 main{max-width:1280px;margin:0 auto;padding:22px 20px 40px}
 #credit{max-width:1280px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:13px}
+#credit a{color:inherit}
 .card{border:1px solid var(--border);border-radius:8px;padding:14px 16px;background:#fff;margin:12px 0}
 .row{display:flex;gap:10px;align-items:end}.row>*{flex:1}.row>button{flex:0 0 auto}
 .pill{display:inline-block;font-size:12.5px;border:1px solid var(--border);border-radius:999px;padding:1px 10px;color:var(--muted);background:var(--panel)}

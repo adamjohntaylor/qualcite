@@ -272,7 +272,7 @@ class Requests(unittest.TestCase):
         page = self.s.raw("GET", "/")[2]
         self.assertNotIn(b"__KEY__", page)
         self.assertNotIn(b"__VERSION__", page)
-        self.assertRegex(page.decode("utf-8"), r"By ajt, developed with Claude Code\. Version \d+\.\d+\.\d+</footer>")
+        self.assertRegex(page.decode("utf-8"), r"<footer id=\"credit\"><a href=\"https://creativecommons\.org/licenses/by-nc-sa/4\.0/deed\.en\" rel=\"license\">&copy; Adam J\. Taylor, Version \d+\.\d+\.\d+</a></footer>")
 
 
 class Projects(unittest.TestCase):

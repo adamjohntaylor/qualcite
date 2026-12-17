@@ -57,6 +57,7 @@ KIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sitekit")
 RECORD = "site.json"                                # in records/: when the site was last built, in numbers
 MARKER = model.SITE_MARKER                       # in site/: says the folder is Qualcite's to replace
 BUILDING, PREVIOUS = ".qualcite-building", ".qualcite-previous"   # added to the site folder's name: where a build is written, and the site it replaces
+LICENCE = "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en"   # the footer's licence: a link the reader may follow, never fetched
 LAUNCHER = "Open-site.cmd"                          # in the site: starts the site's own program (siteserve.py)
 SERVED = (".html", ".css", ".js", ".json", ".svg")  # the kinds of file a site holds; nothing else is ever served
 # What a turn's page says of a correction made to it (edits.py)
@@ -459,10 +460,10 @@ class Site:
         root = "../" * depth
         return ('</main>\n<footer class="site-footer">\n  <p>%s &middot; real names: not to be shared &middot; built by '
                 'Qualcite on %s. Recordings play only when the site is started from its folder on the '
-                'researcher\'s computer.</p>\n  <p class="credit">By ajt, developed with Claude Code.%s</p>\n'
+                'researcher\'s computer.</p>\n  <p class="credit"><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en" rel="license">&copy; Adam J. Taylor%s</a></p>\n'
                 '</footer>\n%s<script src="%sassets/site.js"></script>\n<script src="%sassets/code.js"></script>\n'
                 '</body>\n</html>\n'
-                % (esc(self.title), esc(self.when), (" Version " + esc(self.version)) if self.version else "",
+                % (esc(self.title), esc(self.when), (", Version " + esc(self.version)) if self.version else "",
                    scripts, root, root))
 
     def group_script(self, depth=0):

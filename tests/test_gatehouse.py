@@ -451,6 +451,7 @@ class TheProgram(unittest.TestCase):
         self.assertTrue(d["seen"]["codebook"])
         self.assertEqual(d["seen"]["kept"], 0)
         page = s.raw("GET", "/")[1] + s.raw("GET", "/ui/gate.js")[1] + s.raw("GET", "/ui/gate.css")[1]
+        page = page.replace('href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en"', "")   # the footer's licence, a link only
         self.assertEqual(re.findall(r"""(?:src|href)=["'](?:https?:)?//""", page), [])   # nothing fetched from elsewhere
         self.assertNotIn("@import", page)
 
