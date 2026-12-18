@@ -45,7 +45,7 @@ class Normalising(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-normal-")
-        cls.p = p = syn.build(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True)
+        cls.p = p = syn.copy_of(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True)
         machine = model.Machine(p["machine"])
         cls.prep = prep = model.Prepare(model.Project(p["root"]), machine)
         for sheet, term, sub, kw in (
@@ -273,7 +273,7 @@ class Capitals(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-capitals-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True)
 
     @classmethod
     def tearDownClass(cls):

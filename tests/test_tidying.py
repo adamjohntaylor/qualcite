@@ -61,7 +61,7 @@ class Pieces(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-pieces-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "raw", quiet=True, long=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "raw", quiet=True, long=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -177,7 +177,7 @@ class Run(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-tidying-")
-        cls.p = p = syn.build(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True, long=True)
+        cls.p = p = syn.copy_of(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True, long=True)
         cls.machine = model.Machine(p["machine"])
         cls.prep = prep = model.Prepare(model.Project(p["root"]), cls.machine)
         for sheet, term, sub, kw in (("Organisations", "Walter Brook", GARDEN, {"normal": "Wattlebrook"}),

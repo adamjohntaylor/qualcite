@@ -781,7 +781,7 @@ class TheExportForTheGatehouse(unittest.TestCase):
     def test_the_export_holds_groups_coded_passages_and_the_holds_in_numbers(self):
         tmp = tempfile.mkdtemp(prefix="qualcite-gate-export-")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "anonymised", quiet=True)
             s = Server(p["machine"])
             try:
                 pid = model.Project(p["root"]).id
@@ -942,7 +942,7 @@ class FromTheWorkflowPage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-gate-app-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         cls.place = os.path.join(cls.tmp, "this-computer", "Qualcite-gatehouse")
         cls.old = os.environ.get(ENV)
         os.environ[ENV] = cls.place                                  # the app hands this on; it names no place itself

@@ -68,7 +68,7 @@ class BuiltAgain(unittest.TestCase):
     def setUpClass(cls):
         import openpyxl
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-carry-")
-        cls.p = p = syn.build(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True, long=True)
+        cls.p = p = syn.copy_of(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True, long=True)
         cls.before = list(modelserver.BEFORE)
         modelserver.BEFORE[:] = [STAND_IN]
         cls.old_machine = qualcite.DESK.machine_file

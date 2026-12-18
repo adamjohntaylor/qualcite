@@ -33,7 +33,7 @@ class WhatWasAdded(unittest.TestCase):
     def setUpClass(cls):
         import openpyxl
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-added-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "table", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "table", quiet=True)
         table = cls.p["table"]
         backups = os.path.join(cls.p["locked"], "backups")
         os.makedirs(backups, exist_ok=True)
@@ -120,7 +120,7 @@ class TheBuildAndASheetThatCannotHoldAReplacement(unittest.TestCase):
         import model
         tmp = tempfile.mkdtemp(prefix="qualcite-sheet-")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "table", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "table", quiet=True)
             prep = model.Prepare(model.Project(p["root"]), model.Machine(p["machine"]))
             rv = openpyxl.load_workbook(p["review"])
             ws = rv["Candidates"]
@@ -160,7 +160,7 @@ class ACandidateThatIsAFormOfAParticipantsName(unittest.TestCase):
         import model
         tmp = tempfile.mkdtemp(prefix="qualcite-form-")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "table", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "table", quiet=True)
             prep = model.Prepare(model.Project(p["root"]), model.Machine(p["machine"]))
             wb = openpyxl.load_workbook(p["table"])
             ws = wb["Participants"]

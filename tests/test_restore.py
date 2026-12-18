@@ -36,7 +36,7 @@ class TheRecord(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-restore-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         with open(cls.p["key"], encoding="utf-8") as f:
             cls.key = json.load(f)
         cls.st = Study(cls.p["root"])

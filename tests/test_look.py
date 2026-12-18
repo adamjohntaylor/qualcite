@@ -48,7 +48,7 @@ class SecondLook(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-look-")
-        cls.p = p = syn.build(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True)
+        cls.p = p = syn.copy_of(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True)
         cls.old_machine = qualcite.DESK.machine_file
         qualcite.DESK.__init__(p["machine"])
         cls.machine = model.Machine(p["machine"])
@@ -180,7 +180,7 @@ class SecondLook(unittest.TestCase):
     def test_10_an_interview_not_built_from_a_twin_is_not_held_back(self):
         tmp = tempfile.mkdtemp(prefix="qualcite-look2-")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "anonymised", quiet=True)
             st = Study(p["root"])
             self.assertTrue(sources.bring_in(st, "zoom")["ok"])
             secondlook.gate(st)                            # Zoom's turns, as before version 3: nothing to wait for

@@ -190,7 +190,7 @@ class PreparedStudy(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-model-study-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         cls.machine = model.Machine(cls.p["machine"])
         cls.project = model.Project(cls.p["root"])
 
@@ -269,7 +269,7 @@ class GroupChanges(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_a_project_without_groups_has_no_group_anywhere(self):
-        p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True, groups=False)
+        p = syn.copy_of(os.path.join(self.tmp, "s"), "anonymised", quiet=True, groups=False)
         rows, lists = participants(p["table"])
         self.assertNotIn("Group", rows[0])
         self.assertEqual(lists, [])
@@ -281,7 +281,7 @@ class GroupChanges(unittest.TestCase):
 
     def test_groups_added_later_are_blank_until_the_researcher_fills_them(self):
         import openpyxl
-        p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True, groups=False)
+        p = syn.copy_of(os.path.join(self.tmp, "s"), "anonymised", quiet=True, groups=False)
         machine, project = model.Machine(p["machine"]), model.Project(p["root"])
         ids = {s["pseudonym"]: s["id"] for s in project.sources}
         project.set_groups(syn.GROUPS)
@@ -327,7 +327,7 @@ class GroupChanges(unittest.TestCase):
         return prep, was, raw
 
     def test_a_speaker_label_that_holds_the_participants_name_still_gives_the_group(self):
-        p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
+        p = syn.copy_of(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
         names = sorted(f for f in os.listdir(p["anonymised"]) if f.endswith(".vtt"))
         ids = {s["file"]: s["id"] for s in model.Project(p["root"]).sources}
         prep, _was, _raw = self._relabel(p, lambda label: label + " (she/her)")
@@ -339,7 +339,7 @@ class GroupChanges(unittest.TestCase):
         self.assertEqual({s["file"]: s["id"] for s in model.Project(p["root"]).sources}, ids)
 
     def test_an_interview_not_matched_to_a_participant_is_counted_apart_and_keeps_its_source(self):
-        p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
+        p = syn.copy_of(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
         names = sorted(f for f in os.listdir(p["anonymised"]) if f.endswith(".vtt"))
         before = sorted(s["id"] for s in model.Project(p["root"]).sources)
         prep, was, raw = self._relabel(p, lambda label: "Speaker 2")      # a label Zoom gives; no name in it
@@ -361,7 +361,7 @@ class GroupChanges(unittest.TestCase):
 
     def test_a_reused_table_with_a_cohort_column(self):
         import openpyxl
-        p = syn.build(os.path.join(self.tmp, "s"), "table", quiet=True, groups=False)
+        p = syn.copy_of(os.path.join(self.tmp, "s"), "table", quiet=True, groups=False)
         wb = openpyxl.load_workbook(p["table"])         # a table from elsewhere, with someone else's codes
         ws = wb["Participants"]
         col = ws.max_column + 1

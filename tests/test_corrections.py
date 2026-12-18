@@ -45,7 +45,7 @@ class ACorrectionOutlivesTheTwin(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-corr-")
-        cls.p = p = syn.build(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True, long=True)
+        cls.p = p = syn.copy_of(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True, long=True)
         cls.prep = prep = model.Prepare(model.Project(p["root"]), model.Machine(p["machine"]))
         assert prep.apply()["ok"]
         cls.fake = Fake("faithful", key="k")

@@ -60,7 +60,7 @@ def anonymised(p):
 class TheTableInAlphabeticalOrder(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="qualcite-sort-")
-        self.p = syn.build(os.path.join(self.tmp, "study"), "anonymised", quiet=True, hard=True)
+        self.p = syn.copy_of(os.path.join(self.tmp, "study"), "anonymised", quiet=True, hard=True)
         self.prep = model.Prepare(model.Project(self.p["root"]), model.Machine(self.p["machine"]))
 
     def tearDown(self):

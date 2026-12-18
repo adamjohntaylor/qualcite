@@ -49,7 +49,7 @@ class WhatComesBack(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-answers-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         cls.s = Server(cls.p["machine"])
         cls.pid = model.Project(cls.p["root"]).id
         cls.P = "/api/p/%s/" % cls.pid
@@ -238,7 +238,7 @@ class TheThemesPage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-themes-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         cls.s = Server(cls.p["machine"])
         cls.pid = model.Project(cls.p["root"]).id
         cls.P = "/api/p/%s/" % cls.pid

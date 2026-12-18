@@ -214,7 +214,7 @@ class TheRun(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-run-")
-        cls.p = p = syn.build(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True, long=True)
+        cls.p = p = syn.copy_of(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True, long=True)
         cls.before = list(modelserver.BEFORE)
         modelserver.BEFORE[:] = [STAND_IN]
         cls.old_machine = qualcite.DESK.machine_file
@@ -442,7 +442,7 @@ class TheRun(unittest.TestCase):
 class WhenItGoesWrong(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="qualcite-run2-")
-        self.p = syn.build(os.path.join(self.tmp, "study"), "table", quiet=True)
+        self.p = syn.copy_of(os.path.join(self.tmp, "study"), "table", quiet=True)
         self.before = list(modelserver.BEFORE)
         modelserver.BEFORE[:] = [STAND_IN]
         self.old_machine = qualcite.DESK.machine_file
@@ -558,7 +558,7 @@ class ManyRows(unittest.TestCase):
     def test_rows_go_into_the_table_together_with_one_backup_and_the_same_refusals(self):
         tmp = tempfile.mkdtemp(prefix="qualcite-many-")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "table", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "table", quiet=True)
             prep = model.Prepare(model.Project(p["root"]), model.Machine(p["machine"]))
             backups = os.path.join(p["locked"], "backups")
             n0 = len(os.listdir(backups)) if os.path.isdir(backups) else 0

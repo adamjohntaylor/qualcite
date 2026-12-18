@@ -46,7 +46,7 @@ class Base(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-edits-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         with open(cls.p["key"], encoding="utf-8") as f:
             cls.key = json.load(f)
         cls.L = cls.p["locked"]
@@ -337,7 +337,7 @@ class OverHttp(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-edits-http-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         with open(cls.p["key"], encoding="utf-8") as f:
             cls.key = json.load(f)
         cls.s = Server(cls.p["machine"])

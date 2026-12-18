@@ -190,7 +190,7 @@ class OneRealTranscript(unittest.TestCase):
         tmp = tempfile.mkdtemp(prefix="qualcite-phase0-")
         fake = Fake("good")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "raw", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "raw", quiet=True)
             vtt = os.path.join(p["raw"], sorted(os.listdir(p["raw"]))[0])
             code, out = run(["--label", "unit-test-real", "--url", fake.url, "--vtt", vtt,
                              "--out", os.path.join(ROOT, "scratch", "phase0", "real")])

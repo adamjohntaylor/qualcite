@@ -58,7 +58,7 @@ MISHEARD = [("Walter Brook", "Wattlebrook", False, ""), ("Wattle Brooke", "Wattl
 
 def setup(tmp, full_table):
     """The harder study, a table (the speakers only, or the whole key), and a fake model with a key."""
-    p = syn.build(os.path.join(tmp, "study"), "table", quiet=True, hard=True, speakers_only=not full_table)
+    p = syn.copy_of(os.path.join(tmp, "study"), "table", quiet=True, hard=True, speakers_only=not full_table)
     cfg = lm.Config(os.path.join(os.path.dirname(p["machine"]), "model.json"))
     fake = Fake("good", mishearings=MISHEARD, finds=FINDS, kinds=KINDS)
     cfg.setup(fake.url)

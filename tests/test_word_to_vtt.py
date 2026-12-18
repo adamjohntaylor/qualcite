@@ -127,7 +127,7 @@ class SpeakersRenamedInWord(unittest.TestCase):
     def setUp(self):
         import make_synthetic_study as syn
         self.tmp = tempfile.mkdtemp(prefix="qualcite-word-all-")
-        self.p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
+        self.p = syn.copy_of(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
         self.raw = os.path.join(self.p["locked"], "raw")
         named = [p.replace("Speaker 1", "Miriam Halloran").replace("Speaker 2", "Rafael Okonkwo") for p in PARAS]
         docx(os.path.join(self.raw, "Second_Interview.docx"), named)
@@ -197,7 +197,7 @@ class AudioForVideosWithNoTranscript(unittest.TestCase):
     def setUp(self):
         import make_synthetic_study as syn
         self.tmp = tempfile.mkdtemp(prefix="qualcite-word-audio-")
-        self.p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
+        self.p = syn.copy_of(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
         self.L = self.p["locked"]
         fake = os.path.join(self.tmp, "ffmpeg_stand_in.py")
         with open(fake, "w") as f:

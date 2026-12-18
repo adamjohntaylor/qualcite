@@ -55,6 +55,7 @@ not a name. The key gains "hard", "mishearings" and "terms".
 words, for tidying in pieces shorter than a turn (build step 4).
 """
 import argparse
+import atexit
 import json
 import math
 import os
@@ -62,6 +63,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import wave
 
 sys.dont_write_bytecode = True
@@ -569,6 +571,57 @@ def build(out, stage="anonymised", quiet=False, groups=True, hard=False, speaker
     if n != n_iv:
         sys.exit("Expected %d anonymised transcripts.\n%s" % (n_iv, r["out"]))
     return p
+
+
+_built = {}          # one study of each kind, built once in this run of Python
+_kept = []
+# files that name the study's own folder, as the build leaves them (projects.json, the audit's
+# manifest and its notes); recordings, workbooks and transcripts never do
+TEXT_KINDS = (".json", ".md", ".txt", ".csv", ".log")
+
+
+def copy_of(out, stage="anonymised", quiet=False, groups=True, hard=False, speakers_only=False, long=False):
+    """What build() would give under `out`, copied from a study of the same kind built once in
+    this run of Python, so that the checks build each kind once and not once a test (one build
+    of the anonymised study takes most of a minute). The copy's files that name the study's
+    folder are made to name `out`. Returns the paths, as build() does."""
+    kind = (stage, groups, hard, speakers_only, long)
+    if kind not in _built:
+        if not _kept:
+            _kept.append(tempfile.mkdtemp(prefix="qualcite-synthetic-once-"))
+            atexit.register(shutil.rmtree, _kept[0], True)
+        once = os.path.join(_kept[0], "s%d" % len(_built))
+        build(once, stage, quiet=True, groups=groups, hard=hard, speakers_only=speakers_only, long=long)
+        _built[kind] = once
+    src, out = _built[kind], os.path.abspath(out)
+    if os.path.exists(out) and os.listdir(out):
+        if not os.path.exists(os.path.join(out, MARKER)):
+            sys.exit("%s is not empty and was not made by this script; choose another --out." % out)
+        shutil.rmtree(out)
+    elif os.path.exists(out):
+        os.rmdir(out)
+    shutil.copytree(src, out)
+    pairs = []
+    for old, new in ((src, out), (src.lower(), out.lower())):
+        pairs += [(old.encode("utf-8"), new.encode("utf-8")),
+                  (json.dumps(old)[1:-1].encode("utf-8"), json.dumps(new)[1:-1].encode("utf-8"))]
+    for folder, _, files in os.walk(out):
+        for name in files:
+            if not name.lower().endswith(TEXT_KINDS):
+                continue
+            path = os.path.join(folder, name)
+            with open(path, "rb") as f:
+                data = was = f.read()
+            for old, new in pairs:
+                data = data.replace(old, new)
+            if data != was:
+                st = os.stat(path)
+                with open(path, "wb") as f:
+                    f.write(data)
+                os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))      # as it was, but for the path
+    if not quiet:
+        print("a copy of the synthetic study (%s) in %s" % (stage, out))
+    return paths(out)
 
 
 def main(argv=None):

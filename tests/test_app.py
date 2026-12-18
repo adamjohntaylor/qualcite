@@ -228,7 +228,7 @@ class Requests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-app-req-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         cls.s = Server(cls.p["machine"])
         cls.pid = model.Project(cls.p["root"]).id
 
@@ -488,7 +488,7 @@ class PrepareAndCode(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-app-study-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "raw", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "raw", quiet=True)
         cls.s = Server(cls.p["machine"])
         cls.pid = model.Project(cls.p["root"]).id
         cls.P = "/api/p/%s/" % cls.pid
@@ -792,7 +792,7 @@ class InboxFromThePage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-app-inbox-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "raw", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "raw", quiet=True)
         cls.s = Server(cls.p["machine"])
         cls.pid = model.Project(cls.p["root"]).id
         cls.P = "/api/p/%s/" % cls.pid
@@ -893,7 +893,7 @@ class NoStore(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-app-nostore-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         subprocess.run([sys.executable, "-B", APP, "--machine", cls.p["machine"], "sources", cls.p["root"]],
                        check=True, capture_output=True)
         cls.s = Server(os.path.join(cls.tmp, "elsewhere", "projects.json"))
@@ -929,7 +929,7 @@ class Inbox(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="qualcite-inbox-")
-        self.p = syn.build(os.path.join(self.tmp, "study"), "raw", quiet=True)
+        self.p = syn.copy_of(os.path.join(self.tmp, "study"), "raw", quiet=True)
         self.prep = model.Prepare(model.Project(self.p["root"]), model.Machine(self.p["machine"]))
 
     def tearDown(self):
@@ -1019,7 +1019,7 @@ class Recordings(unittest.TestCase):
         tmp = tempfile.mkdtemp(prefix="qualcite-app-online-")
         real = media.online_only
         try:
-            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "anonymised", quiet=True)
             project = model.Project(p["root"])
             media.online_only = lambda path, attributes=None: True
             sid = project.sources[0]["id"]

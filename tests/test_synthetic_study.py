@@ -106,6 +106,23 @@ class SyntheticStudy(unittest.TestCase):
         self.assertIn("[Researcher 2]: We're recording. Thanks for joining, Sylvia.", text)
         self.assertIn("Sylvia: We do. Thanks for having me, [Researcher 1].", text)
 
+    def test_a_copy_names_its_own_folder_and_never_the_one_it_was_copied_from(self):
+        # copy_of builds each kind of study once a run, and the checks use copies (3.6.3)
+        a = syn.copy_of(os.path.join(self.tmp, "copy-a"), "raw", quiet=True)
+        b = syn.copy_of(os.path.join(self.tmp, "copy-b"), "raw", quiet=True)
+        once = syn._built[("raw", True, False, False, False)]
+        for p in (a, b):
+            with open(p["machine"], encoding="utf-8") as f:
+                machine = f.read()
+            self.assertIn(json.dumps(p["locked"])[1:-1], machine)
+            for folder, _, files in os.walk(p["out"]):
+                for name in files:
+                    with open(os.path.join(folder, name), "rb") as f:
+                        data = f.read().lower()
+                    self.assertNotIn(once.lower().encode("utf-8"), data, name)
+                    self.assertNotIn(json.dumps(once.lower())[1:-1].encode("utf-8"), data, name)
+        self.assertEqual(sorted(os.listdir(a["raw"])), sorted(os.listdir(b["raw"])))
+
     def test_rebuild_refuses_a_folder_it_did_not_make(self):
         other = os.path.join(self.tmp, "not-ours")
         os.makedirs(other)

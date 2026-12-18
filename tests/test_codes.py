@@ -60,7 +60,7 @@ class Codes(unittest.TestCase):
 
     def test_01_build_gives_each_participant_the_code_of_their_group_in_the_order_of_the_interviews(self):
         import openpyxl
-        p = syn.build(os.path.join(self.tmp, "s"), "raw", quiet=True, hard=True)
+        p = syn.copy_of(os.path.join(self.tmp, "s"), "raw", quiet=True, hard=True)
         prep = self.prep(p)
         self.assertTrue(prep.scan()["ok"])
         syn.fill_review(p["review"], True)
@@ -98,7 +98,7 @@ class Codes(unittest.TestCase):
                          [n.replace("_anon", "_norm") for n in names])
 
     def test_02_a_table_made_with_pseudonyms_is_given_codes_once_and_step_3_renames(self):
-        p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
+        p = syn.copy_of(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
         prep = self.prep(p)
         before = sorted(os.listdir(p["anonymised"]))
         self.assertIn("COORD_Helena_anon.vtt", before)
@@ -172,7 +172,7 @@ class Codes(unittest.TestCase):
         self.assertEqual(av.source_base({"group": "P", "pseudonym": "P12"}), "P12")
         self.assertEqual(av.source_base({"group": "", "pseudonym": "P1"}), "P1")
         self.assertEqual(av.source_base({"group": "COORD", "pseudonym": "Helena"}), "COORD_Helena")
-        p = syn.build(os.path.join(self.tmp, "n"), "anonymised", quiet=True, groups=False)
+        p = syn.copy_of(os.path.join(self.tmp, "n"), "anonymised", quiet=True, groups=False)
         r = self.prep(p).codes()
         self.assertTrue(r["ok"], r["out"])
         self.assertEqual(sorted(c for _g, _w, c in participants_no_group(p["table"])), ["P1", "P2", "P3", "P4"])
@@ -181,7 +181,7 @@ class Codes(unittest.TestCase):
         """Asked on Governance, 2026-12-13: a participant given P14 whose group was then set to O
         (the interviews were named O_P14). 'codes' gives the next code of the new group, on every
         row of that participant and wherever the old code stood as a substitution, and to no one else."""
-        p = syn.build(os.path.join(self.tmp, "m"), "anonymised", quiet=True)
+        p = syn.copy_of(os.path.join(self.tmp, "m"), "anonymised", quiet=True)
         prep = self.prep(p)
         self.assertTrue(prep.codes()["ok"])
         before = participants(p["table"])

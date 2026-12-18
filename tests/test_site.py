@@ -365,7 +365,7 @@ class NoPathInTheSite(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-site-syn-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         with open(cls.p["key"], encoding="utf-8") as f:
             cls.key = json.load(f)
         cls.s = Server(cls.p["machine"])
@@ -621,7 +621,7 @@ class WithoutTheLockedStore(unittest.TestCase):
     def test_the_site_is_not_built_and_step_5_says_why(self):
         tmp = tempfile.mkdtemp(prefix="qualcite-site-nostore-")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "anonymised", quiet=True)
             first = Server(p["machine"])
             try:
                 first.post("/api/p/%s/prep/finish" % model.Project(p["root"]).id, {})

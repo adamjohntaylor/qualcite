@@ -266,7 +266,7 @@ class ToThePage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-wording-app-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         cls.file = os.path.join(cls.tmp, "wording.txt")
         shutil.copyfile(wording.FILE, cls.file)
         cls.was = os.environ.get(wording.ENV)

@@ -51,7 +51,7 @@ class Twins(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-twin-")
-        cls.p = p = syn.build(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True, long=True)
+        cls.p = p = syn.copy_of(os.path.join(cls.tmp, "study"), "table", quiet=True, hard=True, long=True)
         cls.machine = model.Machine(p["machine"])
         cls.prep = prep = model.Prepare(model.Project(p["root"]), cls.machine)
         for sheet, term, sub, kw in (
@@ -215,7 +215,7 @@ class Twins(unittest.TestCase):
     def test_09_a_row_whose_tidying_was_not_kept_is_cleaned_as_zooms_turns_are(self):
         tmp = tempfile.mkdtemp(prefix="qualcite-twin2-")
         self.addCleanup(shutil.rmtree, tmp, True)
-        p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True, long=True)
+        p = syn.copy_of(os.path.join(tmp, "study"), "anonymised", quiet=True, long=True)
         prep = model.Prepare(model.Project(p["root"]), model.Machine(p["machine"]))
         bad = Fake("name", key="k")
         self.addCleanup(bad.stop)
@@ -251,7 +251,7 @@ class Twins(unittest.TestCase):
     def test_11_no_twin_where_the_wording_is_not_tidied_or_the_raw_transcript_has_changed(self):
         tmp = tempfile.mkdtemp(prefix="qualcite-twin3-")
         self.addCleanup(shutil.rmtree, tmp, True)
-        p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+        p = syn.copy_of(os.path.join(tmp, "study"), "anonymised", quiet=True)
         prep = model.Prepare(model.Project(p["root"]), model.Machine(p["machine"]))
         r = twin.make(prep)
         self.assertFalse(r["ok"])

@@ -26,7 +26,7 @@ import recordings_check as rc           # noqa: E402
 class RecordingsCheck(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="qualcite-recs-")
-        self.p = syn.build(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
+        self.p = syn.copy_of(os.path.join(self.tmp, "s"), "anonymised", quiet=True)
         self.L = self.p["locked"]
 
     def tearDown(self):

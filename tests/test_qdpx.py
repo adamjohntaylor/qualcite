@@ -703,7 +703,7 @@ class OverHttp(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-qdpx-http-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         subprocess.run([sys.executable, "-B", APP, "--machine", cls.p["machine"], "sources", cls.p["root"]],
                        check=True, capture_output=True)
         cls.s = Server(cls.p["machine"])

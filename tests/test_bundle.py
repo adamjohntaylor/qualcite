@@ -49,7 +49,7 @@ class ABundle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-bundle-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
         with open(cls.p["key"], encoding="utf-8") as f:
             cls.key = json.load(f)
         cls.s = Server(cls.p["machine"])
@@ -233,7 +233,7 @@ class TheProgressOfABundle(unittest.TestCase):
         from study import Study
         tmp = tempfile.mkdtemp(prefix="qualcite-bundle-bar-")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "anonymised", quiet=True)
             s = Server(p["machine"])
             try:
                 pid = model.Project(p["root"]).id
@@ -282,7 +282,7 @@ class AProjectWithNoInterviewsYet(unittest.TestCase):
         from study import Study
         tmp = tempfile.mkdtemp(prefix="qualcite-bundle-empty-")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "anonymised", quiet=True)
             out = os.path.join(tmp, "out")
             os.makedirs(out)
             with self.assertRaises(ValueError) as cm:

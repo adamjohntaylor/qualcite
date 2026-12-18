@@ -78,7 +78,7 @@ class HandOver(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-handover-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "raw", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "raw", quiet=True)
         cls.s = Server(cls.p["machine"])
         cls.pid = model.Project(cls.p["root"]).id
         cls.P = "/api/p/%s/" % cls.pid
@@ -725,7 +725,7 @@ class PeopleAreKeptApart(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="qualcite-people-")
-        cls.p = syn.build(os.path.join(cls.tmp, "study"), "raw", quiet=True)
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "raw", quiet=True)
         cls.s = Server(cls.p["machine"])
         cls.P = "/api/p/%s/" % model.Project(cls.p["root"]).id
         cls.bad = identifiable_strings(cls.p)
@@ -1010,7 +1010,7 @@ class OnThisComputerOnly(unittest.TestCase):
             tried.append(a)
             raise AssertionError("a network connection was attempted")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True)
+            p = syn.copy_of(os.path.join(tmp, "study"), "anonymised", quiet=True)
             socket.socket.connect, socket.create_connection, socket.getaddrinfo = refuse, refuse, refuse
             st = Study(p["root"])
             handover.report(st, 0)
@@ -1075,7 +1075,7 @@ class NoGroupsOfAnotherStudy(unittest.TestCase):
     def test_a_project_without_groups_hands_over_like_any_other(self):
         tmp = tempfile.mkdtemp(prefix="qualcite-handover-nogroups-")
         try:
-            p = syn.build(os.path.join(tmp, "study"), "anonymised", quiet=True, groups=False)
+            p = syn.copy_of(os.path.join(tmp, "study"), "anonymised", quiet=True, groups=False)
             st = Study(p["root"])
             r = handover.report(st, 0)
             self.assertFalse(r["groups"])
