@@ -594,6 +594,140 @@ class WhenTheModelIsNotToBeTrusted(unittest.TestCase):
         self.assertEqual(r["counts"]["transcripts read before (not read again)"], 3)
 
 
+class ARerunAfterTheListChanges(unittest.TestCase):
+    """3.5.6: when the names in the table change, the second pass asks the model about the names new
+    to the list only, and only about passages where something sounds like one of them; what was
+    found for names still on the list is kept, and what was found for names gone from it dropped."""
+    longMessage = False
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-draft-rerun-")
+        cls.p, cls.cfg, cls.fake, cls.prep = setup(cls.tmp, True)
+        cls.fake.mishearings.append(("Walter Brook", "Waterbrook Estate", False, ""))
+        cls.d = draft.folder(cls.p["locked"])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.fake.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def kept(self):
+        out = {}
+        for f in draft.raw_files(self.prep):
+            d = draft._json(os.path.join(self.d, "read", f + ".mishear.json"), {})
+            out[f] = sorted((it["cue"], it["text"], it["meant"]) for it in d.get("items", []))
+        return out
+
+    def asked_about(self, n):
+        return [b["messages"][1]["content"] for b in self.fake.asked[n:] if b["messages"][0]["content"].startswith("JOB: mishear")]
+
+    def test_1_first_read_in_full_then_nothing_asked(self):
+        r = draft.mishear_pass(self.prep, self.cfg, pause=0)
+        n = r["counts"]["transcripts"]
+        self.assertEqual(r["counts"]["transcripts read in full"], n)
+        at = len(self.fake.asked)
+        r = draft.mishear_pass(self.prep, self.cfg, pause=0)
+        self.assertEqual(len(self.fake.asked), at)
+        self.assertEqual(r["counts"]["transcripts read before (not read again)"], n)
+
+    def test_2_a_name_added_asks_about_it_alone_and_only_where_something_sounds_like_it(self):
+        before = self.kept()
+        self.assertTrue(self.prep.add("Organisations", "Waterbrook Estate", "[estate Z]", "added for the test",
+                                      source="local model", reviewed=True)["ok"])
+        at = len(self.fake.asked)
+        r = draft.mishear_pass(self.prep, self.cfg, pause=0)
+        c = r["counts"]
+        asked = self.asked_about(at)
+        self.assertTrue(asked)
+        for user in asked:                           # the new name alone, never the whole list
+            self.assertEqual([l for l in user.split("\n") if l.startswith("- ")], ["- Waterbrook Estate"])
+        self.assertEqual(c["transcripts asked about names new to the list only"], c["transcripts"])
+        self.assertNotIn("transcripts read in full", c)
+        self.assertGreater(c["passages asked about for names new to the list"], 0)
+        after = self.kept()
+        for f in after:                              # what was found before is all kept
+            self.assertTrue(set(before[f]) <= set(after[f]), f)
+        added = {x for f in after for x in after[f]} - {x for f in before for x in before[f]}
+        self.assertTrue(added)
+        self.assertEqual({x[2] for x in added}, {"Waterbrook Estate"})
+        self.__class__.delta = after
+
+    def test_3_the_same_as_reading_everything_again(self):
+        for f in os.listdir(os.path.join(self.d, "read")):
+            if f.endswith(".mishear.json"):
+                os.remove(os.path.join(self.d, "read", f))
+        r = draft.mishear_pass(self.prep, self.cfg, pause=0)
+        self.assertEqual(r["counts"]["transcripts read in full"], r["counts"]["transcripts"])
+        self.assertEqual(self.kept(), self.delta)
+
+    def test_4_a_name_gone_from_the_list_drops_what_was_found_for_it_and_asks_nothing(self):
+        self.assertTrue(self.prep.remove_row("Organisations", "Waterbrook Estate")["ok"])
+        for _ in range(5):                                       # and the mishearing the last pass made of it
+            rows = [r for r in self.prep.table_object().model_rows() if r["normal"] == "Waterbrook Estate"]
+            if not rows:
+                break
+            self.assertTrue(self.prep.remove_row(rows[0]["sheet"], rows[0]["term"])["ok"])
+        self.assertNotIn("Waterbrook Estate", draft.known_names(self.prep._pipeline(), self.prep.table_object(), {}))
+        self.fake.mishearings.pop()                              # so that it is not found again by test 5
+        at = len(self.fake.asked)
+        r = draft.mishear_pass(self.prep, self.cfg, pause=0)
+        self.assertEqual(self.asked_about(at), [])
+        self.assertGreater(r["counts"].get("mishearings dropped: of names no longer on the list", 0), 0, r["counts"])
+        self.assertNotIn("Waterbrook Estate", json.dumps(self.kept()))
+
+    def test_4b_a_name_like_nothing_in_any_passage_asks_nothing(self):
+        self.assertTrue(self.prep.add("Organisations", "Zyzzyvax", "[thing Z]", "added for the test",
+                                      source="local model", reviewed=True)["ok"])
+        at = len(self.fake.asked)
+        r = draft.mishear_pass(self.prep, self.cfg, pause=0)
+        self.assertEqual(self.asked_about(at), [])
+        self.assertGreater(r["counts"]["passages passed over: nothing in them like a name new to the list"], 0)
+        self.assertNotIn("passages asked about for names new to the list", r["counts"])
+        self.assertTrue(self.prep.remove_row("Organisations", "Zyzzyvax")["ok"])
+
+    def test_5_kept_answers_from_before_3_5_6_are_used_when_the_list_is_the_same(self):
+        draft.mishear_pass(self.prep, self.cfg, pause=0)        # the list as it stands now
+        for f in os.listdir(os.path.join(self.d, "read")):
+            if f.endswith(".mishear.json"):
+                path = os.path.join(self.d, "read", f)
+                d = draft._json(path, {})
+                draft._save(path, {"sig": d["sig"], "items": d["items"]})     # as 3.5.5 kept them
+        at = len(self.fake.asked)
+        r = draft.mishear_pass(self.prep, self.cfg, pause=0)
+        self.assertEqual(len(self.fake.asked), at)
+        self.assertEqual(r["counts"]["transcripts read before (not read again)"], r["counts"]["transcripts"])
+        self.assertTrue(all("names" in draft._json(os.path.join(self.d, "read", f), {})
+                            for f in os.listdir(os.path.join(self.d, "read")) if f.endswith(".mishear.json")))
+
+
+class TheScreenPassesOverNothingThatCouldBeKept(unittest.TestCase):
+    """sounds_like is true wherever some run of whole words is alike enough to a name for work_out
+    to keep it: checked against every run of words, by brute force, on random wordings."""
+
+    def test_against_every_run_of_words(self):
+        import random
+        rnd = random.Random(7)
+        nk = anon_table.norm_key
+        names = ["Wattlebrook", "Quillfeather Shire Council", "QGA", "Lower Marrowby", "Jo", "The Saltbush Collective"]
+        pool = ("walter brook wattle brooke quill feather shire counsel q g a lower marrow be low "
+                "the a and of salt bush collect if jo joe so we went there garden").split()
+        for _ in range(400):
+            words = [rnd.choice(pool) for _ in range(rnd.randint(1, 14))]
+            text = " ".join(w.capitalize() if rnd.random() < .3 else w for w in words)
+            for name in names:
+                right = nk(name)
+                truth = any(draft.alike(nk(" ".join(words[i:j])), right) >= draft.ALIKE
+                            for i in range(len(words)) for j in range(i + 1, len(words) + 1))
+                if truth:
+                    self.assertTrue(draft.sounds_like([name], nk)(text), (text, name))
+
+    def test_it_does_pass_over_what_is_nothing_like_the_name(self):
+        test = draft.sounds_like(["Quillfeather Shire Council"], anon_table.norm_key)
+        self.assertFalse(test("so we went there and it was good"))
+        self.assertTrue(test("the quill feather shire counsel said no"))
+
+
 class TheRuleForOneWordingInTwoRows(unittest.TestCase):
     """anon_table.py and anonymise_vtt.py: a row limited to certain cues stands beside any other row
     for the same wording, comes first at its cues, and is nothing anywhere else."""

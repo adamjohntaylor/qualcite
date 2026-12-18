@@ -1,5 +1,16 @@
 # Qualcite: changes
 
+- 3.5.6 (2026-12-18): **after a change to the names in the table, the *mishearings* part of the run asks the model only about what changed.** Adam had changed one participant's name and the part read every transcript again: "Why does it need to go through EVERY transcript again?", then "make the change".
+  - **Why it read everything:** the model is given every name in the table at once, and what it answered for a transcript was kept against that whole list. One name changed the list, so no kept answer could be used.
+  - **Now:** what was found for names still in the table is kept; what was found for a name no longer in it is dropped; and the model is asked about the new or changed names alone. A participant renamed counts as one name gone and one new. A name only removed asks nothing.
+  - **And only where something could be a mishearing of it:** a passage is sent only if some run of its words is at least as alike, by letters, to the new name as a mishearing must be to be kept at all (0.45). Nothing that could have been kept is passed over. This bar is low, so in passages of 1,200 words it passes over few; the saving is mostly in asking about one name instead of all of them.
+  - **Not the same question as a full reading:** the model sees one name, not the whole list. A word it would have tied to the new name, rather than to an old one, can now be tied to both, and both come to step 3 for you to judge. A word once tied to the removed name is not asked about again unless it sounds like a new one.
+  - **The same in step 2,** *Add what the model on this computer finds*, whose second reading works the same way.
+  - **Once:** a transcript whose kept answer was made before 3.5.6 does not say which names it was asked about. Where the table has not changed since, nothing is asked and the names are recorded; where it has, that transcript is read in full once more.
+  - A change to the prompt, the model file or a transcript still reads the transcript in full, as before.
+  - Not measured on the laptop: how much faster it is depends on where the model's time goes.
+  - `app/draft.py` (`read_mishearings`, `sounds_like`); `docs/HOWTO-mishearings-rerun.md`.
+  - Checks, in the session's workspace on the invented study: eight new in `tests/test_draft.py` (a name added asks about it alone, and gives what a full reading gives with the scripted model; a name removed asks nothing; a name like nothing asks nothing; kept answers from 3.5.5 used; the screen against every run of words of 400 random wordings).
 - 3.5.5 (2026-12-18): **on the Workflow page a card's name and the smaller words after it stand on the same line of writing.** Adam sent a picture of step 1's heading, *Zoom files* and *Bring in the transcripts and recordings*: "see how the heading and the sub-heading are not bottom aligned?"
   - The two were each centred in the heading by itself, so the smaller words sat about a pixel higher than the foot of the name. Now the feet of their letters are on one line, on the four numbered steps, *Coding by an outside AI* and *Export project as single package*. The number, the i button and the state are where they were.
   - Nothing any card does has changed.

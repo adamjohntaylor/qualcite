@@ -224,13 +224,19 @@ class Reader:
                             "public": bool(it.get("public")), "cues": at, "label": label})
         return out
 
-    def mishear(self, cues, known):
-        """[{cue, text, meant, ordinary}] for the names in `known`."""
+    def mishear(self, cues, known, screen=None):
+        """[{cue, text, meant, ordinary}] for the names in `known`. With `screen` (3.5.6), a
+        piece is asked about only where screen(cue text) is true of one of its cues."""
         if not known:
             return []
         head = "Names known to be right:\n%s\n\nTranscript:\n" % "\n".join("- " + k for k in known)
         out = []
         for piece in pieces_of(cues, self.budget):
+            if screen is not None:
+                if not any(screen(c["text"]) for c in piece):
+                    self.facts["passages passed over: nothing in them like a name new to the list"] += 1
+                    continue
+                self.facts["passages asked about for names new to the list"] += 1
             got = self._piece(prompt(MISHEAR), lambda c: "[%d] %s: %s" % (c["n"], c["speaker"] or "-", c["text"]),
                               head, mishear_schema(known), "mishearings", piece)
             by_n = {c["n"]: c for c in piece}
@@ -255,6 +261,86 @@ class Reader:
 
 class Stopped(Exception):
     pass
+
+
+# --------------------------------------------------------------------------
+# The second pass on a re-run (3.5.6): only what the change to the list asks
+# --------------------------------------------------------------------------
+def sounds_like(names, nk):
+    """A test on a cue's wording: True if some run of its whole words could be kept by
+    work_out as a mishearing of one of `names`, that is, is at least ALIKE to it by letters
+    (the same measure, the same order, by `alike`). Runs are of whole words because a row of
+    the table matches whole words only (anon_table.compile_terms). No longer run is tried
+    than could reach ALIKE: with M letters matched, ratio = 2M / (len(a) + len(b)) and
+    M <= len(b), so len(a) <= len(b) * (2 / ALIKE - 1). Nothing that could pass is passed
+    over, so a passage passed over is one where nothing the model said could have been kept.
+    A name with no letters a to z or digits cannot be screened: every passage is asked."""
+    wanted = []
+    for name in names:
+        b = letters_only(nk(name))
+        if not b:
+            return lambda text: True
+        m = difflib.SequenceMatcher(None, "", b)          # as alike() makes it
+        wanted.append((m, int(len(b) * (2.0 / ALIKE - 1)) + 1))
+
+    def test(text):
+        words = [letters_only(w) for w in re.findall(r"\w+", text)]
+        for i in range(len(words)):
+            a = ""
+            for j in range(i, len(words)):
+                a += words[j]
+                if not a:
+                    continue
+                longest = True
+                for m, most in wanted:
+                    if len(a) > most:
+                        continue
+                    longest = False
+                    m.set_seq1(a)
+                    if m.real_quick_ratio() >= ALIKE and m.quick_ratio() >= ALIKE and m.ratio() >= ALIKE:
+                        return True
+                if longest:
+                    break
+        return False
+    return test
+
+
+def read_mishearings(reader, at, path, f, cues, known, stamp, d, facts):
+    """The second pass for one transcript, using what was kept from the last time.
+
+    The same transcript, prompt, model and list of names: nothing is asked. The same
+    transcript, prompt and model, a different list (3.5.6): what was found for names still on
+    the list is kept, what was found for names gone from it is dropped, and the model is
+    asked about the names new to the list only, and only about the passages where something
+    sounds like one of them (sounds_like). Anything else, or a kept answer that does not say
+    which names it was asked about (made before 3.5.6): the whole transcript is read again."""
+    digest = localmodel.sha256_of(path)
+    base = sha("%s|%s|%s" % (digest, MISHEAR, stamp))
+    sig = sha("%s|%s|%s|%s" % (digest, MISHEAR, stamp, sha("\n".join(known))))
+    where = os.path.join(d, "read", f + ".mishear.json")
+    kept = _json(where, {})
+    if kept.get("sig") == sig and isinstance(kept.get("items"), list):
+        items = kept["items"]
+        facts["transcripts read before (not read again)"] += 1
+        if kept.get("names") == list(known):
+            return items
+    elif kept.get("base") == base and isinstance(kept.get("names"), list) and isinstance(kept.get("items"), list):
+        now = set(known)
+        before = set(kept["names"])
+        added = [n for n in known if n not in before]
+        items = [it for it in kept["items"] if isinstance(it, dict) and it.get("meant") in now]
+        facts["mishearings dropped: of names no longer on the list"] += len(kept["items"]) - len(items)
+        facts["names new to the list"] = max(facts["names new to the list"], len(added))
+        if added:
+            items = items + reader.mishear(cues, added, sounds_like(added, at.norm_key))
+            facts["transcripts asked about names new to the list only"] += 1
+        else:
+            facts["transcripts read before (not read again)"] += 1
+    else:
+        items = reader.mishear(cues, known)
+        facts["transcripts read in full"] += 1
+    _save(where, {"sig": sig, "base": base, "names": list(known), "items": items})
+    return items
 
 
 # --------------------------------------------------------------------------
@@ -840,17 +926,14 @@ def run(prep, config=None, say=None, stop=None, first_third=1, budget=PIECE_WORD
                     _save(os.path.join(d, "read", f + ".find.json"), {"sig": sig, "items": found[f]})
             table = prep.table_object()
             known = known_names(at, table, found)
-            ksig = sha("\n".join(known))
+            second = Counter()                         # counted apart: the first pass counts its own reading
             for i, f in enumerate(files):
                 say(len(files) + i, 2 * len(files), "mishearings")
-                path = os.path.join(prep.raw, f)
-                sig = sha("%s|%s|%s|%s" % (localmodel.sha256_of(path), MISHEAR, stamp, ksig))
-                kept = _json(os.path.join(d, "read", f + ".mishear.json"), {})
-                if kept.get("sig") == sig:
-                    misheard[f] = kept["items"]
-                else:
-                    misheard[f] = reader.mishear(texts[f], known)
-                    _save(os.path.join(d, "read", f + ".mishear.json"), {"sig": sig, "items": misheard[f]})
+                misheard[f] = read_mishearings(reader, at, os.path.join(prep.raw, f), f, texts[f], known,
+                                               stamp, d, second)
+            for k, v in second.items():
+                if k != "transcripts read before (not read again)":
+                    facts["mishearings: " + k] += v
         except Stopped:
             stopped = True
     facts.update(reader.facts)
@@ -906,7 +989,6 @@ def mishear_pass(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pau
     facts, t0 = Counter(), time.time()
     known = known_names(at, table, {})
     facts["names of your table the model was given"] = len(known)
-    ksig = sha("\n".join(known))
     stamp = "%s|%s" % (state["model_file"], budget)
     texts, misheard = {}, {}
     with awake():
@@ -914,14 +996,7 @@ def mishear_pass(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pau
             say(i, len(files), "mishearings")
             path = os.path.join(prep.raw, f)
             texts[f] = at.read_vtt(path)
-            sig = sha("%s|%s|%s|%s" % (localmodel.sha256_of(path), MISHEAR, stamp, ksig))
-            kept = _json(os.path.join(d, "read", f + ".mishear.json"), {})
-            if kept.get("sig") == sig:
-                misheard[f] = kept["items"]
-                facts["transcripts read before (not read again)"] += 1
-            else:
-                misheard[f] = reader.mishear(texts[f], known)
-                _save(os.path.join(d, "read", f + ".mishear.json"), {"sig": sig, "items": misheard[f]})
+            misheard[f] = read_mishearings(reader, at, path, f, texts[f], known, stamp, d, facts)
     facts.update(reader.facts)
     facts["transcripts"] = len(files)
     rec = record(locked)
