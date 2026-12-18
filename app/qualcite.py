@@ -57,6 +57,7 @@ work is done by the modules beside it:
     localmodel.py the language model on this computer: the one outgoing connection, loopback only
     tidy.py       the checks every answer of that model is put to
     draft.py      the table drafted by that model: what it finds, tied and given replacements by code
+    wording.py    the fixed words of the pages, read from app/ui/wording.txt, which the researcher can edit
     siteserve.py  a built site's own program (not used by this file)
 """
 import argparse
@@ -101,6 +102,7 @@ import sources                                    # noqa: E402
 import tidying                                    # noqa: E402
 import twin                                       # noqa: E402
 import unattended                                 # noqa: E402
+import wording                                    # noqa: E402
 import gatehousedoor                               # noqa: E402
 from model import ModelError                      # noqa: E402
 from study import Study                  # noqa: E402
@@ -1709,6 +1711,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
+            if path == "/ui/wording.json":             # the fixed words of the pages, from app/ui/wording.txt (3.6.0)
+                got = wording.page()
+                return self.send_json({"words": got["words"], "problems": got["problems"]})
             if path.startswith("/ui/"):                # the interface's own files: nothing private in them
                 name = os.path.basename(path)
                 if name == "index.html":

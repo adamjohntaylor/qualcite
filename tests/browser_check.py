@@ -28,11 +28,13 @@ import make_synthetic_study as syn      # noqa: E402
 import model                            # noqa: E402
 import qdpx                             # noqa: E402
 import unattended                       # noqa: E402
+import wording                          # noqa: E402
 from fake_model import Fake             # noqa: E402
 from fake_provider import Provider      # noqa: E402
 from test_app import Server, Site, leaks_in       # noqa: E402
 
 RESULTS = []
+W = wording.text            # an entry of app/ui/wording.txt as it reads on the page (3.6.0): the words the checks expect
 
 
 def check(name, ok, detail=""):
@@ -49,6 +51,10 @@ def main():
     p = syn.build(os.path.join(tmp, "study"), "raw", quiet=True)
     # Gatehouse keeps its settings and key on the computer; for the checks, in a place of their own
     os.environ["QUALCITE_GATEHOUSE_SETTINGS"] = os.path.join(tmp, "this-computer", "Qualcite-gatehouse")
+    # the words of the pages are read from a copy of wording.txt, so that a check can change them (3.6.0)
+    words_file = os.path.join(tmp, "wording.txt")
+    shutil.copyfile(wording.FILE, words_file)
+    os.environ[wording.ENV] = words_file
     server = Server(p["machine"])
     base = "http://localhost:%d/" % server.port
     pid = model.Project(p["root"]).id
@@ -134,14 +140,14 @@ def main():
             page.click('#now [data-goto]')
             unfold()
             nav = [x.strip() for x in text("#nav").split("\n") if x.strip()]
-            check("the project has two pages: Workflow and Settings", nav == ["Shared-Ground", "Workflow", "Settings"], str(nav))
+            check("the project has two pages: Workflow and Settings", nav == ["Shared-Ground", W("nav.workflow.label"), W("nav.settings.label")], str(nav))
             for old in ("prepare", "handover", "ai", "codes", "search", "export", "site", "s/x"):
                 fresh(base + "#/p/%s/%s" % (pid, old))
                 page.wait_for_selector("#st-side")
             check("every old address of a project leads to the workflow", page.locator("#st-1").count() == 1)
             names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 4)]
             check("four steps, in order, Zoom files the first, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("1234++")
-                  and page.locator(".card.wf").count() == 7 and "Zoom files" in page.locator("#wf-store h2").inner_text(), str(names))
+                  and page.locator(".card.wf").count() == 7 and W("step1.heading") in page.locator("#wf-store h2").inner_text(), str(names))
             order = page.evaluate("""() => [...document.querySelectorAll('#main > .zone, #main > .card.wf')].map(e => e.id || e.className)""")
             check("the main line of four steps, then the side line, then the bundle with real names, and nothing else",
                   order == ["zone yours", "wf-store", "st-1", "st-2", "st-3", "st-side", "st-gate", "st-bundle"], str(order))
@@ -151,8 +157,8 @@ def main():
                 return [c.className.split(' ').filter(x => x.startsWith('opt-')).join(), o.lastChild.textContent.trim(),
                         getComputedStyle(c).backgroundColor, Math.round(h.right - r.right)]; })""")
             check("each optional card has its banner's colour, and the banner's words at the right of its heading",
-                  [o[:2] for o in opts] == [["opt-lock", "Optional \u00b7 anonymised copies only"], ["opt-lock", "Optional \u00b7 anonymised copies only"],
-                                            ["opt-real", "Optional \u00b7 real names and recordings, for a co-researcher"]]
+                  [o[:2] for o in opts] == [["opt-lock", W("optional.anonymised.label")], ["opt-lock", W("optional.anonymised.label")],
+                                            ["opt-real", W("optional.real-names.label")]]
                   and [o[2] for o in opts] == ["rgb(255, 251, 235)", "rgb(255, 251, 235)", "rgb(254, 242, 242)"]
                   and all(o[3] == 0 for o in opts), str(opts))
             # 3.5.4 (Adam): the four numbered cards are light green
@@ -171,9 +177,48 @@ def main():
             check("in each card's heading the name and the words after it stand on the same line of writing, the name still level with its circle",
                   len(lines) == 6 and all(abs(d) < 0.01 and abs(m) <= 1 for d, m in lines), str(lines))
             check("the bundle's card is headed Export project as single package",
-                  "Export project as single package" in page.locator("#st-bundle > h2").inner_text().split("\n")[:2], page.locator("#st-bundle > h2").inner_text())
+                  W("package.heading") in page.locator("#st-bundle > h2").inner_text().split("\n")[:2], page.locator("#st-bundle > h2").inner_text())
             check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in
-                  ((1, "Draft the table"), (2, "Check the table"), (3, "The run"))), str(names))
+                  ((1, W("step2.heading")), (2, W("step3.heading")), (3, W("step4.heading")))), str(names))
+            # 3.6.0 (Adam): headings, sub-headings, the words on buttons and the pop-ups are read from wording.txt
+            shown = page.evaluate("""() => ({h: document.querySelector('#wf-store > h2 .wf-name').textContent,
+                sub: document.querySelector('#wf-store > h2 .wf-what').textContent, tip: document.querySelector('#wf-store > h2 button.info').title,
+                title: document.querySelector('#p-0 .syntax-head strong').textContent, lead: document.querySelector('#p-0 p.lead').textContent,
+                rows: document.querySelectorAll('#p-0 table tr').length, brackets: (document.querySelector('#main').innerHTML.match(/\\[[a-z0-9-]+(\\.[a-z0-9-]+)+\\]/g) || [])})""")
+            check("a card's heading, sub-heading, i button and pop-up are the entries of wording.txt, and no entry is missing from the page",
+                  [shown["h"], shown["sub"], shown["tip"], shown["title"]] == [W("step1.heading"), W("step1.sub-heading"), W("step1.pop-up-hint"), W("step1.pop-up-title")]
+                  and W("step1.pop-up").startswith(shown["lead"]) and shown["rows"] == wording.words("step1.pop-up").count("<tr>") and shown["brackets"] == [], str(shown)[:300])
+
+            def reword(whole, name, new=None):
+                """The file with the first line of one entry's words changed, or with its name mistyped."""
+                lines = whole.split("\n")
+                i = lines.index("[%s]" % name)
+                if new is None:
+                    lines[i] = "[%s-mistyped]" % name
+                else:
+                    lines[i + 1] = new
+                return "\n".join(lines)
+            with open(words_file, encoding="utf-8") as f:
+                as_shipped = f.read()
+            changed = reword(reword(reword(reword(as_shipped, "step1.heading", "Zoom downloads"), "step1.add-files.button", "Bring files in"),
+                                    "step1.pop-up-title", "About the first step"), "step1.sort.button")
+            with open(words_file, "w", encoding="utf-8", newline="\r\n") as f:        # as Notepad may save it
+                f.write("\ufeff" + changed)
+            fresh(base + "#/p/" + pid, reload=True)
+            page.wait_for_selector("#up-go")
+            check("words changed in wording.txt show after the page is reloaded, with Qualcite left running",
+                  "Zoom downloads" in page.locator("#wf-store > h2").inner_text() and text("#up-go") == "Bring files in"
+                  and page.evaluate("document.querySelector('#p-0 .syntax-head strong').textContent") == "About the first step"
+                  and W("step1.heading") == "Zoom downloads", page.locator("#wf-store > h2").inner_text())
+            check("an entry whose name is gone from the file shows as that name in square brackets, and the rest of the page is as it was",
+                  text('#b0 [data-act="sort"]') == "[step1.sort.button]" and W("step2.heading") in page.locator("#st-1 h2").inner_text()
+                  and page.locator("#run-parts li").count() == 9, text("#b0")[-200:])
+            with open(words_file, "w", encoding="utf-8", newline="\n") as f:
+                f.write(as_shipped)
+            fresh(base + "#/p/" + pid, reload=True)
+            page.wait_for_selector("#up-go")
+            check("and the words are back when the file is put back", text("#up-go") == W("step1.add-files.button") and text('#b0 [data-act="sort"]') == W("step1.sort.button")
+                  and "Zoom downloads" not in text("#main"))
             page.evaluate("() => { document.querySelectorAll('#stages .stage').forEach(d => { d.hidden = true; }); }")
             check("the bar of the run is on the page before any run: eight segments, none open",
                   page.locator("#run-parts li[data-part]").count() == 8 and page.locator("#stages .stage:not([hidden])").count() == 0
@@ -186,7 +231,7 @@ def main():
             page.click('#run-parts li[data-part="3"]')
             check("a click on a segment opens its part underneath, with what it does and a button to do it by itself",
                   page.locator("#stages .stage:not([hidden])").count() == 1 and page.locator("#part-3").is_visible()
-                  and "Tidies the wording" in text("#part-3") and text("#only-3") == "Tidy the wording" and page.locator("#only-3").is_disabled()
+                  and W("step4.part.tidy.sub-heading") in text("#part-3") and text("#only-3") == W("step4.part.tidy.button") and page.locator("#only-3").is_disabled()
                   and text("#ps-3") == "no run yet" and "sel" in page.locator('#run-parts li[data-part="3"]').get_attribute("class"))
             page.click('#run-parts li[data-part="2"]')
             check("another segment takes its place; apply and project keep their own buttons",
@@ -234,7 +279,7 @@ def main():
             for i, path in enumerate(ups):
                 with open(path, "wb") as f:
                     f.write(b"x" * (300000 if i == 0 else 20))
-            check("step 1 offers to add Zoom files from this computer", page.locator("#up-go").inner_text() == "Add Zoom files from this computer"
+            check("step 1 offers to add Zoom files from this computer", page.locator("#up-go").inner_text() == W("step1.add-files.button")
                   and page.locator("#up-files").is_hidden(), text("#b0")[:80])
             page.set_input_files("#up-files", ups)
             page.wait_for_selector("#up-next", timeout=60000)
@@ -403,7 +448,7 @@ def main():
             check("step 5 says the site holds real names and where it is kept",
                   "real names" in text("#si-where") and "locked store" in text("#si-where") and page.locator("#si-dir").count() == 0)
             check("the site is built by itself in one place only: its segment of the run's bar",
-                  page.locator("#si-build").count() == 0 and page.locator("[data-sitebuild]").count() == 0 and text("#only-7") == "Build the site")
+                  page.locator("#si-build").count() == 0 and page.locator("[data-sitebuild]").count() == 0 and text("#only-7") == W("step4.site.build.button"))
             page.click("#only-7")
             page.wait_for_selector("#si-fresh", timeout=120000)
             check("the site is built there, with its launcher",
@@ -426,7 +471,7 @@ def main():
                   and not [w for w in ("Hand-over page", "Prepare page", "AI coding page", "Sources page") if w in page.content()])
             page.goto(base + "#/p/%s/settings" % pid)
             page.wait_for_selector("#st-pasteurl")
-            check("Settings opens", "The local model" in page.content())
+            check("Settings opens", W("settings.local-model.heading") in text("#main"))
             page.wait_for_selector("#sm-setup")
             check("the language model is not set up until asked", "Not set up on this computer yet" in text("#sm"))
             page.click("#sm-setup")
@@ -471,7 +516,7 @@ def main():
                         page.locator("#sgh-check").is_disabled(), page.locator("#sgh-forget").is_disabled(), text("#sgh-place"))))
             page.click('button[data-dialog="se-i-gate"]')
             check("its i button says where the key is kept and that it is never shown again",
-                  page.locator("#se-i-gate").is_visible() and "never shown" in page.inner_text("#se-i-gate"), page.inner_text("#se-i-gate")[:200])
+                  page.locator("#se-i-gate").is_visible() and W("settings.gatehouse.pop-up-title") in page.inner_text("#se-i-gate") and "never shown" in page.inner_text("#se-i-gate"), page.inner_text("#se-i-gate")[:200])
             page.click("#se-i-gate [data-close]")
             page.fill("#sgh-address", "http://example.com")
             page.click("#sgh-save")
@@ -507,7 +552,7 @@ def main():
             page.wait_for_selector("#gate-start")
             check("Gatehouse is a card of its own under the outside coding card, its heading set as that card's, with its icon and i button, not started",
                   text("#ss-gate") == "not started" and page.locator("#st-gate > h2 button.info").count() == 1 and page.locator("#st-side #bgate").count() == 0
-                  and "Gatehouse" in text("#st-gate > h2") and page.locator("#st-gate > h2 svg.gate-icon").is_visible()
+                  and W("gatehouse.heading") in text("#st-gate > h2") and page.locator("#st-gate > h2 svg.gate-icon").is_visible()
                   and page.evaluate("[getComputedStyle(document.querySelector('#st-gate > h2')).font, getComputedStyle(document.querySelector('#st-side > h2')).font].reduce((a, b) => a === b)")
                   and page.evaluate("document.querySelector('#st-side').nextElementSibling.id") == "st-gate", text("#st-gate > h2"))
             page.click("#gate-start")
@@ -1040,7 +1085,8 @@ def main():
                 page.wait_for_selector("#ask[open]")
                 fits = page.evaluate("() => { const d = document.querySelector('#ask'); return d.scrollHeight <= d.clientHeight + 1 && d.getBoundingClientRect().bottom <= innerHeight; }")
                 check("the question before the run shows its whole message, with no scroll bar",
-                      fits and "leave its lid open" in text("#ask") and "applied straight away" in text("#ask"), text("#ask")[:120])
+                      fits and W("step4.begin.question-title") in text("#ask") and text("#ask-ok") == W("step4.begin.button")
+                      and "".join(W("step4.begin.question").split()) == "".join(page.evaluate("[...document.querySelectorAll('#ask > p:not(.ask-go)')].map(p => p.textContent).join('')").split()), text("#ask")[:120])
                 shot(page, "11-start-the-run")
                 page.click("#ask-no")
                 check("Cancel starts nothing", page.locator("#ask").count() == 0 and page.locator("#run-go").get_attribute("data-run") == "start")
@@ -1048,7 +1094,7 @@ def main():
                 page.click("#ask-ok")
                 page.wait_for_selector("#run-items li", timeout=60000)
                 check("the run starts from step 3 and shows its parts, then the report", page.locator("#run-parts li").count() == 9
-                      and page.locator("#run-go").inner_text() == "Stop the run", text("#run-state"))
+                      and page.locator("#run-go").inner_text() == W("step4.stop.button"), text("#run-state"))
                 check("the run shows a bar of segments for its parts and one for the interviews",
                       page.locator("#run-parts li .seg i").count() == 9 and page.locator("#run-items li").count() == 5
                       and page.locator("#run-parts li.done").count() == 3 and page.locator("#run-items li.done").count() == 2
@@ -1090,7 +1136,7 @@ def main():
                 page.evaluate("() => { document.querySelector('#opt-look').open = false; }")
                 check("the check of the anonymised copies is an optional part, closed, and says it has not been taken",
                       page.locator("#st-side h3").count() == 1 and not page.locator("#look-go").is_visible()
-                      and text("#ss-look") == "not taken" and "Optional" in text("#opt-look > summary"), text("#opt-look > summary"))
+                      and text("#ss-look") == "not taken" and W("outside.check.heading") in text("#opt-look > summary"), text("#opt-look > summary"))
                 check("by copy and paste nothing waits for it: an interview can be chosen at once",
                       not page.locator("#pc-src").is_disabled() and "until" not in text("#jb-d"), text("#jb-d")[:200])
                 page.click("#opt-look > summary")
@@ -1144,7 +1190,7 @@ def main():
                     page.click('#run-parts li[data-part="7"]')
                 check("a click on the green site segment offers to open the site or build it again, with its details; its words stay closed",
                       page.locator("#si-open").is_visible() and not page.locator("#si-open").is_disabled()
-                      and text("#only-7") == "Build the site again" and page.locator("#si-built").is_visible() and page.locator("#si-path").is_visible()
+                      and text("#only-7") == W("step4.site.build-again.button") and page.locator("#si-built").is_visible() and page.locator("#si-path").is_visible()
                       and not page.locator("#si-save").is_visible(), text("#part-7")[:200])
                 shot(page, "08-the-site-segment")
                 classes = [x.get_attribute("class") for x in page.locator("#run-parts li").all()]

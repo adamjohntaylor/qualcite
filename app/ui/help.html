@@ -461,6 +461,20 @@
 <li>The line <em>It refuses a request without the key</em> must say yes. If it does not, stop the server and start it again with the key.</li>
 </ul>
 
+<h2 id="wording">Changing the words on the pages</h2>
+<p>The headings, the sub-headings, the words on the buttons and the text of the pop-ups of Qualcite's pages (Projects, Workflow and Settings) are kept in one file that you can change: <code>wording.txt</code>, in the folder <code>app\ui</code> of the Qualcite folder.</p>
+<table class="plain">
+<tr><td>To change some words</td><td>Open <code>wording.txt</code> in Notepad. Find the words (Ctrl+F). Change them, and leave the name in square brackets above them as it is. Save. Reload Qualcite's page (F5). Qualcite does not need to be started again.</td></tr>
+<tr><td>How the file is laid out</td><td>A name in square brackets on a line of its own, such as <code>[step1.heading]</code>, then the words that belong to it. The end of the name says what the words are: a heading, a sub-heading, a button, a pop-up. The notes at the top of the file explain the rest.</td></tr>
+<tr><td>In a pop-up</td><td>A blank line starts a new paragraph. A line with <code>|</code> in it is a row of the pop-up's table: the term, then what it means.</td></tr>
+<tr><td>A word in curly brackets</td><td>Such as <code>{n}</code>. Qualcite puts a number or a name there. Keep it.</td></tr>
+<tr><td>A name in square brackets on the page</td><td>For example <code>[step1.heading]</code> where a heading should be. That name has been deleted from the file or changed. Put it back as the page shows it.</td></tr>
+<tr><td>What is not in the file</td><td>Sentences that Qualcite puts together from numbers or from how the project stands, such as the <b>Now</b> line and the small print under the buttons; the names of the boxes you type in; the names of the eight parts of the run; this Help; Gatehouse's own page; and the site.</td></tr>
+<tr><td>If you rename a heading or a button</td><td>Other pop-ups, and this Help, may still use the old name. Search <code>wording.txt</code> for the old words and change them there too. Help is not changed by the file.</td></tr>
+<tr><td>Afterwards</td><td>Run <code>Qualcite-PUSH.cmd</code>, as after any change in the Qualcite folder. Until you do, <code>Qualcite-UPDATE.cmd</code> stops and says that there are changes not yet sent.</td></tr>
+</table>
+<p>The steps in full are in <code>docs\HOWTO-wording.md</code> in the Qualcite folder.</p>
+
 <h2 id="safety">Backups</h2>
 <ul>
 <li>Each time a project is opened, a copy of its project file is saved in the project's <code>backups</code> folder. The last 40 are kept.</li>

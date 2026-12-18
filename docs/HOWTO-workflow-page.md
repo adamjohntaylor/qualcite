@@ -5,6 +5,8 @@ began with Adam asking why *The report*, *Site* and *NVivo file* still stood as 
 when the run already does the work of two of them. Since 3.1.0 *Zoom files* is step 1 and the
 other three have each moved up one.
 
+**Since 3.6.0 the headings, sub-headings, buttons and pop-ups of this page are in `app\ui\wording.txt`, which you can change** (`docs/HOWTO-wording.md`). This note uses the words Qualcite came with.
+
 ## The page in one look
 
 | On the page | What it is | Do you have to do it? |
