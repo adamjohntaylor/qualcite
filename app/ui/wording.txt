@@ -858,7 +858,7 @@ Start the run
 # ---- Coding by an outside AI -----------------------------------------------
 
 [outside.heading]
-Coding by an outside AI
+AI Coding
 
 [outside.sub-heading]
 Export the anonymised copies, import the codings
