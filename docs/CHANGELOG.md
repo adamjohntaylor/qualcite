@@ -1,5 +1,6 @@
 # Qualcite: changes
 
+- 3.6.9 (2026-12-19): **the factory picture's top-left gate matches the bottom-right one.** Adam, with a picture of the left gate: "It is a bit off. It needs to match the bottom right gate." Its two posts now stand either side of the belt, 6 pixels wide, the second 6 pixels clear of the belt, under a lintel 40 pixels long, as the right gate's do; the wall starts where the lintel ends. `app/ui/app.js` (`fpPicture`). Checks: `node --check`, `tests/test_wording.py`, `tests/test_gatehouse.py`.
 - 3.6.8 (2026-12-19): **a third way of showing the Workflow page: both, side by side.** Adam: "make a third interface. It has the words and bars on the left half of the screen. The factory UI is on the right half ... The whole UI expands to fit the entirety of the available window."
   - On the Settings page, *How the Workflow page shows where things stand* has a third choice, **Both, side by side**.
   - The page is as wide as the window. The left half is the *Words and bars* page, unchanged; the right half is the factory picture, which stays in view while the left half scrolls and is sized to fit the window.

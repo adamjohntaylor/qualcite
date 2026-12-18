@@ -987,8 +987,8 @@
         '<path class="fp-belt-under" d="' + FP_BELT + '" transform="translate(0,6)"/><path id="fp-belt" class="fp-belt" d="' + FP_BELT + '"/>' +
         '<path id="fp-rollers" class="fp-rollers" d="' + FP_BELT + '"/>' +
         /* the two walls, each with its gate where the belt passes through */
-        '<line class="fp-wall" x1="46" y1="' + FP_WALL1 + '" x2="690" y2="' + FP_WALL1 + '"/>' +
-        '<g class="fp-gate"><rect x="0" y="' + (FP_WALL1 - 17) + '" width="5" height="32"/><rect x="26" y="' + (FP_WALL1 - 17) + '" width="5" height="32"/><rect x="0" y="' + (FP_WALL1 - 21) + '" width="44" height="6"/></g>' +
+        '<line class="fp-wall" x1="40" y1="' + FP_WALL1 + '" x2="690" y2="' + FP_WALL1 + '"/>' +
+        '<g class="fp-gate"><rect x="0" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="30" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="0" y="' + (FP_WALL1 - 21) + '" width="40" height="6"/></g>' +
         '<line class="fp-wall" x1="0" y1="' + FP_WALL2 + '" x2="646" y2="' + FP_WALL2 + '"/>' +
         '<g class="fp-gate"><rect x="650" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="680" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="646" y="' + (FP_WALL2 - 21) + '" width="44" height="6"/></g>' +
         /* the optional cards, as docks: the anonymised ones off the project, the two with real names off the site */
