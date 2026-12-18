@@ -555,7 +555,7 @@ Ignore the correction
 # ---- Step 4: The run -------------------------------------------------------
 
 [step4.heading]
-The run
+Build the project
 
 [step4.sub-heading]
 Anonymise, tidy and build everything
