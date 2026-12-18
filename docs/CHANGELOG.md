@@ -1,5 +1,14 @@
 # Qualcite: changes
 
+- 3.5.3 (2026-12-18): **on the Workflow page the two *Optional* banners are gone; each card under them has its banner's colour, with the banner's words at the right of its own heading. The last card is headed *Export project as single package*** (Adam: "Incorporate each of the 'Optional' banners into the banners below them, with the colour incorporated, and the text incorporated right justified on the single banner. Also rename the 'a bundle for a co-researcher' to 'Export project as single package'").
+  - **Coding by an outside AI** and **Gatehouse** are yellow, and each says *Optional · anonymised copies only* at the right of its heading. The yellow banner stood over both, so both carry it.
+  - **Export project as single package** (before: *A bundle for a co-researcher*) is pink, and says *Optional · real names and recordings, for a co-researcher*.
+  - A card's state (*not started*, *1 bundle written*) stands just before those words, so the words end at the card's right edge on every card. In a narrow window they go to a second line, still at the right.
+  - The whole card has the colour, open or folded.
+  - **Only the card's heading is renamed.** What it writes is still called a bundle: *Write a bundle*, *Write the bundle*, *1 bundle written*, the bundle's own README. Its i button now says so. Help, `docs/HOWTO-bundle.md`, `docs/HOWTO-workflow-page.md` and the README name the card as it is now.
+  - Nothing any card does has changed.
+  - Checks, in the session's workspace on the invented study: unittest 529, all passing; browser checks 212 of 212 (two new: the colours and words of the three cards, and the new heading). Of four runs of the browser checks, two had the same two failures as at 3.5.2, on the run's bars, by timing: the run had not left its first part when the check looked. Not run on Windows.
+
 - 3.5.2 (2026-12-18): **on the Corpus page of a site, each interview's card shows the participant's real name beside the code** (Adam: "can the real name labels go back alongside each code in each card on the corpus page").
   - **What you see:** `P5` and, beside it, the participant's real name; under them the coded passages and turns, as before. An interview with no participant (named `Interview`) shows no name.
   - **Where the name comes from:** the *Canonical real name* cell of the Participants sheet of your table, on the row whose code is the interview's. Not the speaker's label in the transcript, so a label Zoom gave never appears. Several rows with different real names: each is shown. The table is read on your computer when the pages are made; with no table, or one that cannot be read, the pages are made without names.

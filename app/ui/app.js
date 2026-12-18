@@ -279,8 +279,9 @@
      Main line, on this computer, with real names: Zoom files, 1 Draft the table, 2 Check the table,
      3 The run, which ends with the project, the .qdpx file and the site built. The report of the run
      is the last segment of that bar, and the site (open it, build it again, its words) is under the
-     site segment, and the NVivo files under the qdpx segment (2.9.41). Then, behind the lock, coding
-     by an outside AI, on anonymised copies only. Nothing else is on the page.
+     site segment, and the NVivo files under the qdpx segment (2.9.41). Then the optional cards, each in
+     its own colour with what it is at the right of its heading (3.5.3): coding by an outside AI and
+     Gatehouse, on anonymised copies only; and the bundle, with real names.
      The skeleton is drawn once. What changes is drawn into its own boxes, so what the researcher has
      typed (a reply being pasted, the words of the site, a file's path) is never swept away. */
   function workPage() {
@@ -322,6 +323,13 @@
     var PART_NAMES = PARTS.map(function (k) { return k[0]; });
     var selPart = null;                       /* the segment of the bar that is open: 0 to 7, 'all', or none */
     function zone(cls, text) { return '<div class="zone ' + cls + '">' + text + '</div>'; }
+    /* 3.5.3 (Adam): the two 'Optional' banners are gone. Each card under them is coloured as its banner
+       was, and the banner's words stand at the right of the card's own heading, after its state. */
+    function opt(cls, id, text) {
+      return '<span class="wf-end">' + (id ? '<span class="state" id="' + id + '"></span>' : '') +
+        '<span class="wf-opt ' + cls + '"><span class="padlock" aria-hidden="true">&#128274;</span>' + text + '</span></span>';
+    }
+    var OPT_LOCK = 'Optional &middot; anonymised copies only', OPT_REAL = 'Optional &middot; real names and recordings, for a co-researcher';
 
     main.innerHTML = '<h1>' + esc(S.sum.name) + '</h1><p class="lede">Four steps take a study from Zoom files to a finished site. The <b>Now</b> line says what to do next.</p>' +
       '<div id="wf-now"></div><div id="wf-need"></div>' +
@@ -374,8 +382,7 @@
             '<p class="small muted">' + k[1] + '</p><div id="pn-' + i + '"></div>' + own + '<div id="po-' + i + '"></div></div>';
         }).join('') +
         '<div class="stage" id="part-all" hidden><h4>The report of the whole run' + info('p-report', 'About the report') + '<button type="button" class="link small" data-part="shut">close</button></h4><div id="b4"></div></div></div>') +
-      zone('lock', '<span class="padlock" aria-hidden="true">&#128274;</span> Optional &middot; anonymised copies only') +
-      '<div class="card wf" id="st-side"><h2 style="margin-top:0"><span class="num">+</span>Coding by an outside AI<span class="wf-what">Export the anonymised copies, import the codings</span>' + info('p-4', 'About coding by an outside AI') + '</h2><div class="body"><div id="bside"></div>' + job('d', 'A first pass at coding', 'p-4d', 'pc') + '<div id="side-site"></div>' +
+      '<div class="card wf opt-lock" id="st-side"><h2 style="margin-top:0"><span class="num">+</span>Coding by an outside AI<span class="wf-what">Export the anonymised copies, import the codings</span>' + info('p-4', 'About coding by an outside AI') + opt('lock', '', OPT_LOCK) + '</h2><div class="body"><div id="bside"></div>' + job('d', 'A first pass at coding', 'p-4d', 'pc') + '<div id="side-site"></div>' +
         '<details class="opt" id="opt-look"><summary>Optional: have the local model check the anonymised copies first' + info('p-look', 'About the optional check') + '<span class="state" id="ss-look"></span></summary>' +
         '<div id="blook"></div><p><span id="look-state" class="small muted"></span></p><div id="look-out"></div></details>' +
         '<details class="opt" id="opt-ans"><summary>Answers from your AI' + info('p-ans', 'About answers from your AI') + '<span class="state" id="ss-ans"></span></summary>' +
@@ -387,12 +394,12 @@
         '<details class="opt" id="opt-rb"><summary>Roll back the codebook' + info('p-rb', 'About rolling back the codebook') + '<span class="state" id="ss-rb"></span></summary>' +
         '<div id="rb-list"></div></details></details></div></div>' +
       /* 3.3.7 (Adam): Gatehouse is a card of its own under the outside coding card, its heading set as that card's. */
-      '<div class="card wf" id="st-gate"><h2 style="margin-top:0">' + GATE_ICON + 'Gatehouse' + info('p-gate', 'About Gatehouse') + '<span class="state" id="ss-gate"></span></h2>' +
+      '<div class="card wf opt-lock" id="st-gate"><h2 style="margin-top:0">' + GATE_ICON + 'Gatehouse' + info('p-gate', 'About Gatehouse') + opt('lock', 'ss-gate', OPT_LOCK) + '</h2>' +
         '<div class="body"><div id="bgate"></div><div class="error" id="gate-err" hidden style="margin-top:10px"></div></div></div>' +
       /* 3.4.0 (Adam): a read-only copy of the site, with its recordings, for a co-researcher. A card of its own,
-         at the bottom of the page, closed. Real names: so not under the line above, which is anonymised only. */
-      zone('real', '<span class="padlock" aria-hidden="true">&#128274;</span> Optional &middot; real names and recordings, for a co-researcher') +
-      '<div class="card wf" id="st-bundle"><h2 style="margin-top:0">A bundle for a co-researcher<span class="wf-what">A read-only copy of the site, with its recordings</span>' + info('p-bundle', 'About a bundle for a co-researcher') + '<span class="state" id="ss-bundle"></span></h2>' +
+         at the bottom of the page, closed. Real names: so in another colour than the two cards above, which
+         are anonymised only. Headed 'Export project as single package' since 3.5.3 (Adam). */
+      '<div class="card wf opt-real" id="st-bundle"><h2 style="margin-top:0">Export project as single package<span class="wf-what">A read-only copy of the site, with its recordings</span>' + info('p-bundle', 'About exporting the project as a single package') + opt('real', 'ss-bundle', OPT_REAL) + '</h2>' +
         '<div class="body"><details class="opt" id="opt-bundle"><summary>Write a bundle</summary>' +
         '<p class="small muted">A folder, and a zip of it, that a co-researcher unzips on their own Windows computer and opens with LAUNCH. It holds the site, with real names, and the recording of every interview. Nothing in it can be changed, and nothing else of the study is in it.</p>' +
         '<label for="bd-approval">Ethics approval reference' + info('p-bundle-ref', 'About the ethics approval reference') + '</label><input type="text" id="bd-approval" maxlength="300" placeholder="For example: HREC 2026-12345">' +
@@ -406,7 +413,7 @@
     /* ----- what each i button says ----- */
     function DIALOGS() {
       var g = S.sum.groups.length;
-      return infoDialog('p-bundle', 'A bundle for a co-researcher', '<p class="lead">A read-only copy of the site, with its recordings, that a co-researcher opens on their own computer. It needs no Qualcite and installs nothing.</p><table>' +
+      return infoDialog('p-bundle', 'Export project as single package', '<p class="lead">A read-only copy of the site, with its recordings, that a co-researcher opens on their own computer. It needs no Qualcite and installs nothing. Qualcite calls this copy a bundle.</p><table>' +
           '<tr><td>What is in it</td><td>The site as it stands now: every interview with real names, the codebook, every coded passage, Groups, Themes and Search, and the recording of each interview, video or audio only, at full size.</td></tr>' +
           '<tr><td>What is not</td><td>Anything that could change something: no coding, no correcting, no Archive or Restore. And nothing else of the study: not the project folder, the raw transcripts, the table, the review workbook, the local model or Gatehouse.</td></tr>' +
           '<tr><td>How it is opened</td><td>The co-researcher unzips it and double-clicks <b>LAUNCH</b>. The site opens in their browser. The first time, LAUNCH also makes a shortcut beside itself with Qualcite\'s icon. The README in the bundle says all of this.</td></tr>' +
@@ -1242,7 +1249,7 @@
           '<p><button type="button" id="gate-start" data-gate="start">Start Gatehouse</button></p>';
     }
     function loadGate() { return api(P('gatehouse'), null, true).then(drawGate, function () {}); }
-    /* A bundle for a co-researcher (3.4.0). The boxes are drawn once and never swept away; only the line
+    /* A bundle for a co-researcher (3.4.0); its card is headed 'Export project as single package' since 3.5.3. The boxes are drawn once and never swept away; only the line
        of progress and the list of bundles are drawn again, every second while one is being written. */
     function sizeOf(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB'; }
     var bundleTimer = null;

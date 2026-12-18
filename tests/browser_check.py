@@ -143,8 +143,20 @@ def main():
             check("four steps, in order, Zoom files the first, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("1234+")
                   and page.locator(".card.wf").count() == 7 and "Zoom files" in page.locator("#wf-store h2").inner_text(), str(names))
             order = page.evaluate("""() => [...document.querySelectorAll('#main > .zone, #main > .card.wf')].map(e => e.id || e.className)""")
-            check("the main line of four steps, then the side line behind the lock, then the bundle with real names, and nothing else",
-                  order == ["zone yours", "wf-store", "st-1", "st-2", "st-3", "zone lock", "st-side", "st-gate", "zone real", "st-bundle"], str(order))
+            check("the main line of four steps, then the side line, then the bundle with real names, and nothing else",
+                  order == ["zone yours", "wf-store", "st-1", "st-2", "st-3", "st-side", "st-gate", "st-bundle"], str(order))
+            # 3.5.3 (Adam): no 'Optional' banner above these cards; each has its banner's colour and words
+            opts = page.evaluate("""() => ['st-side', 'st-gate', 'st-bundle'].map(id => { const c = document.getElementById(id),
+                o = c.querySelector(':scope > h2 .wf-opt'), h = c.querySelector(':scope > h2').getBoundingClientRect(), r = o.getBoundingClientRect();
+                return [c.className.split(' ').filter(x => x.startsWith('opt-')).join(), o.lastChild.textContent.trim(),
+                        getComputedStyle(c).backgroundColor, Math.round(h.right - r.right)]; })""")
+            check("each optional card has its banner's colour, and the banner's words at the right of its heading",
+                  [o[:2] for o in opts] == [["opt-lock", "Optional \u00b7 anonymised copies only"], ["opt-lock", "Optional \u00b7 anonymised copies only"],
+                                            ["opt-real", "Optional \u00b7 real names and recordings, for a co-researcher"]]
+                  and [o[2] for o in opts] == ["rgb(255, 251, 235)", "rgb(255, 251, 235)", "rgb(254, 242, 242)"]
+                  and all(o[3] == 0 for o in opts), str(opts))
+            check("the bundle's card is headed Export project as single package",
+                  page.locator("#st-bundle > h2").inner_text().startswith("Export project as single package"), page.locator("#st-bundle > h2").inner_text())
             check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in
                   ((1, "Draft the table"), (2, "Check the table"), (3, "The run"))), str(names))
             page.evaluate("() => { document.querySelectorAll('#stages .stage').forEach(d => { d.hidden = true; }); }")

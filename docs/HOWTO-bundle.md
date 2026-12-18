@@ -1,6 +1,6 @@
 # How to give a co-researcher a bundle
 
-For Qualcite 3.4.1. Written 2026-12-17. The design is `docs/DESIGN.md` section 19.
+For Qualcite 3.5.3. Written 2026-12-17; the card's name brought up to 3.5.3 on 2026-12-18. The design is `docs/DESIGN.md` section 19.
 
 A bundle is a read-only copy of the site, with its recordings, that a co-researcher unzips and opens on
 their own Windows computer. It needs no Qualcite, no Python and no program of any kind, and installs
@@ -9,7 +9,8 @@ nothing.
 ## Writing one
 
 1. Open the project in Qualcite, on the Workflow page.
-2. Scroll to the last card, **A bundle for a co-researcher**, and open **Write a bundle**.
+2. Scroll to the last card, **Export project as single package** (called *A bundle for a co-researcher*
+   before 3.5.3), and open **Write a bundle**.
 3. Type the **ethics approval reference** and **who may hold this copy**. Both are required. They are
    written on every page of the bundle, in its `README.txt` and its `bundle.json`, and in the record of
    bundles in the locked store.

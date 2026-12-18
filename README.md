@@ -25,7 +25,7 @@ Projects made by Qualcite 0.6.2 or earlier are not opened and are left untouched
 
 ## The workflow
 
-A project has one working page, **Workflow**: four numbered steps, then coding by an outside AI behind the lock (four since 3.1.0, when *Zoom files* became step 1). Everything the run makes is reached from the run's bar in step 4 (since 2.9.41; `docs/HOWTO-workflow-page.md`). The line at the top of the page says what most needs doing now.
+A project has one working page, **Workflow**: four numbered steps, then three optional cards, each in its own colour with what it is at the right of its heading (since 3.5.3: *Coding by an outside AI* and *Gatehouse*, anonymised copies only; *Export project as single package*, real names) (four since 3.1.0, when *Zoom files* became step 1). Everything the run makes is reached from the run's bar in step 4 (since 2.9.41; `docs/HOWTO-workflow-page.md`). The line at the top of the page says what most needs doing now.
 
 *The main workflow: this computer, real names, no outside AI*
 
@@ -61,7 +61,7 @@ The site is separate from Qualcite, with a program of its own. It shows the inte
 
 ## A bundle for a co-researcher
 
-Since 3.4.0 the last card on the Workflow page writes a read-only copy of the site, with the recording of every interview, that a co-researcher unzips on their own Windows computer and opens with `LAUNCH.cmd`. It needs no Qualcite and no Python. Nothing in it can be changed and nothing that would change something is shown. The ethics approval reference and who may hold the copy are required, and are on every page. `docs/HOWTO-bundle.md` says how; `docs/DESIGN.md` section 19 says why.
+Since 3.4.0 the last card on the Workflow page (headed *Export project as single package* since 3.5.3) writes a read-only copy of the site, with the recording of every interview, that a co-researcher unzips on their own Windows computer and opens with `LAUNCH.cmd`. It needs no Qualcite and no Python. Nothing in it can be changed and nothing that would change something is shown. The ethics approval reference and who may hold the copy are required, and are on every page. `docs/HOWTO-bundle.md` says how; `docs/DESIGN.md` section 19 says why.
 
 ## Command line
 

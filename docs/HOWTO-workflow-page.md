@@ -15,9 +15,18 @@ other three have each moved up one.
 | **3 Check the table** | Build the table; decide suggestions | Yes |
 | **4 The run** | Anonymise, tidy, build the project, the `.qdpx` file and the site | Yes |
 | Coding by an outside AI | Export anonymised copies, import codings | Optional |
+| Gatehouse | Work out a prompt for your own AI, in a program of its own | Optional |
+| Export project as single package | Write a bundle: a read-only copy of the site, with its recordings, for a co-researcher | Optional |
 
-That is the whole page: four numbered steps and one optional card. When the run ends, the
+That is the whole page: four numbered steps and three optional cards. When the run ends, the
 site is built. Everything the run makes is reached from the bar in step 4.
+
+**The optional cards say what they are on their own heading** (3.5.3). There is no banner above
+them. The first two are yellow, and at the right of each heading is *Optional · anonymised copies
+only*. The last is pink, and at its right is *Optional · real names and recordings, for a
+co-researcher*. Where a card has a state (*not started*, *1 bundle written*), it stands just
+before those words. The last card was headed *A bundle for a co-researcher* before 3.5.3; what it
+writes is still called a bundle (`docs/HOWTO-bundle.md`).
 
 ## Step 1: Zoom files (3.1.0)
 

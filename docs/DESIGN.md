@@ -841,3 +841,13 @@ Adam: "can the real name labels go back alongside each code in each card on the 
 **Only the Corpus page.** An interview's page, the Search page, the Groups page and the Themes page are as they were (Themes keeps participants by code, decision 12 of section 18).
 
 Checks: `tests/test_twin.py` `test_04a` (the table's name and not Zoom's label; none for an interview with no participant; in a copy for a co-researcher; no key in the project's own picture; no table, no names). unittest 529; browser checks 210 of 210 on the second run.
+
+### 3.5.3 (2026-12-18): the Optional banners are part of their cards; *Export project as single package*
+
+Adam, of the foot of the Workflow page: "Incorporate each of the 'Optional' banners into the banners below them, with the colour incorporated, and the text incorporated right justified on the single banner. Also rename the 'a bundle for a co-researcher' to 'Export project as single package'".
+
+**Before:** two lines across the page, a yellow one (*Optional · anonymised copies only*) above the cards *Coding by an outside AI* and *Gatehouse*, and a pink one (*Optional · real names and recordings, for a co-researcher*) above the bundle's card. **Now:** no such line. Each of the three cards has the colour of the line that stood over it (`card wf opt-lock`, `card wf opt-real`), and the line's words, with its padlock, at the right of the card's heading (`span.wf-opt` inside `span.wf-end`, made by `opt(cls, id, text)` in `app/ui/app.js`). The yellow line stood over two cards, so both carry its words. A card's state is in the same `span.wf-end`, before the words, and is not shown while empty, so the words end at the right edge of every card. The heading wraps as before; in a narrow window the words take a second line, at the right. The line *Main workflow · on this computer* at the top of the page is as it was.
+
+**The name.** The card `st-bundle` is headed *Export project as single package*. The thing it writes keeps its name, a bundle: the buttons, the state, the bundle's README and `bundle.json`, `app/bundle.py`, section 19 above. The card's i button and Help say "Qualcite calls this copy a bundle", so that the heading and the buttons under it are read as one thing. The words beside the heading still say what is written: a read-only copy of the site, with its recordings, not the project folder.
+
+Checks: `tests/browser_check.py`, two new (the order of the page with no lines between; each card's class, words, colour, and the words' right edge at the heading's; the new heading). 212 of 212.
