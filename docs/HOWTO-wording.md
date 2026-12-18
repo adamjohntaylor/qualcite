@@ -1,4 +1,4 @@
-# How to change the words on Qualcite's pages (`wording.txt`)
+# How to change the words on Qualcite's pages (`wording.txt`) and its Help (`help.txt`)
 
 For Qualcite 3.6.0. Written 2026-12-18. It began with Adam asking where the words of the
 banners on the Workflow page live, and whether they were in the code or in a separate file.
@@ -100,12 +100,49 @@ the pop-up of step 2: the words of `step2.pop-up-groups.label`, when the project
 | A red line at the foot of the window that begins `wording.txt:` | It says what is wrong: a name that is in the file twice (the first is used), a name with no words under it, or words before the first name |
 | You want the file as it was before your changes | Before you have run `Qualcite-PUSH.cmd`: open PowerShell, paste `cd C:\Users\attaylo\Utilities\Qualcite` and press Enter, then paste `git checkout -- app/ui/wording.txt` and press Enter. It prints *Updated 1 path from the index*, or nothing. Reload the page (F5). Every change to the file since the last push is gone |
 
+## Help (`help.txt`, since 3.6.1)
+
+Help is kept the same way, in its own file beside `wording.txt`: `app\ui\help.txt`. Open it in
+Notepad, change the words, save, and reload Help (F5).
+
+Each section of Help is two entries, in the order the page shows them:
+
+```
+[help.places.heading]
+Where things are kept
+
+[help.places.text]
+Every project has two places. Neither is inside the other.
+...
+```
+
+The middle part of the name (`places`) is the section's address: links such as
+*See The site* go to `#/help/site`. Do not change it. To move a section, move both of its
+entries together. `[help.heading]` and `[help.sub-heading]` are the top of the page.
+
+In a section's text, everything in *In the words* and *In a pop-up* above applies, and also:
+
+| You type, at the start of a block | The page shows |
+|---|---|
+| `- ` on each line | a list |
+| `1. ` on each line | a numbered list (the numbers count themselves) |
+| `> ` | a note, set apart |
+| `~ ` | small print |
+| `## Words {#word}` | a small heading with its own address, `#/help/word`. Keep the part in curly brackets |
+| `### Words {#word}` | a smaller heading, the same way |
+| a block that begins with `<` | HTML, shown as written. One table in *Zoom files* is kept so |
+| `\*` | a star that is not italic, as in `\*.qdpx` |
+
+A blank line starts a new block. A line in a list or table that begins with none of these
+carries the line above it on.
+
 ## Three things to know
 
 - **A renamed heading or button is still named elsewhere.** Other pop-ups say things like
   *click Sort the inbox*; so do some sentences Qualcite puts together, Help, and these how-to
-  notes. Search `wording.txt` for the old words and change them there. Help and the sentences
-  in the program are not changed by the file: ask a session to bring them into line.
+  notes. Search `wording.txt` and `help.txt` for the old words and change them there. The
+  sentences in the program are not changed by either file: ask a session to bring them into line.
+  (For example, step 4's heading is now *Build the project*, but Help still calls it *The run*.)
 - **Run `Qualcite-UPDATE.cmd` before you start editing, if a session has changed Qualcite since
   your last update.** A session may have added entries to the same file. Updating first, then
   editing, then pushing, keeps the two sets of changes apart.
@@ -121,7 +158,6 @@ the pop-up of step 2: the words of `step2.pop-up-groups.label`, when the project
 | The names of the boxes you type in, and the headings of the columns of tables | Not asked for; they can be moved in later |
 | The names of the eight parts of the run (*the model*, *mishearings*, ... *site*) | They are the run's own names, used in its record and its report as well as on the bar. What each part does, and its button, are in the file (`step4.part...`) |
 | The browser's own boxes that ask *OK* or *Cancel* | Most are put together from counts |
-| Help | A long text of its own: `app\ui\help.html` |
 | Gatehouse's own page | Gatehouse is a separate program and shares no file with Qualcite |
 | The site Qualcite builds | Its words are in step 4, under the *site* segment: *The words on the site, and its folder* |
 
@@ -135,6 +171,11 @@ the pop-up of step 2: the words of `step2.pop-up-groups.label`, when the project
   as HTML; `Wt(name, fill)` is the same as plain text, for a tooltip or for words put on a
   button later. `info(id, name)` and `infoDialog(id, name, fill)` take the name of a pop-up's
   entries without its ending; `card(n, name, id, body)` and `job(k, name, id, box)` likewise.
+- Help: `wording.page("help")` reads `app/ui/help.txt`, given at `GET /ui/help.json`; `helpPage` in
+  `app.js` draws `[help.<id>.heading]` as `<h2 id="<id>">` and `[help.<id>.text]` after it, in the
+  file's order. `.text` entries are blocks with Help's extra marks (`block` in `wording.py`), their
+  tables `table.plain`. `QUALCITE_HELP` names another Help file, for the checks only. The old
+  `help.html` is in `app/ui/archive`.
 - **New fixed words go in `wording.txt`, not in `app.js`.** `tests/test_wording.py` fails if the
   page asks for a name that is not in the file, if the file has an entry the page never asks
   for, or if a pop-up's title or an i button's hint is written in `app.js` again.

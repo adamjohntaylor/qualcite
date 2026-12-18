@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests on the wording file (3.6.0): app/ui/wording.txt, which holds the headings, the
-sub-headings, the words on the buttons and the pop-ups of Qualcite's pages, and
-app/wording.py, which reads it.
+sub-headings, the words on the buttons and the pop-ups of Qualcite's pages; on Help's file
+(3.6.1), app/ui/help.txt; and on app/wording.py, which reads them.
 
     python -B -m unittest discover -s tests -v
 
@@ -30,6 +30,7 @@ from test_app import Server             # noqa: E402
 
 ENDINGS = (".heading", ".sub-heading", ".button", ".label", ".pop-up-hint", ".pop-up-title", ".pop-up",
            ".question-title", ".question")
+LINKS = r'href="#/help/([a-z0-9-]+)"' 
 FILLED = {"n", "where", "ai", "ai_user", "if_groups"}     # the {names} the page fills in
 
 
@@ -42,6 +43,7 @@ def asked_for():
     """Every name app.js asks the file for, read from its code."""
     js = read("app", "ui", "app.js")
     names = set(re.findall(r"'([a-z0-9-]+(?:\.[a-z0-9-]+)*(?:%s))'" % "|".join(re.escape(e) for e in ENDINGS), js))
+    names = {n for n in names if not n.startswith("help.")}          # Help's own file (3.6.1)
     for stem in re.findall(r"\binfo\('[a-z0-9-]+', '([a-z0-9.-]+)'\)", js):
         names.add(stem + ".pop-up-hint")
     for stem in re.findall(r"\binfoDialog\('[a-z0-9-]+', '([a-z0-9.-]+)'", js):
@@ -133,6 +135,56 @@ class TheFile(unittest.TestCase):
                     self.assertNotIn(written, js, name)
 
 
+class HelpFile(unittest.TestCase):
+    """app/ui/help.txt (3.6.1), whatever its words."""
+    longMessage = False
+
+    @classmethod
+    def setUpClass(cls):
+        cls.entries, cls.order, cls.problems = wording.parse(read("app", "ui", "help.txt"))
+        cls.sections = [n[len("help."):-len(".heading")] for n in cls.order if n.endswith(".heading") and n != "help.heading"]
+
+    def test_1_it_reads_with_nothing_wrong_and_each_section_has_a_heading_and_a_text(self):
+        self.assertEqual(self.problems, [])
+        self.assertEqual(self.order[:2], ["help.heading", "help.sub-heading"])
+        self.assertGreaterEqual(len(self.sections), 15)
+        self.assertEqual(len(self.sections), len(set(self.sections)))
+        self.assertEqual(self.order[2:], [n for s in self.sections for n in ("help.%s.heading" % s, "help.%s.text" % s)])
+
+    def test_2_every_link_to_help_goes_to_a_place_that_is_in_it(self):
+        shown = "".join(wording.render(n, self.entries[n]) for n in self.order)
+        places = set(self.sections) | set(re.findall(r'<h[34] id="([a-z0-9-]+)"', shown))
+        linked = set(re.findall(LINKS, shown)) | set(re.findall(LINKS, read("app", "ui", "app.js")))
+        words, _order, _p = wording.parse(read("app", "ui", "wording.txt"))
+        for n, w in words.items():
+            linked |= set(re.findall(LINKS, wording.render(n, w)))
+        linked |= set(re.findall(r"#/help/([a-z0-9-]+)", read("app", "ui", "app.js")))
+        self.assertGreater(len(linked), 5)
+        self.assertEqual(sorted(linked - places), [])
+        self.assertEqual(len(places), len(self.sections) + len(re.findall(r'<h[34] id=', shown)))      # no address twice
+
+    def test_3_a_section_is_blocks_the_page_can_show(self):
+        for name in self.order:
+            shown = wording.render(name, self.entries[name])
+            self.assertTrue(shown.strip(), name)
+            bare = re.sub(r"<code>.*?</code>", "", shown)                       # an example in code is words
+            self.assertNotIn("[help.", bare, name)
+            for t in ("b", "em", "code", "ul", "ol", "li", "table", "p"):
+                self.assertEqual(shown.count("<%s>" % t) + shown.count("<%s " % t), shown.count("</%s>" % t), "%s: <%s>" % (name, t))
+            self.assertEqual(re.findall(r"\{[^}]*\}", bare), [], name)            # every {#id} became an address
+
+    def test_4_no_address_outside_this_computer_no_script_and_nothing_of_another_study(self):
+        text = read("app", "ui", "help.txt")
+        self.assertEqual(re.findall(r'href="(?!#/)', text), [])
+        self.assertNotIn("<script", text.lower())
+        self.assertNotIn("javascript:", text.lower())
+
+    def test_5_the_old_help_page_is_kept_in_the_archive_and_no_longer_read(self):
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "app", "ui", "help.html")))
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "app", "ui", "archive", "2026-12-18_help.html")))
+        self.assertNotIn("help.html", read("app", "ui", "app.js"))
+
+
 class TheRules(unittest.TestCase):
     """What app/wording.py makes of a file."""
 
@@ -173,6 +225,14 @@ class TheRules(unittest.TestCase):
                          "<tr><td>Term three</td><td>after a blank line</td></tr></table><h3>A small heading</h3><p>Last.</p>")
         self.assertEqual(wording.render("x.question", "One.\n\nTwo."), "<p>One.</p><p>Two.</p>")              # a question has no lead
         self.assertEqual(wording.render("x.pop-up", "Term | meaning\n\nAfter."), "<table><tr><td>Term</td><td>meaning</td></tr></table><p>After.</p>")
+
+    def test_6b_help_s_lists_notes_small_print_and_addresses(self):
+        shown = wording.render("help.x.text", "- one\ncarried on\n- two\n\n1. a\n7. b\n\n> A note.\n\n~ Small print.\n\n"
+                               "## A heading {#here}\n\n### Smaller {#there}\nWords \\*.qdpx\n\nTerm | meaning\n\n<table>\n<tr><td>as written</td></tr>\n</table>")
+        self.assertEqual(shown, '<ul><li>one carried on</li><li>two</li></ul><ol><li>a</li><li>b</li></ol><p class="note">A note.</p>'
+                         '<p class="small muted">Small print.</p><h3 id="here">A heading</h3><h4 id="there">Smaller</h4><p>Words *.qdpx</p>'
+                         '<table class="plain"><tr><td>Term</td><td>meaning</td></tr></table><table>\n<tr><td>as written</td></tr>\n</table>')
+        self.assertEqual(wording.render("x.pop-up", "Term | meaning"), "<table><tr><td>Term</td><td>meaning</td></tr></table>")   # a pop-up's table as before
 
     def test_7_the_file_is_read_again_when_it_has_changed_and_a_missing_name_shows_in_brackets(self):
         tmp = tempfile.mkdtemp(prefix="qualcite-wording-")
@@ -234,6 +294,14 @@ class ToThePage(unittest.TestCase):
         self.assertEqual(got["words"], wording.page()["words"])
         self.assertEqual(set(got["words"]), asked_for())
         self.assertEqual(self.s.raw("GET", "/ui/wording.txt")[0], 200)
+
+    def test_1b_help_is_given_as_help_txt_has_it(self):
+        status, _headers, body = self.s.raw("GET", "/ui/help.json")
+        self.assertEqual(status, 200)
+        got = json.loads(body.decode("utf-8"))
+        self.assertEqual(sorted(got), ["problems", "words"])
+        self.assertEqual((got["problems"], got["words"]), ([], wording.page("help")["words"]))
+        self.assertEqual(self.s.raw("GET", "/ui/help.html")[0], 404)
 
     def test_2_a_change_to_the_file_is_given_at_the_next_request_with_nothing_started_again(self):
         with open(self.file, encoding="utf-8") as f:

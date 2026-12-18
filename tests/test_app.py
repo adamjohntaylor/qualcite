@@ -267,7 +267,7 @@ class Requests(unittest.TestCase):
             other.stop()
 
     def test_the_interface_files_are_served(self):
-        for name in ("app.js", "app.css", "help.html", "icon.svg"):
+        for name in ("app.js", "app.css", "wording.txt", "help.txt", "icon.svg"):
             self.assertEqual(self.s.raw("GET", "/ui/" + name)[0], 200, name)
         page = self.s.raw("GET", "/")[2]
         self.assertNotIn(b"__KEY__", page)

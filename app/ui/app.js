@@ -1740,8 +1740,19 @@
   /* ---------- help ---------- */
   function helpPage(section) {
     chrome('help');
-    fetch('/ui/help.html').then(function (r) { return r.text(); }).then(function (html) {
-      main.innerHTML = html;
+    /* 3.6.1 (Adam): Help is app/ui/help.txt, laid out as wording.txt and read by app/wording.py. The page
+       is put together here in the file's order: the top, then each section's heading and text. The
+       middle part of a section's name is its address (#/help/<id>). */
+    fetch('/ui/help.json').then(function (r) { return r.json(); }).then(function (j) {
+      var H = j.words || {};
+      function h(name) { return H[name] === undefined ? '[' + name + ']' : H[name]; }
+      var html = '<div class="help"><h1>' + h('help.heading') + '</h1><p class="lede">' + h('help.sub-heading') + '</p><nav class="toc" id="help-toc"></nav>';
+      Object.keys(H).forEach(function (k) {
+        var m = /^help\.([a-z0-9-]+)\.heading$/.exec(k);
+        if (m) html += '<h2 id="' + m[1] + '">' + H[k] + '</h2>' + h('help.' + m[1] + '.text');
+      });
+      main.innerHTML = html + '</div>';
+      if ((j.problems || []).length) { toast('help.txt: ' + j.problems[0], true); clearTimeout(toast.t); toast.t = setTimeout(function () { $('#toast').hidden = true; }, 20000); }
       $('#help-toc').innerHTML = $$('.help h2[id]').map(function (h) {
         return '<a href="#/help/' + h.id + '">' + esc(h.textContent) + '</a>';
       }).join('');

@@ -897,3 +897,14 @@ Adam asked where the words of the banners on the Workflow page live. They were s
 One fault found and put right: the i button beside *Import*, in the result of *Check the file*, named a pop-up (`i-qcheck`) that was never drawn. It opens `i-qin` now.
 
 Checks: `tests/test_wording.py`, 17 (the file as it is; the rules; the words as the running program gives them, and a change given at the next request). `tests/browser_check.py`, four new. unittest: the whole of it, 546, all passing, on 3.6.0 as built on 3.5.5 (17 new, `tests/test_wording.py`); then, with 3.5.6 brought in (which changed `app/draft.py` and its checks, and nothing of the pages), `test_draft.py`, `test_wording.py`, `test_app.py` and `test_gatehouse.py` again, 138, all passing; 554 in all now. Browser checks 219 of 219.
+
+### Help in a file too (3.6.1, 2026-12-18)
+
+Adam: "make the help page editable in the same way". Help was `app/ui/help.html`, fetched and put into the page whole. It is now `app/ui/help.txt`, in the form of `wording.txt` and read by `app/wording.py` (`page("help")`, given at `GET /ui/help.json`, read again when the file changes). A file of its own, not more entries in `wording.txt`: Help is long prose, edited for its own sake, and kept apart it is easier to find one's way in.
+
+`[help.heading]` and `[help.sub-heading]` are the top of the page; each of the 15 sections is `[help.<id>.heading]` and `[help.<id>.text]`, and `helpPage` in `app.js` draws them in the file's order, the `<id>` being the section's address (`<h2 id>`). A `.text` entry is laid out in blocks as a pop-up is, with no lead paragraph, its tables drawn `table.plain` as Help's always were. What Help has and the pop-ups did not was added to `block`, at the start of a block only, so that no pop-up changed (all 297 entries of `wording.txt` were drawn before and after and compared: the same): `- ` and `1. ` lists, `> ` a note (`p.note`), `~ ` small print (`p.small muted`), `## Words {#id}` and `### Words {#id}` headings with an address (`h3`, `h4`), a block beginning `<` passed through as written, and `\*` for a star. The marks were chosen to read plainly in Notepad; markdown's own were taken where it has one.
+
+Moved by a script and checked: each section turned into the file's form and back and compared with `help.html` (15 of 15); Help drawn in a browser before and after (the same, outside the section on changing the words, rewritten on purpose to say where Help is). `help.html` is in `app/ui/archive`. `tests/test_wording.py` holds that the file reads cleanly, that each section has both entries, and that every link to `#/help/...` from the pages, the pop-ups and Help itself leads to a place in it.
+
+Checks: unittest 561, all passing (7 new). Browser checks 221 of 221.
+

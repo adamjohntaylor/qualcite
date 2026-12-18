@@ -37,6 +37,12 @@ RESULTS = []
 W = wording.text            # an entry of app/ui/wording.txt as it reads on the page (3.6.0): the words the checks expect
 
 
+def HW(name):
+    """An entry of app/ui/help.txt as it reads on the page (3.6.1)."""
+    import html as _h
+    return _h.unescape(re.sub(r"<[^>]+>", "", wording.page("help")["words"].get(name, "[%s]" % name)))
+
+
 def check(name, ok, detail=""):
     RESULTS.append(bool(ok))
     print("%s  %s%s" % ("ok  " if ok else "FAIL", name, ("  [%s]" % detail) if detail and not ok else ""))
@@ -55,6 +61,9 @@ def main():
     words_file = os.path.join(tmp, "wording.txt")
     shutil.copyfile(wording.FILE, words_file)
     os.environ[wording.ENV] = words_file
+    help_file = os.path.join(tmp, "help.txt")
+    shutil.copyfile(wording.HELP, help_file)
+    os.environ[wording.HELP_ENV] = help_file
     server = Server(p["machine"])
     base = "http://localhost:%d/" % server.port
     pid = model.Project(p["root"]).id
@@ -467,8 +476,29 @@ def main():
             page.goto(base + "#/help")
             page.wait_for_selector(".help h2#workflow")
             toc = text("#help-toc")
-            check("Help is about the main workflow, outside coding and the site", "The main workflow" in toc and "Coding by an outside AI" in toc and "The site" in toc
+            check("Help is about the main workflow, outside coding and the site", HW("help.workflow.heading") in toc and HW("help.handover.heading") in toc and HW("help.site.heading") in toc
                   and not [w for w in ("Hand-over page", "Prepare page", "AI coding page", "Sources page") if w in page.content()])
+            # 3.6.1 (Adam): Help is app/ui/help.txt, laid out as wording.txt
+            names = [n for n in wording.page("help")["words"] if n.endswith(".heading") and n != "help.heading"]
+            got = page.evaluate("() => [...document.querySelectorAll('.help h2[id]')].map(h => [h.id, [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()])")
+            check("Help's sections are those of help.txt, in its order, each with its address",
+                  [g[0] for g in got] == [n.split(".")[1] for n in names] and [g[1] for g in got] == [HW(n) for n in names]
+                  and text(".help h1") == HW("help.heading") and page.locator(".help ul").count() > 5 and page.locator(".help p.note").count() >= 3
+                  and page.locator(".help h3#word").count() == 1, str(got[:3]))
+            with open(help_file, encoding="utf-8") as f:
+                help_shipped = f.read()
+            changed = help_shipped.replace("[help.places.heading]\nWhere things are kept", "[help.places.heading]\nWhere everything lives")
+            changed = changed.replace("[help.start.text]\n- **Start:**", "[help.start.text]\n- **Begin:**")
+            with open(help_file, "w", encoding="utf-8", newline="\r\n") as f:
+                f.write("\ufeff" + changed)
+            page.goto(base + "#/help/places")
+            page.reload()
+            page.wait_for_selector(".help h2#places")
+            check("words changed in help.txt show after Help is reloaded, its address still leading to its section",
+                  "Where everything lives" in text("#places") and "Where everything lives" in text("#help-toc") and "Begin:" in text("#start ~ ul")
+                  and page.evaluate("Math.round(document.getElementById('places').getBoundingClientRect().top) < 120"), text("#help-toc")[:200])
+            with open(help_file, "w", encoding="utf-8", newline="\n") as f:
+                f.write(help_shipped)
             page.goto(base + "#/p/%s/settings" % pid)
             page.wait_for_selector("#st-pasteurl")
             check("Settings opens", W("settings.local-model.heading") in text("#main"))

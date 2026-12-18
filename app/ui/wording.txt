@@ -64,14 +64,16 @@
 #
 #   Sentences that Qualcite puts together from numbers or from how the project
 #   stands (the Now line, the small print under the buttons, messages); the names
-#   of the boxes you type in; the names of the eight parts of the run; Help;
-#   Gatehouse's own page; and the site that Qualcite builds.
+#   of the boxes you type in; the names of the eight parts of the run;
+#   Gatehouse's own page; and the site that Qualcite builds. Help has a file of
+#   its own beside this one, help.txt, laid out the same way.
 #
 #
 # AFTER YOU HAVE CHANGED THIS FILE
 #
 #   Help and the other pop-ups may name a heading or a button you have renamed.
-#   Search this file for the old words (Ctrl+F) and change them there too.
+#   Search this file and help.txt for the old words (Ctrl+F) and change them
+#   there too.
 #
 #   Then run Qualcite-PUSH.cmd, as after any change in Qualcite's folder. Until
 #   you do, Qualcite-UPDATE.cmd stops and says that there are changes not yet sent.

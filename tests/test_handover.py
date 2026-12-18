@@ -1065,7 +1065,7 @@ class NoGroupsOfAnotherStudy(unittest.TestCase):
 
     def test_nothing_of_genifer_was_carried_in(self):
         found = []
-        for rel in ("app/handover.py", "app/paste.py", "app/ui/app.js", "app/ui/help.html"):
+        for rel in ("app/handover.py", "app/paste.py", "app/ui/app.js", "app/ui/wording.txt", "app/ui/help.txt"):
             with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f:
                 text = f.read()
             found += ["%s in %s" % (w, rel) for w in self.WORDS if w.lower() in text.lower()]
