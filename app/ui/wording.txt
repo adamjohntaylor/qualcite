@@ -1055,7 +1055,7 @@ Restore
 # ---- Gatehouse -------------------------------------------------------------
 
 [gatehouse.heading]
-Gatehouse
+AI Gatehouse
 
 [gatehouse.pop-up-hint]
 About Gatehouse
