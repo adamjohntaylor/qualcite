@@ -122,10 +122,10 @@ Choose a folder or a file
 Choose a folder
 
 [common.fold-all.button]
-Fold all
+Collapse all
 
 [common.unfold-all.button]
-Unfold all
+Expand all
 
 [common.printed.heading]
 What the program printed
@@ -293,10 +293,10 @@ the site
 # ---- The words at the right of the optional cards --------------------------
 
 [optional.anonymised.label]
-Optional · anonymised copies only
+**anonymised copies only**
 
 [optional.real-names.label]
-Optional · real names and recordings, for a co-researcher
+**real names and recordings, for a co-researcher**
 
 
 # ---- Step 1: Zoom files ----------------------------------------------------
