@@ -1,5 +1,10 @@
 # Qualcite: changes
 
+- 3.6.8 (2026-12-19): **a third way of showing the Workflow page: both, side by side.** Adam: "make a third interface. It has the words and bars on the left half of the screen. The factory UI is on the right half ... The whole UI expands to fit the entirety of the available window."
+  - On the Settings page, *How the Workflow page shows where things stand* has a third choice, **Both, side by side**.
+  - The page is as wide as the window. The left half is the *Words and bars* page, unchanged; the right half is the factory picture, which stays in view while the left half scrolls and is sized to fit the window.
+  - A click on a station does what its counterpart on the left does: a machine opens its part's panel in step 4 (a second click closes it); a workbench, a dock or *4 Build the project* goes to its card.
+  - The setting's pop-up, Help, `docs/HOWTO-factory-picture.md`, `docs/HOWTO-workflow-page.md`, `docs/DESIGN.md` section 21. Checks: `tests/browser_factory.py` 60 (six new); `tests/test_app.py` (the third value kept, anything else refused); the unit suite in full, since `app/model.py` changed.
 - 3.6.7 (2026-12-19): **the factory picture fits the window and replaces the cards.** Adam: the picture should "adjust in size with the size of the window" and "REPLACE (not augment) the text-based UI"; "Words and bars are subsumed into the graphic".
   - **Fits the window both ways:** the whole picture is in view without scrolling, growing and shrinking with the window. It no longer gives way to the bars in a narrow window.
   - **Replaces the cards:** with the picture chosen, the page is the Now line and the picture. A click on a station shows its card alone under it: steps 1 to 3 their cards; *4 Build the project* step 4's card, with *Start the run*; a machine of the run step 4's card with its part open; a dock its card. A second click closes it. *Go to* on the Now line shows the card it names. Notices stay above the picture; *Fold all* is not shown.

@@ -131,7 +131,7 @@
   /* ---------- chrome ---------- */
   function chrome(active) {
     var nav = $('#nav');
-    main.classList.remove('fp-on');        /* the factory picture is the Workflow page's alone (3.6.4) */
+    main.classList.remove('fp-on', 'fp-both');        /* the factory picture is the Workflow page's alone (3.6.4) */
     if ($('#helplink')) $('#helplink').className = active === 'help' ? 'on' : '';
     if (!S.pid || !S.sum) { nav.innerHTML = ''; return; }
     var items = [['', W('nav.workflow.label')], ['settings', W('nav.settings.label')]];
@@ -355,9 +355,11 @@
     var FP_WALL1 = 380, FP_WALL2 = 605, FP_H = 872;
     var FP_WIN = '<rect class="fp-paper" x="-34" y="-56" width="68" height="28" rx="2"/>';
     var FP_SHOWN = 5;      /* parcels drawn on each side of the machine at work; the heading gives the whole count */
-    var FACTORY = S.display === 'factory';
+    /* 3.6.8 (Adam): a third way, both side by side: words and bars on the left half, the picture on the right half,
+       the page the whole width of the window. FACTORY: the picture is drawn; REPLACE: it takes the place of the cards. */
+    var REPLACE = S.display === 'factory', BOTH = S.display === 'both', FACTORY = REPLACE || BOTH;
     main.innerHTML = '<h1>' + esc(S.sum.name) + '</h1><p class="lede">' + W('workflow.sub-heading') + '</p>' +
-      (FACTORY ? '<div id="factory" class="factory"><div id="fp-head"><div id="wf-now"></div><p class="small" id="fp-count" hidden></p></div><div id="fp-picture">' + fpPicture() + '</div></div>'
+      (REPLACE ? '<div id="factory" class="factory"><div id="fp-head"><div id="wf-now"></div><p class="small" id="fp-count" hidden></p></div><div id="fp-picture">' + fpPicture() + '</div></div>'
         : '<div id="wf-now"></div>') + '<div id="wf-need"></div>' +
       zone('yours', W('workflow.main-line.label')) +
       '<div class="card wf main-step" id="wf-store"><h2 style="margin-top:0"><span class="num">1</span><span class="wf-name">' + W('step1.heading') + '</span><span class="wf-what">' + W('step1.sub-heading') + '</span>' + info('p-0', 'step1') +
@@ -437,7 +439,17 @@
       DIALOGS();
     /* 3.6.4: with the picture, a click on a station opens the same panel as its segment, under the picture. The
        panels are the same elements, moved; the bars stay in step 4, hidden, so every id is where it was. */
-    main.classList.toggle('fp-on', FACTORY);
+    main.classList.toggle('fp-on', REPLACE);
+    main.classList.toggle('fp-both', BOTH);
+    if (BOTH) {        /* the whole page goes to the left half; the picture, with no heading of its own, to the right, from the top */
+      var split = document.createElement('div'), left = document.createElement('div'), right = document.createElement('div');
+      split.className = 'fp-split'; left.className = 'fp-left'; right.className = 'fp-right';
+      right.innerHTML = '<div id="factory" class="factory"><div id="fp-head" hidden><p class="small" id="fp-count" hidden></p></div><div id="fp-picture">' + fpPicture() + '</div></div>';
+      var kids = Array.prototype.filter.call(main.children, function (c) { return c.tagName !== 'DIALOG'; });
+      main.insertBefore(split, kids[0]);
+      kids.forEach(function (c) { left.appendChild(c); });
+      split.appendChild(left); split.appendChild(right);
+    }
     if (FACTORY) {
       /* 3.6.7 (Adam): the picture replaces the cards; the controls are reached from it. Every card is there, hidden,
          and a click on a station shows its card alone under the picture (fpShow). */
@@ -447,6 +459,12 @@
         var svg = $('#fp-svg');
         if (!svg) return;
         var top = $('#fp-picture').getBoundingClientRect().top + window.scrollY;
+        if (BOTH) {    /* the right half stays in view while the left scrolls: the picture fits the window under the top bar */
+          var bar = $('#top') ? $('#top').offsetHeight : 0;
+          $('.fp-right').style.top = (bar + 12) + 'px';
+          /* and stays whole at the foot of the page, where the right half stops at the end of the left */
+          top = bar + 12 + parseFloat(getComputedStyle(main).paddingBottom) + ($('#credit') ? $('#credit').offsetHeight : 0);
+        }
         svg.style.maxHeight = Math.max(240, window.innerHeight - top - 16) + 'px';
       };
       window.addEventListener('resize', fpFit);
@@ -918,6 +936,18 @@
       if (nv) $('#opt-nv').open = true;
       var at = nv ? $('#opt-nv') : want !== null ? $('#part-' + want) : card;
       (at || card).scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    /* Side by side (3.6.8): a station does what its segment or card does on the left: a machine opens its part's panel
+       in step 4 (a second click closes it), a workbench, a dock or 4 Build the project goes to its card. */
+    function fpClickBoth(fs) {
+      var nv = !!fs.dataset.fpnv, part = nv ? '6' : fs.dataset.part;
+      if (part === undefined) { goTo(fs.dataset.goto); return; }
+      foldOpen($('#st-3'));
+      var want = part === 'all' ? 'all' : +part;
+      if (!nv || String(selPart) !== '6') selectPart(want);
+      if (nv) $('#opt-nv').open = true;
+      var at = nv ? $('#opt-nv') : String(selPart) === String(want) ? $('#part-' + want) : $('#st-3');
+      if (at) at.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
     function fpLabel(i) {
       if (i < 3) return (i + 1) + ' ' + Wt(['step1', 'step2', 'step3'][i] + '.heading');
@@ -1579,7 +1609,7 @@
       /* 3.6.7: a station of the factory picture shows its card alone under the picture; a click on the same station
          again closes it. A machine of the run shows step 4's card with its part's panel open. */
       var fs = FACTORY && e.target.closest && e.target.closest('#fp-svg [role="button"]');
-      if (fs) { fpClick(fs); return; }
+      if (fs) { if (REPLACE) fpClick(fs); else fpClickBoth(fs); return; }
       var go = e.target.closest('[data-goto]');
       if (go) { goTo(go.dataset.goto); return; }
       if (e.target.closest('#up-go')) { $('#up-files').click(); return; }      /* the browser's own box for choosing files */
@@ -1859,7 +1889,7 @@
       /* 3.6.3: how the Workflow page shows where things stand. A setting of this computer, for every project. */
       '<div class="card" style="max-width:760px" id="sd-card"><h2 style="margin-top:0">' + W('settings.display.heading') + info('se-i-display', 'settings.display') + '</h2>' +
       '<p class="small muted">' + W('settings.display.sub-heading') + '</p>' +
-      '<div id="sd-choice" role="radiogroup">' + [['words', 'settings.display.words.label'], ['factory', 'settings.display.factory.label']].map(function (o) {
+      '<div id="sd-choice" role="radiogroup">' + [['words', 'settings.display.words.label'], ['factory', 'settings.display.factory.label'], ['both', 'settings.display.both.label']].map(function (o) {
         return '<label class="check"><input type="radio" name="sd-display" value="' + o[0] + '"' + (S.display === o[0] ? ' checked' : '') + '> ' + W(o[1]) + '</label>';
       }).join('') + '</div><div class="error" id="sd-err" hidden style="margin-top:10px"></div></div>' +
       '<div class="card" style="max-width:760px"><h2 style="margin-top:0">' + W('settings.local-model.heading') + info('se-i-model', 'settings.local-model') + '</h2><div id="sm"><p class="small muted">Asking the model server...</p></div></div>' +

@@ -231,5 +231,7 @@ instead of *Words and bars*. With it, the top of the page is a picture of the wh
 belt through a station for each step and each part of the run, with the **Now** line as its
 heading, sized to fit the window. Since 3.6.7 it takes the place of the cards: a click on a station
 shows its card alone under the picture (a machine of the run shows step 4's card with its part
-open), and a second click closes it. What is in the cards is the same. It is a setting of this computer,
+open), and a second click closes it. What is in the cards is the same. Since 3.6.8 a third choice,
+*Both, side by side*, shows this page on the left half of the window and the picture on the right
+half, the page as wide as the window. It is a setting of this computer,
 for every project. `docs/HOWTO-factory-picture.md` says what each colour means.

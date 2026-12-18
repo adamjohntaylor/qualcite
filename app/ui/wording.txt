@@ -1291,6 +1291,9 @@ Words and bars
 [settings.display.factory.label]
 Factory picture
 
+[settings.display.both.label]
+Both, side by side
+
 [settings.display.pop-up-hint]
 About how the Workflow page shows where things stand
 
@@ -1298,12 +1301,14 @@ About how the Workflow page shows where things stand
 How the Workflow page shows where things stand
 
 [settings.display.pop-up]
-Two ways of showing the Workflow page.
+Three ways of showing the Workflow page.
 
 Words and bars | The **Now** line at the top, the four steps as cards, and the bar of nine segments in step 4. This is how Qualcite came.
 Factory picture | The whole workflow drawn as a conveyor belt through a station for each step and each part of the run, with the **Now** line as its heading, sized to fit the window. It takes the place of the cards: click a station to show its card under the picture, and click it again to close it. The station that is current is in colour; the rest are faded. The belt moves only while a part of the run is being done.
 
-The buttons, the lists and the pop-ups are the same in both; only how you reach them differs.
+Both, side by side | Words and bars on the left half of the window, the factory picture on the right half, the page as wide as the window. The picture stays in view while the left half scrolls. A click on a station does what its segment or card does on the left.
+
+The buttons, the lists and the pop-ups are the same in all three; only how you reach them differs.
 
 The choice is kept on this computer, for every project. It is not written into any project folder.
 

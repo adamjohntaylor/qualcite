@@ -1,6 +1,6 @@
 # The factory picture of the Workflow page
 
-For Qualcite 3.6.7 onwards. Written 2026-12-18, when the picture was built at Adam's request
+For Qualcite 3.6.8 onwards. Written 2026-12-18, when the picture was built at Adam's request
 (`claude/Factory-UI-build-start-prompt.md` in the Project).
 
 ## What it is
@@ -20,15 +20,26 @@ the window.
 ## Choosing it
 
 1. Open **Settings** (top of the page).
-2. In the card *How the Workflow page shows where things stand*, choose **Factory picture**.
+2. In the card *How the Workflow page shows where things stand*, choose one of three:
+   - **Words and bars**: the page as Qualcite came (the default).
+   - **Factory picture**: the picture alone; it takes the place of the cards (see *Clicking*).
+   - **Both, side by side** (since 3.6.8): words and bars on the left half of the window, the
+     picture on the right half, and the page as wide as the window. The picture stays in view
+     while the left half scrolls, and is sized to fit the window.
    *Saved* shows at the foot of the window.
 3. Open **Workflow**.
-
-To go back, choose **Words and bars** in the same card.
 
 The choice is a setting of **this computer**, for every project on it. It is kept in
 `config\projects.json` in the Qualcite folder, and never in a project folder (it holds nothing
 of a study). On another computer the page is *Words and bars* until it is chosen there too.
+
+## Both, side by side
+
+The left half is the *Words and bars* page, whole: the Now line, the four steps, the bar of the
+run and the optional cards. The right half is the picture, without a heading of its own (the Now
+line is on the left). The two always say the same thing. A click on a station does what its
+counterpart on the left does: a machine of the run opens its part's panel in step 4 (a second
+click closes it), and a workbench, a dock or *4 Build the project* goes to its card.
 
 ## What the picture shows
 

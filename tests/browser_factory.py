@@ -304,6 +304,31 @@ def main():
                 same("7-one-part-by-itself", run=alone)
             finally:
                 fake.stop()
+            # ---- 3.6.8: both side by side ------------------------------------------------------------
+            page.set_viewport_size({"width": 1800, "height": 1000})
+            show("both")
+            halves = page.evaluate("""() => { const l = document.querySelector('.fp-left').getBoundingClientRect(),
+                r = document.querySelector('.fp-right').getBoundingClientRect(), m = document.querySelector('#main').getBoundingClientRect();
+                return [Math.round(l.width), Math.round(r.width), Math.round(m.width), innerWidth, l.right <= r.left]; }""")
+            check("side by side: words and bars on the left half, the picture on the right, the page the width of the window",
+                  halves[4] and abs(halves[0] - halves[1]) < 4 and halves[2] >= halves[3] - 40, str(halves))
+            check("side by side: the Now line, the cards and the bar are shown on the left",
+                  page.locator(".fp-left #now").is_visible() and page.locator(".fp-left #run-parts").count() == 1
+                  and all(page.locator(".fp-left " + x).is_visible() for x in ("#wf-store", "#st-1", "#st-2", "#st-3")))
+            check("side by side: the bar and the picture say the same", bar()[0][:9] == picture()[0], "%s | %s" % (bar()[0], picture()[0]))
+            page.evaluate("scrollTo(0, 0)")
+            check("side by side: the whole picture is in view", page.evaluate("""() => { const r = document.querySelector('#fp-svg').getBoundingClientRect();
+                return r.height > 300 && r.bottom <= innerHeight + 1; }"""))
+            page.dispatch_event("#fp-6", "click")
+            check("side by side: a click on a machine opens its part's panel in step 4 on the left", page.locator(".fp-left #part-3").is_visible())
+            page.evaluate("scrollTo(0, document.body.scrollHeight)")
+            page.wait_for_timeout(300)
+            check("side by side: the picture stays in view while the left half scrolls", page.evaluate("""() => { const r = document.querySelector('#fp-svg').getBoundingClientRect();
+                return r.top >= 0 && r.bottom <= innerHeight + 1; }"""))
+            if a.shots:
+                page.evaluate("scrollTo(0, 0)")
+                page.screenshot(path=os.path.join(a.shots, "f-both-1800x1000.png"))
+            server.post("/api/display", {"workflow": "words"})
             check("no request left this computer", outside == [], str(outside[:3]))
             check("no errors in the browser console", errors == [], str(errors[:3]))
             browser.close()

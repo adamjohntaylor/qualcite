@@ -375,6 +375,8 @@ The belt, the parcel in hand and the working station move only while a part is b
 
 The picture takes the place of the cards, and is sized to fit the window: make the window bigger or smaller and it grows or shrinks with it. Click a station to show its card under the picture, alone; click it again to close it. A machine of the run shows step 4's card with that part open, as its segment of the bar would. Click *4 Build the project* for step 4's card itself, with *Start the run*. The **Go to** button of the Now line shows the card it names. Notices, such as a locked store not yet confirmed, are shown above the picture as before.
 
+A third choice, **Both, side by side**, shows the page as it came on the left half of the window and the picture on the right half, the page as wide as the window. The picture stays in view while the left half scrolls. A click on a station does what its counterpart on the left does: a machine opens its part's panel in step 4, and a workbench or one of the optional cards goes to its card.
+
 
 # ============================================================================
 
@@ -640,7 +642,7 @@ Researcher speaker labels | Extra labels that mark a speaker as a researcher.
 Names for AI codings | The names that codings from Claude, or from an AI used by copy and paste, are recorded under. Keep them different from your own name.
 Participant groups | Add, rename or remove groups. A group that still has interviews cannot be removed.
 The locked store | Shows where it is, or offers **Confirm the locked store**.
-How the Workflow page shows where things stand | *Words and bars* (as Qualcite came) or *Factory picture* (see <a href="#/help/factory">The factory picture</a>). A setting of this computer, for every project.
+How the Workflow page shows where things stand | *Words and bars* (as Qualcite came), *Factory picture* or *Both, side by side* (see <a href="#/help/factory">The factory picture</a>). A setting of this computer, for every project.
 
 ## The local model {#model}
 

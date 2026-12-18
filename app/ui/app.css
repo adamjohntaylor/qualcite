@@ -392,6 +392,11 @@ svg.gate-icon.card-size{flex:0 0 auto;margin-right:0;vertical-align:middle}   /*
 #main.fp-on #run-parts,#main.fp-on #run-items,#main.fp-on #run-count{display:none}
 /* 3.6.7 (Adam): the picture replaces the cards; a station shows its card alone (.fp-open) */
 #main.fp-on .card.wf:not(.fp-open),#main.fp-on .foldbar{display:none}
+/* 3.6.8 (Adam): both side by side, the page the whole width of the window */
+main.fp-both{max-width:none}
+.fp-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+.fp-right{position:sticky;top:60px}
+.fp-right .factory{margin:0}
 .factory{margin:0 0 14px}
 #fp-head .now{margin-bottom:6px;font-size:17px}
 #fp-head #fp-count{margin:0 0 8px 18px;color:var(--muted)}

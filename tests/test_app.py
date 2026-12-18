@@ -455,6 +455,9 @@ class MachineFile(unittest.TestCase):
         self.assertEqual(m.display(), "words")
         m.set_display("factory")
         self.assertEqual(model.Machine(path).display(), "factory")
+        m.set_display("both")                     # 3.6.8: side by side
+        self.assertEqual(model.Machine(path).display(), "both")
+        m.set_display("factory")
         with self.assertRaises(model.ModelError):
             m.set_display("oven")
         self.assertEqual(model.Machine(path).display(), "factory")
