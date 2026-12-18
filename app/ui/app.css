@@ -387,3 +387,67 @@ svg.gate-icon.card-size{flex:0 0 auto;margin-right:0;vertical-align:middle}   /*
 /* 3.6.2 (Adam): an icon in a card's circle, where a + was: white on the circle, in its middle */
 .wf h2 .num.icon svg.card-glyph{display:block;color:#fff}
 .good{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:8px;padding:9px 12px;margin:10px 0}
+/* 3.6.4: the factory picture of the Workflow page (chosen on the Settings page). Colours are the run's bar's:
+   amber being done, red stopped, green lamp finished, faded not reached; blue where a step needs the researcher. */
+#main.fp-on #run-parts,#main.fp-on #run-items,#main.fp-on #run-count{display:none}
+#main.fp-on.fp-narrow #run-parts,#main.fp-on.fp-narrow #run-items,#main.fp-on.fp-narrow #run-count{display:flex}
+#main.fp-on.fp-narrow #run-count{display:block}
+#main.fp-on.fp-narrow #fp-picture{display:none}
+.factory{margin:0 0 14px}
+#fp-head .now{margin-bottom:6px;font-size:17px}
+#fp-head #fp-count{margin:0 0 8px 18px;color:var(--muted)}
+.factory[data-mode="doing"] #fp-head .now{background:#fffbeb;border-color:#fde68a;border-left-color:#d97706}
+.factory[data-mode="failed"] #fp-head .now{background:#fef2f2;border-color:#fecaca;border-left-color:#dc2626}
+#fp-picture{max-width:720px;margin:0 auto}
+#fp-svg{display:block;width:100%;height:auto;font-family:"Segoe UI",system-ui,sans-serif}
+#fp-panels .stage{max-width:1000px}
+.fp-band{stroke:none}.fp-band.fp-real{fill:#fdeee8}.fp-band.fp-anon{fill:#e6f6f0}
+.fp-band-text{font-size:12px;fill:#5b6570}
+.fp-step4{font-size:13px;font-weight:600;fill:#1f2328;opacity:.75}
+.fp-belt{fill:none;stroke:#b8bec6;stroke-width:18;stroke-linecap:round}
+.fp-belt-under{fill:none;stroke:#5b6570;stroke-width:18;stroke-linecap:round}
+.fp-rollers{fill:none;stroke:#8a929c;stroke-width:12;stroke-dasharray:2 12}
+.fp-wall{stroke:#5b6570;stroke-width:5;stroke-dasharray:14 6}
+.fp-gate rect{fill:#5b6570}
+.fp-st,.fp-back{transition:opacity .3s}
+.fp-st{cursor:pointer;outline:none}
+.fp-st:not([data-part]):not([data-goto]){cursor:default}
+.fp-idle{opacity:.32}.fp-done{opacity:.6}
+.fp-shell{fill:#eef0f2;stroke:#6b7280;stroke-width:.6}
+.fp-lite{fill:#fff;fill-opacity:.4}.fp-dark{fill:#000;fill-opacity:.16}
+.fp-paper{fill:#fff;stroke:#8a929c;stroke-width:.6}
+.fp-tint{fill:#cbd5e1;stroke:#64748b;stroke-width:.6}
+.fp-ink{fill:#475569}.fp-ink-soft{fill:#cfd5dc;stroke:#6b7280;stroke-width:.5}
+.fp-ink-line{fill:none;stroke:#475569}
+.fp-small{font-size:11px;fill:#334155}
+.fp-person{fill:#94a3b8;stroke:#475569;stroke-width:.6}
+.fp-lamp{fill:none;stroke:none}
+.fp-done .fp-lamp{fill:#16a34a;stroke:#166534;stroke-width:.6}
+.fp-doing .fp-shell,.fp-doing .fp-tint{fill:#fde68a;stroke:#b45309}
+.fp-doing .fp-lamp{fill:#d97706;stroke:#92400e;stroke-width:.6}
+.fp-failed .fp-shell,.fp-failed .fp-tint{fill:#fecaca;stroke:#b91c1c}
+.fp-failed .fp-lamp{fill:#dc2626;stroke:#991b1b;stroke-width:.6}
+.fp-needs .fp-shell,.fp-needs .fp-tint{fill:#bfdbfe;stroke:#0b5cad}
+.fp-needs .fp-person{fill:#60a5fa;stroke:#0b5cad}
+.fp-needs .fp-lamp{fill:#0b5cad;stroke:#083b70;stroke-width:.6}
+.fp-pill{fill:none;stroke:none}
+.fp-name{font-size:12px;fill:#5b6570}
+.fp-doing .fp-pill{fill:#fde68a;stroke:#d97706}.fp-failed .fp-pill{fill:#fecaca;stroke:#dc2626}.fp-needs .fp-pill{fill:#dbeafe;stroke:#0b5cad}
+.fp-doing .fp-name,.fp-failed .fp-name,.fp-needs .fp-name{font-size:14px;font-weight:600;fill:#1f2328}
+.fp-marker{display:none}.fp-needs .fp-marker{display:inline;fill:#0b5cad}
+.fp-st.sel .fp-name{text-decoration:underline;font-weight:600;fill:#1f2328}
+.fp-st:hover .fp-name{fill:#1f2328}
+.fp-st:focus-visible .fp-pill,.fp-dock:focus-visible .fp-dock-box{stroke:var(--accent);stroke-width:2.5;fill-opacity:1}
+.fp-st:focus-visible .fp-pill{fill:#eff6ff}
+.fp-tick{stroke-dasharray:none}
+.fp-dock{cursor:pointer;outline:none;opacity:.75}
+.fp-dock:hover{opacity:1}
+.fp-spur{stroke:#8a929c;stroke-width:1.2;stroke-dasharray:4 3}
+.fp-anon-dock .fp-dock-box{fill:#fef3c7;stroke:#b45309;stroke-width:.8}.fp-anon-dock .fp-dock-side{fill:#d6a13a}
+.fp-real-dock .fp-dock-box{fill:#fbcfe8;stroke:#9d174d;stroke-width:.8}.fp-real-dock .fp-dock-side{fill:#d96aa0}
+.fp-dock-text{font-size:12px;fill:#1f2328}
+.fp-dock.fp-needs{opacity:1}.fp-dock.fp-needs .fp-dock-box{stroke:#0b5cad;stroke-width:2.5}
+.fp-dock.fp-doing{opacity:1}.fp-dock.fp-doing .fp-dock-box{stroke:#d97706;stroke-width:2.5}
+.fp-parcel rect,.fp-parcel polygon{stroke-width:.6}
+.fp-p-real rect,.fp-p-real polygon{fill:#f0997b;stroke:#993c1d}
+.fp-p-anon rect,.fp-p-anon polygon{fill:#5dcaa5;stroke:#0f6e56}

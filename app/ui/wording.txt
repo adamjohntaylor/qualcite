@@ -289,8 +289,14 @@ outside coding
 [workflow.go.site.label]
 the site
 
-[workflow.factory.coming.label]
-The factory picture is not drawn yet in this version. The bar in step 4 shows where things stand.
+[workflow.factory.label]
+The workflow as a factory line: each step and each part of the run is a station on the belt. The current one is in colour; click a station to open what it holds.
+
+[workflow.factory.real-names.label]
+Locked store: real names
+
+[workflow.factory.anonymised.label]
+Anonymised copies only
 
 
 # ---- The words at the right of the optional cards --------------------------

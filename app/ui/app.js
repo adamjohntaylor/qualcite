@@ -131,6 +131,7 @@
   /* ---------- chrome ---------- */
   function chrome(active) {
     var nav = $('#nav');
+    main.classList.remove('fp-on', 'fp-narrow');        /* the factory picture is the Workflow page's alone (3.6.4) */
     if ($('#helplink')) $('#helplink').className = active === 'help' ? 'on' : '';
     if (!S.pid || !S.sum) { nav.innerHTML = ''; return; }
     var items = [['', W('nav.workflow.label')], ['settings', W('nav.settings.label')]];
@@ -345,9 +346,18 @@
 
     /* 3.6.3: the factory picture, when it is chosen on the Settings page (a setting of this computer). It stands
        where the Now line stands, and the Now line becomes its heading. Words and bars: the page as before. */
+    var FP = { len: null }, FP_NARROW = 600;    /* below this the picture's words are under about 10 pixels: the bars instead */
+    var FP_BELT = 'M 40 110 H 580 A 85 85 0 0 1 580 280 H 115 A 100 100 0 0 0 115 480 H 540 A 125 125 0 0 1 540 730 H 140';
+    /* station: [x, y, kind]; 0 Zoom files, 1 Draft, 2 Check, 3 to 10 the eight parts, 11 the report */
+    var FP_AT = [[120, 110, 'hopper'], [270, 110, 'bench-find'], [420, 110, 'bench-tick'],
+      [520, 280, 'gears'], [400, 280, 'ear'], [280, 280, 'stamp'], [165, 280, 'brush'],
+      [220, 480, 'copier'], [350, 480, 'oven'], [480, 480, 'crate'], [430, 730, 'screen'], [270, 730, 'printer']];
+    var FP_WALL1 = 380, FP_WALL2 = 605, FP_H = 872;
+    var FP_WIN = '<rect class="fp-paper" x="-34" y="-56" width="68" height="28" rx="2"/>';
+    var FP_SHOWN = 5;      /* parcels drawn on each side of the machine at work; the heading gives the whole count */
     var FACTORY = S.display === 'factory';
     main.innerHTML = '<h1>' + esc(S.sum.name) + '</h1><p class="lede">' + W('workflow.sub-heading') + '</p>' +
-      (FACTORY ? '<div id="factory" class="factory"><div id="wf-now"></div><div id="fp-picture"><p class="small muted" id="fp-coming">' + W('workflow.factory.coming.label') + '</p></div></div>'
+      (FACTORY ? '<div id="factory" class="factory"><div id="fp-head"><div id="wf-now"></div><p class="small" id="fp-count" hidden></p></div><div id="fp-picture">' + fpPicture() + '</div><div id="fp-panels"></div></div>'
         : '<div id="wf-now"></div>') + '<div id="wf-need"></div>' +
       zone('yours', W('workflow.main-line.label')) +
       '<div class="card wf main-step" id="wf-store"><h2 style="margin-top:0"><span class="num">1</span><span class="wf-name">' + W('step1.heading') + '</span><span class="wf-what">' + W('step1.sub-heading') + '</span>' + info('p-0', 'step1') +
@@ -425,6 +435,16 @@
         '<p><button type="button" class="primary" id="bd-write">' + W('package.write.button') + '</button>' + info('p-bundle-write', 'package.write') + '</p>' +
         '</details><div id="bd-out"></div><div id="bd-list"></div></div></div>' +   /* the bar shows with Write a bundle closed too */
       DIALOGS();
+    /* 3.6.4: with the picture, a click on a station opens the same panel as its segment, under the picture. The
+       panels are the same elements, moved; the bars stay in step 4, hidden, so every id is where it was. */
+    main.classList.toggle('fp-on', FACTORY);
+    if (FACTORY) {
+      $('#fp-panels').appendChild($('#stages'));
+      /* too narrow for the picture's words to be read: the bars are shown instead (fp-narrow) */
+      var fpFit = function () { var f = $('#factory'); if (f) main.classList.toggle('fp-narrow', f.clientWidth < FP_NARROW); };
+      if (window.ResizeObserver) new ResizeObserver(fpFit).observe($('#factory'));
+      fpFit();
+    }
 
     /* ----- what each i button says ----- */
     function DIALOGS() {
@@ -503,6 +523,7 @@
       $('#wf-now').innerHTML = '<div class="now' + (n === null ? ' done' : '') + '" id="now"><b>Now:</b> <span id="now-text">' + msg + '</span>' +
         (n ? ' <button type="button" class="go" data-goto="' + n + '">' + W('workflow.go.button', { where: n === 'side' ? W('workflow.go.outside.label') : n === 'site' || n === 'sitepart' ? W('workflow.go.site.label') : W('workflow.go.step.label', { n: n === 'store' ? 1 : n + 1 }) }) + '</button>'
           : SI && SI.exists ? ' <button type="button" class="go" data-goto="sitepart">' + W('workflow.go.button', { where: W('workflow.go.site.label') }) + '</button>' : '') + '</div>';
+      drawFactory();
     }
 
     /* ----- 3.1.0 (Adam): Zoom files copied into the inbox of the locked store from this page -----
@@ -803,6 +824,205 @@
       selPart = which === 'shut' || String(which) === String(selPart) ? null : which;
       $$('#stages .stage').forEach(function (p) { p.hidden = p.id !== 'part-' + selPart; });
       $$('#run-parts li').forEach(function (li) { li.classList.toggle('sel', li.dataset.part === String(selPart)); });
+      $$('#fp-picture [data-part]').forEach(function (g) { g.classList.toggle('sel', g.dataset.part === String(selPart)); });
+    }
+    /* What a segment of the bar says when the pointer rests on it; a station of the factory picture says the same
+       (3.6.4). 3.0.1 (Adam): no line of instructions under the bar; what a click on each segment gives is said
+       when the pointer rests on it. */
+    var WORD = { done: 'finished', doing: 'being done now', failed: 'the run stopped here', '': 'not done' };
+    function partTip(k, how) {
+      var TIP = { 'the model': 'Click to check that the local model starts.',
+        mishearings: 'Click to see how many misheard names it found, or to look for them again by itself.',
+        apply: 'Click to see what it counted, to anonymise the transcripts again by itself, or to open the audit folder.',
+        tidy: 'Click to see how many passages were kept, or to tidy the wording again by itself.',
+        twins: 'Click to see what it made, or to make the anonymised copies again by itself.',
+        project: 'Click for the list of interviews in the project, or to build into the project again by itself.',
+        qdpx: 'Click for the NVivo files: the .qdpx file to download, the NVivo file with recordings, and bringing codes back from NVivo.',
+        site: SI && SI.exists ? 'Click to open the site, or to build it again.' : 'Click to build the site by itself. It can be opened once it is built.' };
+      return k + ': ' + WORD[how] + '. ' + TIP[k];
+    }
+    function reportReady() { var d = st.run; return !!d.last && !(d.running && !d.only); }
+    function reportTip() {
+      return reportReady() ? 'report: written. Click to read the report of the last whole run.' : 'report: not written yet. It is written when a run ends; click it then to read it.';
+    }
+
+    /* ----- 3.6.4: the factory picture (chosen on the Settings page; docs/HOWTO-factory-picture.md) -----
+       The same state as the Now line and the run's bar, drawn as a belt that winds down the page through a
+       station for each step and each part of the run. Nothing here is a second source of truth: every station's
+       state comes from what the bar and the cards already use (partStates, reportReady, the cards' states, nowAt).
+       Colours are the bar's: amber being done, red stopped, green lamp finished, faded not reached; blue where a
+       step needs the researcher (Adam, 2026-12-18). The wall is crossed after tidy, and the site and the report are
+       back in the locked store, since both hold real names (Adam, 2026-12-18). Words: steps 1 to 4 from wording.txt,
+       the parts by the run's own names. Parcels are interviews, by number only. */
+    function fpShell(closed) {
+      var roof = '<polygon class="fp-shell" points="-46,-62 46,-62 56,-70 -36,-70"/><polygon class="fp-lite" points="-46,-62 46,-62 56,-70 -36,-70"/>';
+      var side = closed ? '<polygon class="fp-shell" points="46,-62 56,-70 56,6 46,14"/><polygon class="fp-dark" points="46,-62 56,-70 56,6 46,14"/>'
+        : '<polygon class="fp-shell" points="46,-62 56,-70 56,-30 46,-22"/><polygon class="fp-dark" points="46,-62 56,-70 56,-30 46,-22"/>';
+      var face = closed ? '<rect class="fp-shell" x="-46" y="-62" width="92" height="76"/>'
+        : '<rect class="fp-shell" x="-46" y="-62" width="92" height="40"/><rect class="fp-shell" x="-46" y="-22" width="8" height="36"/><rect class="fp-shell" x="38" y="-22" width="8" height="36"/>';
+      return roof + side + face;
+    }
+    /* [closed, behind the belt (back), in front of it]: the machine's own parts. Classes starting fp-m are the parts
+       that move while the part is being done (build step 3); still, they are a drawing. */
+    function fpMachine(kind) {
+      var M = {
+        hopper: [0, '', '<polygon class="fp-tint" points="-22,-98 22,-98 10,-72 -10,-72"/><rect class="fp-tint" x="-30" y="-52" width="60" height="20" rx="2"/>'],
+        gears: [0, '', '<circle class="fp-m fp-m-spin fp-ink-line" cx="-12" cy="-86" r="13" stroke-width="7" stroke-dasharray="5 3"/><circle class="fp-ink" cx="-12" cy="-86" r="4"/>' +
+          '<circle class="fp-m fp-m-spinr fp-ink-line" cx="16" cy="-80" r="8" stroke-width="6" stroke-dasharray="4 3"/>' + FP_WIN + '<g class="fp-ink-line" stroke-width="2"><line x1="-24" y1="-48" x2="24" y2="-48"/><line x1="-24" y1="-40" x2="16" y2="-40"/></g>'],
+        ear: [0, '', '<polygon class="fp-shell" points="34,-100 34,-72 6,-80 6,-92"/><g class="fp-ink-line" stroke-width="2.5"><path class="fp-m fp-m-w1" d="M -2 -94 Q -9 -86 -2 -78"/><path class="fp-m fp-m-w2" d="M -12 -100 Q -22 -86 -12 -72"/><path class="fp-m fp-m-w3" d="M -22 -104 Q -35 -86 -22 -68"/></g>' +
+          '<circle class="fp-paper" cx="0" cy="-42" r="10"/><circle class="fp-tint" cx="0" cy="-42" r="5"/>'],
+        stamp: [0, '', '<rect class="fp-tint" x="-10" y="-100" width="20" height="30" rx="2"/><g class="fp-m fp-m-stamp"><rect class="fp-ink" x="-3" y="-62" width="6" height="30"/><rect class="fp-tint" x="-24" y="-36" width="48" height="13" rx="2"/><rect class="fp-ink" x="-15" y="-26" width="30" height="3"/></g>'],
+        brush: [0, '', '<rect class="fp-ink-soft" x="-12" y="-86" width="24" height="16" rx="2"/><g class="fp-m fp-m-spin fp-ink-line" stroke-width="2.5"><line x1="0" y1="-40" x2="0" y2="-8"/><line x1="-16" y1="-24" x2="16" y2="-24"/><line x1="-11" y1="-35" x2="11" y2="-13"/><line x1="11" y1="-35" x2="-11" y2="-13"/></g><circle class="fp-ink" cx="0" cy="-24" r="4"/>'],
+        copier: [1, '', '<rect class="fp-paper" x="-30" y="-86" width="24" height="14"/><rect class="fp-paper" x="6" y="-86" width="24" height="14"/><rect class="fp-tint" x="-34" y="-32" width="68" height="7"/><rect class="fp-m fp-m-scan fp-ink" x="-34" y="-34" width="10" height="11"/>'],
+        oven: [1, '', '<rect class="fp-ink-soft" x="18" y="-94" width="12" height="24"/><circle class="fp-m fp-m-rise fp-ink-soft" cx="24" cy="-100" r="5"/><rect class="fp-m fp-m-flick fp-tint" x="-34" y="-52" width="50" height="50" rx="4"/><circle class="fp-ink-soft" cx="30" cy="-40" r="4"/><circle class="fp-ink-soft" cx="30" cy="-26" r="4"/>'],
+        crate: [0, '', '<rect class="fp-tint" x="-24" y="-88" width="48" height="18" rx="1"/><rect class="fp-m fp-m-lid fp-tint" x="-24" y="-94" width="48" height="6" rx="1"/><rect class="fp-tint" x="-26" y="-54" width="52" height="22" rx="2"/><text class="fp-small" x="0" y="-38" text-anchor="middle">qdpx</text>'],
+        screen: [0, '', '<rect class="fp-ink-soft" x="-4" y="-78" width="8" height="8"/><rect class="fp-ink-soft" x="-28" y="-112" width="56" height="36" rx="3"/><rect class="fp-paper" x="-24" y="-108" width="48" height="28"/>' +
+          '<rect class="fp-m fp-m-type fp-tint" x="-20" y="-103" width="36" height="4"/><rect class="fp-m fp-m-type2 fp-tint" x="-20" y="-95" width="26" height="4"/><circle class="fp-ink-soft" cx="-8" cy="-40" r="3"/><circle class="fp-tint" cx="6" cy="-40" r="3"/>'],
+        printer: [0, '', '<g class="fp-m fp-m-print"><rect class="fp-paper" x="-16" y="-96" width="32" height="24"/></g><rect class="fp-ink" x="-20" y="-72" width="40" height="4"/><g class="fp-ink-line" stroke-width="2"><line x1="-24" y1="-48" x2="24" y2="-48"/><line x1="-24" y1="-40" x2="12" y2="-40"/></g>']
+      }[kind];
+      return { back: '<rect class="fp-ink-soft" x="-36" y="-70" width="92" height="76"/>', front: fpShell(M[0]) + M[1] + M[2], lamp: [38, -56] };
+    }
+    /* Steps 2 and 3: a workbench with a person at it, not a machine. The researcher's own judgement is drawn apart
+       from what the computer does (settled with Adam, 2026-12-18). The belt runs in front of the bench. */
+    function fpBench(kind) {
+      var what = kind === 'bench-find' ? '<circle class="fp-ink-line" cx="-6" cy="-44" r="8" stroke-width="3"/><line class="fp-ink-line" x1="0" y1="-38" x2="8" y2="-30" stroke-width="3.5"/>'
+        : '<path class="fp-ink-line fp-tick" d="M -16 -42 L -9 -35 L 4 -50" stroke-width="3.5"/>';
+      return { back: '<g class="fp-person"><circle cx="26" cy="-76" r="9"/><path d="M 12 -28 L 12 -54 Q 12 -64 26 -64 Q 40 -64 40 -54 L 40 -28 Z"/></g>' +
+          '<rect class="fp-shell" x="-46" y="-30" width="92" height="8" rx="1"/><rect class="fp-shell" x="-42" y="-22" width="7" height="36"/><rect class="fp-shell" x="35" y="-22" width="7" height="36"/>' +
+          '<rect class="fp-paper" x="-30" y="-56" width="34" height="26" rx="1" transform="rotate(-4 -13 -43)"/>' + what,
+        front: '', lamp: [-40, -40] };
+    }
+    function fpLabel(i) {
+      if (i < 3) return (i + 1) + ' ' + Wt(['step1', 'step2', 'step3'][i] + '.heading');
+      return i < 11 ? PART_NAMES[i - 3] : 'report';
+    }
+    /* One line of a long label, kept to about n letters a line. */
+    function fpWrap(text, n) {
+      var lines = [''];
+      String(text).split(' ').forEach(function (w) { var l = lines[lines.length - 1]; if (l && (l + ' ' + w).length > n) lines.push(w); else lines[lines.length - 1] = l ? l + ' ' + w : w; });
+      return lines;
+    }
+    function fpDock(id, x, y, w, cls, label, data, from) {
+      var lines = fpWrap(label, Math.floor(w / 7));
+      return '<g class="fp-dock ' + cls + '" id="' + id + '" ' + data + ' role="button" tabindex="0">' +
+        '<title>' + esc(label) + '</title>' +
+        '<line class="fp-spur" x1="' + from[0] + '" y1="' + from[1] + '" x2="' + x + '" y2="' + (y - 18) + '"/>' +
+        '<rect class="fp-dock-box" x="' + (x - w / 2) + '" y="' + (y - 18) + '" width="' + w + '" height="36" rx="4"/>' +
+        '<rect class="fp-dock-side" x="' + (x + w / 2) + '" y="' + (y - 14) + '" width="5" height="32"/>' +
+        lines.map(function (l, k) { return '<text class="fp-dock-text" x="' + x + '" y="' + (y + 4 - (lines.length - 1) * 7 + k * 14) + '" text-anchor="middle">' + esc(l) + '</text>'; }).join('') + '</g>';
+    }
+    function fpPicture() {
+      var sts = FP_AT.map(function (a, i) {
+        var d = a[2].indexOf('bench') === 0 ? fpBench(a[2]) : fpMachine(a[2]);
+        var data = i === 0 ? 'data-goto="store"' : i < 3 ? 'data-goto="' + i + '"' : i < 11 ? 'data-part="' + (i - 3) + '"' : 'data-part="all"';
+        return { i: i, x: a[0], y: a[1], d: d, data: data };
+      });
+      var real = Wt('workflow.factory.real-names.label'), anon = Wt('workflow.factory.anonymised.label');
+      return '<svg id="fp-svg" viewBox="0 0 690 ' + FP_H + '" role="group" aria-labelledby="fp-title"><title id="fp-title">' + esc(Wt('workflow.factory.label')) + '</title>' +
+        '<rect class="fp-band fp-real" x="0" y="4" width="690" height="' + (FP_WALL1 - 4) + '" rx="12"/>' +
+        '<rect class="fp-band fp-anon" x="0" y="' + FP_WALL1 + '" width="690" height="' + (FP_WALL2 - FP_WALL1) + '"/>' +
+        '<rect class="fp-band fp-real" x="0" y="' + FP_WALL2 + '" width="690" height="' + (FP_H - 4 - FP_WALL2) + '" rx="12"/>' +
+        '<text class="fp-band-text" x="676" y="24" text-anchor="end">' + esc(real) + '</text>' +
+        '<text class="fp-band-text" x="676" y="' + (FP_WALL1 + 20) + '" text-anchor="end">' + esc(anon) + '</text>' +
+        '<text class="fp-band-text" x="14" y="' + (FP_H - 12) + '">' + esc(real) + '</text>' +
+        '<text class="fp-step4" x="40" y="182">4 ' + esc(Wt('step4.heading')) + '</text>' +
+        sts.map(function (s) { return '<g class="fp-back" id="fp-b-' + s.i + '" transform="translate(' + s.x + ',' + s.y + ')">' + s.d.back + '</g>'; }).join('') +
+        '<path class="fp-belt-under" d="' + FP_BELT + '" transform="translate(0,6)"/><path id="fp-belt" class="fp-belt" d="' + FP_BELT + '"/>' +
+        '<path id="fp-rollers" class="fp-rollers" d="' + FP_BELT + '"/>' +
+        /* the two walls, each with its gate where the belt passes through */
+        '<line class="fp-wall" x1="46" y1="' + FP_WALL1 + '" x2="690" y2="' + FP_WALL1 + '"/>' +
+        '<g class="fp-gate"><rect x="0" y="' + (FP_WALL1 - 17) + '" width="5" height="32"/><rect x="26" y="' + (FP_WALL1 - 17) + '" width="5" height="32"/><rect x="0" y="' + (FP_WALL1 - 21) + '" width="44" height="6"/></g>' +
+        '<line class="fp-wall" x1="0" y1="' + FP_WALL2 + '" x2="646" y2="' + FP_WALL2 + '"/>' +
+        '<g class="fp-gate"><rect x="650" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="680" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="646" y="' + (FP_WALL2 - 21) + '" width="44" height="6"/></g>' +
+        /* the optional cards, as docks: the anonymised ones off the project, the two with real names off the site */
+        fpDock('fp-dock-side', 230, 575, 150, 'fp-anon-dock', Wt('outside.heading'), 'data-goto="side"', [335, 522]) +
+        fpDock('fp-dock-gate', 410, 575, 150, 'fp-anon-dock', Wt('gatehouse.heading'), 'data-goto="gate"', [365, 522]) +
+        fpDock('fp-dock-nvivo', 580, 815, 170, 'fp-real-dock', Wt('step4.nvivo-recordings.heading'), 'data-fpnv="1"', [500, 522]) +
+        fpDock('fp-dock-bundle', 380, 815, 170, 'fp-real-dock', Wt('package.heading'), 'data-goto="bundle"', [425, 772]) +
+        '<g id="fp-parcels"></g>' +
+        sts.map(function (s) {
+          return '<g class="fp-st" id="fp-' + s.i + '" ' + s.data + ' role="button" tabindex="0" transform="translate(' + s.x + ',' + s.y + ')"><title id="fp-t-' + s.i + '"></title>' +
+            s.d.front + '<circle class="fp-lamp" cx="' + s.d.lamp[0] + '" cy="' + s.d.lamp[1] + '" r="4.5"/>' +
+            '<rect class="fp-pill" x="-66" y="20" width="132" height="24" rx="12"/><text class="fp-name" x="0" y="37" text-anchor="middle">' + esc(fpLabel(s.i)) + '</text>' +
+            '<path class="fp-marker" d="' + (s.i === 1 || s.i === 2 ? 'M -2 -104 L 14 -104 L 6 -92 Z' : 'M -8 -122 L 8 -122 L 0 -110 Z') + '"/></g>';
+        }).join('') + '</svg>';
+    }
+    /* Where each station sits along the belt, measured once the picture is on the page. */
+    function fpMeasure() {
+      var belt = $('#fp-belt');
+      if (!belt || FP.len) return;
+      var L = belt.getTotalLength(), samples = [];
+      for (var s = 0; s <= L; s += 2) { var q = belt.getPointAtLength(s); samples.push([s, q.x, q.y]); }
+      FP.L = L; FP.belt = belt;
+      FP.len = FP_AT.map(function (a) {
+        var best = 1e9, at = 0;
+        samples.forEach(function (p) { var d = (p[1] - a[0]) * (p[1] - a[0]) + (p[2] - a[1]) * (p[2] - a[1]); if (d < best) { best = d; at = p[0]; } });
+        return at;
+      });
+      /* the two gates along the belt: real names before the first and after the second */
+      FP.gate1 = samples.filter(function (p) { return p[2] >= FP_WALL1; })[0][0];
+      FP.gate2 = samples.filter(function (p) { return p[0] > FP.gate1 && p[2] >= FP_WALL2; })[0][0];
+    }
+    /* How each station stands: '' (not reached, faded), done (half faded, green lamp), doing (amber), failed (red),
+       needs (blue: a step needs the researcher). From the same state as the cards, the Now line and the bar. */
+    function fpStates() {
+      var how = partStates(), d = st.run, out = [];
+      var s0 = !!st.raw && !st.inbox && !st.misplaced, s1 = !!(st.review || st.table), s2 = !!st.table;
+      out.push(nowAt === 0 || nowAt === 'store' ? 'needs' : s0 ? 'done' : '');
+      out.push(st.draft && st.draft.running ? 'doing' : nowAt === 1 ? 'needs' : s1 ? 'done' : '');
+      out.push(nowAt === 2 ? 'needs' : s2 ? 'done' : '');
+      how.forEach(function (h) { out.push(h); });
+      out.push(reportReady() ? 'done' : '');
+      /* the run to be started, or started again: the first part needs you to press Start (step 4) */
+      if (nowAt === 3 && !d.running && how.indexOf('failed') < 0) out[3] = 'needs';
+      if (nowAt === 'sitepart') out[10] = 'needs';
+      return out;
+    }
+    function fpTitle(i, how) {
+      if (i < 3) return fpLabel(i) + ': ' + ($('#ss-' + i) ? $('#ss-' + i).textContent : '') + (how === 'needs' ? '. This step needs you.' : '') + ' Click to go to the step.';
+      if (i < 11) return partTip(PART_NAMES[i - 3], how === 'needs' ? '' : how) + (how === 'needs' ? ' Start the run in step 4.' : '');
+      return reportTip();
+    }
+    function fpParcel(len, title, cls) {
+      var q = FP.belt.getPointAtLength(Math.max(0, Math.min(FP.L, len)));
+      var anon = len > FP.gate1 && len < FP.gate2;
+      return '<g class="fp-parcel ' + (anon ? 'fp-p-anon' : 'fp-p-real') + (cls ? ' ' + cls : '') + '" transform="translate(' + q.x.toFixed(1) + ',' + q.y.toFixed(1) + ')">' +
+        (title ? '<title>' + esc(title) + '</title>' : '') +
+        '<rect x="-8" y="-4" width="16" height="10" rx="1"/><polygon points="-8,-4 8,-4 12,-8 -4,-8"/></g>';
+    }
+    function drawFactory() {
+      var pic = $('#fp-picture');
+      if (!FACTORY || !pic || !st || !$('#fp-svg')) return;
+      fpMeasure();
+      var states = fpStates(), d = st.run, mode = '';
+      states.forEach(function (h, i) {
+        var g = $('#fp-' + i), b = $('#fp-b-' + i);
+        g.setAttribute('class', 'fp-st ' + (h ? 'fp-' + h : 'fp-idle') + (String(selPart) === g.dataset.part ? ' sel' : ''));
+        if (b) b.setAttribute('class', 'fp-back ' + (h ? 'fp-' + h : 'fp-idle'));
+        $('#fp-t-' + i).textContent = fpTitle(i, h);
+        if (i === 11) { if (reportReady()) g.setAttribute('data-part', 'all'); else g.removeAttribute('data-part'); }
+        if (!mode && (h === 'doing' || h === 'failed' || h === 'needs')) mode = h;
+      });
+      var side = $('#fp-dock-side');
+      if (side) side.setAttribute('class', 'fp-dock fp-anon-dock' + (nowAt === 'side' ? ' fp-needs' : st.look && st.look.running ? ' fp-doing' : ''));
+      $('#factory').dataset.mode = mode || (nowAt === null ? 'done' : '');
+      /* the heading: the Now line, and while a part goes through the interviews, the second bar's line */
+      var c = $('#run-count'), fc = $('#fp-count');
+      if (fc) { fc.textContent = d.running && c ? c.textContent : ''; fc.hidden = !fc.textContent; }
+      /* parcels: interviews, by number only. Before the machine at work, those still to do; after it, those done. */
+      var html = '', n = d.inner_of || 0, at = Math.min(d.inner || 0, n), i0 = states.indexOf('doing');
+      var cur = d.only || PART_NAMES[Math.min(d.done || 0, PART_NAMES.length - 1)];
+      var byInterview = d.running && n && ['the model', 'qdpx', 'site'].indexOf(cur) < 0 && i0 >= 3 && i0 < 11;
+      if (byInterview) {
+        var A = FP.len[i0], unit = cur === 'apply' ? 'Transcript' : 'Interview';
+        for (var k = 0; k < Math.min(FP_SHOWN, n - at - 1); k++) html += fpParcel(A - 62 - k * 18, unit + ' ' + (at + 2 + k) + ' of ' + n);
+        for (k = 0; k < Math.min(FP_SHOWN, at); k++) html += fpParcel(A + 62 + k * 18, unit + ' ' + (at - k) + ' of ' + n);
+        if (at < n) html += fpParcel(A - 40, unit + ' ' + (at + 1) + ' of ' + n + ': in hand', 'fp-inhand');
+      } else if (!d.running && d.last && d.last.ok && st.interviews) {
+        for (k = 0; k < Math.min(FP_SHOWN + 1, st.interviews); k++) html += fpParcel(FP.L - 6 - k * 18, 'Interview ' + (st.interviews - k) + ' of ' + st.interviews);
+      }
+      $('#fp-parcels').innerHTML = html;
+      $('#fp-picture').classList.toggle('fp-moving', !!byInterview || mode === 'doing');
     }
     function drawRun() {
       var d = st.run, e = $('#run-state'), o = $('#run-out');
@@ -817,26 +1037,15 @@
       var n = d.inner_of || 0, at = Math.min(d.inner || 0, n), bit = d.pieces ? Math.min(d.piece / d.pieces, 1) : 0;
       var share = n ? Math.min((at + bit) / n, 1) : 0, how = partStates();
       function seg(cls, fill, label, tip, part) { return '<li class="' + cls + '"' + (tip ? ' title="' + tip + '"' : '') + (part !== undefined ? ' data-part="' + part + '" role="button" tabindex="0"' : '') + '><span class="seg"><i style="width:' + Math.round(fill * 100) + '%"></i></span>' + (label ? '<span class="lab">' + label + '</span>' : '') + '</li>'; }
-      var WORD = { done: 'finished', doing: 'being done now', failed: 'the run stopped here', '': 'not done' };
-      /* 3.0.1 (Adam): no line of instructions under the bar; what a click on each segment gives is said when the
-         pointer rests on it. */
-      var TIP = { 'the model': 'Click to check that the local model starts.',
-        mishearings: 'Click to see how many misheard names it found, or to look for them again by itself.',
-        apply: 'Click to see what it counted, to anonymise the transcripts again by itself, or to open the audit folder.',
-        tidy: 'Click to see how many passages were kept, or to tidy the wording again by itself.',
-        twins: 'Click to see what it made, or to make the anonymised copies again by itself.',
-        project: 'Click for the list of interviews in the project, or to build into the project again by itself.',
-        qdpx: 'Click for the NVivo files: the .qdpx file to download, the NVivo file with recordings, and bringing codes back from NVivo.',
-        site: SI && SI.exists ? 'Click to open the site, or to build it again.' : 'Click to build the site by itself. It can be opened once it is built.' };
       var bars = '<ol class="segs pick" id="run-parts" aria-label="The eight parts of the run, then its report">' + PART_NAMES.map(function (k, i) {
-        return seg(how[i] + (String(selPart) === String(i) ? ' sel' : ''), how[i] === 'done' || how[i] === 'failed' ? 1 : how[i] === 'doing' ? share : 0, k, k + ': ' + WORD[how[i]] + '. ' + TIP[k], i);
+        return seg(how[i] + (String(selPart) === String(i) ? ' sel' : ''), how[i] === 'done' || how[i] === 'failed' ? 1 : how[i] === 'doing' ? share : 0, k, partTip(k, how[i]), i);
       }).join('') +
         /* 2.9.41 (Adam): the report is the last segment. Green once a run has ended and its report is
            written; only then is it a button. It never opens by itself. */
         (function () {
-          var ready = !!d.last && !(d.running && !d.only);
+          var ready = reportReady();
           return seg('report' + (ready ? ' done' : '') + (selPart === 'all' ? ' sel' : ''), ready ? 1 : 0, 'report',
-            ready ? 'report: written. Click to read the report of the last whole run.' : 'report: not written yet. It is written when a run ends; click it then to read it.', ready ? 'all' : undefined).replace('<li ', '<li id="run-report" ');
+            reportTip(), ready ? 'all' : undefined).replace('<li ', '<li id="run-report" ');
         })() + '</ol>';
       if (selPart === 'all' && !(d.last && !(d.running && !d.only))) selectPart('shut');
       if (d.running && n) {
@@ -857,6 +1066,7 @@
       }
       o.innerHTML = bars +
         (!d.running && (d.error || (d.last && d.last.why)) ? '<div class="error" id="run-err">' + esc(d.error || d.last.why) + '</div>' : '');
+      drawFactory();
       PART_NAMES.forEach(function (k, i) { var b = $('#only-' + i); if (b) b.disabled = d.running || !(st.locked_known && st.table) || st.draft.running; });
       clearTimeout(runTimer);
       if (d.running) runTimer = setTimeout(function () {
@@ -1295,7 +1505,7 @@
       printed(n, r.out, r.ok === false);
     }
     function goTo(n, quiet) {
-      var named = { store: 'wf-store', side: 'st-side', gate: 'st-gate', site: 'st-3', report: 'st-3', sitepart: 'st-3' };
+      var named = { store: 'wf-store', side: 'st-side', gate: 'st-gate', bundle: 'st-bundle', site: 'st-3', report: 'st-3', sitepart: 'st-3' };
       var id = named[n] || (String(n).length > 1 ? 'job-' + String(n).slice(1) : 'st-' + n), e = document.getElementById(id);
       if (!e) return;
       if ((n === 'sitepart' || n === 'site') && selPart !== 7) selectPart(7);            /* the site is built by itself from its segment of the bar */
@@ -1324,12 +1534,20 @@
     };
     main.onkeydown = function (e) {              /* a segment of the bar answers to the keyboard as a button does */
       var li = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#run-parts li[data-part]');
-      if (li) { e.preventDefault(); selectPart(li.dataset.part === 'all' ? 'all' : +li.dataset.part); }
+      if (li) { e.preventDefault(); selectPart(li.dataset.part === 'all' ? 'all' : +li.dataset.part); return; }
+      /* 3.6.4: a station or a dock of the factory picture answers to the keyboard as the segment does */
+      var fp = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('#fp-svg [role="button"]');
+      if (fp) { e.preventDefault(); fp.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
     };
     main.onclick = function (e) {
       var go = e.target.closest('[data-goto]');
       if (go) { goTo(go.dataset.goto); return; }
       if (e.target.closest('#up-go')) { $('#up-files').click(); return; }      /* the browser's own box for choosing files */
+      if (e.target.closest('[data-fpnv]')) {         /* the dock of the NVivo file with recordings: under qdpx */
+        if (selPart !== 6) selectPart(6);
+        $('#opt-nv').open = true; $('#opt-nv').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        return;
+      }
       var pt = e.target.closest('[data-part]');
       if (pt) { selectPart(pt.dataset.part === 'shut' || pt.dataset.part === 'all' ? pt.dataset.part : +pt.dataset.part); return; }
       var ob = e.target.closest('[data-only]');
