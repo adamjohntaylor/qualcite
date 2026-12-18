@@ -26,8 +26,17 @@ site is built. Everything the run makes is reached from the bar in step 4.
 **In a card's heading the name and the smaller words after it stand on one line of writing** (3.5.5).
 
 **The four numbered steps are shaded light green** (3.5.4), folded or open. Each optional card has
-an icon the size of a step's numbered circle: a + for *Coding by an outside AI* and for *Export
-project as single package*, and Gatehouse's castle.
+an icon the size of a step's numbered circle (3.6.2):
+
+| Card | Its icon |
+|---|---|
+| *Coding by an outside AI* | Two sparks, white on the blue circle |
+| *Gatehouse* | Gatehouse's castle |
+| *Export project as single package* | An arrow rising out of an open box, white on the blue circle |
+
+Before 3.6.2 the first and the last had a + in their circle. The icons are drawn in
+`app\ui\app.js` (`AI_ICON`, `EXPORT_ICON`). They are not in `app\ui\wording.txt`, which holds
+words only. To change one, ask a session: it is a drawing in code, not a picture file.
 
 **The optional cards say what they are on their own heading** (3.5.3). There is no banner above
 them. The first two are yellow, and at the right of each heading is *Optional · anonymised copies

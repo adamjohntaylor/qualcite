@@ -155,7 +155,7 @@ def main():
                 page.wait_for_selector("#st-side")
             check("every old address of a project leads to the workflow", page.locator("#st-1").count() == 1)
             names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 4)]
-            check("four steps, in order, Zoom files the first, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("1234++")
+            check("four steps, in order, Zoom files the first, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("1234") + ["", ""]      # the two circles after the steps hold an icon, no + (3.6.2)
                   and page.locator(".card.wf").count() == 7 and W("step1.heading") in page.locator("#wf-store h2").inner_text(), str(names))
             order = page.evaluate("""() => [...document.querySelectorAll('#main > .zone, #main > .card.wf')].map(e => e.id || e.className)""")
             check("the main line of four steps, then the side line, then the bundle with real names, and nothing else",
@@ -174,8 +174,16 @@ def main():
             greens = page.evaluate("() => ['wf-store', 'st-1', 'st-2', 'st-3'].map(id => getComputedStyle(document.getElementById(id)).backgroundColor)")
             check("the four numbered steps are shaded light green", greens == ["rgb(240, 253, 244)"] * 4, str(greens))
             sizes = page.evaluate("() => ['#st-side > h2 .num', '#st-gate > h2 svg.gate-icon', '#st-bundle > h2 .num'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.left)]; })")
-            check("Gatehouse's icon is as large as the circle above it and set where it is, and the bundle's card has the same + circle",
-                  sizes[0] == sizes[1] == sizes[2] == [26, 26, sizes[0][2]] and text("#st-bundle > h2 .num") == "+", str(sizes))
+            check("Gatehouse's icon is as large as the circle above it and set where it is, and the bundle's card has a circle of the same size",
+                  sizes[0] == sizes[1] == sizes[2] == [26, 26, sizes[0][2]], str(sizes))
+            # 3.6.2 (Adam): the two circles that held a + hold an icon each: white, in the middle of the circle, the two not the same drawing
+            glyphs = page.evaluate("""() => ['#st-side', '#st-bundle'].map(q => { const n = document.querySelector(q + ' > h2 .num'), g = n.querySelector('svg.card-glyph');
+                if (!g) return null; const a = n.getBoundingClientRect(), b = g.getBoundingClientRect();
+                return [n.textContent.trim(), Math.round(b.width), Math.round(b.height), Math.abs((a.left + a.right) - (b.left + b.right)) < 1.01, Math.abs((a.top + a.bottom) - (b.top + b.bottom)) < 1.01,
+                        getComputedStyle(g).color, g.getAttribute('aria-hidden'), g.innerHTML]; })""")
+            check("the circles of Coding by an outside AI and of the export card hold an icon each, not a +: white, in the middle, two different drawings",
+                  all(g and g[:7] == ["", 16, 16, True, True, "rgb(255, 255, 255)", "true"] for g in glyphs) and glyphs[0][7] != glyphs[1][7],
+                  str([g and g[:7] for g in glyphs]))
             # 3.5.5 (Adam): a card's name and the smaller words after it stand on one line of writing
             lines = page.evaluate("""() => ['wf-store', 'st-1', 'st-2', 'st-3', 'st-side', 'st-bundle'].map(id => {
                 const base = el => { const p = document.createElement('span'); p.style.cssText = 'display:inline-block;width:0;height:0';

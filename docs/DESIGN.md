@@ -876,6 +876,12 @@ Adam changed one participant's name in the table and the *mishearings* part of t
 
 Checks: `tests/test_draft.py`, eight new (six in `ARerunAfterTheListChanges`, two in `TheScreenPassesOverNothingThatCouldBeKept`, which checks the screen against every run of words of 400 random wordings for six names).
 
+### 3.6.2 (2026-12-18): an icon each for the two optional cards that had a +
+
+(Of the look of the Workflow page, so set here with 3.5.4 and 3.5.5, though it was built after section 20.) Adam asked for an AI icon to be designed and shown before it was written into the code, then "same for Export"; both were shown him on their cards on a design canvas, and he said "i like both of them! incorporate them into qualcite". **The circle is the one that was there** (`span.num`, 26 pixels, the accent colour), with class `icon` added and, in place of the +, an inline drawing of 16 pixels in a view box of 24 (`svg.card-glyph`, `aria-hidden`, white by `currentColor`): **`AI_ICON`**, two four-pointed sparks, filled, for `#st-side`; **`EXPORT_ICON`**, an arrow rising out of an open box, a line of 2.3 with round ends, for `#st-bundle`. Both are in `app/ui/app.js` beside `GATE_ICON`; no file and no font is added, so nothing is fetched. They are drawings, not words: `app/ui/wording.txt` has no entry for them. `#st-gate` keeps `GATE_ICON_CARD`. Since the circle is the same element, the three optional headings still begin at one place and the name is still level with its circle.
+
+Checks: `tests/browser_check.py`, one new (each of the two circles holds a `card-glyph` of 16 by 16, no text, white, its middle within half a pixel of the circle's, the two drawings not the same) and two changed (the numbered circles read 1 to 4 and the two after them are empty; the check of the three icons' size no longer looks for a +).
+
 ## 20. The words of the pages in a file the researcher can edit (3.6.0, 2026-12-18)
 
 Adam asked where the words of the banners on the Workflow page live. They were string literals in `app/ui/app.js`. He proposed that the wording be variables that call text from an easily editable file. Agreed between him and the session: the **fixed** words go into one file; sentences put together from counts and from the state of the project stay in the code, since as templates with placeholders they would be harder to read and to edit than the code they replace. He chose plain text over JSON and said what each card needs: a bold heading, a sub-heading, the pop-up text, and the words on the buttons.

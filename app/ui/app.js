@@ -254,6 +254,12 @@
   /* 3.5.4 (Adam): on its card of the Workflow page the icon is as large as the numbered circle of the card
      above it, 26 pixels, with the castle filling the box. */
   var GATE_ICON_CARD = GATE_ICON.replace('class="gate-icon" viewBox="0 0 32 32" width="18" height="18"', 'class="gate-icon card-size" viewBox="3 4 26 26" width="26" height="26"');
+  /* 3.6.2 (Adam): the two optional cards that had a + in their circle have an icon of their own in it, white on
+     the circle, drawn here (no file, no font): two sparks for the outside AI, and an arrow rising out of an open
+     box for the export. The circle is the numbered circle of a step, so its size and place are unchanged. */
+  var AI_ICON = '<svg class="card-glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 5.5Q11.6 11.9 18 13.5Q11.6 15.1 10 21.5Q8.4 15.1 2 13.5Q8.4 11.9 10 5.5Z"/>' +
+    '<path fill="currentColor" d="M18.5 2.5Q19.2 5.3 22 6Q19.2 6.7 18.5 9.5Q17.8 6.7 15 6Q17.8 5.3 18.5 2.5Z"/></svg>';
+  var EXPORT_ICON = '<svg class="card-glyph" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M4 14v4.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V14M12 15.5V4M7.5 8.5L12 4l4.5 4.5"/></svg>';
   function info(id, name) {
     var label = esc(Wt(name + '.pop-up-hint'));
     return '<button type="button" class="info small" data-dialog="' + id + '" title="' + label + '" aria-label="' + label + '">i</button>';
@@ -388,7 +394,7 @@
             '<p class="small muted">' + W('step4.part.' + k[1] + '.sub-heading') + '</p><div id="pn-' + i + '"></div>' + own + '<div id="po-' + i + '"></div></div>';
         }).join('') +
         '<div class="stage" id="part-all" hidden><h4>' + W('step4.report.heading') + info('p-report', 'step4.report') + '<button type="button" class="link small" data-part="shut">' + W('common.close.button') + '</button></h4><div id="b4"></div></div></div>') +
-      '<div class="card wf opt-lock" id="st-side"><h2 style="margin-top:0"><span class="num">+</span><span class="wf-name">' + W('outside.heading') + '</span><span class="wf-what">' + W('outside.sub-heading') + '</span>' + info('p-4', 'outside') + opt('lock', '', OPT_LOCK) + '</h2><div class="body"><div id="bside"></div>' + job('d', 'outside.first-pass', 'p-4d', 'pc') + '<div id="side-site"></div>' +
+      '<div class="card wf opt-lock" id="st-side"><h2 style="margin-top:0"><span class="num icon">' + AI_ICON + '</span><span class="wf-name">' + W('outside.heading') + '</span><span class="wf-what">' + W('outside.sub-heading') + '</span>' + info('p-4', 'outside') + opt('lock', '', OPT_LOCK) + '</h2><div class="body"><div id="bside"></div>' + job('d', 'outside.first-pass', 'p-4d', 'pc') + '<div id="side-site"></div>' +
         '<details class="opt" id="opt-look"><summary>' + W('outside.check.heading') + info('p-look', 'outside.check') + '<span class="state" id="ss-look"></span></summary>' +
         '<div id="blook"></div><p><span id="look-state" class="small muted"></span></p><div id="look-out"></div></details>' +
         '<details class="opt" id="opt-ans"><summary>' + W('outside.answers.heading') + info('p-ans', 'outside.answers') + '<span class="state" id="ss-ans"></span></summary>' +
@@ -405,7 +411,7 @@
       /* 3.4.0 (Adam): a read-only copy of the site, with its recordings, for a co-researcher. A card of its own,
          at the bottom of the page, closed. Real names: so in another colour than the two cards above, which
          are anonymised only. Headed 'Export project as single package' since 3.5.3 (Adam). */
-      '<div class="card wf opt-real" id="st-bundle"><h2 style="margin-top:0"><span class="num">+</span><span class="wf-name">' + W('package.heading') + '</span><span class="wf-what">' + W('package.sub-heading') + '</span>' + info('p-bundle', 'package') + opt('real', 'ss-bundle', OPT_REAL) + '</h2>' +
+      '<div class="card wf opt-real" id="st-bundle"><h2 style="margin-top:0"><span class="num icon">' + EXPORT_ICON + '</span><span class="wf-name">' + W('package.heading') + '</span><span class="wf-what">' + W('package.sub-heading') + '</span>' + info('p-bundle', 'package') + opt('real', 'ss-bundle', OPT_REAL) + '</h2>' +
         '<div class="body"><details class="opt" id="opt-bundle"><summary>' + W('package.write.heading') + '</summary>' +
         '<p class="small muted">A folder, and a zip of it, that a co-researcher unzips on their own Windows computer and opens with LAUNCH. It holds the site, with real names, and the recording of every interview. Nothing in it can be changed, and nothing else of the study is in it.</p>' +
         '<label for="bd-approval">Ethics approval reference' + info('p-bundle-ref', 'package.approval') + '</label><input type="text" id="bd-approval" maxlength="300" placeholder="For example: HREC 2026-12345">' +
