@@ -223,3 +223,12 @@ open it. *Fold all* and *Unfold all* are at the top.
 On the local model's card, the places of the server program and the model file, and the
 command the server is started with, are closed under *Where the model's files are, and how
 the server is started* once Qualcite can start the server itself.
+
+## The factory picture instead of the bars (3.6.3 to 3.6.5)
+
+On the Settings page, *How the Workflow page shows where things stand* offers *Factory picture*
+instead of *Words and bars*. With it, the top of the page is a picture of the whole workflow: a
+belt through a station for each step and each part of the run, with the **Now** line as its
+heading. A click on a station opens what its segment of the bar opens, under the picture. The four
+steps, the optional cards and everything in them are the same. It is a setting of this computer,
+for every project. `docs/HOWTO-factory-picture.md` says what each colour means.

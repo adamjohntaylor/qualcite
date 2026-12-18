@@ -162,7 +162,12 @@ def main():
                 shots[name] = True
                 check("%s: the picture shows the same parts done, being done and stopped as the bar" % name, words[0][:9] == pic[0], "%s | %s" % (words[0], pic[0]))
                 check("%s: the heading carries the Now line and the second bar's line" % name, now_words == now_pic and words[1] == pic[1], "%r %r | %r %r" % (now_words, now_pic, words[1], pic[1]))
-                check("%s: nothing moves (still picture)" % name, still())
+                if run is not None and run.get("running"):
+                    page.wait_for_timeout(300)
+                    check("%s: a part is being done, so the belt moves" % name,
+                          "fp-roll" in page.evaluate("() => document.getAnimations().map(a => a.animationName || '')"))
+                else:
+                    check("%s: nothing is being done, so nothing moves" % name, still())
                 if then:
                     then()
                 page.unroute("**/prep/status")
@@ -231,6 +236,28 @@ def main():
                   page.locator("#fp-svg .fp-st.fp-doing").count() == 1 and page.locator("#fp-svg .fp-st.fp-done").count() >= 6
                   and page.locator("#fp-parcels .fp-parcel").count() == 11 and page.locator("#fp-parcels .fp-inhand title").text_content() == "Interview 13 of 36: in hand")
             check("a parcel says its interview by number only", all(t.startswith("Interview ") for t in page.locator("#fp-parcels title").all_text_contents()))
+            # ---- motion (build step 3): only while a part is being done --------------------------
+            page.wait_for_timeout(400)
+            moving = page.evaluate("""() => document.getAnimations().filter(a => a instanceof CSSAnimation).map(a => a.animationName)""")
+            check("while tidy is being done the belt, the parcel in hand and tidy's own brush move, and nothing else",
+                  sorted(set(moving)) == ["fp-feed", "fp-roll", "fp-spin"] and len(moving) == 3, str(moving))
+            if a.shots:
+                for k in range(4):
+                    page.locator("#fp-svg").screenshot(path=os.path.join(a.shots, "f-motion-%d.png" % k))
+                    page.wait_for_timeout(350)
+            page.evaluate("""() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+                document.dispatchEvent(new Event('visibilitychange')); }""")
+            page.wait_for_timeout(200)
+            check("while the tab is hidden nothing moves", page.evaluate("() => document.getAnimations().filter(a => a instanceof CSSAnimation).length") == 0)
+            page.evaluate("""() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+                document.dispatchEvent(new Event('visibilitychange')); }""")
+            page.wait_for_timeout(200)
+            check("and it moves again when the tab is shown", page.evaluate("() => document.getAnimations().filter(a => a instanceof CSSAnimation).length") == 3)
+            page.emulate_media(reduced_motion="reduce")
+            page.wait_for_timeout(200)
+            check("where the computer asks for reduced motion, nothing moves while the run is going, and tidy is still amber",
+                  page.evaluate("() => document.getAnimations().length") == 0 and "fp-doing" in page.get_attribute("#fp-6", "class"))
+            page.emulate_media(reduced_motion="no-preference")
             page.unroute("**/prep/run")
             page.unroute("**/prep/status")
             # the run, for real, with the stand-in model, to its end

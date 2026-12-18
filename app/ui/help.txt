@@ -359,6 +359,22 @@ Kept and reverted | How many tidied passages passed every check, and how many we
 Possible leftovers | Places where a term from the table may still appear in another form, often as an ordinary word. The audit file of each transcript lists them.
 Model and settings used | For your methods section.
 
+## The factory picture {#factory}
+
+A second way of showing where things stand. Choose it on the Settings page, in *How the Workflow page shows where things stand*: **Factory picture** instead of **Words and bars**. It is a setting of this computer, for every project.
+
+The top of the page is then a conveyor belt that winds down the page, through a station for each step and each part of the run. The **Now** line is its heading. Steps 2 and 3 are workbenches with a person at them: they are your decisions. The coral bands are the locked store, with real names; the green band holds anonymised copies only. The belt passes into it after *tidy* and back into the locked store before *site*.
+
+Amber | The part being done now.
+Red | The run stopped here.
+Blue, with a small marker | This step needs you.
+Half faded, with a green lamp | Finished.
+Faded most | Not reached.
+
+The belt, the parcel in hand and the working station move only while a part is being done. Nothing moves when a step waits for you, after a run, or where Windows is set to show fewer animations. The parcels are interviews, by number only.
+
+Click a station of the run to open what its segment of the bar opens, under the picture. Click a workbench, or one of the optional cards drawn beside the belt, to open its card. In a narrow window the bars are shown instead.
+
 
 # ============================================================================
 
@@ -624,7 +640,7 @@ Researcher speaker labels | Extra labels that mark a speaker as a researcher.
 Names for AI codings | The names that codings from Claude, or from an AI used by copy and paste, are recorded under. Keep them different from your own name.
 Participant groups | Add, rename or remove groups. A group that still has interviews cannot be removed.
 The locked store | Shows where it is, or offers **Confirm the locked store**.
-How the Workflow page shows where things stand | *Words and bars* (as Qualcite came) or *Factory picture*. A setting of this computer, for every project.
+How the Workflow page shows where things stand | *Words and bars* (as Qualcite came) or *Factory picture* (see <a href="#/help/factory">The factory picture</a>). A setting of this computer, for every project.
 
 ## The local model {#model}
 

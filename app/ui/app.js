@@ -885,7 +885,7 @@
     /* Steps 2 and 3: a workbench with a person at it, not a machine. The researcher's own judgement is drawn apart
        from what the computer does (settled with Adam, 2026-12-18). The belt runs in front of the bench. */
     function fpBench(kind) {
-      var what = kind === 'bench-find' ? '<circle class="fp-ink-line" cx="-6" cy="-44" r="8" stroke-width="3"/><line class="fp-ink-line" x1="0" y1="-38" x2="8" y2="-30" stroke-width="3.5"/>'
+      var what = kind === 'bench-find' ? '<g class="fp-m fp-m-sweep"><circle class="fp-ink-line" cx="-6" cy="-44" r="8" stroke-width="3"/><line class="fp-ink-line" x1="0" y1="-38" x2="8" y2="-30" stroke-width="3.5"/></g>'
         : '<path class="fp-ink-line fp-tick" d="M -16 -42 L -9 -35 L 4 -50" stroke-width="3.5"/>';
       return { back: '<g class="fp-person"><circle cx="26" cy="-76" r="9"/><path d="M 12 -28 L 12 -54 Q 12 -64 26 -64 Q 40 -64 40 -54 L 40 -28 Z"/></g>' +
           '<rect class="fp-shell" x="-46" y="-30" width="92" height="8" rx="1"/><rect class="fp-shell" x="-42" y="-22" width="7" height="36"/><rect class="fp-shell" x="35" y="-22" width="7" height="36"/>' +
@@ -984,11 +984,11 @@
       return reportTip();
     }
     function fpParcel(len, title, cls) {
-      var q = FP.belt.getPointAtLength(Math.max(0, Math.min(FP.L, len)));
-      var anon = len > FP.gate1 && len < FP.gate2;
+      var at = Math.max(0, Math.min(FP.L, len)), q = FP.belt.getPointAtLength(at), on = FP.belt.getPointAtLength(Math.min(FP.L, at + 1));
+      var anon = len > FP.gate1 && len < FP.gate2, dir = on.x >= q.x ? 1 : -1;      /* which way the belt runs here */
       return '<g class="fp-parcel ' + (anon ? 'fp-p-anon' : 'fp-p-real') + (cls ? ' ' + cls : '') + '" transform="translate(' + q.x.toFixed(1) + ',' + q.y.toFixed(1) + ')">' +
         (title ? '<title>' + esc(title) + '</title>' : '') +
-        '<rect x="-8" y="-4" width="16" height="10" rx="1"/><polygon points="-8,-4 8,-4 12,-8 -4,-8"/></g>';
+        '<g class="fp-p-body" style="--fp-dx:' + (40 * dir) + 'px"><rect x="-8" y="-4" width="16" height="10" rx="1"/><polygon points="-8,-4 8,-4 12,-8 -4,-8"/></g></g>';
     }
     function drawFactory() {
       var pic = $('#fp-picture');
@@ -1022,8 +1022,16 @@
         for (k = 0; k < Math.min(FP_SHOWN + 1, st.interviews); k++) html += fpParcel(FP.L - 6 - k * 18, 'Interview ' + (st.interviews - k) + ' of ' + st.interviews);
       }
       $('#fp-parcels').innerHTML = html;
-      $('#fp-picture').classList.toggle('fp-moving', !!byInterview || mode === 'doing');
+      /* 3.6.5: motion is true. The belt, the parcel in hand and the working machine move only while a part is being
+         done; never while a step waits for you, nor when a run has stopped or finished; not while the tab is hidden
+         (Qualcite's page is not being looked at); and not at all where the computer asks for reduced motion (app.css). */
+      $('#fp-picture').classList.toggle('fp-moving', mode === 'doing' && !document.hidden);
     }
+    if (!document.fpVisibility) {                       /* once for the page: the tab hidden or shown again */
+      document.fpVisibility = true;
+      document.addEventListener('visibilitychange', function () { if (typeof document.fpRedraw === 'function') document.fpRedraw(); });
+    }
+    document.fpRedraw = function () { if (alive && $('#fp-picture')) drawFactory(); };
     function drawRun() {
       var d = st.run, e = $('#run-state'), o = $('#run-out');
       if (!e) return;

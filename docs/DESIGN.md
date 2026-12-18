@@ -914,3 +914,22 @@ Moved by a script and checked: each section turned into the file's form and back
 
 Checks: unittest 561, all passing (7 new). Browser checks 221 of 221.
 
+
+## 21. The factory picture of the Workflow page (3.6.3 to 3.6.5, 2026-12-18)
+
+Adam, 2026-12-18, in a chat: "imagine the workflow like a fun animated factory process line"; "it would need to snake the page"; "the conveyor belt goes THROUGH the machines"; "the graphic is always present, but the current active stage is foregrounded by changing into bold colours. and a heading in the graphic made more prominent. The belt only moves when a stage is actually active"; and "can this proposal be integrated into Qualcite such that the user can CHOOSE either the current text-based static UI or this alternative animated UI?" The design was settled in that chat and given in `claude/Factory-UI-build-start-prompt.md` in the Project; prototypes in `docs/prototypes/workflow-factory/`. How to use it: `docs/HOWTO-factory-picture.md`.
+
+**One page, two ways of showing where things stand.** A setting of this computer (`config/projects.json`, `workflow_display`, by `model.Machine`; not a project's: a display preference holds nothing of a study), on the Settings page, *Words and bars* by default. Chosen in the machine file rather than a file of its own because that file already holds this computer's own settings, is untracked, and is written by one class. With the picture, the Now line becomes its heading, the panels of the run's segments open under it, and the bars stay in step 4, hidden, so every id is where it was. Cards, buttons, pop-ups and Help are the same in both. Under 600 pixels wide, where the picture's words would be under about 10 pixels, the bars are shown instead.
+
+**One state.** The picture asks Qualcite for nothing new. The run's eight machines take `partStates()`, the report `reportReady()`, steps 1 to 3 what their cards' states are made of (`raw`, `inbox`, `misplaced`, `review`, `table`, `draft.running`) and the Now line's step (`nowAt`). One part by itself is drawn as the bar draws it. `tests/browser_factory.py` shows seven states of the invented study both ways and holds that the bar and the picture say the same.
+
+**Settled with Adam at the start of the build** (2026-12-18), with the prototype drawn both ways in four states:
+
+1. **The colours are the bar's:** amber being done, red stopped, a green lamp finished, faded not reached; blue, with a small still marker, where a step needs him.
+2. **The wall is crossed after *tidy*,** not after *apply* as the brief had it: the code tidies the normalised wording with real names, in the locked store (`app/tidying.py`), and the first anonymised thing the run makes from it is the twins. The site and the run's record are written in the locked store with real names, so the belt goes back through a second gate before *site* and *report*. *The NVivo file with recordings* and *Export project as single package* are docks in the locked store, in pink.
+
+**Chosen by the session, Adam's to overrule:** *the model* is blue when the run is to be started or started again; parcels only for parts counted in interviews or transcripts, five at most each side; the interviews stacked at the end of the belt after a finished run; workbenches and docks open their cards, the NVivo dock its part under *qdpx*; the Zoom files station blue where the locked store is not known on this computer, the page's notice standing under the picture as before.
+
+**Motion is true** (3.6.5). The belt's rollers, the parcel in hand and the working station's own parts move only while a part is being done (`.fp-moving` on the picture, set when a station is amber and the tab is not hidden). A step that needs the researcher is still. Where the operating system asks for reduced motion, nothing in the picture moves at all; colour, lamps and the heading carry the state. Checks: a run in tidy has three animations (the rollers, the parcel, tidy's brush) and no others; none while the tab is hidden; none with reduced motion emulated; none in any state where nothing is being done.
+
+**Words.** The band labels and the picture's description are `workflow.factory.*` in `wording.txt`; steps 1 to 4 and the docks take their cards' headings, so a heading changed there changes in the picture; the run's parts keep the run's own names. The metaphor stays in the drawings: no word on the page names a machine.
