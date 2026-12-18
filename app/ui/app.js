@@ -298,9 +298,11 @@
       return isNaN(d) ? iso : d.toLocaleString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
     }
     function card(n, name, title, id, body) {
-      /* 3.1.0 (Adam): Zoom files is step 1, so the number shown is one more than the card's own (st-1 is step 2).
+      /* 3.5.5 (Adam): the card's name is in a span of its own (wf-name), so that app.css can stand it and the words
+         after it (wf-what) on the same line of writing; each was centred by itself, and the smaller words sat higher.
+         3.1.0 (Adam): Zoom files is step 1, so the number shown is one more than the card's own (st-1 is step 2).
          3.5.4 (Adam): the four numbered cards are shaded light green (main-step), as the optional ones are yellow and pink. */
-      return '<div class="card wf main-step" id="st-' + n + '"><h2 style="margin-top:0"><span class="num">' + (n + 1) + '</span>' + name + '<span class="wf-what">' + title + '</span>' + info(id, 'About this step') +
+      return '<div class="card wf main-step" id="st-' + n + '"><h2 style="margin-top:0"><span class="num">' + (n + 1) + '</span><span class="wf-name">' + name + '</span><span class="wf-what">' + title + '</span>' + info(id, 'About this step') +
         '<span class="state" id="ss-' + n + '"></span></h2><div class="body">' + body + '</div></div>';
     }
     function outs(n) { return '<p class="counts" id="sc-' + n + '" hidden></p><details class="raw" id="sd-' + n + '" hidden><summary>What the program printed</summary><pre class="out" id="so-' + n + '"></pre></details>'; }
@@ -338,7 +340,7 @@
     main.innerHTML = '<h1>' + esc(S.sum.name) + '</h1><p class="lede">Four steps take a study from Zoom files to a finished site. The <b>Now</b> line says what to do next.</p>' +
       '<div id="wf-now"></div><div id="wf-need"></div>' +
       zone('yours', 'Main workflow &middot; on this computer') +
-      '<div class="card wf main-step" id="wf-store"><h2 style="margin-top:0"><span class="num">1</span>Zoom files<span class="wf-what">Bring in the transcripts and recordings</span>' + info('p-0', 'About Zoom files and the locked store') +
+      '<div class="card wf main-step" id="wf-store"><h2 style="margin-top:0"><span class="num">1</span><span class="wf-name">Zoom files</span><span class="wf-what">Bring in the transcripts and recordings</span>' + info('p-0', 'About Zoom files and the locked store') +
         '<span class="state" id="ss-0"></span></h2><div class="body"><div id="b0"></div>' +
         /* 3.1.0 (Adam): files are copied into the inbox from this page. Static, so a copy under way is not redrawn. */
         '<input type="file" id="up-files" multiple hidden accept=".vtt,.txt,.mp4,.m4v,.mov,.webm,.m4a,.mp3,.wav,.ogg,.aac,.flac"><div id="up-out"></div>' + outs(0) + '</div></div>' +
@@ -386,7 +388,7 @@
             '<p class="small muted">' + k[1] + '</p><div id="pn-' + i + '"></div>' + own + '<div id="po-' + i + '"></div></div>';
         }).join('') +
         '<div class="stage" id="part-all" hidden><h4>The report of the whole run' + info('p-report', 'About the report') + '<button type="button" class="link small" data-part="shut">close</button></h4><div id="b4"></div></div></div>') +
-      '<div class="card wf opt-lock" id="st-side"><h2 style="margin-top:0"><span class="num">+</span>Coding by an outside AI<span class="wf-what">Export the anonymised copies, import the codings</span>' + info('p-4', 'About coding by an outside AI') + opt('lock', '', OPT_LOCK) + '</h2><div class="body"><div id="bside"></div>' + job('d', 'A first pass at coding', 'p-4d', 'pc') + '<div id="side-site"></div>' +
+      '<div class="card wf opt-lock" id="st-side"><h2 style="margin-top:0"><span class="num">+</span><span class="wf-name">Coding by an outside AI</span><span class="wf-what">Export the anonymised copies, import the codings</span>' + info('p-4', 'About coding by an outside AI') + opt('lock', '', OPT_LOCK) + '</h2><div class="body"><div id="bside"></div>' + job('d', 'A first pass at coding', 'p-4d', 'pc') + '<div id="side-site"></div>' +
         '<details class="opt" id="opt-look"><summary>Optional: have the local model check the anonymised copies first' + info('p-look', 'About the optional check') + '<span class="state" id="ss-look"></span></summary>' +
         '<div id="blook"></div><p><span id="look-state" class="small muted"></span></p><div id="look-out"></div></details>' +
         '<details class="opt" id="opt-ans"><summary>Answers from your AI' + info('p-ans', 'About answers from your AI') + '<span class="state" id="ss-ans"></span></summary>' +
@@ -403,7 +405,7 @@
       /* 3.4.0 (Adam): a read-only copy of the site, with its recordings, for a co-researcher. A card of its own,
          at the bottom of the page, closed. Real names: so in another colour than the two cards above, which
          are anonymised only. Headed 'Export project as single package' since 3.5.3 (Adam). */
-      '<div class="card wf opt-real" id="st-bundle"><h2 style="margin-top:0"><span class="num">+</span>Export project as single package<span class="wf-what">A read-only copy of the site, with its recordings</span>' + info('p-bundle', 'About exporting the project as a single package') + opt('real', 'ss-bundle', OPT_REAL) + '</h2>' +
+      '<div class="card wf opt-real" id="st-bundle"><h2 style="margin-top:0"><span class="num">+</span><span class="wf-name">Export project as single package</span><span class="wf-what">A read-only copy of the site, with its recordings</span>' + info('p-bundle', 'About exporting the project as a single package') + opt('real', 'ss-bundle', OPT_REAL) + '</h2>' +
         '<div class="body"><details class="opt" id="opt-bundle"><summary>Write a bundle</summary>' +
         '<p class="small muted">A folder, and a zip of it, that a co-researcher unzips on their own Windows computer and opens with LAUNCH. It holds the site, with real names, and the recording of every interview. Nothing in it can be changed, and nothing else of the study is in it.</p>' +
         '<label for="bd-approval">Ethics approval reference' + info('p-bundle-ref', 'About the ethics approval reference') + '</label><input type="text" id="bd-approval" maxlength="300" placeholder="For example: HREC 2026-12345">' +

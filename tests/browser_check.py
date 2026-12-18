@@ -161,6 +161,15 @@ def main():
             sizes = page.evaluate("() => ['#st-side > h2 .num', '#st-gate > h2 svg.gate-icon', '#st-bundle > h2 .num'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.left)]; })")
             check("Gatehouse's icon is as large as the circle above it and set where it is, and the bundle's card has the same + circle",
                   sizes[0] == sizes[1] == sizes[2] == [26, 26, sizes[0][2]] and text("#st-bundle > h2 .num") == "+", str(sizes))
+            # 3.5.5 (Adam): a card's name and the smaller words after it stand on one line of writing
+            lines = page.evaluate("""() => ['wf-store', 'st-1', 'st-2', 'st-3', 'st-side', 'st-bundle'].map(id => {
+                const base = el => { const p = document.createElement('span'); p.style.cssText = 'display:inline-block;width:0;height:0';
+                                     el.appendChild(p); const b = p.getBoundingClientRect().bottom; el.removeChild(p); return b; };
+                const h = document.querySelector('#' + id + ' > h2'), n = h.querySelector('.wf-name'), w = h.querySelector('.wf-what'),
+                      c = h.querySelector('.num').getBoundingClientRect(), r = n.getBoundingClientRect();
+                return [Math.round((base(n) - base(w)) * 100) / 100, Math.round(((r.top + r.bottom) / 2 - (c.top + c.bottom) / 2) * 100) / 100]; })""")
+            check("in each card's heading the name and the words after it stand on the same line of writing, the name still level with its circle",
+                  len(lines) == 6 and all(abs(d) < 0.01 and abs(m) <= 1 for d, m in lines), str(lines))
             check("the bundle's card is headed Export project as single package",
                   "Export project as single package" in page.locator("#st-bundle > h2").inner_text().split("\n")[:2], page.locator("#st-bundle > h2").inner_text())
             check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in

@@ -1,5 +1,9 @@
 # Qualcite: changes
 
+- 3.5.5 (2026-12-18): **on the Workflow page a card's name and the smaller words after it stand on the same line of writing.** Adam sent a picture of step 1's heading, *Zoom files* and *Bring in the transcripts and recordings*: "see how the heading and the sub-heading are not bottom aligned?"
+  - The two were each centred in the heading by itself, so the smaller words sat about a pixel higher than the foot of the name. Now the feet of their letters are on one line, on the four numbered steps, *Coding by an outside AI* and *Export project as single package*. The number, the i button and the state are where they were.
+  - Nothing any card does has changed.
+  - Checks, in the session's workspace on the invented study: browser checks 215 of 215 (one new: the two on one line in all six headings, the name still level with its circle), and the unit checks that read the page's files and the version numbers (`tests/test_app.py`, `tests/test_gatehouse.py`). Not run on Windows.
 - 3.5.4 (2026-12-18): **the look of the cards on the Workflow page**, three things asked for by Adam.
   - **The four numbered steps are shaded light green** ("now shade banners 1-4 light green"), folded or open. A state that says done is white inside its green line there, so that it can be seen on the green.
   - **Gatehouse's icon on its card is as large as the + circle of the card above it**, 26 pixels, and set where that circle is, so the three optional headings line up ("make the Gatehouse icon bigger so that it replicates the size of the icon above it"). On the Settings page and on Gatehouse's own page the icon is as it was.
