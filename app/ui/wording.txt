@@ -1280,7 +1280,7 @@ On a computer that has not used this project before, Qualcite does not know wher
 Until then only the anonymised `.qdpx` file and coding by an outside AI can be used. Everything else needs the locked store.
 
 [settings.display.heading]
-How the Workflow page shows where things stand
+Workflow Page User Interface
 
 [settings.display.sub-heading]
 For every project on this computer.
