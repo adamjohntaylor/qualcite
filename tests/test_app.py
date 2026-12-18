@@ -447,6 +447,28 @@ class MachineFile(unittest.TestCase):
         self.assertEqual(open(os.path.join(self.tmp, "config", "archive", kept[0])).read(), old)
         self.assertEqual(len(model.Machine(path).listing()), 1)
 
+    def test_how_the_workflow_page_shows_where_things_stand_is_a_setting_of_this_computer(self):
+        """3.6.3: words and bars unless the factory picture is chosen; kept beside the projects,
+        never in a project; anything else refused."""
+        path = os.path.join(self.tmp, "config", "projects.json")
+        m = model.Machine(path)
+        self.assertEqual(m.display(), "words")
+        m.set_display("factory")
+        self.assertEqual(model.Machine(path).display(), "factory")
+        with self.assertRaises(model.ModelError):
+            m.set_display("oven")
+        self.assertEqual(model.Machine(path).display(), "factory")
+        m.d["workflow_display"] = "something else"
+        self.assertEqual(m.display(), "words")
+        server = Server(path)
+        try:
+            self.assertEqual(server.get("/api/display"), {"workflow": "factory"})
+            self.assertEqual(server.post("/api/display", {"workflow": "words"}), {"workflow": "words"})
+            self.assertEqual(server.get("/api/display"), {"workflow": "words"})
+            server.post("/api/display", {"workflow": "oven"}, ok=400)
+        finally:
+            server.stop()
+
     def test_no_code_or_document_still_uses_the_old_name(self):
         hits = []
         for folder in ("app", "tests", "tools"):

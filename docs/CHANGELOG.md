@@ -1,5 +1,11 @@
 # Qualcite: changes
 
+- 3.6.3 (2026-12-18): **the factory picture, build step 1 of 4: the setting and the switch** (`claude/Factory-UI-build-start-prompt.md` in the Project; Adam's idea of the same day).
+  - **On the Settings page, a card *How the Workflow page shows where things stand***, with two choices, *Words and bars* (chosen unless changed) and *Factory picture*, and its i button. Its words are in `app/ui/wording.txt` (`settings.display.*`).
+  - **Kept on this computer, for every project:** in `config/projects.json` (`workflow_display`), by `model.Machine.display` and `set_display`, never in a project folder. Read and saved by `GET` and `POST /api/display`.
+  - **With *Factory picture* chosen**, the Workflow page has a place for the picture where the Now line was, with the Now line as its heading. The picture is not drawn yet: a line there says so, and the bar in step 4 is shown as before. With *Words and bars* the page is exactly as before.
+  - Help: one row on Settings. Decided with Adam before building: the picture takes the colours of the run's bar (amber being done, red stopped, green finished, grey not reached, and blue where a step needs him), and the wall between real names and anonymised copies is crossed after *tidy*, not after *apply*, since tidying is done on the wording with real names in the locked store; the site and the report run back up into the locked store.
+  - Checks: `tests/browser_factory.py` (new, 9 checks), `tests/test_app.py` (one new), `tests/test_wording.py`.
 - 3.6.2 (2026-12-18): **on the Workflow page two optional cards have an icon of their own in their circle, where each had a +.** Adam asked for an AI icon to be designed and shown before anything was written ("Don't write it into the code yet, just show me what you come up with"), then "same for Export"; shown both on their cards, he said "i like both of them! incorporate them into qualcite".
   - ***Coding by an outside AI*:** two four-pointed sparks, a large one and a small one above it to the right.
   - ***Export project as single package*:** an arrow rising out of an open box.

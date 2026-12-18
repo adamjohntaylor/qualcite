@@ -624,6 +624,7 @@ Researcher speaker labels | Extra labels that mark a speaker as a researcher.
 Names for AI codings | The names that codings from Claude, or from an AI used by copy and paste, are recorded under. Keep them different from your own name.
 Participant groups | Add, rename or remove groups. A group that still has interviews cannot be removed.
 The locked store | Shows where it is, or offers **Confirm the locked store**.
+How the Workflow page shows where things stand | *Words and bars* (as Qualcite came) or *Factory picture*. A setting of this computer, for every project.
 
 ## The local model {#model}
 

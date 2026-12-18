@@ -289,6 +289,9 @@ outside coding
 [workflow.go.site.label]
 the site
 
+[workflow.factory.coming.label]
+The factory picture is not drawn yet in this version. The bar in step 4 shows where things stand.
+
 
 # ---- The words at the right of the optional cards --------------------------
 
@@ -1269,6 +1272,34 @@ Where this project's raw transcripts, recordings and Anonymisation Table are. Th
 On a computer that has not used this project before, Qualcite does not know where the locked store is. Wait for OneDrive to bring `Qualcite-locked` down, then click **Confirm the locked store**. Qualcite checks that the folder is this project's own before accepting it.
 
 Until then only the anonymised `.qdpx` file and coding by an outside AI can be used. Everything else needs the locked store.
+
+[settings.display.heading]
+How the Workflow page shows where things stand
+
+[settings.display.sub-heading]
+For every project on this computer.
+
+[settings.display.words.label]
+Words and bars
+
+[settings.display.factory.label]
+Factory picture
+
+[settings.display.pop-up-hint]
+About how the Workflow page shows where things stand
+
+[settings.display.pop-up-title]
+How the Workflow page shows where things stand
+
+[settings.display.pop-up]
+Two ways of showing the same thing: which steps are done, which part of the run is being done, and where a run stopped.
+
+Words and bars | The **Now** line at the top, and the bar of nine segments in step 4. This is how Qualcite came.
+Factory picture | The whole workflow drawn as a conveyor belt through a station for each step and each part of the run, with the **Now** line as its heading. The station that is current is in colour; the rest are faded. The belt moves only while a part of the run is being done.
+
+Nothing else on the page changes. The cards, their buttons and their pop-ups are the same in both. In the picture, click a station to open what its segment of the bar opens.
+
+The choice is kept on this computer, for every project. It is not written into any project folder.
 
 [settings.locked-store.open.button]
 Open the locked store

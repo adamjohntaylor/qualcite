@@ -4,7 +4,7 @@
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   var main = $('#main');
-  var S = { pid: null, sum: null };
+  var S = { pid: null, sum: null, display: 'words' };
   var KEY = (document.querySelector('meta[name="qualcite-key"]') || {}).content || '';
 
   function esc(s) {
@@ -343,8 +343,12 @@
     }
     var OPT_LOCK = W('optional.anonymised.label'), OPT_REAL = W('optional.real-names.label');
 
+    /* 3.6.3: the factory picture, when it is chosen on the Settings page (a setting of this computer). It stands
+       where the Now line stands, and the Now line becomes its heading. Words and bars: the page as before. */
+    var FACTORY = S.display === 'factory';
     main.innerHTML = '<h1>' + esc(S.sum.name) + '</h1><p class="lede">' + W('workflow.sub-heading') + '</p>' +
-      '<div id="wf-now"></div><div id="wf-need"></div>' +
+      (FACTORY ? '<div id="factory" class="factory"><div id="wf-now"></div><div id="fp-picture"><p class="small muted" id="fp-coming">' + W('workflow.factory.coming.label') + '</p></div></div>'
+        : '<div id="wf-now"></div>') + '<div id="wf-need"></div>' +
       zone('yours', W('workflow.main-line.label')) +
       '<div class="card wf main-step" id="wf-store"><h2 style="margin-top:0"><span class="num">1</span><span class="wf-name">' + W('step1.heading') + '</span><span class="wf-what">' + W('step1.sub-heading') + '</span>' + info('p-0', 'step1') +
         '<span class="state" id="ss-0"></span></h2><div class="body"><div id="b0"></div>' +
@@ -1599,9 +1603,16 @@
       '<table class="groups" id="sg"></table><p><button type="button" id="sg-add">' + W('groups.add.button') + '</button> <button class="primary" id="sg-save">' + W('settings.groups.save.button') + '</button></p>' +
       '<div class="error" id="sg-err" hidden></div></div>' +
       '<div class="card" style="max-width:760px"><h2 style="margin-top:0">' + W('settings.locked-store.heading') + info('se-i-locked', 'settings.locked-store') + '</h2><div id="sl"></div></div>' +
+      /* 3.6.3: how the Workflow page shows where things stand. A setting of this computer, for every project. */
+      '<div class="card" style="max-width:760px" id="sd-card"><h2 style="margin-top:0">' + W('settings.display.heading') + info('se-i-display', 'settings.display') + '</h2>' +
+      '<p class="small muted">' + W('settings.display.sub-heading') + '</p>' +
+      '<div id="sd-choice" role="radiogroup">' + [['words', 'settings.display.words.label'], ['factory', 'settings.display.factory.label']].map(function (o) {
+        return '<label class="check"><input type="radio" name="sd-display" value="' + o[0] + '"' + (S.display === o[0] ? ' checked' : '') + '> ' + W(o[1]) + '</label>';
+      }).join('') + '</div><div class="error" id="sd-err" hidden style="margin-top:10px"></div></div>' +
       '<div class="card" style="max-width:760px"><h2 style="margin-top:0">' + W('settings.local-model.heading') + info('se-i-model', 'settings.local-model') + '</h2><div id="sm"><p class="small muted">Asking the model server...</p></div></div>' +
       '<div class="card" style="max-width:760px" id="sgh-card"><h2 style="margin-top:0">' + GATE_ICON + W('settings.gatehouse.heading') + info('se-i-gate', 'settings.gatehouse') + '</h2><div id="sgh"><p class="small muted">Asking Gatehouse...</p></div></div>' +
       infoDialog('se-i-gate', 'settings.gatehouse') +
+      infoDialog('se-i-display', 'settings.display') +
       infoDialog('se-i-model', 'settings.local-model') +
       infoDialog('se-i-proj', 'settings.project') +
       infoDialog('se-i-aiuser', 'settings.claude-name') +
@@ -1619,6 +1630,13 @@
       $('#st-same').hidden = !a || a !== c;
     }
     $('#st-aiuser').oninput = same; $('#st-coder').oninput = same; same();
+    $('#sd-choice').onchange = function (e) {
+      var v = e.target.value, was = S.display;
+      $('#sd-err').hidden = true;
+      api('/api/display', { workflow: v }, true).then(function (d) { S.display = d.workflow; toast('Saved'); },
+        function (err) { S.display = was; $('#sd-err').hidden = false; $('#sd-err').textContent = err.message;
+          $$('#sd-choice input').forEach(function (x) { x.checked = x.value === was; }); });
+    };
     function drawGroups() {
       $('#sg').innerHTML = groups.length ? '<tr><th>Code</th><th>Label</th><th>Set name</th><th class="num">Interviews</th><th></th></tr>' + groups.map(function (g, i) {
         var n = S.sum.sources.filter(function (x) { return x.group === g.code && !x.missing; }).length;
@@ -1878,6 +1896,10 @@
     if ((j.problems || []).length) { toast('wording.txt: ' + j.problems[0], true); clearTimeout(toast.t); toast.t = setTimeout(function () { $('#toast').hidden = true; }, 20000); }
   }, function () {
     toast('The words of the page could not be read (app/ui/wording.txt). Names in square brackets stand in for them.', true);
+  }).then(function () {
+    /* 3.6.3: how the Workflow page shows where things stand, a setting of this computer. Words and bars
+       unless the factory picture has been chosen on the Settings page; words and bars if it cannot be read. */
+    return api('/api/display', null, true).then(function (d) { S.display = d.workflow; }, function () {});
   }).then(function () {
     window.addEventListener('hashchange', route);
     route();
