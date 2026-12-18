@@ -851,3 +851,9 @@ Adam, of the foot of the Workflow page: "Incorporate each of the 'Optional' bann
 **The name.** The card `st-bundle` is headed *Export project as single package*. The thing it writes keeps its name, a bundle: the buttons, the state, the bundle's README and `bundle.json`, `app/bundle.py`, section 19 above. The card's i button and Help say "Qualcite calls this copy a bundle", so that the heading and the buttons under it are read as one thing. The words beside the heading still say what is written: a read-only copy of the site, with its recordings, not the project folder.
 
 Checks: `tests/browser_check.py`, two new (the order of the page with no lines between; each card's class, words, colour, and the words' right edge at the heading's; the new heading). 212 of 212.
+
+### 3.5.4 (2026-12-18): the cards of the Workflow page: green steps, the icons of the optional cards
+
+Three asks of Adam's, all of the look of the page. **The four numbered steps are light green** (`card wf main-step` on `#wf-store`, `#st-1`, `#st-2`, `#st-3`: `#f0fdf4` with a line of `#bbf7d0`; a state that says done, itself green, is white inside its line on these cards). So the page reads by colour: green for the main workflow, yellow for the optional parts on anonymised copies, pink for the optional part with real names. **Gatehouse's icon on its card** is 26 pixels square, the size of a numbered circle, with its view box drawn in so the castle fills it (`GATE_ICON_CARD`, class `card-size`, no margin of its own); the icon on the Settings page and on Gatehouse's own page is unchanged. **The export card has the + circle** of *Coding by an outside AI* (`span.num`). The three optional headings now begin at one place.
+
+Checks: `tests/browser_check.py`, two new (the green of the four; the three icons 26 by 26 at one left edge, and the + on the export card). 214 of 214.

@@ -1,5 +1,12 @@
 # Qualcite: changes
 
+- 3.5.4 (2026-12-18): **the look of the cards on the Workflow page**, three things asked for by Adam.
+  - **The four numbered steps are shaded light green** ("now shade banners 1-4 light green"), folded or open. A state that says done is white inside its green line there, so that it can be seen on the green.
+  - **Gatehouse's icon on its card is as large as the + circle of the card above it**, 26 pixels, and set where that circle is, so the three optional headings line up ("make the Gatehouse icon bigger so that it replicates the size of the icon above it"). On the Settings page and on Gatehouse's own page the icon is as it was.
+  - **The card *Export project as single package* has the same + circle** as *Coding by an outside AI*. He wrote "give the 'Export project...' banner the same banner as the attached", and attached a picture of that circle; read as the same icon.
+  - Nothing any card does has changed.
+  - Checks, in the session's workspace on the invented study: browser checks 214 of 214 (two new: the green of the four cards; the sizes and places of the three icons), and the 80 unit checks that read the page's files and the version numbers (`tests/test_app.py`, `tests/test_gatehouse.py`). The whole of unittest was last run at 3.5.3 (529, all passing); only the page's script and styles have changed since. Not run on Windows.
+
 - 3.5.3 (2026-12-18): **on the Workflow page the two *Optional* banners are gone; each card under them has its banner's colour, with the banner's words at the right of its own heading. The last card is headed *Export project as single package*** (Adam: "Incorporate each of the 'Optional' banners into the banners below them, with the colour incorporated, and the text incorporated right justified on the single banner. Also rename the 'a bundle for a co-researcher' to 'Export project as single package'").
   - **Coding by an outside AI** and **Gatehouse** are yellow, and each says *Optional · anonymised copies only* at the right of its heading. The yellow banner stood over both, so both carry it.
   - **Export project as single package** (before: *A bundle for a co-researcher*) is pink, and says *Optional · real names and recordings, for a co-researcher*.

@@ -247,6 +247,9 @@
      programs share no file (tests/test_gatehouse.py holds the two alike). */
   var GATE_ICON = '<svg class="gate-icon" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 28V6h2v2h1.5V6h2v2H10V6h2v7h1.5v-2H15v2h2v-2h1.5v2H20V6h2v2h1.5V6h2v2H27V6h2v22zM13 28v-7a3 3 0 0 1 6 0v7zM6.75 13h1.5v5h-1.5zM23.75 13h1.5v5h-1.5z"/>' +
     '<path fill="none" stroke="currentColor" stroke-width="1" d="M15 18.2V28M17 18.2V28M13 23h6M13 25.5h6"/></svg>';
+  /* 3.5.4 (Adam): on its card of the Workflow page the icon is as large as the numbered circle of the card
+     above it, 26 pixels, with the castle filling the box. */
+  var GATE_ICON_CARD = GATE_ICON.replace('class="gate-icon" viewBox="0 0 32 32" width="18" height="18"', 'class="gate-icon card-size" viewBox="3 4 26 26" width="26" height="26"');
   function info(id, label) {
     return '<button type="button" class="info small" data-dialog="' + id + '" title="' + label + '" aria-label="' + label + '">i</button>';
   }
@@ -295,8 +298,9 @@
       return isNaN(d) ? iso : d.toLocaleString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
     }
     function card(n, name, title, id, body) {
-      /* 3.1.0 (Adam): Zoom files is step 1, so the number shown is one more than the card's own (st-1 is step 2). */
-      return '<div class="card wf" id="st-' + n + '"><h2 style="margin-top:0"><span class="num">' + (n + 1) + '</span>' + name + '<span class="wf-what">' + title + '</span>' + info(id, 'About this step') +
+      /* 3.1.0 (Adam): Zoom files is step 1, so the number shown is one more than the card's own (st-1 is step 2).
+         3.5.4 (Adam): the four numbered cards are shaded light green (main-step), as the optional ones are yellow and pink. */
+      return '<div class="card wf main-step" id="st-' + n + '"><h2 style="margin-top:0"><span class="num">' + (n + 1) + '</span>' + name + '<span class="wf-what">' + title + '</span>' + info(id, 'About this step') +
         '<span class="state" id="ss-' + n + '"></span></h2><div class="body">' + body + '</div></div>';
     }
     function outs(n) { return '<p class="counts" id="sc-' + n + '" hidden></p><details class="raw" id="sd-' + n + '" hidden><summary>What the program printed</summary><pre class="out" id="so-' + n + '"></pre></details>'; }
@@ -334,7 +338,7 @@
     main.innerHTML = '<h1>' + esc(S.sum.name) + '</h1><p class="lede">Four steps take a study from Zoom files to a finished site. The <b>Now</b> line says what to do next.</p>' +
       '<div id="wf-now"></div><div id="wf-need"></div>' +
       zone('yours', 'Main workflow &middot; on this computer') +
-      '<div class="card wf" id="wf-store"><h2 style="margin-top:0"><span class="num">1</span>Zoom files<span class="wf-what">Bring in the transcripts and recordings</span>' + info('p-0', 'About Zoom files and the locked store') +
+      '<div class="card wf main-step" id="wf-store"><h2 style="margin-top:0"><span class="num">1</span>Zoom files<span class="wf-what">Bring in the transcripts and recordings</span>' + info('p-0', 'About Zoom files and the locked store') +
         '<span class="state" id="ss-0"></span></h2><div class="body"><div id="b0"></div>' +
         /* 3.1.0 (Adam): files are copied into the inbox from this page. Static, so a copy under way is not redrawn. */
         '<input type="file" id="up-files" multiple hidden accept=".vtt,.txt,.mp4,.m4v,.mov,.webm,.m4a,.mp3,.wav,.ogg,.aac,.flac"><div id="up-out"></div>' + outs(0) + '</div></div>' +
@@ -394,12 +398,12 @@
         '<details class="opt" id="opt-rb"><summary>Roll back the codebook' + info('p-rb', 'About rolling back the codebook') + '<span class="state" id="ss-rb"></span></summary>' +
         '<div id="rb-list"></div></details></details></div></div>' +
       /* 3.3.7 (Adam): Gatehouse is a card of its own under the outside coding card, its heading set as that card's. */
-      '<div class="card wf opt-lock" id="st-gate"><h2 style="margin-top:0">' + GATE_ICON + 'Gatehouse' + info('p-gate', 'About Gatehouse') + opt('lock', 'ss-gate', OPT_LOCK) + '</h2>' +
+      '<div class="card wf opt-lock" id="st-gate"><h2 style="margin-top:0">' + GATE_ICON_CARD + 'Gatehouse' + info('p-gate', 'About Gatehouse') + opt('lock', 'ss-gate', OPT_LOCK) + '</h2>' +
         '<div class="body"><div id="bgate"></div><div class="error" id="gate-err" hidden style="margin-top:10px"></div></div></div>' +
       /* 3.4.0 (Adam): a read-only copy of the site, with its recordings, for a co-researcher. A card of its own,
          at the bottom of the page, closed. Real names: so in another colour than the two cards above, which
          are anonymised only. Headed 'Export project as single package' since 3.5.3 (Adam). */
-      '<div class="card wf opt-real" id="st-bundle"><h2 style="margin-top:0">Export project as single package<span class="wf-what">A read-only copy of the site, with its recordings</span>' + info('p-bundle', 'About exporting the project as a single package') + opt('real', 'ss-bundle', OPT_REAL) + '</h2>' +
+      '<div class="card wf opt-real" id="st-bundle"><h2 style="margin-top:0"><span class="num">+</span>Export project as single package<span class="wf-what">A read-only copy of the site, with its recordings</span>' + info('p-bundle', 'About exporting the project as a single package') + opt('real', 'ss-bundle', OPT_REAL) + '</h2>' +
         '<div class="body"><details class="opt" id="opt-bundle"><summary>Write a bundle</summary>' +
         '<p class="small muted">A folder, and a zip of it, that a co-researcher unzips on their own Windows computer and opens with LAUNCH. It holds the site, with real names, and the recording of every interview. Nothing in it can be changed, and nothing else of the study is in it.</p>' +
         '<label for="bd-approval">Ethics approval reference' + info('p-bundle-ref', 'About the ethics approval reference') + '</label><input type="text" id="bd-approval" maxlength="300" placeholder="For example: HREC 2026-12345">' +

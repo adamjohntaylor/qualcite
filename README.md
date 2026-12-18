@@ -25,7 +25,7 @@ Projects made by Qualcite 0.6.2 or earlier are not opened and are left untouched
 
 ## The workflow
 
-A project has one working page, **Workflow**: four numbered steps, then three optional cards, each in its own colour with what it is at the right of its heading (since 3.5.3: *Coding by an outside AI* and *Gatehouse*, anonymised copies only; *Export project as single package*, real names) (four since 3.1.0, when *Zoom files* became step 1). Everything the run makes is reached from the run's bar in step 4 (since 2.9.41; `docs/HOWTO-workflow-page.md`). The line at the top of the page says what most needs doing now.
+A project has one working page, **Workflow**: four numbered steps, shaded light green since 3.5.4, then three optional cards, each in its own colour with what it is at the right of its heading (since 3.5.3: *Coding by an outside AI* and *Gatehouse*, anonymised copies only; *Export project as single package*, real names) (four since 3.1.0, when *Zoom files* became step 1). Everything the run makes is reached from the run's bar in step 4 (since 2.9.41; `docs/HOWTO-workflow-page.md`). The line at the top of the page says what most needs doing now.
 
 *The main workflow: this computer, real names, no outside AI*
 

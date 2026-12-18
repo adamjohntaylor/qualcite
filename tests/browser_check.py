@@ -140,7 +140,7 @@ def main():
                 page.wait_for_selector("#st-side")
             check("every old address of a project leads to the workflow", page.locator("#st-1").count() == 1)
             names = [page.locator("#st-%d h2" % n).inner_text().split("\n")[0] for n in range(1, 4)]
-            check("four steps, in order, Zoom files the first, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("1234+")
+            check("four steps, in order, Zoom files the first, and no more numbered steps", [x.inner_text() for x in page.locator("#main > .card.wf > h2 .num").all()] == list("1234++")
                   and page.locator(".card.wf").count() == 7 and "Zoom files" in page.locator("#wf-store h2").inner_text(), str(names))
             order = page.evaluate("""() => [...document.querySelectorAll('#main > .zone, #main > .card.wf')].map(e => e.id || e.className)""")
             check("the main line of four steps, then the side line, then the bundle with real names, and nothing else",
@@ -155,8 +155,14 @@ def main():
                                             ["opt-real", "Optional \u00b7 real names and recordings, for a co-researcher"]]
                   and [o[2] for o in opts] == ["rgb(255, 251, 235)", "rgb(255, 251, 235)", "rgb(254, 242, 242)"]
                   and all(o[3] == 0 for o in opts), str(opts))
+            # 3.5.4 (Adam): the four numbered cards are light green
+            greens = page.evaluate("() => ['wf-store', 'st-1', 'st-2', 'st-3'].map(id => getComputedStyle(document.getElementById(id)).backgroundColor)")
+            check("the four numbered steps are shaded light green", greens == ["rgb(240, 253, 244)"] * 4, str(greens))
+            sizes = page.evaluate("() => ['#st-side > h2 .num', '#st-gate > h2 svg.gate-icon', '#st-bundle > h2 .num'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.left)]; })")
+            check("Gatehouse's icon is as large as the circle above it and set where it is, and the bundle's card has the same + circle",
+                  sizes[0] == sizes[1] == sizes[2] == [26, 26, sizes[0][2]] and text("#st-bundle > h2 .num") == "+", str(sizes))
             check("the bundle's card is headed Export project as single package",
-                  page.locator("#st-bundle > h2").inner_text().startswith("Export project as single package"), page.locator("#st-bundle > h2").inner_text())
+                  "Export project as single package" in page.locator("#st-bundle > h2").inner_text().split("\n")[:2], page.locator("#st-bundle > h2").inner_text())
             check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in
                   ((1, "Draft the table"), (2, "Check the table"), (3, "The run"))), str(names))
             page.evaluate("() => { document.querySelectorAll('#stages .stage').forEach(d => { d.hidden = true; }); }")

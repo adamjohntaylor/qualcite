@@ -21,6 +21,10 @@ other three have each moved up one.
 That is the whole page: four numbered steps and three optional cards. When the run ends, the
 site is built. Everything the run makes is reached from the bar in step 4.
 
+**The four numbered steps are shaded light green** (3.5.4), folded or open. Each optional card has
+an icon the size of a step's numbered circle: a + for *Coding by an outside AI* and for *Export
+project as single package*, and Gatehouse's castle.
+
 **The optional cards say what they are on their own heading** (3.5.3). There is no banner above
 them. The first two are yellow, and at the right of each heading is *Optional · anonymised copies
 only*. The last is pink, and at its right is *Optional · real names and recordings, for a
