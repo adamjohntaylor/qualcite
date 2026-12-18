@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype: the Workflow as a factory, running</title>
+<style>
+:root{--surface-2:#fff;--text-primary:#1f1f1f;--text-secondary:#5e5e5e;--border:rgba(0,0,0,.12);--border-accent:#378ADD;--radius:8px;--text-accent:#185FA5;--text-danger:#A32D2D;--text-success:#3B6D11}
+body{font-family:system-ui,"Segoe UI",sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:var(--text-primary);background:#fff}
+.proto-note{font-size:13px;color:var(--text-secondary);border-left:3px solid #B3B3B3;padding:4px 10px;margin:0 0 16px}
+button{font:inherit;font-size:13px;padding:5px 12px;border-radius:var(--radius);border:.5px solid #878787;background:transparent;cursor:pointer}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.th{font:500 14px system-ui,"Segoe UI",sans-serif;fill:var(--text-primary)}
+.ts{font:400 12px system-ui,"Segoe UI",sans-serif;fill:var(--text-secondary)}
+.c-gray:is(rect,polygon,circle),.c-gray>:is(rect,polygon,circle){fill:#EFEFEF;stroke:#5E5E5E;stroke-width:.5}.c-gray>text{fill:#444444}
+.c-blue:is(rect,polygon,circle),.c-blue>:is(rect,polygon,circle){fill:#B5D4F4;stroke:#185FA5;stroke-width:.5}.c-blue>text{fill:#0C447C}
+.c-coral:is(rect,polygon,circle),.c-coral>:is(rect,polygon,circle){fill:#F0997B;stroke:#993C1D;stroke-width:.5}.c-coral>text{fill:#712B13}
+.c-teal:is(rect,polygon,circle),.c-teal>:is(rect,polygon,circle){fill:#5DCAA5;stroke:#0F6E56;stroke-width:.5}.c-teal>text{fill:#085041}
+.c-amber:is(rect,polygon,circle),.c-amber>:is(rect,polygon,circle){fill:#FAC775;stroke:#854F0B;stroke-width:.5}.c-amber>text{fill:#633806}
+.c-purple:is(rect,polygon,circle),.c-purple>:is(rect,polygon,circle){fill:#AFA9EC;stroke:#534AB7;stroke-width:.5}.c-purple>text{fill:#3C3489}
+.c-pink:is(rect,polygon,circle),.c-pink>:is(rect,polygon,circle){fill:#F4C0D1;stroke:#993556;stroke-width:.5}.c-pink>text{fill:#72243E}
+.c-green:is(rect,polygon,circle),.c-green>:is(rect,polygon,circle){fill:#97C459;stroke:#3B6D11;stroke-width:.5}.c-green>text{fill:#27500A}
+.c-red:is(rect,polygon,circle),.c-red>:is(rect,polygon,circle){fill:#F09595;stroke:#A32D2D;stroke-width:.5}.c-red>text{fill:#791F1F}
+</style>
+</head>
+<body>
+<p class="proto-note">Prototype only, not part of Qualcite (2026-12-18). The fully animated version, as a reference for Help. Parcels run continuously and do not stand for a real project. See README.md beside this file.</p>
+<style>
+.a{transform-box:fill-box;transform-origin:center}
+@keyframes roll{to{stroke-dashoffset:-28}}.roll{animation:roll .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin 2.4s linear infinite}.spinr{animation:spin 1.6s linear infinite reverse}.fast{animation-duration:.7s}
+@keyframes stamp{0%,45%{transform:translateY(0)}58%{transform:translateY(18px)}72%,100%{transform:translateY(0)}}.stamp{animation:stamp 1.3s ease-in infinite}
+@keyframes sweep{from{transform:translateX(-12px)}to{transform:translateX(12px)}}.sweep{animation:sweep 1.6s ease-in-out infinite alternate}
+@keyframes wave{0%,100%{opacity:0}40%{opacity:1}}.w1{animation:wave 1.4s infinite}.w2{animation:wave 1.4s .25s infinite}.w3{animation:wave 1.4s .5s infinite}.blink{animation:wave 1s infinite}
+@keyframes flick{0%,100%{opacity:1}30%{opacity:.55}60%{opacity:.85}}.flick{animation:flick .9s infinite}
+@keyframes scan{from{transform:translateX(0)}to{transform:translateX(58px)}}.scan{animation:scan 1.1s ease-in-out infinite alternate}
+@keyframes lid{0%,40%{transform:rotate(0)}60%,85%{transform:rotate(-55deg)}100%{transform:rotate(0)}}.lid{animation:lid 2s infinite;transform-box:fill-box;transform-origin:0% 100%}
+@keyframes type{0%{transform:scaleX(0)}60%,100%{transform:scaleX(1)}}.ty{animation:type 1.8s infinite;transform-box:fill-box;transform-origin:0% 50%}
+@keyframes print{0%{transform:translateY(16px)}80%,100%{transform:translateY(0)}}.print{animation:print 2.2s ease-out infinite}
+@keyframes tick{0%{stroke-dashoffset:40}50%,100%{stroke-dashoffset:0}}.tick{animation:tick 1.8s infinite}
+@keyframes drop{0%{transform:translateY(-6px);opacity:0}30%{opacity:1}100%{transform:translateY(14px);opacity:0}}.drop{animation:drop 1.2s infinite}
+@keyframes rise{0%{transform:translateY(4px);opacity:0}40%{opacity:.9}100%{transform:translateY(-14px);opacity:0}}.rise{animation:rise 1.8s infinite}.rise2{animation:rise 1.8s .9s infinite}
+@keyframes port{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}.port{animation:port 2.4s ease-in-out infinite}
+@keyframes twinkle{0%,100%{transform:scale(.6);opacity:.4}50%{transform:scale(1.1);opacity:1}}.tw1{animation:twinkle 1.2s infinite}.tw2{animation:twinkle 1.2s .6s infinite}
+.paused *{animation-play-state:paused!important}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+<h2 class="sr-only">An animated three-quarter-view factory line that winds down the page; the conveyor belt passes through tunnels in twelve machines, and transcripts change from coral to teal under the stamper before passing through a gate into the anonymised side.</h2>
+<div id="wrap">
+<svg width="100%" viewBox="0 0 680 760" role="img"><title>Qualcite workflow as a three-dimensional factory line</title><desc>The belt runs through each machine's tunnel. Parcels are coral while they carry real names and teal once stamped at apply.</desc>
+<rect class="c-coral" x="0" y="8" width="680" height="337" rx="12" fill-opacity="0.3" stroke-width="0"/>
+<rect class="c-teal" x="0" y="345" width="680" height="407" rx="12" fill-opacity="0.3" stroke-width="0"/>
+<text class="ts" x="650" y="30" text-anchor="end">Locked store: real names</text>
+<text class="ts" x="650" y="370" text-anchor="end">Anonymised side</text>
+<g id="back"></g>
+<path d="M 40 120 H 580 A 85 85 0 0 1 580 290 H 100 A 85 85 0 0 0 100 460 H 580 A 85 85 0 0 1 580 630 H 70" transform="translate(0,6)" fill="none" stroke="#5E5E5E" stroke-width="18" stroke-linecap="round"/>
+<path id="belt" d="M 40 120 H 580 A 85 85 0 0 1 580 290 H 100 A 85 85 0 0 0 100 460 H 580 A 85 85 0 0 1 580 630 H 70" fill="none" stroke="#B3B3B3" stroke-width="18" stroke-linecap="round"/>
+<path class="roll" d="M 40 120 H 580 A 85 85 0 0 1 580 290 H 100 A 85 85 0 0 0 100 460 H 580 A 85 85 0 0 1 580 630 H 70" fill="none" stroke="#878787" stroke-width="12" stroke-dasharray="2 12"/>
+<line x1="48" y1="345" x2="672" y2="345" stroke="#5E5E5E" stroke-width="5" stroke-dasharray="14 6"/>
+<rect x="0" y="328" width="8" height="32" fill="#5E5E5E"/><rect x="40" y="328" width="8" height="32" fill="#5E5E5E"/><rect x="0" y="324" width="48" height="6" fill="#5E5E5E"/>
+<g id="parcels"></g>
+<g id="front"></g>
+<g stroke="#878787" stroke-width="1.5" stroke-dasharray="4 4"><line x1="480" y1="672" x2="480" y2="700"/><line x1="330" y1="672" x2="330" y2="700"/><line x1="180" y1="672" x2="180" y2="700"/></g>
+<polygon points="545,700 553,694 553,734 545,740" fill="#5E5E5E" fill-opacity=".5"/>
+<g class="c-amber"><rect x="415" y="700" width="130" height="40" rx="2"/><text class="th" x="488" y="725" text-anchor="middle">Outside AI</text></g>
+<circle class="c-amber a tw1" cx="430" cy="720" r="4"/><circle class="c-amber a tw2" cx="440" cy="712" r="3"/>
+<polygon points="395,700 403,694 403,734 395,740" fill="#5E5E5E" fill-opacity=".5"/>
+<g class="c-amber"><rect x="265" y="700" width="130" height="40" rx="2"/><text class="th" x="340" y="725" text-anchor="middle">Gatehouse</text></g>
+<rect class="c-gray" x="273" y="708" width="16" height="24" rx="1"/><g class="port"><rect x="276" y="710" width="10" height="14" fill="none" stroke="#5E5E5E" stroke-width="1.5" stroke-dasharray="2 2"/></g>
+<polygon points="245,700 253,694 253,734 245,740" fill="#5E5E5E" fill-opacity=".5"/>
+<g class="c-pink"><rect x="115" y="700" width="130" height="40" rx="2"/><text class="th" x="190" y="725" text-anchor="middle">Bundle out</text></g>
+<g class="rise"><path d="M 132 728 V 712 M 126 718 L 132 712 L 138 718" fill="none" stroke="#993556" stroke-width="2"/></g>
+</svg>
+<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary);margin-top:8px">
+<button id="pp">Pause</button>
+<label style="display:flex;align-items:center;gap:8px">Speed <input id="sp" type="range" min="20" max="160" step="1" value="55" style="width:110px"></label>
+<span><span style="display:inline-block;width:12px;height:10px;background:#F0997B;border-radius:2px;vertical-align:-1px"></span> real names</span>
+<span><span style="display:inline-block;width:12px;height:10px;background:#5DCAA5;border-radius:2px;vertical-align:-1px"></span> anonymised</span>
+<span>A machine's label goes bold while it works</span>
+</div>
+</div>
+<script>
+const NS='http://www.w3.org/2000/svg',G='#878787';
+const shade='fill="#000" fill-opacity=".18"',lite='fill="#fff" fill-opacity=".35"';
+const BACK=`<rect class="c-gray" x="-36" y="-70" width="92" height="76"/><rect x="-36" y="-70" width="92" height="76" fill="#000" fill-opacity=".35"/>`;
+function shell(closed){
+const roof=`<polygon class="c-gray" points="-46,-62 46,-62 56,-70 -36,-70"/><polygon points="-46,-62 46,-62 56,-70 -36,-70" ${lite}/>`;
+const side=closed?`<polygon class="c-gray" points="46,-62 56,-70 56,6 46,14"/><polygon points="46,-62 56,-70 56,6 46,14" ${shade}/>`
+:`<polygon class="c-gray" points="46,-62 56,-70 56,-30 46,-22"/><polygon points="46,-62 56,-70 56,-30 46,-22" ${shade}/>`;
+const face=closed?`<rect class="c-gray" x="-46" y="-62" width="92" height="76"/>`
+:`<rect class="c-gray" x="-46" y="-62" width="92" height="40"/><rect class="c-gray" x="-46" y="-22" width="8" height="36"/><rect class="c-gray" x="38" y="-22" width="8" height="36"/>`;
+return roof+side+face;}
+const win=`<rect x="-34" y="-56" width="68" height="28" rx="2" fill="var(--surface-2)" stroke="${G}" stroke-width=".5"/>`;
+const M={
+hopper:[0,`<polygon class="c-blue" points="-22,-98 22,-98 10,-72 -10,-72"/><rect class="c-coral drop" x="-5" y="-96" width="10" height="8" rx="1"/>`,`<rect class="c-blue" x="-30" y="-52" width="60" height="20" rx="2"/>`],
+mag:[0,'',win+`<g stroke="${G}" stroke-width="2"><line x1="-26" y1="-49" x2="20" y2="-49"/><line x1="-26" y1="-42" x2="12" y2="-42"/><line x1="-26" y1="-35" x2="18" y2="-35"/></g><g class="sweep"><circle cx="-4" cy="-43" r="10" fill="none" stroke="#185FA5" stroke-width="3"/><line x1="3" y1="-36" x2="12" y2="-27" stroke="#185FA5" stroke-width="4"/></g>`],
+check:[0,`<circle class="c-green blink" cx="36" cy="-77" r="5"/>`,win+`<path class="tick" d="M -12 -44 L -4 -35 L 12 -53" fill="none" stroke="#3B6D11" stroke-width="4" stroke-dasharray="40"/>`],
+gears:[0,`<circle class="a spin" cx="-12" cy="-86" r="13" fill="none" stroke="${G}" stroke-width="7" stroke-dasharray="5 3"/><circle class="c-gray" cx="-12" cy="-86" r="4"/><circle class="a spinr" cx="16" cy="-80" r="8" fill="none" stroke="#5E5E5E" stroke-width="6" stroke-dasharray="4 3"/>`,`<g stroke="#5E5E5E" stroke-width="2"><line x1="-30" y1="-52" x2="30" y2="-52"/><line x1="-30" y1="-44" x2="30" y2="-44"/><line x1="-30" y1="-36" x2="30" y2="-36"/></g>`],
+ear:[0,`<polygon class="c-gray" points="34,-100 34,-72 6,-80 6,-92"/><g fill="none" stroke="#534AB7" stroke-width="2.5"><path class="w1" d="M -2 -94 Q -9 -86 -2 -78"/><path class="w2" d="M -12 -100 Q -22 -86 -12 -72"/><path class="w3" d="M -22 -104 Q -35 -86 -22 -68"/></g>`,`<circle cx="0" cy="-42" r="10" fill="none" stroke="#534AB7" stroke-width="2"/><circle class="c-purple" cx="0" cy="-42" r="4"/>`],
+stamp:[0,`<rect class="c-purple" x="-10" y="-100" width="20" height="30" rx="2"/><rect x="-10" y="-100" width="20" height="30" ${lite}/>`,`<g class="stamp"><rect class="c-gray" x="-3" y="-62" width="6" height="30"/><rect class="c-purple" x="-24" y="-36" width="48" height="13" rx="2"/><rect x="-15" y="-26" width="30" height="3" fill="#2C2C2C"/></g>`],
+brush:[0,`<rect class="c-gray" x="-12" y="-86" width="24" height="16" rx="2"/><circle class="a spin fast" cx="0" cy="-78" r="5" fill="none" stroke="#444" stroke-width="2" stroke-dasharray="3 2"/>`,`<g class="a spin fast" stroke="#5E5E5E" stroke-width="2.5"><line x1="0" y1="-40" x2="0" y2="-8"/><line x1="-16" y1="-24" x2="16" y2="-24"/><line x1="-11" y1="-35" x2="11" y2="-13"/><line x1="11" y1="-35" x2="-11" y2="-13"/></g><circle class="c-gray" cx="0" cy="-24" r="4"/>`],
+copier:[1,`<rect x="-30" y="-86" width="24" height="14" fill="var(--surface-2)" stroke="${G}"/><rect x="6" y="-86" width="24" height="14" fill="var(--surface-2)" stroke="${G}"/>`,`<rect class="c-teal" x="-34" y="-32" width="68" height="7"/><rect class="c-amber scan" x="-34" y="-34" width="10" height="11"/><rect x="-34" y="-12" width="68" height="3" fill="#444"/>`],
+oven:[1,`<rect class="c-gray" x="18" y="-94" width="12" height="24"/><circle class="rise" cx="24" cy="-100" r="5" fill="${G}"/><circle class="rise2" cx="24" cy="-100" r="4" fill="${G}"/>`,`<rect class="c-amber flick" x="-34" y="-52" width="50" height="50" rx="4"/><circle class="c-gray" cx="30" cy="-44" r="4" stroke="#444"/><circle class="c-gray" cx="30" cy="-28" r="4" stroke="#444"/>`],
+crate:[0,`<rect class="c-amber" x="-24" y="-88" width="48" height="18" rx="1"/><rect class="c-amber lid" x="-24" y="-94" width="48" height="6" rx="1"/>`,`<g class="c-amber"><rect x="-26" y="-54" width="52" height="22" rx="2"/><text class="ts" x="0" y="-38" text-anchor="middle">qdpx</text></g>`],
+screen:[0,`<rect class="c-gray" x="-4" y="-78" width="8" height="8"/><rect class="c-gray" x="-28" y="-112" width="56" height="36" rx="3"/><rect x="-24" y="-108" width="48" height="28" fill="var(--surface-2)"/><rect class="c-teal ty" x="-20" y="-103" width="36" height="4"/><rect class="c-teal ty" x="-20" y="-95" width="26" height="4" style="animation-delay:.3s"/><rect class="c-teal ty" x="-20" y="-87" width="32" height="4" style="animation-delay:.6s"/>`,`<circle class="c-teal blink" cx="-14" cy="-42" r="4"/><circle class="c-teal blink" cx="0" cy="-42" r="4" style="animation-delay:.3s"/><circle class="c-teal blink" cx="14" cy="-42" r="4" style="animation-delay:.6s"/>`],
+printer:[0,`<g class="print"><rect x="-16" y="-96" width="32" height="24" fill="var(--surface-2)" stroke="${G}"/><g stroke="${G}" stroke-width="1.5"><line x1="-10" y1="-89" x2="10" y2="-89"/><line x1="-10" y1="-83" x2="4" y2="-83"/><line x1="-10" y1="-77" x2="8" y2="-77"/></g></g><rect x="-20" y="-72" width="40" height="4" fill="#444"/>`,`<g stroke="#5E5E5E" stroke-width="2"><line x1="-30" y1="-48" x2="30" y2="-48"/><line x1="-30" y1="-40" x2="30" y2="-40"/></g>`]
+};
+const S=[[110,120,'1 Zoom files','hopper'],[260,120,'2 Draft the table','mag'],[410,120,'3 Check the table','check'],
+[500,290,'the model','gears'],[340,290,'mishearings','ear'],[180,290,'apply','stamp'],
+[160,460,'tidy','brush'],[300,460,'twins','copier'],[440,460,'project','oven'],
+[480,630,'qdpx','crate'],[330,630,'site','screen'],[180,630,'report','printer']];
+const belt=document.getElementById('belt'),L=belt.getTotalLength();
+const bk=document.getElementById('back'),fr=document.getElementById('front'),pg=document.getElementById('parcels');
+const samples=[];for(let s=0;s<=L;s+=2){const p=belt.getPointAtLength(s);samples.push([s,p.x,p.y]);}
+const st=S.map(([x,y,n,k])=>{let b=1e9,len=0;samples.forEach(([s,px,py])=>{const d=(px-x)**2+(py-y)**2;if(d<b){b=d;len=s;}});
+const [closed,top,face]=M[k];
+const gb=document.createElementNS(NS,'g');gb.setAttribute('transform',`translate(${x},${y})`);gb.innerHTML=BACK;bk.append(gb);
+const gf=document.createElementNS(NS,'g');gf.setAttribute('transform',`translate(${x},${y})`);gf.innerHTML=shell(closed)+top+face;fr.append(gf);
+const t=document.createElementNS(NS,'text');t.setAttribute('class','ts');t.setAttribute('x',x);t.setAttribute('y',y+36);t.setAttribute('text-anchor','middle');t.textContent=n;fr.append(t);
+return{len,t};});
+const applyLen=st[5].len+6;
+let parcels=[],v=55,run=true,last=performance.now(),spawn=0;
+document.getElementById('sp').oninput=e=>v=+e.target.value;
+const pp=document.getElementById('pp'),wrap=document.getElementById('wrap');
+pp.onclick=()=>{run=!run;wrap.classList.toggle('paused',!run);pp.textContent=run?'Pause':'Play';};
+function mk(){const g=document.createElementNS(NS,'g');g.innerHTML=`<rect class="c-coral" x="-8" y="-4" width="16" height="10" rx="1"/><polygon class="c-coral" points="-8,-4 8,-4 12,-8 -4,-8"/><polygon points="-8,-4 8,-4 12,-8 -4,-8" ${lite}/><polygon class="c-coral" points="8,-4 12,-8 12,2 8,6"/><polygon points="8,-4 12,-8 12,2 8,6" ${shade}/>`;pg.append(g);return g;}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+if(run){spawn-=dt;if(spawn<=0){spawn=120/v;parcels.push({s:0,el:mk(),anon:false});}
+parcels.forEach(p=>{p.s+=v*dt;if(p.s<=L){const q=belt.getPointAtLength(p.s);p.el.setAttribute('transform',`translate(${q.x},${q.y})`);
+if(!p.anon&&p.s>applyLen){p.anon=true;p.el.querySelectorAll('.c-coral').forEach(e=>e.setAttribute('class','c-teal'));}}});
+parcels=parcels.filter(p=>{if(p.s>L){p.el.remove();return false;}return true;});
+st.forEach(m=>{const on=parcels.some(p=>Math.abs(p.s-m.len)<16);m.t.setAttribute('class',on?'th':'ts');});}
+requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
