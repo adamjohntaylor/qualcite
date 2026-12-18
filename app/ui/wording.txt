@@ -1098,13 +1098,13 @@ About exporting the project as a single package
 Export project as single package
 
 [package.pop-up]
-A read-only copy of the site, with its recordings, that a co-researcher opens on their own computer. It needs no Qualcite and installs nothing. Qualcite calls this copy a bundle.
+A read-only copy of the site, with its recordings, that a co-researcher opens on their own computer. It needs no Qualcite and installs nothing. Qualcite calls this copy a package.
 
 What is in it | The site as it stands now: every interview with real names, the codebook, every coded passage, Groups, Themes and Search, and the recording of each interview, video or audio only, at full size.
 What is not | Anything that could change something: no coding, no correcting, no Archive or Restore. And nothing else of the study: not the project folder, the raw transcripts, the table, the review workbook, the local model or Gatehouse.
-How it is opened | The co-researcher unzips it and double-clicks **LAUNCH**. The site opens in their browser. The first time, LAUNCH also makes a shortcut beside itself with Qualcite's icon. The README in the bundle says all of this.
-It is the study as it stands today | A bundle is never changed afterwards. After new coding or new interviews, write a new one: each has its own dated folder.
-Real names leave your hands | A bundle puts real wording and recordings on another person's computer, and it cannot be called back. Only give it to people your ethics approval allows, on storage it allows.
+How it is opened | The co-researcher unzips it and double-clicks **LAUNCH**. The site opens in their browser. The first time, LAUNCH also makes a shortcut beside itself with Qualcite's icon. The README in the package says all of this.
+It is the study as it stands today | A package is never changed afterwards. After new coding or new interviews, write a new one: each has its own dated folder.
+Real names leave your hands | A package puts real wording and recordings on another person's computer, and it cannot be called back. Only give it to people your ethics approval allows, on storage it allows.
 
 [package.approval.pop-up-hint]
 About the ethics approval reference
@@ -1115,30 +1115,30 @@ The ethics approval reference
 [package.approval.pop-up]
 The reference of the approval that allows this copy to be given to the people named below it.
 
-Both are asked for every time. They are written on every page of the bundle, in its README and in its `bundle.json`, and in the record of bundles kept in the locked store.
+Both are asked for every time. They are written on every page of the package, in its README and in its `package.json`, and in the record of packages kept in the locked store.
 
 [package.write.heading]
-Write a bundle
+Write a package
 
 [package.write.pop-up-hint]
-About writing the bundle
+About writing the package
 
 [package.write.pop-up-title]
-Writing the bundle
+Writing the package
 
 [package.write.pop-up]
-Qualcite makes the pages afresh from the project as it is now, copies every recording, and writes the bundle into a new folder named after the project and today's date.
+Qualcite makes the pages afresh from the project as it is now, copies every recording, and writes the package into a new folder named after the project and today's date.
 
 How long | Copying the recordings takes the time: for a study of many video interviews, several minutes. A bar under the button shows how far it has got: the pages, the recordings and the zip, each filling as it goes, with how much has been copied. You can go on working meanwhile.
 The zip | Made beside the folder, for sending. It is as large as the recordings. Send it through a shared institutional folder, not by email.
 Where it may go | Anywhere on this computer except the project folder, the site's own folder and Qualcite's folder.
-Nothing is written over | A second bundle on the same day gets a folder of its own.
+Nothing is written over | A second package on the same day gets a folder of its own.
 
 [package.write.button]
-Write the bundle
+Write the package
 
 [package.written.heading]
-Bundles written
+packages written
 
 [package.written.folder.button]
 Open the folder

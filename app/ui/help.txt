@@ -577,21 +577,21 @@ The Ethics and About pages are yours to write there: replace the two paragraphs 
 
 # ============================================================================
 
-[help.bundle.heading]
-Export project as single package: a bundle for a co-researcher
+[help.package.heading]
+Export project as single package: a package for a co-researcher
 
-[help.bundle.text]
-A read-only copy of the site, with its recordings, that a co-researcher opens on their own Windows computer. Qualcite calls this copy a bundle. It needs no Qualcite and installs nothing. The card for it is the last on the Workflow page, *Export project as single package*.
+[help.package.text]
+A read-only copy of the site, with its recordings, that a co-researcher opens on their own Windows computer. Qualcite calls this copy a package. It needs no Qualcite and installs nothing. The card for it is the last on the Workflow page, *Export project as single package*.
 
 ## Writing one
 
-1. On the Workflow page, open **Write a bundle** in the card *Export project as single package*.
-2. Type the **ethics approval reference** and **who may hold this copy**. Both are required. They are written on every page of the bundle and in its README.
+1. On the Workflow page, open **Write a package** in the card *Export project as single package*.
+2. Type the **ethics approval reference** and **who may hold this copy**. Both are required. They are written on every page of the package and in its README.
 3. Choose the folder to write it into. Not the project folder, the site's folder or Qualcite's folder.
 4. Leave *Also make a zip of it, to send* ticked unless you will send the folder another way.
-5. Click **Write the bundle**. A bar shows how far it has got, in three parts: the pages, the recordings and the zip. The part in hand is amber and fills as it goes; the recordings and the zip fill by the amount copied, so even one long video moves. The line under the bar says which recording, and how much of how much. Copying the recordings takes the time; you can go on working.
+5. Click **Write the package**. A bar shows how far it has got, in three parts: the pages, the recordings and the zip. The part in hand is amber and fills as it goes; the recordings and the zip fill by the amount copied, so even one long video moves. The line under the bar says which recording, and how much of how much. Copying the recordings takes the time; you can go on working.
 
-Each bundle has its own folder, named after the project and the date, and is never written over. The bundles written are listed in the card, with *Open the folder*. The list is kept in the locked store.
+Each package has its own folder, named after the project and the date, and is never written over. The packages written are listed in the card, with *Open the folder*. The list is kept in the locked store.
 
 ## What is in it, and what is not
 
@@ -605,11 +605,11 @@ Not in it | Anything that would change something: no coding, no *Correct*, no Ar
 3. Double-click **LAUNCH** in the extracted folder. The site opens in the browser. The first time, LAUNCH also makes a shortcut with Qualcite's icon beside itself.
 4. In an interview, click the time beside a turn to play the recording from there.
 
-The README in the bundle says the same.
+The README in the package says the same.
 
 ## Before you give one
 
-A bundle puts real wording and recordings on another person's computer, and it cannot be called back. Give it only to people your ethics approval allows, for storage it allows. It shows the study as it stood on the day it was written: after new coding or new interviews, write a new one.
+A package puts real wording and recordings on another person's computer, and it cannot be called back. Give it only to people your ethics approval allows, for storage it allows. It shows the study as it stood on the day it was written: after new coding or new interviews, write a new one.
 
 
 # ============================================================================
