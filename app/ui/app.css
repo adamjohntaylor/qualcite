@@ -390,20 +390,18 @@ svg.gate-icon.card-size{flex:0 0 auto;margin-right:0;vertical-align:middle}   /*
 /* 3.6.4: the factory picture of the Workflow page (chosen on the Settings page). Colours are the run's bar's:
    amber being done, red stopped, green lamp finished, faded not reached; blue where a step needs the researcher. */
 #main.fp-on #run-parts,#main.fp-on #run-items,#main.fp-on #run-count{display:none}
-#main.fp-on.fp-narrow #run-parts,#main.fp-on.fp-narrow #run-items,#main.fp-on.fp-narrow #run-count{display:flex}
-#main.fp-on.fp-narrow #run-count{display:block}
-#main.fp-on.fp-narrow #fp-picture{display:none}
+/* 3.6.7 (Adam): the picture replaces the cards; a station shows its card alone (.fp-open) */
+#main.fp-on .card.wf:not(.fp-open),#main.fp-on .foldbar{display:none}
 .factory{margin:0 0 14px}
 #fp-head .now{margin-bottom:6px;font-size:17px}
 #fp-head #fp-count{margin:0 0 8px 18px;color:var(--muted)}
 .factory[data-mode="doing"] #fp-head .now{background:#fffbeb;border-color:#fde68a;border-left-color:#d97706}
 .factory[data-mode="failed"] #fp-head .now{background:#fef2f2;border-color:#fecaca;border-left-color:#dc2626}
-#fp-picture{max-width:720px;margin:0 auto}
-#fp-svg{display:block;width:100%;height:auto;font-family:"Segoe UI",system-ui,sans-serif}
-#fp-panels .stage{max-width:1000px}
+#fp-picture{margin:0 auto}
+#fp-svg{display:block;width:100%;height:auto;margin:0 auto;font-family:"Segoe UI",system-ui,sans-serif}
 .fp-band{stroke:none}.fp-band.fp-real{fill:#fdeee8}.fp-band.fp-anon{fill:#e6f6f0}
 .fp-band-text{font-size:12px;fill:#5b6570}
-.fp-step4{font-size:13px;font-weight:600;fill:#1f2328;opacity:.75}
+.fp-step4{font-size:13px;font-weight:600;fill:#1f2328;opacity:.75;cursor:pointer;outline:none}.fp-step4:hover{opacity:1}
 .fp-belt{fill:none;stroke:#b8bec6;stroke-width:18;stroke-linecap:round}
 .fp-belt-under{fill:none;stroke:#5b6570;stroke-width:18;stroke-linecap:round}
 .fp-rollers{fill:none;stroke:#8a929c;stroke-width:12;stroke-dasharray:2 12}

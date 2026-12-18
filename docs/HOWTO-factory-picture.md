@@ -1,6 +1,6 @@
 # The factory picture of the Workflow page
 
-For Qualcite 3.6.5 onwards. Written 2026-12-18, when the picture was built at Adam's request
+For Qualcite 3.6.7 onwards. Written 2026-12-18, when the picture was built at Adam's request
 (`claude/Factory-UI-build-start-prompt.md` in the Project).
 
 ## What it is
@@ -11,6 +11,11 @@ It shows the same thing as the **Now** line and the bar in step 4, drawn from th
 
 The present page, *Words and bars*, is the default. Nothing changes for anyone who does not choose
 the picture.
+
+Since 3.6.7 (Adam, 2026-12-19) the picture **takes the place of the cards**: with it chosen, the page
+is the Now line and the picture, and nothing else until you click a station. It is **sized to fit the
+window both ways**, so the whole of it is in view without scrolling, growing and shrinking with
+the window.
 
 ## Choosing it
 
@@ -77,27 +82,33 @@ the interviews, the line under it is the second bar's: *Interviews in this part:
 
 ## Clicking
 
-| Click | Opens |
-|---|---|
-| A machine of the run (*the model* to *site*) | The same panel as its segment of the bar, under the picture. Click again, or *close*, to shut it |
-| *report* (once a run has ended) | The report of the last whole run, under the picture |
-| *Zoom files*, *Draft the table*, *Check the table* | Its card, below |
-| *AI Coding*, *AI Gatehouse*, *Export project as single package* | Its card, below |
-| *The NVivo file with recordings* | Its part, under *qdpx* |
+Every control is reached from the picture. A click shows one card under the picture, alone; a
+second click on the same station closes it; a click on another station shows that card instead.
 
-Each station is reached by the Tab key and opened by Enter, as the segments are. Resting the
-pointer on a machine says what its segment says.
+| Click | Shows |
+|---|---|
+| *Zoom files*, *Draft the table*, *Check the table* | Its card (step 1, 2 or 3), with its buttons and, in step 3, the list of suggestions |
+| *4 Build the project* (the words over the run's machines) | Step 4's card, with *Start the run* |
+| A machine of the run (*the model* to *site*) | Step 4's card, with that part's panel open, as a click on its segment does |
+| *report* (once a run has ended) | Step 4's card, with the report of the last whole run |
+| *AI Coding*, *AI Gatehouse*, *Export project as single package* | Its card |
+| *The NVivo file with recordings* | Step 4's card, with that part open under *qdpx* |
+| **Go to** on the Now line | The card it names |
+
+Each station is reached by the Tab key and opened by Enter. Resting the pointer on a machine says
+what its segment says. Notices (the locked store not yet confirmed, new files in the inbox) stand
+above the picture, as before.
 
 ## One part by itself
 
 As the bar shows it: that machine amber, the other parts of the run not done, and the report as it
 stands.
 
-## A narrow window
+## Any size of window
 
-Where the window is too narrow for the picture's words to be read (the picture under 600 pixels
-wide), the bars are shown in step 4 instead, as in *Words and bars*. Make the window wider and the
-picture comes back.
+The picture is scaled to fit the window both ways: as wide as the page allows, and no taller than
+the window below its heading. In a small window its words are small; it does not give way to
+anything.
 
 ## For whoever changes the program
 
@@ -110,8 +121,10 @@ picture comes back.
 - Nothing is a second source of truth: the run's stations come from `partStates()`, the report
   from `reportReady()`, steps 1 to 3 from what their cards' states are made of and from the Now
   line's step (`nowAt`).
-- With the picture, the panels (`#stages`) are moved under it, and the bars stay in step 4,
-  hidden: every id is where it was.
+- With the picture (3.6.7) every card is on the page but hidden (`#main.fp-on .card.wf:not(.fp-open)`);
+  `fpClick` and `fpShow` show one card (`.fp-open`); `goTo` shows the card it goes to unless called
+  quietly; the bars stay in step 4, hidden. `fpFit` sets the picture's `max-height` to the window
+  below its heading, on resize.
 - Words: the band labels and the picture's description are `workflow.factory.*` in
   `app/ui/wording.txt`; steps 1 to 4 and the docks take their names from their cards' headings.
   The run's parts keep the run's own names. No word on the page names a machine (no *stamper*,

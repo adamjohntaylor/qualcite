@@ -1298,12 +1298,12 @@ About how the Workflow page shows where things stand
 How the Workflow page shows where things stand
 
 [settings.display.pop-up]
-Two ways of showing the same thing: which steps are done, which part of the run is being done, and where a run stopped.
+Two ways of showing the Workflow page.
 
-Words and bars | The **Now** line at the top, and the bar of nine segments in step 4. This is how Qualcite came.
-Factory picture | The whole workflow drawn as a conveyor belt through a station for each step and each part of the run, with the **Now** line as its heading. The station that is current is in colour; the rest are faded. The belt moves only while a part of the run is being done.
+Words and bars | The **Now** line at the top, the four steps as cards, and the bar of nine segments in step 4. This is how Qualcite came.
+Factory picture | The whole workflow drawn as a conveyor belt through a station for each step and each part of the run, with the **Now** line as its heading, sized to fit the window. It takes the place of the cards: click a station to show its card under the picture, and click it again to close it. The station that is current is in colour; the rest are faded. The belt moves only while a part of the run is being done.
 
-Nothing else on the page changes. The cards, their buttons and their pop-ups are the same in both. In the picture, click a station to open what its segment of the bar opens.
+The buttons, the lists and the pop-ups are the same in both; only how you reach them differs.
 
 The choice is kept on this computer, for every project. It is not written into any project folder.
 

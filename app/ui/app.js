@@ -131,7 +131,7 @@
   /* ---------- chrome ---------- */
   function chrome(active) {
     var nav = $('#nav');
-    main.classList.remove('fp-on', 'fp-narrow');        /* the factory picture is the Workflow page's alone (3.6.4) */
+    main.classList.remove('fp-on');        /* the factory picture is the Workflow page's alone (3.6.4) */
     if ($('#helplink')) $('#helplink').className = active === 'help' ? 'on' : '';
     if (!S.pid || !S.sum) { nav.innerHTML = ''; return; }
     var items = [['', W('nav.workflow.label')], ['settings', W('nav.settings.label')]];
@@ -346,7 +346,7 @@
 
     /* 3.6.3: the factory picture, when it is chosen on the Settings page (a setting of this computer). It stands
        where the Now line stands, and the Now line becomes its heading. Words and bars: the page as before. */
-    var FP = { len: null }, FP_NARROW = 600;    /* below this the picture's words are under about 10 pixels: the bars instead */
+    var FP = { len: null };
     var FP_BELT = 'M 40 110 H 580 A 85 85 0 0 1 580 280 H 115 A 100 100 0 0 0 115 480 H 540 A 125 125 0 0 1 540 730 H 140';
     /* station: [x, y, kind]; 0 Zoom files, 1 Draft, 2 Check, 3 to 10 the eight parts, 11 the report */
     var FP_AT = [[120, 110, 'hopper'], [270, 110, 'bench-find'], [420, 110, 'bench-tick'],
@@ -357,7 +357,7 @@
     var FP_SHOWN = 5;      /* parcels drawn on each side of the machine at work; the heading gives the whole count */
     var FACTORY = S.display === 'factory';
     main.innerHTML = '<h1>' + esc(S.sum.name) + '</h1><p class="lede">' + W('workflow.sub-heading') + '</p>' +
-      (FACTORY ? '<div id="factory" class="factory"><div id="fp-head"><div id="wf-now"></div><p class="small" id="fp-count" hidden></p></div><div id="fp-picture">' + fpPicture() + '</div><div id="fp-panels"></div></div>'
+      (FACTORY ? '<div id="factory" class="factory"><div id="fp-head"><div id="wf-now"></div><p class="small" id="fp-count" hidden></p></div><div id="fp-picture">' + fpPicture() + '</div></div>'
         : '<div id="wf-now"></div>') + '<div id="wf-need"></div>' +
       zone('yours', W('workflow.main-line.label')) +
       '<div class="card wf main-step" id="wf-store"><h2 style="margin-top:0"><span class="num">1</span><span class="wf-name">' + W('step1.heading') + '</span><span class="wf-what">' + W('step1.sub-heading') + '</span>' + info('p-0', 'step1') +
@@ -439,10 +439,18 @@
        panels are the same elements, moved; the bars stay in step 4, hidden, so every id is where it was. */
     main.classList.toggle('fp-on', FACTORY);
     if (FACTORY) {
-      $('#fp-panels').appendChild($('#stages'));
-      /* too narrow for the picture's words to be read: the bars are shown instead (fp-narrow) */
-      var fpFit = function () { var f = $('#factory'); if (f) main.classList.toggle('fp-narrow', f.clientWidth < FP_NARROW); };
-      if (window.ResizeObserver) new ResizeObserver(fpFit).observe($('#factory'));
+      /* 3.6.7 (Adam): the picture replaces the cards; the controls are reached from it. Every card is there, hidden,
+         and a click on a station shows its card alone under the picture (fpShow). */
+      /* 3.6.7 (Adam): the picture is scaled to fit the window both ways, so all of it is in view without scrolling,
+         however the window is shaped; it grows and shrinks with the window and gives way to nothing. */
+      var fpFit = function () {
+        var svg = $('#fp-svg');
+        if (!svg) return;
+        var top = $('#fp-picture').getBoundingClientRect().top + window.scrollY;
+        svg.style.maxHeight = Math.max(240, window.innerHeight - top - 16) + 'px';
+      };
+      window.addEventListener('resize', fpFit);
+      if (window.ResizeObserver) new ResizeObserver(fpFit).observe($('#fp-head'));
       fpFit();
     }
 
@@ -892,6 +900,25 @@
           '<rect class="fp-paper" x="-30" y="-56" width="34" height="26" rx="1" transform="rotate(-4 -13 -43)"/>' + what,
         front: '', lamp: [-40, -40] };
     }
+    /* Show one card alone under the factory picture (none: card null), unfolded as goTo unfolds it. */
+    function fpShow(card) {
+      $$('#main .card.wf').forEach(function (c) { c.classList.toggle('fp-open', c === card); });
+      if (card) foldOpen(card);
+    }
+    function fpClick(fs) {
+      var nv = !!fs.dataset.fpnv, part = nv ? '6' : fs.dataset.part;
+      var card = part !== undefined ? $('#st-3') : document.getElementById({ store: 'wf-store', side: 'st-side', gate: 'st-gate', bundle: 'st-bundle' }[fs.dataset.goto] || 'st-' + fs.dataset.goto);
+      if (!card) return;
+      var want = part === undefined ? null : part === 'all' ? 'all' : +part;
+      if (card.classList.contains('fp-open') && String(selPart) === String(want) && !nv) {   /* the same again: close */
+        fpShow(null); if (selPart !== null) selectPart('shut'); return;
+      }
+      fpShow(card);
+      if (String(selPart) !== String(want)) selectPart(want === null ? 'shut' : want);
+      if (nv) $('#opt-nv').open = true;
+      var at = nv ? $('#opt-nv') : want !== null ? $('#part-' + want) : card;
+      (at || card).scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
     function fpLabel(i) {
       if (i < 3) return (i + 1) + ' ' + Wt(['step1', 'step2', 'step3'][i] + '.heading');
       return i < 11 ? PART_NAMES[i - 3] : 'report';
@@ -925,7 +952,7 @@
         '<text class="fp-band-text" x="676" y="24" text-anchor="end">' + esc(real) + '</text>' +
         '<text class="fp-band-text" x="676" y="' + (FP_WALL1 + 20) + '" text-anchor="end">' + esc(anon) + '</text>' +
         '<text class="fp-band-text" x="14" y="' + (FP_H - 12) + '">' + esc(real) + '</text>' +
-        '<text class="fp-step4" x="40" y="182">4 ' + esc(Wt('step4.heading')) + '</text>' +
+        '<g class="fp-step4" data-goto="3" role="button" tabindex="0"><title>' + esc('4 ' + Wt('step4.heading')) + '</title><text x="40" y="182">4 ' + esc(Wt('step4.heading')) + '</text></g>' +
         sts.map(function (s) { return '<g class="fp-back" id="fp-b-' + s.i + '" transform="translate(' + s.x + ',' + s.y + ')">' + s.d.back + '</g>'; }).join('') +
         '<path class="fp-belt-under" d="' + FP_BELT + '" transform="translate(0,6)"/><path id="fp-belt" class="fp-belt" d="' + FP_BELT + '"/>' +
         '<path id="fp-rollers" class="fp-rollers" d="' + FP_BELT + '"/>' +
@@ -1516,6 +1543,7 @@
       var named = { store: 'wf-store', side: 'st-side', gate: 'st-gate', bundle: 'st-bundle', site: 'st-3', report: 'st-3', sitepart: 'st-3' };
       var id = named[n] || (String(n).length > 1 ? 'job-' + String(n).slice(1) : 'st-' + n), e = document.getElementById(id);
       if (!e) return;
+      if (FACTORY && !quiet) fpShow(e.closest('.card.wf'));      /* the page's own opening of the next step shows nothing */
       if ((n === 'sitepart' || n === 'site') && selPart !== 7) selectPart(7);            /* the site is built by itself from its segment of the bar */
       if (n === 'report' && selPart !== 'all') selectPart('all');      /* the button asked for is in the closed part */
       foldOpen(e);
@@ -1548,14 +1576,13 @@
       if (fp) { e.preventDefault(); fp.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
     };
     main.onclick = function (e) {
+      /* 3.6.7: a station of the factory picture shows its card alone under the picture; a click on the same station
+         again closes it. A machine of the run shows step 4's card with its part's panel open. */
+      var fs = FACTORY && e.target.closest && e.target.closest('#fp-svg [role="button"]');
+      if (fs) { fpClick(fs); return; }
       var go = e.target.closest('[data-goto]');
       if (go) { goTo(go.dataset.goto); return; }
       if (e.target.closest('#up-go')) { $('#up-files').click(); return; }      /* the browser's own box for choosing files */
-      if (e.target.closest('[data-fpnv]')) {         /* the dock of the NVivo file with recordings: under qdpx */
-        if (selPart !== 6) selectPart(6);
-        $('#opt-nv').open = true; $('#opt-nv').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        return;
-      }
       var pt = e.target.closest('[data-part]');
       if (pt) { selectPart(pt.dataset.part === 'shut' || pt.dataset.part === 'all' ? pt.dataset.part : +pt.dataset.part); return; }
       var ob = e.target.closest('[data-only]');

@@ -229,6 +229,7 @@ the server is started* once Qualcite can start the server itself.
 On the Settings page, *How the Workflow page shows where things stand* offers *Factory picture*
 instead of *Words and bars*. With it, the top of the page is a picture of the whole workflow: a
 belt through a station for each step and each part of the run, with the **Now** line as its
-heading. A click on a station opens what its segment of the bar opens, under the picture. The four
-steps, the optional cards and everything in them are the same. It is a setting of this computer,
+heading, sized to fit the window. Since 3.6.7 it takes the place of the cards: a click on a station
+shows its card alone under the picture (a machine of the run shows step 4's card with its part
+open), and a second click closes it. What is in the cards is the same. It is a setting of this computer,
 for every project. `docs/HOWTO-factory-picture.md` says what each colour means.

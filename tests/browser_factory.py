@@ -187,14 +187,21 @@ def main():
             check("step 2 needs you: Draft the table is blue, with its marker, and nothing is amber",
                   "fp-needs" in page.get_attribute("#fp-1", "class") and page.locator("#fp-svg .fp-st.fp-doing").count() == 0
                   and page.locator("#fp-1 .fp-marker").is_visible())
-            # a click on a station opens the same panel as its segment; a click on steps 1 to 3 opens the card
+            # 3.6.7: the picture replaces the cards. At first no card is shown; a station shows its card alone.
+            CARDS = ("#wf-store", "#st-1", "#st-2", "#st-3", "#st-side", "#st-gate", "#st-bundle")
+
+            def shown():
+                return [x for x in CARDS if page.locator(x).is_visible()]
+            check("the picture replaces the cards: every card is on the page, none is shown",
+                  all(page.locator(x).count() == 1 for x in CARDS) and shown() == [] and not page.locator("#run-parts").is_visible(), str(shown()))
+            check("the notices above the picture are still shown", page.locator("#wf-need").count() == 1)
             ok = True
             for i in range(8):
                 page.dispatch_event("#fp-%d" % (i + 3), "click")
-                ok = ok and page.locator("#part-%d" % i).is_visible() and page.locator("#fp-panels #part-%d" % i).count() == 1
-            check("a click on each machine opens the panel its segment opens, under the picture", ok)
+                ok = ok and page.locator("#part-%d" % i).is_visible() and shown() == ["#st-3"]
+            check("a click on each machine shows step 4's card alone, with that part's panel open", ok, str(shown()))
             page.dispatch_event("#fp-10", "click")
-            check("a second click closes it", page.locator("#stages .stage:not([hidden])").count() == 0)
+            check("a second click on the same machine closes it", shown() == [] and page.locator("#stages .stage:not([hidden])").count() == 0)
             page.focus("#fp-6")
             page.keyboard.press("Enter")
             check("a machine answers to the keyboard as a segment does", page.locator("#part-3").is_visible())
@@ -203,23 +210,32 @@ def main():
             check("each machine says what its segment says when the pointer rests on it",
                   page.locator("#fp-t-6").text_content() == page.evaluate("document.querySelector('#run-parts li[data-part=\"3\"]').title"))
             page.dispatch_event("#fp-2", "click")
-            check("a click on a workbench opens its card", "folded" not in (page.get_attribute("#st-2", "class") or ""))
+            check("a click on a workbench shows its card alone, open", shown() == ["#st-2"] and "folded" not in (page.get_attribute("#st-2", "class") or ""), str(shown()))
+            page.dispatch_event("#fp-0", "click")
+            check("a click on another station shows that card instead", shown() == ["#wf-store"], str(shown()))
+            page.dispatch_event("#fp-svg .fp-step4", "click")
+            check("a click on 4 Build the project shows step 4's card, with Start the run", shown() == ["#st-3"], str(shown()))
             page.dispatch_event("#fp-dock-bundle", "click")
-            check("a click on a dock opens its card", "folded" not in (page.get_attribute("#st-bundle", "class") or ""))
+            check("a click on a dock shows its card alone", shown() == ["#st-bundle"], str(shown()))
             page.dispatch_event("#fp-dock-nvivo", "click")
-            check("the dock of the NVivo file with recordings opens it, under qdpx", page.locator("#opt-nv").is_visible())
-            check("the bars are on the page but not shown; the cards are all there",
-                  page.locator("#run-parts").count() == 1 and not page.locator("#run-parts").is_visible()
-                  and all(page.locator(x).count() == 1 for x in ("#wf-store", "#st-1", "#st-2", "#st-3", "#st-side", "#st-gate", "#st-bundle")))
-            page.set_viewport_size({"width": 660, "height": 900})
-            page.wait_for_timeout(300)
-            check("at the narrowest width that keeps its words readable, the picture is shown", page.locator("#fp-picture").is_visible())
-            if a.shots:
-                page.screenshot(path=os.path.join(a.shots, "f-narrowest.png"), full_page=False)
-            page.set_viewport_size({"width": 600, "height": 900})
-            page.wait_for_timeout(300)
-            check("too narrow for its words to be read, the picture gives way to the bars",
-                  not page.locator("#fp-picture").is_visible() and "fp-narrow" in page.get_attribute("#main", "class"))
+            check("the dock of the NVivo file with recordings opens it, under qdpx", page.locator("#opt-nv").is_visible() and shown() == ["#st-3"])
+            page.click("#now .go") if page.locator("#now .go").count() else None
+            check("the Now line's Go to button shows the card it names", len(shown()) == 1, str(shown()))
+
+            def fits():
+                return page.evaluate("""() => { const r = document.querySelector('#fp-svg').getBoundingClientRect();
+                    return r.width > 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1 ? Math.round(r.height) : 0; }""")
+            page.evaluate("scrollTo(0, 0)")
+            sizes = []
+            for w, h in ((1280, 900), (1920, 1080), (900, 700), (640, 900), (500, 600)):
+                page.set_viewport_size({"width": w, "height": h})
+                page.wait_for_timeout(250)
+                page.evaluate("scrollTo(0, 0)")
+                sizes.append(fits())
+                if a.shots and (w, h) in ((1920, 1080), (500, 600)):
+                    page.screenshot(path=os.path.join(a.shots, "f-window-%dx%d.png" % (w, h)))
+            check("in every shape of window the whole picture is in view, growing and shrinking with it",
+                  all(sizes) and sizes[1] > sizes[0] > sizes[2] and sizes[4] < sizes[2], str(sizes))
             page.set_viewport_size({"width": 1280, "height": 900})
             page.unroute("**/prep/status")
             # the table built: the run to be started

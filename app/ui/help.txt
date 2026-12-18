@@ -373,7 +373,7 @@ Faded most | Not reached.
 
 The belt, the parcel in hand and the working station move only while a part is being done. Nothing moves when a step waits for you, after a run, or where Windows is set to show fewer animations. The parcels are interviews, by number only.
 
-Click a station of the run to open what its segment of the bar opens, under the picture. Click a workbench, or one of the optional cards drawn beside the belt, to open its card. In a narrow window the bars are shown instead.
+The picture takes the place of the cards, and is sized to fit the window: make the window bigger or smaller and it grows or shrinks with it. Click a station to show its card under the picture, alone; click it again to close it. A machine of the run shows step 4's card with that part open, as its segment of the bar would. Click *4 Build the project* for step 4's card itself, with *Start the run*. The **Go to** button of the Now line shows the card it names. Notices, such as a locked store not yet confirmed, are shown above the picture as before.
 
 
 # ============================================================================
