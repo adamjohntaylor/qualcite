@@ -21,6 +21,14 @@
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+# Whatever stops the setup is said in one plain line, without PowerShell's own lines about
+# where in this file it happened; Setup.cmd then says what to do.
+trap {
+    Write-Host ''
+    Write-Host ('Setup stopped: ' + $_.Exception.Message) -ForegroundColor Red
+    try { Stop-Transcript | Out-Null } catch { }
+    exit 1
+}
 
 # -- what is installed, pinned ----------------------------------------------------------
 $PythonVersion = '3.13.17'
@@ -121,6 +129,16 @@ function Inside([string]$path, [string]$root) {
     $a = [IO.Path]::GetFullPath($path).TrimEnd('\') + '\'
     $b = [IO.Path]::GetFullPath($root).TrimEnd('\') + '\'
     return $a.StartsWith($b, [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Same-Folder([string]$a, [string]$b) {
+    # Whether two paths are one folder, by the times the folder itself carries. Used for O:,
+    # because what 'subst' prints cannot be compared with a folder whose name has letters
+    # outside ASCII (it comes back in the console's code page).
+    try {
+        $x = Get-Item -LiteralPath $a -Force; $y = Get-Item -LiteralPath $b -Force
+        return ($x.CreationTimeUtc -eq $y.CreationTimeUtc) -and ($x.LastWriteTimeUtc -eq $y.LastWriteTimeUtc)
+    } catch { return $false }
 }
 
 Write-Host 'Qualcite setup' -ForegroundColor Cyan
@@ -274,7 +292,7 @@ if ($roots.Count -eq 0) {
     Warn 'Skipped: OneDrive was not found.'; $Results['Drive O:'] = 'skipped (no OneDrive)'
 } elseif (Test-Path 'O:\') {
     $subst = (Run 'subst' @()).Out
-    if ($subst -match ('O:\\: => ' + [regex]::Escape($roots[0]))) { Good 'O: is already OneDrive.'; $Results['Drive O:'] = 'already OneDrive' }
+    if (($subst -match ('O:\\: => ' + [regex]::Escape($roots[0]))) -or (Same-Folder 'O:\' $roots[0])) { Good 'O: is already OneDrive.'; $Results['Drive O:'] = 'already OneDrive' }
     else {
         Warn 'O: is already used for something else. Gatehouse keeps its settings in O:\Qualcite-gatehouse, so it will not work on this computer; the rest of Qualcite does.'
         $Results['Drive O:'] = 'in use by something else: Gatehouse unavailable'
@@ -282,7 +300,12 @@ if ($roots.Count -eq 0) {
 } else {
     Run 'subst' @('O:', $roots[0]) | Out-Null
     $startup = [IO.Path]::Combine([Environment]::GetFolderPath('Startup'), 'Qualcite-O-drive.cmd')
-    Set-Content -Path $startup -Encoding ASCII -Value ("@subst O: `"" + $roots[0] + "`"")
+    # Written as UTF-8 with no mark at its head; where the OneDrive folder's name has a letter
+    # outside ASCII ("OneDrive - Universite" with its accent), the code page is set first, or
+    # the line would name a folder that is not there.
+    $line = "@subst O: `"" + $roots[0] + "`""
+    if ($roots[0] -match '[^\x20-\x7E]') { $line = "@chcp 65001 >nul`r`n" + $line }
+    [IO.File]::WriteAllText($startup, $line + "`r`n", (New-Object Text.UTF8Encoding $false))
     Good "O: now stands for $($roots[0]), now and each time you sign in to Windows."
     $Results['Drive O:'] = 'mapped to OneDrive'
 }

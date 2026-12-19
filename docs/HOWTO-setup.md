@@ -15,7 +15,8 @@ For a co-researcher (or anyone) running Qualcite on their own Windows computer, 
 2. Unzip it **outside OneDrive**, for example to `C:\Users\<you>\Qualcite`. Setup refuses to run from inside OneDrive.
 3. In that folder, double-click **`Setup.cmd`**. If Windows says it protected your PC, choose *More info*, then *Run anyway*.
 4. Leave it to run. The model download is 5.7 GB and can take an hour or more. If anything stops it (the network, a restart), double-click `Setup.cmd` again: it keeps what is done and carries on where it stopped.
-5. At the end it lists each part and how it went. Start Qualcite from the **Qualcite** shortcut it puts on the Desktop.
+5. If Setup stops, its last line in red, *Setup stopped: ...*, says why. Put that right and run it again.
+6. At the end it lists each part and how it went. Start Qualcite from the **Qualcite** shortcut it puts on the Desktop.
 
 ## What Setup does
 
@@ -27,7 +28,7 @@ For a co-researcher (or anyone) running Qualcite on their own Windows computer, 
 | The language model, `Qwen3.5-9B-Q4_K_M.gguf` | The model chosen for Qualcite, from Unsloth's page on Hugging Face (Apache 2.0); its SHA-256 checked against the one Qualcite was measured with | `%LOCALAPPDATA%\Qualcite\models` |
 | ffmpeg | Used only by `tools\word_to_vtt.py --audio`. By winget where it can, otherwise from gyan.dev with its SHA-256 checked. If it fails, Setup carries on. | winget's place, or `%LOCALAPPDATA%\Qualcite\ffmpeg` |
 | Qualcite's settings | `qualcite.py model --setup`: where the server and the model are, and the key Qualcite uses with the server. Qualcite then starts and stops the server itself. | `config` in Qualcite's folder |
-| Drive O: | Gatehouse keeps its settings in `O:\Qualcite-gatehouse`, with O: standing for OneDrive. Where O: is free, Setup maps it, now and at each sign-in (a small file in your Startup folder, `Qualcite-O-drive.cmd`). Where O: is used for something else, Gatehouse will not work on this computer; the rest of Qualcite does. | |
+| Drive O: | Gatehouse keeps its settings in `O:\Qualcite-gatehouse`, with O: standing for OneDrive. Where O: is free, Setup maps it, now and at each sign-in (a small file in your Startup folder, `Qualcite-O-drive.cmd`). Where O: already stands for your OneDrive folder it is left as it is. Where O: is used for something else, Gatehouse will not work on this computer; the rest of Qualcite does. | |
 | Desktop shortcut | Qualcite, with its icon | Desktop |
 
 The server, the model and ffmpeg are kept in `%LOCALAPPDATA%\Qualcite`, outside OneDrive, as Qualcite requires. A log of the setup, with no research data in it, is in `%LOCALAPPDATA%\Qualcite\setup-log.txt`.

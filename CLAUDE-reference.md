@@ -31,7 +31,7 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 | `app/tidying.py`, `app/twin.py`, `tools/measure_tidy.py` | Version 3, steps 4 and 5: the wording tidied a piece at a time (prompt `tidy-2`, `PIECE_WORDS` 40) into `<locked>/tidied`; the twins and their lists in `<locked>/twin`. `tests/test_tidying.py`, `tests/test_twin.py`; `measure_tidy.py` tries sizes of piece with the real model on the invented study | new 2.9.13, 2.9.14 |
 | `docs/CHANGELOG.md` | Version history | live |
 | `docs/DESIGN.md` | The settled design: project root and locked store, enforced rules, media, migration | new 2026-11-28 |
-| `docs/PHASE-8-PROMPT.md` | The brief for the session that accompanies Phase 8 (Governance): what Adam does, what Claude may and may not do | new 2026-11-28 |
+| `docs/archive/2026-11-28_PHASE-8-PROMPT.md` | The brief for the session that accompanied Phase 8 (Governance), which Adam closed on 2026-12-19; archived that day | new 2026-11-28 |
 | `docs/archive/` | Superseded documents, dated: the briefs that Phases 4, 5, 6 and 7 were built from |  |
 | `docs/prototypes/workflow-factory/` | Two standalone prototype pages of the Workflow page as a factory line (`factory-workflow-states.html`, the working model: current stage in colour, the rest faded, the belt moving only while a part runs; `factory-help-running.html`, everything running, a reference for Help), and `README.md` with their known faults. Drawn in a chat with Adam; not part of the program. The brief for building it: `claude/Factory-UI-build-start-prompt.md` in the Project | new 2026-12-18 |
 | `docs/ROADMAP.md` | The merge plan and open questions | new 2026-11-28 |
