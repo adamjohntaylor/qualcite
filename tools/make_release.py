@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""make_release.py - build the production copy of Qualcite: dist/Qualcite-<version>.zip.
+
+The release holds only what a researcher needs to run Qualcite. It is built from a
+list of what goes IN (below), not a list of what stays out, so a file added to the
+repository later is left out of the release until it is added here on purpose.
+
+Left out, because they are for building and checking Qualcite only: CLAUDE*.md,
+tests/, upstream/, the git routines (Qualcite-PUSH.cmd, Qualcite-UPDATE.cmd,
+tools/push.ps1, tools/pull.ps1), the measuring and test tools, the old prompts and
+prototypes in docs/, every archive/ folder, .github/ and git's own files.
+
+Run from the Qualcite folder:
+
+    python -B tools/make_release.py            build dist/Qualcite-<version>/ and the zip
+    python -B tools/make_release.py --check    build, then unzip it elsewhere and start the
+                                               program from the unzipped copy to prove it runs
+    python -B tools/make_release.py --version  print the version number only
+    --notes FILE                               also write this version's changelog entry to FILE
+
+Run on GitHub by .github/workflows/release.yml when a tag such as v4.0.1 is pushed.
+Standard library only. Prints no path from a study: it reads the program folder only.
+"""
+import argparse
+import fnmatch
+import glob
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# -- what goes into the release -------------------------------------------------------
+# Folders are copied whole, less the patterns in LEAVE_OUT.
+FOLDERS = ["app", "gatehouse", "images"]
+FILES = [
+    "Qualcite.cmd",
+    "README.md",
+    "LICENSE",
+    "docs/CHANGELOG.md",
+    "docs/DESIGN.md",                       # README.md links to it
+    "docs/HOWTO-*.md",                      # every how-to note
+    "tools/Install-pipeline-requirements.cmd",
+    "tools/Create-desktop-shortcut.cmd",
+    "tools/word_to_vtt.py",                 # tools the researcher runs (Help names them)
+    "tools/recordings_check.py",
+    "tools/table_added.py",
+]
+LEAVE_OUT = ["archive", "__pycache__", "*.pyc", "desktop.ini", "Thumbs.db", "*.lnk"]
+
+# Research data must never be in a release; the build stops if any is found.
+NEVER = ["*.vtt", "*.mp4", "*.m4a", "*.mp3", "*.xlsx", "*.qdpx", "*.docx",
+         "projects.json", "model.json", "model-key.txt", "key.txt", "settings.json"]
+
+
+def version():
+    with open(os.path.join(ROOT, "app", "model.py"), encoding="utf-8") as f:
+        return re.search(r'^VERSION = "([^"]+)"', f.read(), re.M).group(1)
+
+
+def left_out(name):
+    return any(fnmatch.fnmatch(name, p) for p in LEAVE_OUT)
+
+
+def wanted():
+    """Every file of the release, as paths relative to the Qualcite folder."""
+    out = []
+    for folder in FOLDERS:
+        for here, dirs, files in os.walk(os.path.join(ROOT, folder)):
+            dirs[:] = sorted(d for d in dirs if not left_out(d))
+            for f in sorted(files):
+                if not left_out(f):
+                    out.append(os.path.relpath(os.path.join(here, f), ROOT).replace(os.sep, "/"))
+    for pattern in FILES:
+        hits = sorted(os.path.relpath(h, ROOT).replace(os.sep, "/")
+                      for h in glob.glob(os.path.join(ROOT, *pattern.split("/"))) if os.path.isfile(h))
+        if not hits:
+            sys.exit("make_release: %s is in the list but not in the repository" % pattern)
+        out.extend(hits)
+    return sorted(set(out))
+
+
+def build():
+    v = version()
+    name = "Qualcite-" + v
+    dist = os.path.join(ROOT, "dist")
+    top = os.path.join(dist, name)
+    if os.path.exists(top):
+        shutil.rmtree(top)
+    os.makedirs(top)
+    files = wanted()
+    bad = [p for p in files if any(fnmatch.fnmatch(os.path.basename(p), n) for n in NEVER)]
+    if bad:
+        sys.exit("make_release: stopped, %d file(s) look like research data or settings" % len(bad))
+    for rel in files:
+        dest = os.path.join(top, *rel.split("/"))
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copy2(os.path.join(ROOT, *rel.split("/")), dest)
+    zpath = os.path.join(dist, name + ".zip")
+    if os.path.exists(zpath):
+        os.remove(zpath)
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in files:
+            z.write(os.path.join(top, *rel.split("/")), name + "/" + rel)
+    print("Qualcite %s: %d files, %s KB" % (v, len(files), os.path.getsize(zpath) // 1024))
+    print("written: dist/%s.zip" % name)
+    return zpath, name
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def check(zpath, name):
+    """Unzip the release somewhere else and start Qualcite from it: its page must load."""
+    with tempfile.TemporaryDirectory() as tmp:
+        with zipfile.ZipFile(zpath) as z:
+            z.extractall(tmp)
+        here = os.path.join(tmp, name)
+        for gone in ("tests", "upstream", "CLAUDE.md", "Qualcite-PUSH.cmd"):
+            if os.path.exists(os.path.join(here, gone)):
+                sys.exit("make_release --check: %s is in the release" % gone)
+        port = free_port()
+        p = subprocess.Popen([sys.executable, "-B", os.path.join("app", "qualcite.py"), "serve",
+                              "--port", str(port)], cwd=here,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            page = None
+            for _ in range(60):
+                time.sleep(0.5)
+                try:
+                    page = urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=5).read()
+                    break
+                except OSError:
+                    if p.poll() is not None:
+                        break
+            if not page or b"Qualcite" not in page:
+                sys.exit("make_release --check: the released copy did not start")
+            if ("Version " + version()).encode() not in page:
+                sys.exit("make_release --check: the released copy shows the wrong version")
+        finally:
+            p.terminate()
+            p.wait(timeout=10)
+    print("check: the released copy starts and shows version %s" % version())
+
+
+def notes(path):
+    """This version's entry in docs/CHANGELOG.md, for the GitHub release's description."""
+    v = version()
+    keep, out = False, []
+    with open(os.path.join(ROOT, "docs", "CHANGELOG.md"), encoding="utf-8") as f:
+        for line in f:
+            if re.match(r"- \d+\.\d+\.\d+ \(", line):
+                keep = line.startswith("- %s (" % v)
+            if keep:
+                out.append(line)
+    text = "".join(out).strip() or "Qualcite %s." % v
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text + "\n\nDownload Qualcite-%s.zip below, unzip it, and double-click Qualcite.cmd. "
+                "The zip is the production copy: it leaves out the checks and the development notes.\n" % v)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true", help="also start the program from the unzipped release")
+    ap.add_argument("--notes", metavar="FILE", help="also write this version's changelog entry to FILE")
+    ap.add_argument("--version", action="store_true", help="print the version number and stop")
+    a = ap.parse_args()
+    if a.version:
+        print(version())
+        return
+    if a.notes:
+        notes(a.notes)
+    zpath, name = build()
+    if a.check:
+        check(zpath, name)
+
+
+if __name__ == "__main__":
+    main()

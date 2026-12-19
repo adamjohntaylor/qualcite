@@ -16,3 +16,5 @@ config/archive/
 *.m4a
 *.xlsx
 *.qdpx
+# the production copy built by tools/make_release.py
+/dist/

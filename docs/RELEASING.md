@@ -1,0 +1,34 @@
+# Making a release of Qualcite
+
+A release is the production copy of Qualcite: a zip holding only what a researcher needs to run it. The repository keeps everything, the development material included; the release leaves that out.
+
+## What is in the release
+
+Built by `tools/make_release.py` from a list of what goes **in** (`FOLDERS` and `FILES` at the top of the script). A file added to the repository later stays out of the release until it is added to that list on purpose.
+
+- In: `app/`, `gatehouse/`, `images/`, `Qualcite.cmd`, `README.md`, `LICENSE`, `docs/CHANGELOG.md`, `docs/DESIGN.md` (README links to it), every `docs/HOWTO-*.md`, and the tools a researcher runs: `Install-pipeline-requirements.cmd`, `Create-desktop-shortcut.cmd`, `word_to_vtt.py`, `recordings_check.py`, `table_added.py`.
+- Out: `CLAUDE*.md`, `tests/`, `upstream/`, the git routines (`Qualcite-PUSH.cmd`, `Qualcite-UPDATE.cmd`, `tools/push.ps1`, `tools/pull.ps1`), the measuring and test tools, `docs/archive/`, `docs/prototypes/`, `docs/PHASE-*.md`, `docs/ROADMAP.md`, this note, every `archive/` folder, `.github/`, git's own files.
+- The build stops if anything in the list looks like research data or a settings file (`.vtt`, `.mp4`, `.m4a`, `.mp3`, `.xlsx`, `.qdpx`, `.docx`, `projects.json`, `model.json`, `model-key.txt`, `key.txt`, `settings.json`).
+
+## How a release is made
+
+1. The version in `app/model.py` (and `gatehouse/gatehouse.py`) is the release's number, with its entry in `docs/CHANGELOG.md`.
+2. Adam tags that version and pushes the tag, in PowerShell in the Qualcite folder:
+
+   ```
+   git tag v4.0.2
+   git push origin v4.0.2
+   ```
+
+3. GitHub runs `.github/workflows/release.yml` (the *Actions* tab of the repository shows it running, about two minutes). It:
+   - stops if the tag is not `v` plus the version in `app/model.py`;
+   - runs quick checks: every `.py` compiles, `node --check app/ui/app.js`, `tests.test_wording`, and the checks that Gatehouse stays apart from the app and has the program's version;
+   - builds `dist/Qualcite-<version>.zip`, unzips it elsewhere and starts Qualcite from the unzipped copy, which must answer with the right version;
+   - publishes a release named *Qualcite \<version\>* with the zip attached and this version's changelog entry as its description.
+4. The release is on the repository's *Releases* page. The repository is private, so the release is too: only people with access to the repository can download it.
+
+The full set of checks is not run on GitHub; it is still `tools\Check-on-Windows.cmd` on the laptop.
+
+**A trial without a release:** on the *Actions* tab choose *Release*, then *Run workflow*. Everything runs but the publishing; the zip is kept for seven days as a download on the run's page.
+
+**On this computer:** `python -B tools/make_release.py --check` builds `dist/` (git-ignored) and starts the released copy; `--version` prints the number; `--notes FILE` writes the changelog entry.
