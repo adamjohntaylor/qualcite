@@ -7,7 +7,8 @@ charged by use, so it is used only to write the prompt; your subscription does t
 
 The design is `docs/DESIGN.md` section 18. Built in five steps: the wall (3.2.2), the dialogue and *Write the
 prompt* (3.2.5), what comes back (3.2.6), the Themes page (3.2.7) and the words (3.2.8); together 3.3.0. Since 3.3.2 its settings and the API
-key are on Qualcite's Settings page, and are kept in `O:\Qualcite-gatehouse`.
+key are on Qualcite's Settings page, and are kept in `O:\Qualcite-gatehouse`, or since 4.2.0 in a folder
+you choose there for the computer you are at (see *Where the settings and the key are kept*, below).
 
 ## Before the first dialogue
 
@@ -109,4 +110,27 @@ And in `backups/codebook/`: the copies of the codebook and its codings, never de
 Your API key is not there: it is kept in `O:\Qualcite-gatehouse`, at the root of OneDrive beside
 `Qualcite-locked` (Adam, 2026-12-17), so both computers use the same key. OneDrive synchronises it like any
 other file. A key kept in `%LOCALAPPDATA%\Qualcite-gatehouse` before 3.3.2 is moved there the first time
-Gatehouse is run on that computer. Never connect `O:\Qualcite-gatehouse` to an AI session.
+Gatehouse is run on that computer. Never connect `O:\Qualcite-gatehouse`, or a folder chosen in its place, to an AI session.
+
+## Where the settings and the key are kept (4.2.0)
+
+The usual folder is `O:\Qualcite-gatehouse`. On a computer where O: is not your OneDrive folder, Gatehouse
+cannot use it, and the card on the Settings page says so. Choose another folder there:
+
+1. On Qualcite's Settings page, in the card *Gatehouse: the outside AI*, open *Keep them in another folder
+   on this computer*, at the foot of the card.
+2. Type the folder's whole path, or click *Browse*, then *Use this folder*. The folder is made if it is not
+   there, in a place that is.
+3. Save your API key again on the card, unless a key is already kept in that folder.
+
+What to know:
+
+- It is a setting of the computer you are at (`config\projects.json`, `gatehouse_settings`), not of a project
+  and not shared: each computer has its own choice.
+- The folder may be anywhere but inside Qualcite's own folder, a project folder, a locked store or
+  `Qualcite-locked`, nor may it hold one of those. Qualcite checks, and Gatehouse checks again.
+- **Nothing is moved or copied.** The settings and key in the earlier folder stay there, for another
+  computer that uses them. Delete them yourself if nothing does.
+- A Gatehouse that is running is stopped, because it was started with the earlier folder. Start it again
+  from the Workflow page.
+- *Go back to the usual folder* undoes the choice.

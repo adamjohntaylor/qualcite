@@ -36,7 +36,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "4.1.2"           # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "4.2.0"           # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -390,6 +390,45 @@ class Machine:
             raise ModelError("Choose words, factory or both.")
         self.d["workflow_display"] = value
         self.save()
+
+    # -- where Gatehouse keeps its settings and key on this computer (4.2.0) --
+    # Empty: the usual folder (O:\Qualcite-gatehouse on Windows). Gatehouse itself reads and
+    # writes there; the main program only remembers the folder and names it when it runs
+    # Gatehouse. It is never a folder of Qualcite's, of a project, or of a locked store.
+    def gatehouse_place(self):
+        v = self.d.get("gatehouse_settings")
+        return v if isinstance(v, str) else ""
+
+    def set_gatehouse_place(self, folder):
+        folder = str(folder or "").strip().strip('"').strip()
+        if not folder:
+            self.d.pop("gatehouse_settings", None)
+            self.save()
+            return ""
+        if not os.path.isabs(folder):
+            raise ModelError("Give the whole path of the folder, from the drive letter.")
+        folder = os.path.abspath(folder)
+        if not os.path.isdir(os.path.dirname(folder)):
+            raise ModelError("The folder that would hold it is not there: %s. Choose a folder in a place "
+                             "that exists." % os.path.dirname(folder))
+        if os.path.exists(folder) and not os.path.isdir(folder):
+            raise ModelError("That is a file, not a folder.")
+        keep_out = [(PROGRAM, "Qualcite's own folder")]
+        for e in (self.d.get("projects") or {}).values():
+            if e.get("root"):
+                keep_out.append((e["root"], "a project folder"))
+            if e.get("locked"):
+                keep_out.append((e["locked"], "a locked store"))
+        for place, what in keep_out:
+            if inside(folder, place) or inside(place, folder):
+                raise ModelError("Gatehouse's settings and key cannot be kept in %s, nor in a folder that "
+                                 "holds one. Choose another folder." % what)
+        if LOCKED_PARENT.lower() in [part.lower() for part in re.split(r"[\\/]+", folder)]:
+            raise ModelError("Gatehouse's settings and key cannot be kept inside %s. Choose another "
+                             "folder." % LOCKED_PARENT)
+        self.d["gatehouse_settings"] = folder
+        self.save()
+        return folder
 
     def suggested_locked(self, project):
         """Where this project's locked store would normally be on this computer."""

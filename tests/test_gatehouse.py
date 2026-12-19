@@ -911,6 +911,32 @@ class ApartFromTheApp(unittest.TestCase):
         self.assertEqual(cmd[:3], [sys.executable, "-B", os.path.join(ROOT, "gatehouse", "gatehouse.py")])
         self.assertEqual(cmd[3:], ["--export", os.path.join(os.sep + "research", "Study", "ai_export"),
                                    "--own", os.path.join(os.sep + "research", "Study", "gatehouse"), "--stay"])
+        # 4.2.0: and its own settings folder, where this computer's is not the usual one
+        there = os.path.join(os.sep + "somewhere", "Keys")
+        self.assertEqual(gatehousedoor.command(Project(), there)[3:], cmd[3:] + ["--kept-in", there])
+        self.assertEqual(gatehousedoor.settings_command(there)[3:], ["--settings", "--kept-in", there])
+
+    def test_5b_a_folder_named_to_it_is_the_one_it_uses(self):
+        """4.2.0: --kept-in is used before the usual folder (here the checks' own), and the same rules hold for it."""
+        tmp = tempfile.mkdtemp(prefix="qualcite-gate-keptin-")
+        try:
+            usual, there = os.path.join(tmp, "usual"), os.path.join(tmp, "chosen")
+            env = dict(os.environ)
+            env[ENV] = usual
+
+            def run(place):
+                r = subprocess.run([sys.executable, "-B", GATE, "--settings", "--kept-in", place],
+                                   input=b'{"do": "state"}\n', capture_output=True, env=env, timeout=60)
+                return r.returncode, json.loads(r.stdout.decode("utf-8").strip().splitlines()[-1])
+            code, d = run(there)
+            self.assertEqual((code, d["kept_in"], d["usual_place"]), (0, there, usual))
+            self.assertTrue(os.path.isdir(there) and not os.path.exists(usual))
+            code, d = run(os.path.join(ROOT, "gatehouse", "keys"))                   # Qualcite's own folder: refused
+            self.assertEqual(code, 2)
+            self.assertIn("outside Qualcite's own folder", d["error"])
+            self.assertFalse(os.path.exists(os.path.join(ROOT, "gatehouse", "keys")))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
     def test_7_the_icon_is_one_drawing_in_both_programs(self):
         """Gatehouse has its own icon. Its page loads the file; Qualcite's page draws the same
@@ -1016,6 +1042,55 @@ class FromTheWorkflowPage(unittest.TestCase):
             self.assertFalse(s.post("/api/gatehouse/settings", {"do": "forget"})["has_key"])
             self.assertEqual(leaks_in(self.p["root"], [A_KEY]), [])
             self.assertEqual(leaks_in(os.path.join(ROOT, "config"), [A_KEY]) if os.path.isdir(os.path.join(ROOT, "config")) else [], [])
+        finally:
+            s.stop()
+
+    def test_then_the_folder_of_its_settings_can_be_chosen_on_this_computer(self):
+        """4.2.0 (Adam: "Gatehouse's settings folder needs to be adjustable in Settings"). A setting of this
+        computer, kept in the machine file; checked by the main program and again by Gatehouse; nothing is
+        moved or copied; a Gatehouse that is running is stopped, since it was started with the earlier folder."""
+        s, root = Server(self.p["machine"]), self.p["root"]
+        new = os.path.join(self.tmp, "elsewhere", "Gatehouse keys")
+        os.makedirs(os.path.dirname(new))
+        try:
+            self.assertEqual(s.get("/api/gatehouse/place"), {"folder": ""})
+            d = s.get("/api/gatehouse/settings")
+            self.assertEqual((d["kept_in"], d["usual_place"], d["chosen"]), (self.place, self.place, False))
+            for bad, why in ((os.path.join(root, "keys"), "a project folder"),
+                             (os.path.dirname(root), "a project folder"),               # a folder that holds one
+                             (os.path.join(ROOT, "config", "keys"), "Qualcite's own folder"),
+                             (os.path.join(self.p["locked"], "keys"), "a locked store"),
+                             (os.path.join(self.tmp, "elsewhere", "Qualcite-locked", "x"), "Qualcite-locked"),
+                             (os.path.join("keys", "here"), "whole path"),
+                             (os.path.join(self.tmp, "not-there", "keys"), "is not there")):
+                self.assertIn(why, s.post("/api/gatehouse/place", {"folder": bad}, ok=400)["error"], bad)
+            self.assertEqual(s.get("/api/gatehouse/place"), {"folder": ""})          # a refused folder is not kept
+            self.assertFalse(os.path.exists(os.path.join(self.tmp, "elsewhere", "Qualcite-locked")))
+            s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY})           # a key in the usual folder
+            w = s.post(self.P + "gatehouse/start")
+            self.assertTrue(w["running"])
+            d = s.post("/api/gatehouse/place", {"folder": '"%s"' % new})             # as copied from Explorer, in quotes
+            self.assertEqual((d["kept_in"], d["chosen"], d["has_key"], d["model"]), (new, True, False, "claude-opus-5-5"))
+            self.assertEqual(s.get("/api/gatehouse/place"), {"folder": new})
+            self.assertTrue(self.gone(w["port"]))                                    # started with the earlier folder
+            self.assertEqual(s.get(self.P + "gatehouse"), {"running": False, "port": 0})
+            self.assertTrue(os.path.isfile(os.path.join(self.place, "key.txt")))     # nothing moved, nothing copied
+            self.assertEqual(os.listdir(new), [])
+            with open(self.p["machine"], encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["gatehouse_settings"], new)
+            self.assertTrue(s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY + "2"})["chosen"])
+            self.assertEqual(os.listdir(new), ["key.txt"])                           # every button works in the folder chosen
+            w = s.post(self.P + "gatehouse/start")                                   # and so does a Gatehouse started now
+            self.assertEqual(self.ping(w["port"])["app"], "Qualcite Gatehouse")
+            self.assertEqual(leaks_in(root, [A_KEY]), [])
+            with open(self.p["machine"], encoding="utf-8") as f:
+                self.assertNotIn(A_KEY, f.read())
+            d = s.post("/api/gatehouse/place", {"folder": ""})                       # back to the usual folder
+            self.assertEqual((d["kept_in"], d["chosen"], d["has_key"]), (self.place, False, True))
+            self.assertTrue(self.gone(w["port"]))
+            with open(self.p["machine"], encoding="utf-8") as f:
+                self.assertNotIn("gatehouse_settings", json.load(f))
+            self.assertEqual(os.listdir(new), ["key.txt"])                           # what was there is left there
         finally:
             s.stop()
 

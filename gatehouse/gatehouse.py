@@ -57,7 +57,7 @@ import outside                             # noqa: E402
 import settings as settings_file           # noqa: E402
 import wall                                # noqa: E402
 
-VERSION = "4.1.2"                         # kept in step with app/model.py by tests/test_gatehouse.py
+VERSION = "4.2.0"                         # kept in step with app/model.py by tests/test_gatehouse.py
 DEFAULT_PORT = 8795                        # Qualcite itself is 8791; a site's own program takes the next ones
 PORT_TRIES = 10
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"
@@ -337,7 +337,7 @@ class LocalServer(ThreadingHTTPServer):
 # -- the settings, asked for by Qualcite's Settings page (3.3.2) ------------------
 def settings_state(s, place):
     return {"provider": s.provider, "address": s.address, "model": s.model, "has_key": s.has_key(),
-            "kept_in": place,
+            "kept_in": place, "usual_place": settings_file.folder(),
             "providers": [{"id": k, "label": v["label"], "address": v["address"], "models": v["models"],
                            "notes": v.get("notes") or {}} for k, v in sorted(outside.PROVIDERS.items())]}
 
@@ -383,14 +383,14 @@ def settings_once(request, place=None):
     return settings_state(s, place)
 
 
-def settings_main():
+def settings_main(place=None):
     """--settings: one line of JSON in, one line of JSON out, and stop."""
     try:
         line = sys.stdin.buffer.readline(100000)
         request = json.loads(line.decode("utf-8") or "{}")
         if not isinstance(request, dict):
             raise ValueError("Not understood.")
-        answer = settings_once(request)
+        answer = settings_once(request, place)
     except (ValueError, wall.Refused) as err:
         answer = {"error": str(err)}
     except Exception as err:                         # said plainly; never the key, which no message holds
@@ -416,17 +416,21 @@ def main(argv=None):
     ap.add_argument("--own", help="the project's gatehouse folder (Gatehouse's own)")
     ap.add_argument("--settings", action="store_true",
                     help="do one thing asked of its settings (a line of JSON on its input) and stop")
+    ap.add_argument("--kept-in", default="", metavar="FOLDER",
+                    help="the folder its settings and key are kept in, where this computer's is not the usual "
+                         "one (4.2.0: chosen on Qualcite's Settings page)")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--stay", action="store_true",
                     help="stop when the program that started this one closes its end (or goes away)")
     a = ap.parse_args(argv)
+    place = os.path.abspath(a.kept_in) if a.kept_in else None
     if a.settings:
-        return settings_main()
+        return settings_main(place)
     if not (a.export and a.own):
         say("not started: Gatehouse is given a project's %s folder and its %s folder." % (EXPORT_NAME, OWN_NAME))
         return 2
     try:
-        GATE = Gate(a.export, a.own)
+        GATE = Gate(a.export, a.own, place)
     except (NotStarted, OSError) as err:
         say("not started: %s" % err)
         return 2

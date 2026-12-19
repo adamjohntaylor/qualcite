@@ -584,6 +584,31 @@ def main():
             page.fill("#sgh-key", pfake.key)
             page.click("#sgh-keygo")
             page.wait_for_function("document.querySelector('#sgh-state').textContent.includes('A key is kept')")
+            # ---- where its settings and key are kept on this computer (4.2.0) ---------
+            galt = os.path.join(tmp, "this-computer", "Gatehouse elsewhere")
+            check("the card says the usual folder is in use, and offers another in a closed part",
+                  "usual folder" in text("#sgh-which") and not page.evaluate("document.querySelector('#sgh-move').open")
+                  and page.locator("#sgh-folderusual").is_disabled() and page.input_value("#sgh-folder") == "", text("#sgh-which"))
+            page.evaluate("document.querySelector('#sgh-move').open = true")
+            page.fill("#sgh-folder", "keys")
+            page.click("#sgh-foldergo")
+            page.wait_for_selector("#sgh-foldererr:not([hidden])")
+            check("a folder that will not do is refused in plain words, and nothing changes",
+                  "whole path" in text("#sgh-foldererr") and gplace in text("#sgh-place"), text("#sgh-foldererr"))
+            page.fill("#sgh-folder", galt)
+            page.click("#sgh-foldergo")
+            page.wait_for_function("document.querySelector('#sgh-place').textContent.includes('Gatehouse elsewhere')")
+            check("another folder is chosen: Gatehouse uses it, no key is kept there yet, and the key in the usual folder is left where it was",
+                  "chosen for this computer" in text("#sgh-which") and "no key is kept yet" in text("#sgh-state").lower()
+                  and os.path.isdir(galt) and os.listdir(galt) == [] and os.path.isfile(os.path.join(gplace, "key.txt"))
+                  and pfake.key not in page.content(), text("#sgh-which"))
+            shot(page, "00a2-settings-gatehouse-folder")
+            page.evaluate("document.querySelector('#sgh-move').open = true")
+            page.click("#sgh-folderusual")
+            page.wait_for_function("document.querySelector('#sgh-which').textContent.includes('usual folder')")
+            check("Go back to the usual folder: the key kept there is in use again",
+                  gplace in text("#sgh-place") and "a key is kept" in text("#sgh-state").lower() and page.input_value("#sgh-address") == pfake.url,
+                  text("#sgh-state"))
             shot(page, "00a-settings-gatehouse")
             # ---- Gatehouse: a program of its own, started from the page (3.2.2) -------
             fresh(base + "#/p/" + pid)

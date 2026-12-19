@@ -74,5 +74,7 @@ Phases 1 to 8 above are the merge and versions 1 and 2. They end at 1.9.2. What 
 | 3.6.3 to 3.6.15 | The factory picture of the Workflow page (section 21) | done 2026-12-19 |
 | 4.0.0 | `LICENSE`, CC BY-NC-SA 4.0; numbered at Adam's word | done 2026-12-19 |
 | 4.0.2 | Releases built and published by GitHub Actions (`docs/RELEASING.md`) | done 2026-12-19 |
+| 4.1.0, 4.1.2 | `Setup.cmd` for a co-researcher's computer (`docs/HOWTO-setup.md`) | written 2026-12-19; checked part by part on Windows the same day; a full run on a PC without Python is still Adam's |
+| 4.2.0 | The folder of Gatehouse's settings and key chosen for a computer (`DESIGN.md` section 18, "4.2.0") | done 2026-12-19 |
 
 Still owed from the move of 2026-12-05: Hannah's copy archived and removed, on Adam's word in a session linked to Hannah; the `qualcite` skill, which described 0.6.x until 2026-12-06 (a replacement was put to Adam that day).

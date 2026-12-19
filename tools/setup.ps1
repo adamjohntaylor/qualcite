@@ -289,13 +289,13 @@ $Results['Qualcite settings'] = 'done'
 # -- 6. O: for Gatehouse ----------------------------------------------------------------
 Head '6. Drive O: for Gatehouse (optional)'
 if ($roots.Count -eq 0) {
-    Warn 'Skipped: OneDrive was not found.'; $Results['Drive O:'] = 'skipped (no OneDrive)'
+    Warn 'Skipped: OneDrive was not found. For Gatehouse, choose a folder for its settings on Qualcite''s Settings page.'; $Results['Drive O:'] = 'skipped (no OneDrive)'
 } elseif (Test-Path 'O:\') {
     $subst = (Run 'subst' @()).Out
     if (($subst -match ('O:\\: => ' + [regex]::Escape($roots[0]))) -or (Same-Folder 'O:\' $roots[0])) { Good 'O: is already OneDrive.'; $Results['Drive O:'] = 'already OneDrive' }
     else {
-        Warn 'O: is already used for something else. Gatehouse keeps its settings in O:\Qualcite-gatehouse, so it will not work on this computer; the rest of Qualcite does.'
-        $Results['Drive O:'] = 'in use by something else: Gatehouse unavailable'
+        Warn 'O: is already used for something else. For Gatehouse, choose another folder for its settings on Qualcite''s Settings page (card Gatehouse: the outside AI). The rest of Qualcite needs nothing from O:.'
+        $Results['Drive O:'] = 'in use by something else: choose a folder for Gatehouse in Settings'
     }
 } else {
     Run 'subst' @('O:', $roots[0]) | Out-Null

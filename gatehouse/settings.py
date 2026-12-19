@@ -19,6 +19,12 @@ refused). A key kept there is synchronised by OneDrive like any other file. Else
 ~/.config/qualcite-gatehouse . (The checks put it somewhere of their own with the
 environment variable QUALCITE_GATEHOUSE_SETTINGS.)
 
+Since 4.2.0 (Adam, 2026-12-19) the folder can be another one, chosen on Qualcite's
+Settings page for this computer: a computer with no drive O: could not use Gatehouse
+at all. The main program names the chosen folder when it runs Gatehouse (--kept-in);
+the same rules hold for it (check_place). Nothing is moved or copied when the folder
+is changed: a key is typed again, or is already in the folder chosen.
+
 Settings and a key kept in the earlier place on this computer are moved to the new one
 the first time Gatehouse is run, if the new one has neither (carry_from_this_computer).
 
@@ -72,7 +78,8 @@ def check_place(place, keep_out):
     drive = os.path.splitdrive(os.path.abspath(place))[0]
     if drive and not os.path.isdir(drive + os.sep):
         raise NotKept("Gatehouse keeps its settings and key in %s, and the drive %s is not on this computer. Map %s "
-                      "to the OneDrive folder as usual, then try again." % (place, drive, drive))
+                      "to the OneDrive folder, or choose another folder for them on Qualcite's Settings page "
+                      "(card Gatehouse: the outside AI), then try again." % (place, drive, drive))
     return place
 
 

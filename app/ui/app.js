@@ -1998,6 +1998,38 @@
       if ($('#sm-check')) $('#sm-check').onclick = function () { $('#sm-check').disabled = true; api('/api/model').then(drawModel, function () {}); };
     }
     api('/api/model').then(drawModel, function (e) { $('#sm').innerHTML = '<div class="error">' + esc(e.message) + '</div>'; });
+    /* 4.2.0 (Adam: "Gatehouse's settings folder needs to be adjustable in Settings"): where Gatehouse keeps its
+       settings and key on this computer. The usual folder is on drive O:, which a co-researcher's computer may
+       not have; another can be chosen here. It is a setting of this computer (model.Machine). Nothing is moved
+       or copied when it changes. Drawn too when Gatehouse could not answer, which is when it is most needed. */
+    function gatePlace(g) {
+      var cur = g.chosen ? g.kept_in : (g.folder || '');
+      return '<h3>' + W('settings.gatehouse.folder.heading') + '</h3>' +
+        (g.kept_in ? '<p class="small muted" style="margin-bottom:0" id="sgh-which">' + (g.chosen ? 'In the folder chosen for this computer:' : 'In the usual folder:') + '</p>' +
+          '<div class="locked-line"><code id="sgh-place">' + esc(g.kept_in) + '</code></div>' : '') +
+        '<details class="opt" id="sgh-move"' + (g.kept_in ? '' : ' open') + '><summary>' + W('settings.gatehouse.folder.change.label') + '</summary>' +
+        '<label for="sgh-folder">' + W('settings.gatehouse.folder.label') + '</label>' +
+        '<div class="row"><input type="text" id="sgh-folder" spellcheck="false" autocomplete="off" value="' + esc(cur) + '">' + browse('sgh-folder', 'dir') +
+        '<button type="button" class="primary" id="sgh-foldergo">' + W('settings.gatehouse.folder.use.button') + '</button></div>' +
+        '<p><button type="button" id="sgh-folderusual"' + (cur ? '' : ' disabled') + '>' + W('settings.gatehouse.folder.usual.button') + '</button></p>' +
+        '<div class="error" id="sgh-foldererr" hidden></div></details>';
+    }
+    function gatePlaceWire() {
+      function fail(text) { $('#sgh-foldererr').hidden = false; $('#sgh-foldererr').textContent = text; }
+      function go(folder) {
+        $('#sgh-foldererr').hidden = true;
+        api('/api/gatehouse/place', { folder: folder }, true).then(function (r) {
+          drawGate(r);
+          toast(r.has_key ? 'Gatehouse now uses that folder, and the key kept in it' : 'Gatehouse now uses that folder. No key is kept in it yet: save your key');
+        }, function (e) { fail(e.message); });
+      }
+      $('#sgh-foldergo').onclick = function () {
+        var v = $('#sgh-folder').value.trim();
+        if (!v) return fail('Type or choose a folder first.');
+        go(v);
+      };
+      $('#sgh-folderusual').onclick = function () { go(''); };
+    }
     function drawGate(g) {
       var p = g.providers.filter(function (x) { return x.id === g.provider; })[0] || g.providers[0];
       $('#sgh').innerHTML =
@@ -2017,7 +2049,8 @@
         '<p><button type="button" id="sgh-check"' + (g.has_key ? '' : ' disabled') + '>' + W('settings.gatehouse.check-key.button') + '</button> &nbsp; ' +
         '<button type="button" id="sgh-forget"' + (g.has_key ? '' : ' disabled') + '>' + W('settings.gatehouse.forget-key.button') + '</button></p>' +
         '<div id="sgh-out"></div>' +
-        '<p class="small muted" style="margin-bottom:0">Kept in:</p><div class="locked-line"><code id="sgh-place">' + esc(g.kept_in) + '</code></div>';
+        gatePlace(g);
+      gatePlaceWire();
       function out(kind, text) { $('#sgh-out').innerHTML = '<div class="' + kind + '" id="sgh-said">' + esc(text) + '</div>'; }
       function ask(body) { return api('/api/gatehouse/settings', body, true); }
       $('#sgh-provider').onchange = function () {
@@ -2047,7 +2080,13 @@
         }, function (e) { out('error', e.message); }).then(function () { b.disabled = false; b.textContent = Wt('settings.gatehouse.check-key.button'); });
       };
     }
-    api('/api/gatehouse/settings').then(drawGate, function (e) { $('#sgh').innerHTML = '<div class="error">' + esc(e.message) + '</div>'; });
+    api('/api/gatehouse/settings').then(drawGate, function (e) {
+      /* Gatehouse could not answer (its folder's drive is not on this computer, say): the reason, and the way out */
+      api('/api/gatehouse/place').then(function (r) { return r; }, function () { return { folder: '' }; }).then(function (r) {
+        $('#sgh').innerHTML = '<div class="error" id="sgh-cannot">' + esc(e.message) + '</div>' + gatePlace({ folder: r.folder });
+        gatePlaceWire();
+      });
+    });
     main.onclick = function (e) {
       var o = e.target.closest('[data-open]');
       if (o) api(P('prep/open'), { what: o.dataset.open }).then(function (r) { toast(r.opened ? 'Opened on this computer' : 'Qualcite can only open folders for you on Windows.', !r.opened); }, function () {});

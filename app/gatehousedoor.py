@@ -45,19 +45,27 @@ SETTINGS_WAIT = 90                         # seconds for one thing asked of its 
 SETTINGS_DO = ("state", "save", "key", "forget", "check")
 
 
-def command(project):
+def kept_in(place):
+    """Since 4.2.0: where this computer keeps Gatehouse's settings and key, when it is not
+    the usual folder (chosen on the Settings page; model.Machine.gatehouse_place). The one
+    path that is not the project's, and never a folder of Qualcite's or of a project."""
+    return ["--kept-in", place] if place else []
+
+
+def command(project, place=""):
     """The command Gatehouse is started with, as a list: two folders of the project
-    folder and no other path."""
+    folder and no other path (but its own settings folder, where one was chosen)."""
     return [sys.executable, "-B", PROGRAM_FILE, "--export", project.path(EXPORT_NAME),
-            "--own", project.path(OWN_NAME), "--stay"]
+            "--own", project.path(OWN_NAME), "--stay"] + kept_in(place)
 
 
-def settings_command():
-    """The command for one thing asked of Gatehouse's settings: no path at all."""
-    return [sys.executable, "-B", PROGRAM_FILE, "--settings"]
+def settings_command(place=""):
+    """The command for one thing asked of Gatehouse's settings: no path at all (but its
+    own settings folder, where one was chosen)."""
+    return [sys.executable, "-B", PROGRAM_FILE, "--settings"] + kept_in(place)
 
 
-def settings(request):
+def settings(request, place=""):
     """Ask Gatehouse to do one thing with its settings (`do`: state, save, key, forget,
     check). Returns what it answers; ValueError with its reason in plain words."""
     do = (request or {}).get("do") or "state"
@@ -69,7 +77,7 @@ def settings(request):
     if not os.path.isfile(PROGRAM_FILE):
         raise ValueError("Gatehouse's program is not in Qualcite's folder. Run Qualcite-UPDATE.cmd.")
     try:
-        done = subprocess.run(settings_command(), cwd=model.PROGRAM, input=(json.dumps(line) + "\n").encode("utf-8"),
+        done = subprocess.run(settings_command(place), cwd=model.PROGRAM, input=(json.dumps(line) + "\n").encode("utf-8"),
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=SETTINGS_WAIT,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
@@ -109,7 +117,7 @@ class Door:
             w = self._alive(st.p.id)
             return {"running": bool(w), "port": w["port"] if w else 0}
 
-    def start(self, st):
+    def start(self, st, place=""):
         with self.lock:
             w = self._alive(st.p.id)
             if w:
@@ -118,7 +126,7 @@ class Door:
                 raise ValueError("Gatehouse's program is not in Qualcite's folder. Run Qualcite-UPDATE.cmd.")
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
             try:
-                proc = subprocess.Popen(command(st.p), cwd=model.PROGRAM, stdin=subprocess.PIPE,
+                proc = subprocess.Popen(command(st.p, place), cwd=model.PROGRAM, stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
             except OSError as err:
                 raise ValueError("Gatehouse could not be started: %s" % err)

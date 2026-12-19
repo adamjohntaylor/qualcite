@@ -1179,6 +1179,7 @@ Provider | whose AI Gatehouse speaks to. Anthropic (Claude) is the only one buil
 Address | the one address Gatehouse may reach. It must begin `https://`. Leave it as it is unless the provider gives you a different one.
 Model | which of the provider's models answers. Type the name the provider gives it, or choose one from the list. A larger model costs more for the same words; Gatehouse's page shows the cost of each answer. Claude Fable 5.2 is refused unless 30-day data retention is turned on in your console.
 Your API key | how the provider knows whose account to charge. You make it in the provider's console. It is kept in one file in `O:\Qualcite-gatehouse`, at the root of OneDrive beside `Qualcite-locked`, so that both computers use the same key; outside Qualcite's folder and every project folder. OneDrive synchronises it like any other file. It is sent only to the address above. It is never shown again, never written into a record and never printed. To change it, save a new one over it.
+Where they are kept | the usual folder is `O:\Qualcite-gatehouse`. On a computer where drive O: is not OneDrive, or to keep them somewhere else, open *Keep them in another folder on this computer* at the foot of the card and choose a folder: any folder outside Qualcite's own folder, every project folder and every locked store. It is a setting of this computer alone. Nothing is moved or copied: Gatehouse uses the settings and key already in the folder you choose, or you save them again there; what was in the earlier folder stays where it was. A Gatehouse that is running is stopped, so start it again from the Workflow page.
 Check the key | asks the provider for its list of models. The key is sent; nothing from any project is. It says whether the provider accepted the key, and whether the model named above is on its list.
 Forget the key | deletes the key from that folder, so from both computers once OneDrive has synchronised. Gatehouse can then call nothing until you save a key again. The key still works at the provider: to end it, delete it in the provider's console too.
 Changes | are used from Gatehouse's next call, even if it is running. Reload Gatehouse's page (F5) to see them there.
@@ -1356,3 +1357,18 @@ Forget the key
 
 [settings.gatehouse.checking.button]
 Checking
+
+[settings.gatehouse.folder.heading]
+Where the settings and the key are kept
+
+[settings.gatehouse.folder.change.label]
+Keep them in another folder on this computer
+
+[settings.gatehouse.folder.label]
+The folder
+
+[settings.gatehouse.folder.use.button]
+Use this folder
+
+[settings.gatehouse.folder.usual.button]
+Go back to the usual folder

@@ -204,6 +204,32 @@ DESK = Desk()
 DOOR = gatehousedoor.Door()
 
 
+def gate_place():
+    """Where this computer keeps Gatehouse's settings and key, if not the usual folder (4.2.0)."""
+    return DESK.machine().gatehouse_place()
+
+
+def gate_place_set(folder):
+    """4.2.0 (Adam: "Gatehouse's settings folder needs to be adjustable in Settings"): choose
+    the folder, or with nothing typed go back to the usual one. The folder is checked here
+    (never Qualcite's, a project's or a locked store's) and again by Gatehouse itself, which
+    is asked how things stand there; only if it answers is the choice kept. Nothing is moved
+    or copied. A Gatehouse that is running was started with the earlier folder, so it is stopped."""
+    m = DESK.machine()
+    old = m.gatehouse_place()
+    new = m.set_gatehouse_place(folder)
+    try:
+        state = gatehousedoor.settings({"do": "state"}, new)
+    except ValueError:
+        m.d.pop("gatehouse_settings", None)
+        if old:
+            m.d["gatehouse_settings"] = old
+        m.save()
+        raise
+    DOOR.stop_all()
+    return dict(state, chosen=bool(new))
+
+
 # ==========================================================================
 # The language model on this computer (docs/DESIGN.md section 16)
 # ==========================================================================
@@ -1743,7 +1769,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/model":
                 return self.send_json(model_status(qs.get("digest") == "1"))
             if path == "/api/gatehouse/settings":        # Gatehouse's settings, by Gatehouse itself (3.3.2)
-                return self.send_json(gatehousedoor.settings({"do": "state"}))
+                return self.send_json(dict(gatehousedoor.settings({"do": "state"}, gate_place()), chosen=bool(gate_place())))
+            if path == "/api/gatehouse/place":           # the folder chosen for them on this computer, if any (4.2.0)
+                return self.send_json({"folder": gate_place()})
             if path == "/api/display":                   # words and bars, or the factory picture (3.6.3)
                 return self.send_json({"workflow": DESK.machine().display()})
             if path == "/api/fs":
@@ -1787,7 +1815,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/model/setup":
                 return self.send_json(model_setup(data))
             if path == "/api/gatehouse/settings":        # save, key, forget or check: Gatehouse does it (3.3.2)
-                return self.send_json(gatehousedoor.settings(data))
+                r = gatehousedoor.settings(data, gate_place())
+                return self.send_json(dict(r, chosen=bool(gate_place())) if "kept_in" in r else r)
+            if path == "/api/gatehouse/place":           # where its settings and key are kept on this computer (4.2.0)
+                return self.send_json(gate_place_set(data.get("folder")))
             if path == "/api/display":                   # a setting of this computer, not of a project (3.6.3)
                 m = DESK.machine()
                 m.set_display(data.get("workflow"))
@@ -1882,7 +1913,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"files": model.Prepare(st.p, DESK.machine()).inbox_offer(d.get("names"))})
         if what == "gatehouse/start":
             note_holds(st)                               # fresh before it reads them
-            return self.send_json(DOOR.start(st))
+            return self.send_json(DOOR.start(st, gate_place()))
         if what == "gatehouse/stop":
             return self.send_json(DOOR.stop(st))
         if what == "answers/read":                       # the paste box (step 3 of Gatehouse; decision 10)

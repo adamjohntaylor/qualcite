@@ -43,7 +43,8 @@ class OneCopy(unittest.TestCase):
     def test_pipeline_scripts_exist_once_outside_upstream(self):
         for name in ("anon_table.py", "anonymise_vtt.py", "nvivo_build.py"):
             found = [p for p in glob.glob(os.path.join(ROOT, "**", name), recursive=True)
-                     if os.sep + "upstream" + os.sep not in p and os.sep + "scratch" + os.sep not in p]
+                     if not any(os.sep + kept + os.sep in p for kept in ("upstream", "scratch", "dist"))]   # dist: the
+            # production copy tools/make_release.py builds (4.0.2), git-ignored; it failed this check once built
             self.assertEqual(found, [os.path.join(PIPE, name)])
 
     def test_no_built_in_participant_groups(self):
