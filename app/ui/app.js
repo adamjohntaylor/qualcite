@@ -2107,7 +2107,15 @@
   }
   function foldOpen(el) {                       /* a link into a folded section opens it */
     var c = el && el.closest('.foldable');
-    if (c && c.classList.contains('folded')) { foldStore(); foldSet(c, false); foldSave(); }
+    if (c && c.classList.contains('folded')) { foldStore(); foldSet(c, false); foldOthers(c); foldSave(); }
+  }
+  /* 3.6.11 (Adam): on the Workflow page "the only time all bars and their contents are open is when 'Expand all'
+     is pressed. Beyond that ... whether pressed via the factory or via the bars, opening one element closes all the
+     others". A card of the Workflow page opened in any way (its heading, a station of the picture, a Go to button)
+     folds every other card; each opens folded, but for the one the page opens for the next step. */
+  function foldOthers(c) {
+    if (!c.classList.contains('wf')) return;
+    $$('#main .card.wf.foldable').forEach(function (o) { if (o !== c && !o.classList.contains('folded')) foldSet(o, true); });
   }
   function foldDress() {                        /* safe to run again and again: it changes nothing already dressed */
     var map = foldStore(), live = [];
@@ -2119,7 +2127,7 @@
         if (!name) return;
         c.dataset.foldname = name;
         c.classList.add('foldable');
-        if (map[name] || FOLD_FIRST[name]) c.classList.add('folded');
+        if (map[name] || FOLD_FIRST[name] || c.classList.contains('wf')) c.classList.add('folded');
       }
       if (!$('button.fold', h)) {
         var b = document.createElement('button');
@@ -2147,11 +2155,17 @@
     if (all) {
       foldStore();
       $$('#main .foldable').forEach(function (c) { foldSet(c, all.dataset.foldpage === '1'); });
+      /* 3.6.11: on the Workflow page Expand all opens what is inside the cards too, and Collapse all closes it */
+      $$('#main .card.wf details').forEach(function (d) { d.open = all.dataset.foldpage === '0'; });
       foldSave(); return;
     }
     var h = e.target.closest('.foldable > h2');
     if (!h || e.target.closest('button:not(.fold), a, input, select, textarea, label')) return;
-    foldStore(); foldSet(h.parentNode, !h.parentNode.classList.contains('folded')); foldSave();
+    foldStore();
+    var opening = h.parentNode.classList.contains('folded');
+    foldSet(h.parentNode, !opening);
+    if (opening) foldOthers(h.parentNode);
+    foldSave();
   });
 
   /* ---------- router ---------- */

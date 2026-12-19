@@ -328,6 +328,27 @@ def main():
             if a.shots:
                 page.evaluate("scrollTo(0, 0)")
                 page.screenshot(path=os.path.join(a.shots, "f-both-1800x1000.png"))
+            def open_cards():
+                return page.evaluate("[...document.querySelectorAll('#main .card.wf.foldable:not(.folded)')].map(c => c.id)")
+            page.dispatch_event("#fp-1", "click")
+            page.wait_for_timeout(200)
+            check("3.6.11 side by side: a station opens its card on the left and closes the others", open_cards() == ["st-1"], str(open_cards()))
+            # ---- 3.6.11: one card open at a time, but for Expand all ---------------------------
+            page.set_viewport_size({"width": 1280, "height": 900})
+            show("words")
+            check("the page opens with one card open at most", len(open_cards()) <= 1, str(open_cards()))
+            page.click('[data-foldpage="0"]')
+            check("Expand all opens every card and what is inside them",
+                  len(open_cards()) == 7 and page.evaluate("[...document.querySelectorAll('#main .card.wf details')].every(d => d.open)"), str(open_cards()))
+            page.click('[data-foldpage="1"]')
+            check("Collapse all closes every card and what is inside them",
+                  open_cards() == [] and page.evaluate("[...document.querySelectorAll('#main .card.wf details')].every(d => !d.open)"))
+            page.click("#st-1 > h2")
+            page.click("#st-3 > h2")
+            check("opening one card by its heading closes the one that was open", open_cards() == ["st-3"], str(open_cards()))
+            page.click('#now [data-goto]')
+            page.wait_for_timeout(200)
+            check("a Go to button opens its card and closes the others", len(open_cards()) == 1, str(open_cards()))
             server.post("/api/display", {"workflow": "words"})
             check("no request left this computer", outside == [], str(outside[:3]))
             check("no errors in the browser console", errors == [], str(errors[:3]))

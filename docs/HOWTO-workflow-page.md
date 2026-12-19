@@ -235,3 +235,10 @@ open), and a second click closes it. What is in the cards is the same. Since 3.6
 *Both, side by side*, shows this page on the left half of the window and the picture on the right
 half, the page as wide as the window. It is a setting of this computer,
 for every project. `docs/HOWTO-factory-picture.md` says what each colour means.
+
+## One card open at a time (3.6.11)
+
+Opening a card, by its heading, a station of the factory picture or a *Go to* button, closes every
+other card. The page opens with only the card for the next step open. **Expand all** (above the
+cards) opens every card and everything inside them; **Collapse all** closes them all. Adam,
+2026-12-19: "the only time all bars and their contents are open is when 'Expand all' is pressed."

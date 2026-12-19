@@ -190,6 +190,8 @@ The main workflow
 [help.workflow.text]
 Work down the Workflow page. There are four steps. Each shows where it stands on the right, the numbers it counted, and an <span class="i">i</span> button with more detail. Parts that are seldom needed are closed until you click them. Step 4, the run, starts folded each time the page is opened: click its heading, or the button on the Now line, to open it.
 
+One step is open at a time: opening one, by its heading, the factory picture or a **Go to** button, closes the others. **Expand all**, above the steps, opens every step and everything in it; **Collapse all** closes them.
+
 1 Zoom files | Click **Add Zoom files from this computer** and choose the files you downloaded from Zoom. Then click **Sort the inbox**.
 2 Draft the table | Click **Find the names**. Open the review workbook in Excel. On *Speakers*, say who is a participant and who is a researcher. On *Candidates*, mark each name replace, keep or ignore. Save and close Excel.
 3 Check the table | Click **Build the table from my decisions**. Decide any suggestions, and read the table through.
