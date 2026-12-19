@@ -113,7 +113,7 @@ class Built(unittest.TestCase):
         nav = read(self.st, "index.html")
         for href in ("corpus.html", "codebook.html", "groups.html", "search.html", "ethics.html", "about.html"):
             self.assertIn('href="%s"' % href, nav)
-        self.assertIn('<p class="credit"><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en" rel="license">&copy; Adam J. Taylor, Version 9.9.9</a></p>', nav)
+        self.assertIn('<p class="credit"><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en" rel="license noopener" target="_blank">&copy; Adam J. Taylor, Version 9.9.9</a></p>', nav)
 
     def test_every_link_between_pages_leads_to_a_page(self):
         sitebuild.build(self.st, site_of(self.st), locked=locked_of(self.st))
