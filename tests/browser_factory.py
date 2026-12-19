@@ -373,6 +373,37 @@ def main():
             page.wait_for_function("!document.querySelector('#fp-1').classList.contains('fp-doing')", timeout=120000)
             page.unroute("**/prep/scan")
             check("3.6.14: when the names are found, station 2 stops", not page.evaluate("document.querySelector('#fp-picture').classList.contains('fp-moving')"))
+            # ---- 3.6.15: step 1's station works while the inbox is sorted ---------------------------
+            page.dispatch_event("#fp-0", "click")
+            page.wait_for_timeout(200)
+            held = []
+            page.route("**/prep/sort", lambda rt: held.append(rt))
+            page.click('#wf-store [data-act="sort"]')
+            page.wait_for_function("document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=10000)
+            moving = page.evaluate("""() => [document.querySelector('#fp-picture').classList.contains('fp-moving'),
+                getComputedStyle(document.querySelector('#fp-0 .fp-m-drop')).animationName]""")
+            check("3.6.15: while the inbox is sorted, station 1 is amber and a sheet drops into its hopper", moving == [True, "fp-drop"], str(moving))
+            for _ in range(50):
+                if held: break
+                page.wait_for_timeout(100)
+            held[0].continue_()
+            page.wait_for_function("!document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=120000)
+            page.unroute("**/prep/sort")
+            check("3.6.15: when the inbox is sorted, station 1 stops", not page.evaluate("document.querySelector('#fp-picture').classList.contains('fp-moving')"))
+            held = []
+            page.route("**/inbox/upload", lambda rt: held.append(rt))
+            up = os.path.join(a.shots, "x-upload.vtt")
+            open(up, "w").write("WEBVTT\n")
+            page.set_input_files("#up-files", up)
+            page.wait_for_function("document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=10000)
+            check("3.6.15: while Zoom files are added, station 1 is amber", True)
+            for _ in range(50):
+                if held: break
+                page.wait_for_timeout(100)
+            held[0].fulfill(status=400, json={"error": "a check's stand-in"})
+            page.wait_for_function("!document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=60000)
+            page.unroute("**/inbox/upload")
+            check("3.6.15: when the files are in, station 1 stops", True)
             # ---- 3.6.11: one card open at a time, but for Expand all ---------------------------
             page.set_viewport_size({"width": 1280, "height": 900})
             show("words")

@@ -577,7 +577,7 @@
     function addFiles(list) {
       var files = Array.prototype.slice.call(list || []), o = $('#up-out');
       if (!files.length || uploading || !o) return;
-      uploading = true; draw();
+      uploading = true; draw(); if (typeof drawFactory === 'function') drawFactory();
       api(P('inbox/offer'), { names: files.map(function (f) { return f.name; }) }).then(function (r) {
         var why = files.map(function (f, i) { return f.size ? (r.files[i] || {}).why || '' : 'The file is empty.'; });
         var how = why.map(function (w) { return w ? 'failed' : ''; }), part = files.map(function () { return 0; });
@@ -605,7 +605,7 @@
         }
         return Promise.resolve(next()).then(function () { show(true); });
       }, function () {}).then(function () {
-        uploading = false; $('#up-files').value = '';
+        uploading = false; $('#up-files').value = ''; if (typeof drawFactory === 'function') drawFactory();
         return load(true);
       });
     }
@@ -892,7 +892,7 @@
        that move while the part is being done (build step 3); still, they are a drawing. */
     function fpMachine(kind) {
       var M = {
-        hopper: [0, '', '<polygon class="fp-tint" points="-22,-98 22,-98 10,-72 -10,-72"/><rect class="fp-tint" x="-30" y="-52" width="60" height="20" rx="2"/>'],
+        hopper: [0, '', '<rect class="fp-m fp-m-drop fp-paper" x="-9" y="-118" width="18" height="12" rx="1"/><polygon class="fp-tint" points="-22,-98 22,-98 10,-72 -10,-72"/><rect class="fp-tint" x="-30" y="-52" width="60" height="20" rx="2"/>'],
         gears: [0, '', '<circle class="fp-m fp-m-spin fp-ink-line" cx="-12" cy="-86" r="13" stroke-width="7" stroke-dasharray="5 3"/><circle class="fp-ink" cx="-12" cy="-86" r="4"/>' +
           '<circle class="fp-m fp-m-spinr fp-ink-line" cx="16" cy="-80" r="8" stroke-width="6" stroke-dasharray="4 3"/>' + FP_WIN + '<g class="fp-ink-line" stroke-width="2"><line x1="-24" y1="-48" x2="24" y2="-48"/><line x1="-24" y1="-40" x2="16" y2="-40"/></g>'],
         ear: [0, '', '<polygon class="fp-shell" points="34,-100 34,-72 6,-80 6,-92"/><g class="fp-ink-line" stroke-width="2.5"><path class="fp-m fp-m-w1" d="M -2 -94 Q -9 -86 -2 -78"/><path class="fp-m fp-m-w2" d="M -12 -100 Q -22 -86 -12 -72"/><path class="fp-m fp-m-w3" d="M -22 -104 Q -35 -86 -22 -68"/></g>' +
@@ -1022,12 +1022,12 @@
     }
     /* How each station stands: '' (not reached, faded), done (half faded, green lamp), doing (amber), failed (red),
        needs (blue: a step needs the researcher). From the same state as the cards, the Now line and the bar. */
-    var fpBusy = null;      /* the station whose button's request is under way: step 2's Find the names (3.6.14), step 3's build of the table (3.6.13) */
-    var FP_BUSY = { scan: 1, build: 2 };
+    var fpBusy = null;      /* the station whose button's request is under way: step 1's Sort the inbox (3.6.15), step 2's Find the names (3.6.14), step 3's build of the table (3.6.13) */
+    var FP_BUSY = { sort: 0, scan: 1, build: 2 };
     function fpStates() {
       var how = partStates(), d = st.run, out = [];
       var s0 = !!st.raw && !st.inbox && !st.misplaced, s1 = !!(st.review || st.table), s2 = !!st.table;
-      out.push(nowAt === 0 || nowAt === 'store' ? 'needs' : s0 ? 'done' : '');
+      out.push(fpBusy === 0 || uploading ? 'doing' : nowAt === 0 || nowAt === 'store' ? 'needs' :   /* 3.6.15: while files are added or sorted */ s0 ? 'done' : '');
       out.push(fpBusy === 1 || (st.draft && st.draft.running) ? 'doing' : nowAt === 1 ? 'needs' : s1 ? 'done' : '');
       out.push(fpBusy === 2 ? 'doing' : nowAt === 2 ? 'needs' : s2 ? 'done' : '');   /* 3.6.13: while the table is built */
       how.forEach(function (h) { out.push(h); });
@@ -1839,7 +1839,7 @@
       if (act === 'add') body2 = { sheet: $('#pa-sheet').value, term: $('#pa-term').value, substitution: $('#pa-sub').value, form: $('#pa-form').value };
       var label = b.textContent;
       b.disabled = true; b.textContent = Wt('common.working.button');
-      if (FP_BUSY[act]) { fpBusy = FP_BUSY[act]; drawFactory(); }
+      if (FP_BUSY[act] !== undefined) { fpBusy = FP_BUSY[act]; drawFactory(); }
       api(P(act === 'ai-export' ? 'ai/export' : 'prep/' + act), body2).then(function (r) {
         var n = stepOf[act], line = counts(r.counts);
         if (act === 'ai-export') line = 'Written to the folder ' + r.folder + ' in the project folder: ' + plural(r.sources, 'interview') + ', ' + plural(r.codes, 'code') + ' in the codebook' +
@@ -1848,14 +1848,14 @@
         if (act !== 'ai-export' && r.sources) line += (line ? '\n' : '') + 'In the project: ' + counts(r.sources) + '  ·  with no group: ' + (r.no_group || 0) + (r.not_identified ? '  ·  of which not matched to a participant: ' + r.not_identified : '');
         if (r.recordings) line += (line ? '\n' : '') + 'Recordings: ' + counts(r.recordings);
         return load(true).then(function () {
-          if (FP_BUSY[act]) { fpBusy = null; drawFactory(); }
+          if (FP_BUSY[act] !== undefined) { fpBusy = null; drawFactory(); }
           say(n, r, line);
           if (act === 'add' && r.ok) { $('#pa-term').value = ''; $('#pa-sub').value = ''; $('#pa-form').value = ''; }
           if (act === 'tidy-prepare' && T.src) loadPiece(T);
           if (b.isConnected) { b.disabled = false; b.textContent = label; }
         });
       }).catch(function (err) {
-        if (FP_BUSY[act]) { fpBusy = null; drawFactory(); }
+        if (FP_BUSY[act] !== undefined) { fpBusy = null; drawFactory(); }
         b.disabled = false; b.textContent = label;
         /* why the export was not written stays on the page, beside its button, until it is tried again */
         var o = $('#ex-out');
