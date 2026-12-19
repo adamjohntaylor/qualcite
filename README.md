@@ -97,3 +97,7 @@ One entry point: `python app\qualcite.py --help`. Commands: `serve`, `new`, `ope
 - `tests/`: `python -B -m unittest discover -s tests` runs the checks on the invented study; `python -B tests/browser_check.py` drives the interface and a built site in a headless browser (needs Playwright and Chrome); `python -B tests/browser_factory.py` checks the factory picture the same way (since 3.6.3).
 - `docs/`: `CHANGELOG.md`, `DESIGN.md`, `ROADMAP.md`.
 - `docs/prototypes/workflow-factory/`: two prototype pages (2026-12-18) of the Workflow page drawn as a factory line, with a `README.md`; not part of the program, and read by nothing in it. The picture as built is in `app/ui/app.js` (since 3.6.3; `docs/HOWTO-factory-picture.md`).
+
+## Licence
+
+© Adam J. Taylor. Qualcite, Gatehouse and the sites Qualcite builds are licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence](https://creativecommons.org/licenses/by-nc-sa/4.0/) (CC BY-NC-SA 4.0). The full legal code is in `LICENSE`.
