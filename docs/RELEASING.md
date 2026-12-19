@@ -13,7 +13,7 @@ Built by `tools/make_release.py` from a list of what goes **in** (`FOLDERS` and 
 ## How a release is made
 
 1. The version in `app/model.py` (and `gatehouse/gatehouse.py`) is the release's number, with its entry in `docs/CHANGELOG.md`.
-2. Adam tags that version and pushes the tag, in PowerShell in the Qualcite folder:
+2. Adam, or since 2026-12-19 a session in Claude Code on the laptop at his word, tags that version and pushes the tag, in PowerShell in the Qualcite folder:
 
    ```
    git tag v4.0.2
