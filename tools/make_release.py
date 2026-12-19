@@ -42,11 +42,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDERS = ["app", "gatehouse", "images"]
 FILES = [
     "Qualcite.cmd",
+    "Setup.cmd",                            # sets a new computer up (tools/setup.ps1)
     "README.md",
     "LICENSE",
     "docs/CHANGELOG.md",
     "docs/DESIGN.md",                       # README.md links to it
     "docs/HOWTO-*.md",                      # every how-to note
+    "tools/setup.ps1",
     "tools/Install-pipeline-requirements.cmd",
     "tools/Create-desktop-shortcut.cmd",
     "tools/word_to_vtt.py",                 # tools the researcher runs (Help names them)

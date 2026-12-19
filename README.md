@@ -98,6 +98,10 @@ One entry point: `python app\qualcite.py --help`. Commands: `serve`, `new`, `ope
 - `docs/`: `CHANGELOG.md`, `DESIGN.md`, `ROADMAP.md`.
 - `docs/prototypes/workflow-factory/`: two prototype pages (2026-12-18) of the Workflow page drawn as a factory line, with a `README.md`; not part of the program, and read by nothing in it. The picture as built is in `app/ui/app.js` (since 3.6.3; `docs/HOWTO-factory-picture.md`).
 
+## Setting up a new computer
+
+From a release zip: unzip it outside OneDrive and double-click `Setup.cmd`. It installs, for your Windows user only, whatever is missing (Python 3.13 and two add-ons, the model server, the language model, ffmpeg), tells Qualcite where they are, and puts a shortcut on the Desktop. Sign in to OneDrive first. See `docs/HOWTO-setup.md`.
+
 ## Licence
 
 © Adam J. Taylor. Qualcite, Gatehouse and the sites Qualcite builds are licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence](https://creativecommons.org/licenses/by-nc-sa/4.0/) (CC BY-NC-SA 4.0). The full legal code is in `LICENSE`.
