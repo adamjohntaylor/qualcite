@@ -107,10 +107,10 @@ class HandOver(unittest.TestCase):
         self.anonymise()
         r = self.report()
         self.assertEqual(r["raw_without"], 0)
-        self.assertEqual(n_of(r), {"not_reviewed": 4, "not_ready": 4, "to_tidy": 0, "tidy_part": 0, "tidy_again": 0,
-                                   "not_built": 4, "changed": 0, "not_coded": 0, "no_group": 0})
+        self.assertEqual(n_of(r), {"not_reviewed": 4, "not_built": 4, "changed": 0, "not_coded": 0, "no_group": 0})
         self.assertEqual(r["waiting"]["not_reviewed"]["names"], NAMES)        # anonymised names, and only those
-        self.assertEqual((r["interviews"], r["for_ai"], r["review"]["n"], r["tidy"]["n"], r["code"]["n"]), (4, 4, 4, 4, 0))
+        self.assertEqual((r["interviews"], r["for_ai"], r["review"]["n"], r["code"]["n"]), (4, 4, 4, 0))
+        self.assertNotIn("tidy", r)
         self.assertFalse(r["code"]["ready"])
         # since 4.2.1 the one job an outside AI is given is coding: no sentence and no brief for anything else
         self.assertEqual((sorted(r["say"]), sorted(r["writes"]), sorted(r["then"])), (["code"], ["code"], ["code"]))
@@ -484,7 +484,7 @@ class HandOver(unittest.TestCase):
     def test_15_skipped_steps_and_missing_groups(self):
         self.s.post(self.P + "prep/set", {"skip": [4, 5]})
         r = self.report()
-        self.assertEqual((r["skip"], r["review"]["n"], r["tidy"]["n"]), ([4, 5], 0, 0))
+        self.assertEqual((r["skip"], r["review"]["n"]), ([4], 0))               # the 5 is taken by nothing since 4.2.2
         self.assertEqual(r["for_ai"], r["code"]["n"])
         self.s.post(self.P + "prep/set", {"skip": []})
         project = model.Project(self.p["root"])

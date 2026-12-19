@@ -3,14 +3,12 @@
 transcript in the project root.
 
     <root>/anonymised/<name>_anon.vtt     written by the anonymising step
-    <root>/work/tidy/<name>/              rows an outside AI wrote back before 2.9.16, where a project still
-                                          holds them (nothing writes there since 4.2.1; tidy_state reads them)
     <root>/work/text/<source id>.txt      the working text: what is read, coded and searched
 
 A source's text is made from its twin where the interview has one (since 2.9.14: the
-wording tidied by the model on this computer and then anonymised, app/twin.py); else from
-the tidied rows where Claude has finished tidying that transcript; and from Zoom's own
-turns otherwise. When a transcript has
+wording tidied by the model on this computer and then anonymised, app/twin.py), and from
+Zoom's own turns otherwise. (Until 4.2.2 rows an outside AI had written into work/tidy
+before 2.9.16 came between the two; nothing reads that folder now.) When a transcript has
 been anonymised again or tidied since its text was built, the text is replaced:
 the codings are carried across to the new wording, the old text goes to
 backups/texts/, and any coding that cannot be placed is listed in backups/.
@@ -18,7 +16,6 @@ backups/texts/, and any coding that cannot be placed is listed in backups/.
 Everything read and written here is in the project root. Standard library only.
 """
 import datetime
-import glob
 import hashlib
 import importlib.util
 import os
@@ -52,38 +49,12 @@ def stamp():
     return datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
-def tidy_dir(study):
-    return study.p.path("work", "tidy")
-
-
 def vtt_of(study, src):
     return study.p.path("anonymised", src["file"])
 
 
 def stem(src):
     return os.path.splitext(src["file"])[0]
-
-
-def tidy_current(study, src):
-    """True if the pieces cut for Claude were cut from the transcript as it is now.
-    After a transcript is anonymised again, rows tidied from its earlier wording
-    could still hold what has since been replaced, so they are never used."""
-    wd = os.path.join(tidy_dir(study), stem(src))
-    try:
-        cut = model.read_json(os.path.join(wd, "cues.json")).get("cues")
-    except (OSError, ValueError, AttributeError):
-        return False
-    path = vtt_of(study, src)
-    return os.path.isfile(path) and cut == nb().read_vtt(path)
-
-
-def tidy_state(study, src):
-    wd = os.path.join(tidy_dir(study), stem(src))
-    chunks = len(glob.glob(os.path.join(wd, "chunk-*.md")))
-    rows = len(glob.glob(os.path.join(wd, "rows-*.json")))
-    current = tidy_current(study, src) if chunks else False
-    return {"chunks": chunks, "rows": rows if current else 0, "outdated": bool(chunks) and not current,
-            "tidied": current and rows >= chunks}
 
 
 def files_status(study):
@@ -93,50 +64,39 @@ def files_status(study):
         if s.get("missing"):
             continue
         path = vtt_of(study, s)
-        t = tidy_state(study, s)
         built = s.get("built") or {}
         has_text = study.text(s) is not None
         stale = has_text and os.path.isfile(path) and built.get("vtt") != file_sha(path)
-        if has_text and not stale and t["tidied"] and built.get("mode") not in ("tidied", "model"):
-            stale = True                       # tidied since its text was built
+        if has_text and not stale and built.get("mode") == "tidied":
+            stale = True                       # built from rows an outside AI wrote, which are not used since 4.2.2
         import twin as _twin
         tw_rows, tw_sha = _twin.rows_for(study, s)
         if has_text and not stale and tw_rows and (built.get("mode") != _twin.HOW or built.get("twin") != tw_sha):
             stale = True                       # a twin made, or made again, since its text was built
-        out.append(dict(t, name=s["name"], group=s.get("group"), in_project=has_text,
+        out.append(dict(name=s["name"], group=s.get("group"), in_project=has_text,
                         wording=built.get("mode") if has_text else None, stale=bool(stale)))
     out.sort(key=lambda f: natural(f["name"]))         # P2 before P10
     return out
 
 
 def rows_for(study, src, mode):
-    """(rows, how, problems) for one source. `how` is 'tidied' or 'zoom'; rows is None
-    when the tidied rows have problems that must be fixed first."""
+    """(rows, how, problems) for one source. `how` is 'model' (its twin: the wording tidied by
+    the model on this computer and then anonymised) or 'zoom' (Zoom's own turns, where it has
+    no current twin, or mode is 'zoom'); rows is None when the turns have problems. Until 4.2.2
+    there was a third, 'tidied': rows an outside AI had written into work/tidy before 2.9.16."""
     m = nb()
     cues = m.read_vtt(vtt_of(study, src))
     if not cues:
         return None, "", ["the anonymised transcript is empty"]
-    note = []
     if mode != "zoom":
         import twin as _twin                   # here, not above: twin.py reads this module's neighbours
         got, _sha = _twin.rows_for(study, src)
         if got:
             return got, _twin.HOW, []
-        t = tidy_state(study, src)
-        if t["tidied"]:
-            rows, _files = m.load_rows(os.path.join(tidy_dir(study), stem(src)))
-            built, errors, warnings = m.validate(cues, rows)
-            if not errors:
-                return built, "tidied", ["%d warning(s) in the tidied turns" % len(warnings)] if warnings else []
-            return None, "tidied", ["%d problem(s) in the tidied turns:" % len(errors)] + ["    " + e for e in errors[:12]]
-        if t["outdated"]:
-            note = ["anonymised again since it was made ready for tidying, so Zoom's turns are used"]
-        elif t["rows"]:
-            note = ["tidying is not finished (%d of %d pieces), so Zoom's turns are used" % (t["rows"], t["chunks"])]
     built, errors, _warnings = m.validate(cues, m.mechanical_rows(cues))
     if errors:
         return None, "zoom", ["%d problem(s) in the transcript's turns:" % len(errors)] + ["    " + e for e in errors[:12]]
-    return built, "zoom", note
+    return built, "zoom", []
 
 
 # --------------------------------------------------------------------------
@@ -248,7 +208,7 @@ def carry_codings(study, src, old, new, when):
 
 def bring_in(study, mode="auto", each=None):
     """Build the working text of every source and bring it into the project.
-    mode 'auto': tidied turns where a transcript is fully tidied, Zoom's turns otherwise.
+    mode 'auto': each interview's twin where it has a current one, Zoom's turns otherwise.
     mode 'zoom': Zoom's own turns for every transcript. Running it again is safe."""
     counts = {"new": 0, "replaced": 0, "unchanged": 0, "left out": 0, "codings carried": 0, "codings lost": 0}
     lines, when = [], stamp()
@@ -266,9 +226,6 @@ def bring_in(study, mode="auto", each=None):
             continue
         old = study.text(src)
         rows, how, notes = rows_for(study, src, mode)
-        if rows is None and how == "tidied" and old is None:
-            rows, how, more = rows_for(study, src, "zoom")       # nothing to read yet: better Zoom's turns than none
-            notes = notes + ["Zoom's turns are used until that is fixed"] + more
         if rows is None:
             counts["left out"] += 1
             lines.append("%s: left as it is. %s" % (src["name"], notes[0] if notes else ""))
@@ -281,7 +238,7 @@ def bring_in(study, mode="auto", each=None):
             counts["corrections set aside"] = counts.get("corrections set aside", 0) + aside
             notes = ["%d correction(s) you made on the site were set aside, because the transcript has been "
                      "anonymised or tidied again since: the site marks each one" % aside] + notes
-        label = {"tidied": "tidied wording", "model": "its twin: tidied on this computer"}.get(how, "Zoom's turns")
+        label = {"model": "its twin: tidied on this computer"}.get(how, "Zoom's turns")
         if old == new:
             counts["unchanged"] += 1
             line = "%s: %d turns (%s), unchanged" % (src["name"], len(rows), label)

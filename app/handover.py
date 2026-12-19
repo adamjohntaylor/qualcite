@@ -488,8 +488,7 @@ def report(study, raw_without=None):
     seen = reviewed_ids(study, rec)
     files = {f["name"]: f for f in sources.files_status(study)}
     coded = Counter(c["source"] for c in study.codings)
-    lists = {k: [] for k in ("not_reviewed", "not_ready", "to_tidy", "tidy_part", "tidy_again", "not_built",
-                             "changed", "not_coded", "no_group")}
+    lists = {k: [] for k in ("not_reviewed", "not_built", "changed", "not_coded", "no_group")}
     n = 0
     for s in study.sources:
         f = files.get(s["name"])
@@ -499,14 +498,6 @@ def report(study, raw_without=None):
         name = s["name"]
         if s["id"] not in seen:
             lists["not_reviewed"].append(name)
-        if f["outdated"]:
-            lists["tidy_again"].append(name)
-        elif not f["chunks"]:
-            lists["not_ready"].append(name)
-        elif not f["rows"]:
-            lists["to_tidy"].append(name)
-        elif not f["tidied"]:
-            lists["tidy_part"].append(name)
         if not f["in_project"]:
             lists["not_built"].append(name)
         else:
@@ -516,10 +507,9 @@ def report(study, raw_without=None):
                 lists["not_coded"].append(name)
         if study.p.groups and not s.get("group"):
             lists["no_group"].append(name)
-    skip = [k for k in (4, 5) if skipped(study, k)]
+    skip = [k for k in (4, ) if skipped(study, k)]
     review = [] if 4 in skip else lists["not_reviewed"]
-    tidy = [] if 5 in skip else lists["not_ready"] + lists["tidy_again"] + lists["to_tidy"] + lists["tidy_part"]
-    for_ai = set(review) | set(tidy) | set(lists["not_coded"])
+    for_ai = set(review) | set(lists["not_coded"])
     sug = suggestions(study)
     return {
         "folder": study.root, "interviews": n, "skip": skip, "groups": bool(study.p.groups),
@@ -528,7 +518,6 @@ def report(study, raw_without=None):
         "for_ai": len(for_ai),
         "for_you": (raw_without or 0) + len(lists["no_group"]) + len(set(lists["not_built"]) | set(lists["changed"])),
         "review": {"n": len(review), "suggestions": len(sug["rows"]), "problem": sug["problem"]},
-        "tidy": {"n": len(tidy)},
         "code": {"n": len(lists["not_coded"]), "export": export_state(study),
                  "ready": export_state(study) == "current" and os.path.isfile(study.p.path(*CODE_BRIEF)),
                  "returned": os.path.isfile(study.p.path("ai_export", "codings.json"))},

@@ -839,7 +839,7 @@ def prep_status(st):
          "groups": [g["code"] for g in st.p.groups],
          "no_group": len([s for s in st.p.ungrouped() if not s.get("missing")]),
          "not_identified": len(st.p.unidentified()),
-         "skip": [n for n in st.settings.get("skip") or [] if n in (4, 5)],
+         "skip": [n for n in st.settings.get("skip") or [] if n == 4],
          "route": routes(st),
          "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0, "interviews": 0, "decisions": 0,
          "inbox": 0, "audio": 0, "chat": 0, "misplaced": 0,
@@ -871,11 +871,12 @@ def prep_status(st):
     return d
 
 
-ROUTES = {"review": ("claude", "none"), "tidy": ("claude", "paste", "none"), "code": ("claude", "paste", "none")}
+ROUTES = {"review": ("claude", "none"), "code": ("claude", "paste", "none")}
 
 
 def routes(st):
-    """How each of the three jobs an AI can be given is being done in this project:
+    """How each job an AI can be given is being done in this project (coding; and the
+    outside second look, which no page offers since 2.9.16 but whose setting is kept):
     with Claude, by copy and paste, or with no AI. A working choice the researcher
     makes on the Workflow page; it is not a record of what an ethics approval allows."""
     kept = st.settings.get("route") or {}
@@ -886,8 +887,6 @@ def routes(st):
         out[job] = v if v in allowed else "claude"
     if 4 in skip:
         out["review"] = "none"
-    if 5 in skip:
-        out["tidy"] = "none"
     return out
 
 
@@ -1511,9 +1510,9 @@ def prep_do(st, action, d, each=None):
                 if job in ROUTES and v in ROUTES[job]:
                     now[job] = v
             st.settings["route"] = now
-            st.settings["skip"] = [n for n, job in ((4, "review"), (5, "tidy")) if now[job] == "none"]
+            st.settings["skip"] = [n for n, job in ((4, "review"), ) if now[job] == "none"]
         else:
-            st.settings["skip"] = sorted({int(n) for n in d.get("skip") or [] if str(n) in ("4", "5")})
+            st.settings["skip"] = sorted({int(n) for n in d.get("skip") or [] if str(n) == "4"})
         st.save()
         return prep_status(st)
     if action == "open":
@@ -1532,8 +1531,9 @@ def prep_do(st, action, d, each=None):
         r = LOOKING.stop(st) if d.get("action") == "stop" else LOOKING.start(st)
         return dict(r, state=secondlook.state(st))
     if action == "finish":
-        r = sources.bring_in(st, "zoom" if d.get("mode") == "zoom" or 5 in (st.settings.get("skip") or []) else "auto",
-                             each=each)
+        # Until 4.2.2 a project whose settings held "skip step 5" (tidying by an outside AI, of before 2.9.16)
+        # was built from Zoom's turns here at every run, whatever twins it had.
+        r = sources.bring_in(st, "zoom" if d.get("mode") == "zoom" else "auto", each=each)
         locked = DESK.locked(st)
         if locked:
             r["recordings"] = media.build_record(st.p, locked)
@@ -2328,7 +2328,9 @@ def main(argv=None):
                 print("Locked store: not known on this computer")
             fs = d["files"]
             print("Sources: %s" % json.dumps({"in the project": len([f for f in fs if f["in_project"]]),
-                                              "tidied": len([f for f in fs if f["tidied"]]),
+                                              "built from a twin": len([f for f in fs if f["wording"] == "model"]),
+                                              "built from Zoom's turns": len([f for f in fs if f["in_project"]
+                                                                              and f["wording"] != "model"]),
                                               "changed since built": len([f for f in fs if f["stale"]])},
                                              sort_keys=True))
             return 0

@@ -111,6 +111,15 @@ class Twins(unittest.TestCase):
         self.assertIn("[former coordinator], who you'll have heard about", text)
         self.assertNotIn(" um ", text)
 
+    def test_02a_an_old_skip_setting_does_not_stop_the_build_from_twins(self):
+        """4.2.2. A project last set up when tidying by an outside AI could be skipped (before 2.9.16) holds
+        "skip": [5]. Until now the build read that as "use Zoom's turns", at every run, whatever twins there were."""
+        st = Study(self.p["root"])
+        st.settings["skip"] = [5]
+        r = qualcite.prep_do(st, "finish", {})
+        self.assertEqual((r["counts"]["unchanged"], r["counts"]["replaced"], r["counts"]["new"]), (7, 0, 0))
+        self.assertEqual({s["built"]["mode"] for s in st.sources}, {"model"})
+
     def test_03_nothing_identifying_is_in_the_project_folder(self):
         self.assertEqual(model.find_identifiable(self.p["root"]), {})
         for d, _dirs, files in os.walk(self.p["root"]):

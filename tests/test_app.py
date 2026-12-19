@@ -403,11 +403,12 @@ class Projects(unittest.TestCase):
     def test_each_job_is_done_one_way_and_a_0_18_project_keeps_its_skips(self):
         pid = self.new()["id"]
         P = "/api/p/%s/" % pid
-        self.assertEqual(self.s.get(P + "prep/status")["route"], {"review": "claude", "tidy": "claude", "code": "claude"})
+        self.assertEqual(self.s.get(P + "prep/status")["route"], {"review": "claude", "code": "claude"})
+        # tidying by an outside AI is no job of this page since 2.9.16, and no setting since 4.2.2
         st = self.s.post(P + "prep/set", {"route": {"tidy": "none", "code": "paste", "review": "anything"}})
-        self.assertEqual((st["route"], st["skip"]), ({"review": "claude", "tidy": "none", "code": "paste"}, [5]))
+        self.assertEqual((st["route"], st["skip"]), ({"review": "claude", "code": "paste"}, []))
         st = self.s.post(P + "prep/set", {"route": {"tidy": "paste", "review": "none"}})
-        self.assertEqual((st["route"]["tidy"], st["route"]["review"], st["skip"]), ("paste", "none", [4]))
+        self.assertEqual((st["route"], st["skip"]), ({"review": "none", "code": "paste"}, [4]))
         # a project last used in 0.18.0 has only its Skip boxes: they are read as "no AI"
         root = os.path.join(self.tmp, "research", "Study")
         with open(os.path.join(root, model.PROJECT_FILE), encoding="utf-8") as f:
@@ -415,7 +416,8 @@ class Projects(unittest.TestCase):
         d["settings"].pop("route")
         d["settings"]["skip"] = [4, 5]
         model.write_json(os.path.join(root, model.PROJECT_FILE), d)
-        self.assertEqual(self.s.get(P + "prep/status")["route"], {"review": "none", "tidy": "none", "code": "claude"})
+        st = self.s.get(P + "prep/status")
+        self.assertEqual((st["route"], st["skip"]), ({"review": "none", "code": "claude"}, [4]))   # its 5 is read by nothing
 
     def test_the_site_is_written_in_the_locked_store(self):
         pid = self.new()["id"]
@@ -687,40 +689,6 @@ class PrepareAndCode(unittest.TestCase):
             self.assertNotIn(".m4a", text, path)
             self.assertNotIn(".wav", text, path)
 
-    def test_6_tidied_wording_is_used_and_codings_follow_it(self):
-        sid = self.sid("VOL_Agnes")
-        code = self.s.post(self.P + "code", {"name": "Ownership"})["id"]
-        a, b = self.passage(sid, "You feel like it's yours.")
-        self.s.post(self.P + "coding", {"source": sid, "start": a, "end": b, "codes": [code]})
-        # Rows an outside AI wrote before 2.9.16 are still used for an interview with no twin, where a project
-        # holds them (sources.rows_for). Nothing in Qualcite makes them since 4.2.1, so this check makes the
-        # pieces itself, with the pipeline's own script, as Qualcite did.
-        made = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "app", "pipeline", "nvivo_build.py"), "prepare",
-                               os.path.join(self.p["root"], "anonymised"), "--work", os.path.join(self.p["root"], "work", "tidy")],
-                              cwd=self.p["root"], capture_output=True, timeout=300)
-        self.assertEqual(made.returncode, 0, made.stderr.decode("utf-8", "replace"))
-        wd = os.path.join(self.p["root"], "work", "tidy", "VOL_Agnes_anon")
-        cues = json.load(open(os.path.join(wd, "cues.json")))["cues"]
-        rows, prev = [], None                      # stands in for Claude: one row per turn, lightly tidied
-        for c in cues:
-            if c["speaker"] != prev:
-                rows.append({"cue": c["n"], "content": c["text"]})
-            else:
-                rows[-1]["content"] += " " + c["text"]
-            prev = c["speaker"]
-        for row in rows:
-            row["content"] = row["content"].replace("the the doctor", "the doctor").replace("You feel like it's yours.",
-                                                                                           "You feel as though it's yours.")
-        with open(os.path.join(wd, "rows-01.json"), "w", encoding="utf-8") as f:
-            json.dump(rows, f)
-        r = self.s.post(self.P + "prep/finish", {"mode": "auto"})
-        self.assertEqual((r["counts"]["replaced"], r["counts"]["codings lost"]), (1, 0))
-        self.assertGreaterEqual(r["counts"]["codings carried"], 1)
-        self.assertEqual(self.coded_text(sid, code), ["You feel as though it's yours."])
-        st = {f["name"]: f for f in self.s.get(self.P + "prep/status")["files"]}
-        self.assertEqual((st["VOL_Agnes"]["wording"], st["VOL_Julian"]["wording"]), ("tidied", "zoom"))
-        self.assertEqual(len(os.listdir(os.path.join(self.p["root"], "backups", "texts"))), 1)
-
     def test_7_anonymising_again_carries_the_coding_to_the_new_wording(self):
         sid = self.sid("VOL_Julian")
         code = self.s.post(self.P + "code", {"name": "Before volunteering"})["id"]
@@ -782,20 +750,6 @@ class PrepareAndCode(unittest.TestCase):
         self.assertIn("I came after I retired from the, um, the [former workplace] in [suburb A].", said)
         self.assertIn("Except nobody's hiring us.", said)
         self.assertEqual(os.listdir(os.path.dirname(path)), ["Shared-Ground.qdpx"])
-
-    def test_8_rows_tidied_from_an_earlier_wording_are_never_used(self):
-        # VOL_Agnes was tidied in test 6. Anonymise again with a new replacement in her transcript.
-        self.s.post(self.P + "prep/add", {"sheet": "Roles and descriptions", "term": "seventy-three",
-                                          "substitution": "[age]"})
-        self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
-        r = self.s.post(self.P + "prep/finish", {"mode": "auto"})
-        self.assertIn("anonymised again since it was made ready for tidying", r["out"])
-        v = self.s.get(self.P + "source/" + self.sid("VOL_Agnes"))
-        said = " ".join(b["text"] for b in v["blocks"])
-        self.assertIn("[age]", said)
-        self.assertNotIn("seventy-three", said)
-        st = {f["name"]: f for f in self.s.get(self.P + "prep/status")["files"]}
-        self.assertEqual(st["VOL_Agnes"]["wording"], "zoom")             # built from Zoom's turns, not from the old rows
 
     def test_9_export_and_the_project_root_hold_nothing_identifiable(self):
         status, head, body = self.s.raw("GET", self.P + "export.qdpx?k=" + self.s.key)
