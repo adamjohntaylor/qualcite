@@ -1609,6 +1609,9 @@
       /* 3.6.7: a station of the factory picture shows its card alone under the picture; a click on the same station
          again closes it. A machine of the run shows step 4's card with its part's panel open. */
       var fs = FACTORY && e.target.closest && e.target.closest('#fp-svg [role="button"]');
+      /* 3.6.12: the part of a station drawn behind the belt (all of a workbench, steps 2 and 3) answers as its station */
+      var fb = FACTORY && !fs && e.target.closest && e.target.closest('#fp-svg .fp-back');
+      if (fb) fs = document.getElementById(fb.id.replace('fp-b-', 'fp-'));
       if (fs) { if (REPLACE) fpClick(fs); else fpClickBoth(fs); return; }
       var go = e.target.closest('[data-goto]');
       if (go) { goTo(go.dataset.goto); return; }

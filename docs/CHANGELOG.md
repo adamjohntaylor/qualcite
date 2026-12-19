@@ -1,5 +1,6 @@
 # Qualcite: changes
 
+- 3.6.12 (2026-12-19): **in the factory picture a click on the drawing of a workbench (steps 2 and 3) works**, as a click on its name always did. A workbench is drawn behind the belt, outside the part that answered to a click; that part now answers as its station. Found by Adam: "the 1 image links, but the 2 and 3 images do not." `app/ui/app.js` (the click on the page), `app.css`. Checks: `tests/browser_factory.py` 68 (two new, by a real click on each bench).
 - 3.6.11 (2026-12-19): **on the Workflow page one card is open at a time, but for Expand all.** Adam: "by default, the only time all bars and their contents are open is when 'Expand all' is pressed. Beyond that, by default, whether pressed via the factory or via the bars, opening one element closes all the others."
   - Opening a card by any means (its heading, a station of the factory picture, a *Go to* button, the page's own opening of the next step) closes every other card.
   - The page opens with every card closed but the one for the next step; which cards were left open last time is no longer remembered on the Workflow page.

@@ -413,7 +413,7 @@ main.fp-both{max-width:none}
 .fp-wall{stroke:#5b6570;stroke-width:5;stroke-dasharray:14 6}
 .fp-gate rect{fill:#5b6570}
 .fp-st,.fp-back{transition:opacity .3s}
-.fp-st{cursor:pointer;outline:none}
+.fp-st,.fp-back{cursor:pointer;outline:none}
 .fp-st:not([data-part]):not([data-goto]){cursor:default}
 .fp-idle{opacity:.32}.fp-done{opacity:.6}
 .fp-shell{fill:#eef0f2;stroke:#6b7280;stroke-width:.6}

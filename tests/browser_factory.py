@@ -333,6 +333,12 @@ def main():
             page.dispatch_event("#fp-1", "click")
             page.wait_for_timeout(200)
             check("3.6.11 side by side: a station opens its card on the left and closes the others", open_cards() == ["st-1"], str(open_cards()))
+            page.click("#fp-b-2 .fp-person")
+            page.wait_for_timeout(200)
+            check("3.6.12: a click on the drawing of a workbench (step 3) opens its card", open_cards() == ["st-2"], str(open_cards()))
+            page.click("#fp-b-1 .fp-person")
+            page.wait_for_timeout(200)
+            check("3.6.12: a click on the drawing of a workbench (step 2) opens its card", open_cards() == ["st-1"], str(open_cards()))
             # ---- 3.6.11: one card open at a time, but for Expand all ---------------------------
             page.set_viewport_size({"width": 1280, "height": 900})
             show("words")
