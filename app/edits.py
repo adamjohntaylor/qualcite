@@ -384,7 +384,6 @@ def put(study, src, text, t, new_body):
     with open(study.text_path(src), "w", encoding="utf-8", newline="\n") as f:
         f.write(new)
     study._texts.clear()
-    study._units.clear()
     if lost:
         model.write_json(study.p.path("backups", "lost-codings-%s-%s.json" % (sources.stamp(), src["id"][:8])),
                          {"source": src["name"], "_about": "Codings that could not be placed on the corrected "

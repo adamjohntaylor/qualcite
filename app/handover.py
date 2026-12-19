@@ -4,11 +4,15 @@
     report        what is waiting, worked out from the project root alone: counts and
                   anonymised names. The one thing that comes from the locked store is a
                   number, handed in by the caller (model.Prepare.n_not_anonymised).
-    ready_*       make a job ready for an AI: write, in the project root, the plain
-                  instructions an AI is told to follow, and what it needs beside them.
-    suggestions   Claude's second look comes back as a file in the project root
-                  (work/review/suggestions.json). The researcher accepts or rejects each
-                  row; an accepted row goes into the table through model.Prepare.add.
+    ready_code    make coding ready for an AI: write, in the project root, the plain
+                  instructions an AI is told to follow. (The briefs for the outside second
+                  look and for tidying by an outside AI, off the page since 2.9.16, were
+                  removed in 4.2.1.)
+    suggestions   a second look by Claude came back as a file in the project root
+                  (work/review/suggestions.json). Where a project still holds one, its rows
+                  are listed in step 3 beside the local model's and judged the same way; the
+                  researcher accepts or rejects each row, and an accepted row goes into the
+                  table through model.Prepare.add.
 
 Two routes lead from here. Claude is given the project folder and one sentence;
 the sentence names an instruction file this module wrote, so nothing depends on
@@ -25,7 +29,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import sys
 from collections import Counter
 
@@ -49,25 +52,19 @@ insert here goes s of this that some any""".split())
 INDEFINITE = "[a name]"         # the indefinite marker: a person, not said which. It may stand for many people.
 FROM_AI = "AI second look: the transcript's wording (may be a mishearing)"
 FROM_AI_RAW = "AI second look: raw wording entered by the researcher"
-REVIEW_BRIEF = ("work", "review", "HOW-TO-REVIEW.md")
-TIDY_BRIEF = ("work", "tidy", "HOW-TO-TIDY.md")
 CODE_BRIEF = ("ai_export", "HOW-TO-CODE.md")
 SUGGESTIONS = ("work", "review", "suggestions.json")
 EXPORT_RECORD = ("ai_export", "export.json")
 RECORD = ("records", "review.json")
 MAX_ROWS = 500
 
+# Since 4.2.1 the one job an outside AI is given is coding. The briefs for the outside second look
+# and for tidying by an outside AI, off the page since 2.9.16, and the code that wrote them, are gone.
 WRITES = {
-    "review": "Claude writes one file, work/review/suggestions.json: the transcripts it read, and a row for each "
-              "thing it thinks could still point to someone. It changes nothing else.",
-    "tidy": "Claude writes a file of tidied turns beside each piece: work/tidy/<transcript>/rows-01.json, "
-            "rows-02.json and so on. It changes nothing else.",
     "code": "Claude writes one file, ai_export/codings.json: any codes it proposes, and each passage it coded. "
             "It changes nothing else.",
 }
 THEN = {
-    "review": "Then, in step 3 of the workflow: accept or reject each suggestion, and start the run (step 4) again.",
-    "tidy": "Then, in step 4 of the workflow: Check the tidied wording (4b), and Build into the project (4c).",
     "code": "Then, on the Workflow page, in the AI Coding card: Import codings.",
 }
 
@@ -97,9 +94,7 @@ def skipped(study, n):
 
 def say(study, job):
     """The sentence to give Claude. It names the project folder and the instruction file."""
-    what = {"review": ("Review the anonymised transcripts", REVIEW_BRIEF),
-            "tidy": ("Tidy the transcripts", TIDY_BRIEF),
-            "code": ("Code the AI export", CODE_BRIEF)}[job]
+    what = {"code": ("Code the AI export", CODE_BRIEF)}[job]
     return ('%s in the Qualcite project folder "%s". Follow the file %s in that folder: where a skill says '
             'otherwise, that file is right.' % (what[0], study.root, "/".join(what[1])))
 
@@ -532,14 +527,12 @@ def report(study, raw_without=None):
         "raw_without": raw_without,
         "for_ai": len(for_ai),
         "for_you": (raw_without or 0) + len(lists["no_group"]) + len(set(lists["not_built"]) | set(lists["changed"])),
-        "review": {"n": len(review), "ready": os.path.isfile(study.p.path(*REVIEW_BRIEF)),
-                   "suggestions": len(sug["rows"]), "problem": sug["problem"]},
-        "tidy": {"n": len(tidy), "ready": n > 0 and not lists["not_ready"] and not lists["tidy_again"]
-                 and os.path.isfile(study.p.path(*TIDY_BRIEF))},
+        "review": {"n": len(review), "suggestions": len(sug["rows"]), "problem": sug["problem"]},
+        "tidy": {"n": len(tidy)},
         "code": {"n": len(lists["not_coded"]), "export": export_state(study),
                  "ready": export_state(study) == "current" and os.path.isfile(study.p.path(*CODE_BRIEF)),
                  "returned": os.path.isfile(study.p.path("ai_export", "codings.json"))},
-        "say": {k: say(study, k) for k in ("review", "tidy", "code")},
+        "say": {"code": say(study, "code")},
         "writes": WRITES, "then": THEN,
     }
 
@@ -565,196 +558,6 @@ def _write(path, text):
 
 def _listing(names, none="(none)"):
     return "\n".join("- %s" % n for n in names) if names else none
-
-
-def ready_review(study, version=""):
-    r = report(study)
-    names = r["waiting"]["not_reviewed"]["names"]
-    gdir = study.p.path("work", "review", "guidance")
-    os.makedirs(gdir, exist_ok=True)
-    copied = 0
-    refs = os.path.join(model.PIPE, "references")
-    for name in sorted(os.listdir(refs)) if os.path.isdir(refs) else []:
-        if name.endswith(".md"):
-            shutil.copyfile(os.path.join(refs, name), os.path.join(gdir, name))
-            copied += 1
-    all_names = [s["name"] for s in study.sources if not s.get("missing")]
-    nxt = next_marker(study)
-    text = """# A second look at the anonymised transcripts (instructions for an AI)
-
-Written by Qualcite %s for the project "%s". The researcher has replaced the names in these
-transcripts from a table of their own decisions. Your job is to read the anonymised transcripts and
-point out anything that could still identify a person or an organisation. You suggest; the
-researcher decides.
-
-%s
-## What to read
-
-- Each transcript listed under "Transcripts to read", in full: anonymised/<name>_anon.vtt. Do not
-  skim and do not search for keywords: a missed identifier is the failure this step exists to prevent.
-- work/review/candidates.md, if it is there: capitalised phrases the table did not replace.
-- The guidance in work/review/guidance/: identifier-taxonomy.md (what counts as an identifier),
-  public-figures-allowlist.md (people cited, not people met), pseudonym-conventions.md (how to form
-  a replacement) and anonymisation-principles.md.
-
-## Transcripts to read
-
-These have not had a second look since they were last anonymised:
-
-%s
-
-All the anonymised transcripts of the project, for reference:
-
-%s
-
-## What to look for
-
-Names of people, schools, organisations, networks, programmes and places; misheard or partial forms
-of names already replaced; user names; contact details; specific dates; role descriptions that fit
-one person ("the only female principal in the diocese"); distinctive events or quotations. Text in
-square brackets, such as [Researcher 1] or [community network A], is a replacement already made.
-
-## What to write
-
-Write one file, work/review/suggestions.json, and nothing else:
-
-```json
-{
- "reviewed": ["<name of each transcript you read in full, exactly as listed above>"],
- "suggestions": [
-  {"term": "Wollumai", "sheet": "Organisations", "substitution": "[community network A]",
-   "where": "<transcript> 00:12:40 <speaker>", "certain": true,
-   "why": "a misheard form of a name already replaced"},
-  {"term": "Mackelroy", "sheet": "Third parties", "substitution": "[third party %d]", "same_as": "tp%d",
-   "where": "<transcript> 00:03:10 <speaker>", "certain": true,
-   "why": "a surname; the same person as \\"Macilroy\\" and \\"Dermot\\""},
-  {"term": "Macilroy", "sheet": "Third parties", "substitution": "[third party %d]", "same_as": "tp%d",
-   "where": "<transcript> 00:21:05 <speaker>", "certain": false,
-   "why": "probably a mishearing of the surname; the same person as \\"Mackelroy\\" and \\"Dermot\\""}
- ]
-}
-```
-
-- "term" is the wording exactly as it appears in the anonymised transcript, letter for letter, and as
-  short as will still catch it. The researcher's table replaces whole words, so do not include words
-  around it. If the wording looks like a mishearing by the transcription, still give it exactly as it
-  is written: do not correct the spelling, and do not give the name you think was meant. What is
-  written in the transcript is the original the table has to record.
-- A term must not include a replacement that has already been made. That covers text in square
-  brackets, and it covers a pseudonym: the name a participant or another person has been given, such
-  as the name in a transcript's file name or a speaker's label. Where a pseudonym is followed by a
-  surname that was left behind, list the surname alone, and say in "why" that it follows that
-  pseudonym. If you cannot avoid it (the leftover makes no sense without the replacement), list the
-  term all the same: Qualcite will ask the researcher for the raw wording.
-- "sheet" is one of: %s. Use "Retained verbatim" for something that looks like an identifier but
-  should be kept (a public figure, for instance), with the term as its own substitution.
-- "substitution" follows work/review/guidance/pseudonym-conventions.md: a description in square
-  brackets, such as [regional town A].
-- "certain" is true when you are sure it identifies, false when it is a judgement call.
-
-### People on the Third parties sheet
-
-You cannot see the researcher's table, so you cannot give a person the pseudonym the researcher
-would choose. Do not try. Give each person a numbered marker, as below, wherever you can tell who is
-who. Where you cannot (a first name that could be any of several people, say), write the indefinite
-marker [a name]: it means "a person, not said which". Do not write "[name]", "[person]" or
-"a pseudonym": Qualcite turns each of those into [a name].
-
-- Give each distinct person a marker of their own: [third party %d], [third party %d], and so on.
-  The researcher can swap a marker for a pseudonym before accepting.
-- Start at [third party %d]. That is one more than the highest number in use in the transcripts, in
-  the file of suggestions and among the rows the researcher has accepted. If you add to a file that
-  already holds rows, go on from the highest number in it.
-- Every form of the same person gets the same marker: a misspelling, a mishearing, the first name
-  alone, the surname alone. In "why", say which other terms are the same person.
-- Two different people never share a numbered marker. If you cannot tell whether two names are one
-  person, give them different markers and say so in "why", or give both [a name].
-- A marker that already stands in a transcript, such as [third party 3], belongs to the person it
-  replaced there. If you find another form of that same person left behind, give it that marker and
-  say so in "why". If the file already has a row for the person, use that row's marker and its
-  "same_as".
-- "same_as" is optional but wanted for people: a short key shared by every row that is one person,
-  and by no other row. Use the marker's number, "tp%d" for [third party %d]. Never a name. Qualcite
-  groups rows by it, so the researcher can decide a person's rows together.
-- If the file is already there, read it first and keep every row in it: the researcher has not yet
-  decided those. Add your rows and add to "reviewed".
-- If you find nothing in a transcript, still list it under "reviewed".
-
-## When you have finished
-
-Tell the researcher: how many transcripts you read, how many suggestions you wrote, and which are
-judgement calls. Then say that the next step is theirs: in Qualcite, step 3 of the workflow lists the
-suggestions for them to accept or reject, and the run (step 4) is started again afterwards.
-""" % (version, study.p.name, RULES, _listing(names, "(none: every transcript has had its second look)"),
-       _listing(all_names), nxt, nxt, nxt, nxt, ", ".join(SHEETS), nxt, nxt + 1, nxt, nxt, nxt)
-    _write(study.p.path(*REVIEW_BRIEF), text)
-    return {"ok": True, "counts": {"transcripts to read": len(names), "guidance files": copied}}
-
-
-def ready_tidy(study, version=""):
-    r = sources.tidy_prepare(study)
-    rep = report(study)
-    w = rep["waiting"]
-    todo = w["to_tidy"]["names"] + w["tidy_part"]["names"]
-    text = """# Tidying the wording of the anonymised transcripts (instructions for an AI)
-
-Written by Qualcite %s for the project "%s". Zoom breaks speech into short fragments. Your job is to
-join them into readable turns without changing what was said. Everything here is anonymised text.
-
-%s
-## Where the work is
-
-Qualcite has cut each transcript into numbered pieces: work/tidy/<name>_anon/chunk-01.md,
-chunk-02.md and so on. Each line of a piece is one cue: `[12] 00:01:02.340 Speaker: text`.
-
-For each piece, write rows-NN.json beside it, with the same number as the piece:
-
-```json
-[
- {"cue": 1, "content": "Hi Helena, thanks for joining. I'm [Researcher 1]."},
- {"cue": 3, "content": "Sure. So I've been at [community garden A] for six years."}
-]
-```
-
-## Transcripts to tidy
-
-%s
-
-Leave the others alone: they are tidied already, or the researcher has not made them ready.
-
-## How a row is made
-
-- A row starts at a cue and runs to the cue before the next row. The first row of a piece starts at
-  the piece's first cue. A row never crosses a change of speaker. The speaker and the time come from
-  the cue the row starts at: do not write them.
-- One row for each speaker turn, or for each natural paragraph in a long turn: break a long turn at
-  about 100 to 150 words, at a change of topic or a finished thought.
-- A sentence that runs across cues goes whole into the row where it starts.
-
-## What tidying means
-
-- Do: join fragments into flowing sentences; correct punctuation; remove stutters and doubled words;
-  correct a misheard word when the context makes the intended word obvious, unless the correction
-  would be a name.
-- Do not: change the order of words; leave out or summarise anything; add words that were not spoken;
-  touch anything in square brackets, or a pseudonym. Never turn a word into a proper noun.
-- Mark a word [UNCLEAR] only when it cannot be made out at all.
-- If a real name shows through, do not fix it in the rows. Tell the researcher: it is fixed in
-  their table, and the transcript is anonymised and made ready again.
-- Do not edit a chunk file or cues.json, and do not delete anything.
-
-Finish every piece of every transcript listed; do not stop to ask whether to continue.
-
-## When you have finished
-
-Tell the researcher: the transcripts tidied, rows written for each, words left or marked unclear, and
-anything that looked like a missed identifier. Then say that the next step is theirs: in step 4 of
-Qualcite's workflow, "Check the tidied wording" (4b) and then "Build into the project" (4c). The check
-reports errors (a missing or out-of-order cue, a row across a change of speaker, an empty row, a
-dropped replacement in square brackets), which must be fixed in the rows, and warnings to be judged.
-""" % (version, study.p.name, RULES, _listing(todo, "(none are waiting)"))
-    _write(study.p.path(*TIDY_BRIEF), text)
-    return r
 
 
 def n_unreviewed(study):
@@ -865,10 +668,6 @@ has set for an AI's codings in Qualcite.
 
 
 def ready(study, job, version=""):
-    if job == "review":
-        return ready_review(study, version)
-    if job == "tidy":
-        return ready_tidy(study, version)
     if job == "code":
         return ready_code(study, version)
     raise KeyError(job)

@@ -1,6 +1,6 @@
 # app/pipeline: the one pipeline
 
-These are the scripts that take raw Zoom `.vtt` transcripts to anonymised text, and (since 0.11.0) the check of a `.qdpx` against the REFI-QDA schema. Qualcite runs them from the Workflow page and from the command line (`qualcite.py scan`, `build`, `check`, `codes`, `codes-undo`, `add`, `apply`, `run`, `tidy-prepare`, `tidy-check`). **This folder holds the only copy Qualcite uses.** The copies in the skills and in AnonTranscripts are frozen in `upstream/` for reference and are not run.
+These are the scripts that take raw Zoom `.vtt` transcripts to anonymised text, and (since 0.11.0) the check of a `.qdpx` against the REFI-QDA schema. Qualcite runs them from the Workflow page and from the command line (`qualcite.py scan`, `build`, `check`, `codes`, `codes-undo`, `add`, `apply`, `run`). Since 4.2.1 nothing in Qualcite runs `nvivo_build.py prepare` or `check` (tidying by an outside AI left the page at 2.9.16); the script still reads rows a project holds from then. **This folder holds the only copy Qualcite uses.** The copies in the skills and in AnonTranscripts are frozen in `upstream/` for reference and are not run.
 
 | Script | Version | Does | Began as | Changed here |
 |---|---|---|---|---|

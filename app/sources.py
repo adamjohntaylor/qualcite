@@ -3,7 +3,8 @@
 transcript in the project root.
 
     <root>/anonymised/<name>_anon.vtt     written by the anonymising step
-    <root>/work/tidy/<name>/              chunks for Claude, and the rows it writes back
+    <root>/work/tidy/<name>/              rows an outside AI wrote back before 2.9.16, where a project still
+                                          holds them (nothing writes there since 4.2.1; tidy_state reads them)
     <root>/work/text/<source id>.txt      the working text: what is read, coded and searched
 
 A source's text is made from its twin where the interview has one (since 2.9.14: the
@@ -20,9 +21,7 @@ import datetime
 import glob
 import hashlib
 import importlib.util
-import json
 import os
-import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -65,18 +64,6 @@ def stem(src):
     return os.path.splitext(src["file"])[0]
 
 
-def run_turns(study, command, extra=()):
-    """Run one command of nvivo_build.py over the anonymised transcripts. What it
-    prints is counts and anonymised names."""
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
-    r = subprocess.run([sys.executable, "-B", os.path.join(PIPE, "nvivo_build.py"), command,
-                        study.p.path("anonymised"), "--work", tidy_dir(study)] + list(extra),
-                       cwd=study.root, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       timeout=1800, env=env)
-    out = ((r.stdout or "") + ("\n" + r.stderr if (r.stderr or "").strip() else "")).strip()
-    return {"ok": r.returncode == 0, "out": out}
-
-
 def tidy_current(study, src):
     """True if the pieces cut for Claude were cut from the transcript as it is now.
     After a transcript is anonymised again, rows tidied from its earlier wording
@@ -88,43 +75,6 @@ def tidy_current(study, src):
         return False
     path = vtt_of(study, src)
     return os.path.isfile(path) and cut == nb().read_vtt(path)
-
-
-def tidy_prepare(study):
-    """Cut each anonymised transcript into numbered pieces for Claude to tidy. Rows
-    tidied from an earlier wording of a transcript are removed first."""
-    if not glob.glob(study.p.path("anonymised", "*_anon.vtt")):
-        raise ValueError("There are no anonymised transcripts yet. Anonymise them first.")
-    dropped = 0
-    for src in study.sources:
-        wd = os.path.join(tidy_dir(study), stem(src))
-        old = glob.glob(os.path.join(wd, "rows-*.json"))
-        if old and not tidy_current(study, src):
-            for path in old:
-                os.remove(path)
-            dropped += 1
-    r = run_turns(study, "prepare")
-    if dropped:
-        r["out"] += ("\n%d transcript(s) had been anonymised again since they were tidied; their tidied rows "
-                     "were removed and they need tidying again." % dropped)
-    r["counts"] = {"transcripts made ready": len([x for x in r["out"].splitlines() if " chunk(s) in " in x])}
-    return r
-
-
-def tidy_check(study):
-    """Check the rows Claude wrote: nothing dropped, added or reordered, every marker kept."""
-    r = run_turns(study, "check")
-    outdated = [s for s in study.sources if not s.get("missing") and tidy_state(study, s)["outdated"]]
-    if outdated:
-        r["ok"] = False
-        r["out"] += ("\n%d transcript(s) have been anonymised again since they were made ready for tidying. "
-                     "Get them ready for Claude again; their earlier tidied rows are not used." % len(outdated))
-    lines = r["out"].splitlines()
-    r["counts"] = {"transcripts checked": len([x for x in lines if " cues -> " in x]),
-                   "not tidied yet": len([x for x in lines if "not tidied yet" in x]),
-                   "errors": len([x for x in lines if x.startswith("  ERROR")]),
-                   "warnings": len([x for x in lines if x.startswith("  warning")])}
-    return r
 
 
 def tidy_state(study, src):
@@ -356,7 +306,6 @@ def bring_in(study, mode="auto", each=None):
             with open(tpath, "w", encoding="utf-8", newline="\n") as f:
                 f.write(new)
             study._texts.clear()               # the text has changed, whatever the disk says of its time
-            study._units.clear()
         src["built"] = {"vtt": file_sha(path), "mode": how, "turns": len(rows), "when": model.now()}
         if how == "model":
             import twin as _twin

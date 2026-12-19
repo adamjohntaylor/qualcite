@@ -302,7 +302,7 @@
   function workPage() {
     chrome('');
     var st = null, R = null, SI = null, ai = S.sum.paste_ai;
-    var T = { kind: 'tidy', box: 'pt', src: '', piece: null, last: null }, C = { kind: 'code', box: 'pc', src: '', piece: null, last: null };
+    var C = { kind: 'code', box: 'pc', src: '', piece: null, last: null };   /* the paste box: coding only (the tidying one left the page at 2.9.16, its code at 4.2.1) */
     var sugTimers = {}, siteFilled = false, alive = true, nowAt = null, opened = false;
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
     function when(iso) {
@@ -615,7 +615,7 @@
     function stale() { var t = st.tidied || {}; return Math.max(0, (t['raw transcripts'] || 0) - (t['tidied and current'] || 0)); }
     function draw() {
       var off = st.locked_known ? '' : ' disabled title="Needs the locked store on this computer"';
-      var fs = st.files, nAnon = fs.length, nTidied = fs.filter(function (f) { return f.tidied; }).length;
+      var fs = st.files, nAnon = fs.length;
       var nIn = fs.filter(function (f) { return f.in_project && !f.stale; }).length, nStale = fs.filter(function (f) { return f.stale; }).length;
       var w = R.waiting, rt = st.route;
       $('#wf-need').innerHTML = (st.locked_known && !st.openpyxl ? '<div class="error" style="margin-bottom:12px">Steps 2 to 4 need an add-on that is not installed. Close Qualcite, double-click ' +
@@ -1248,7 +1248,7 @@
     function fillSelect(X, list, label, none) {
       var box = $('#' + X.box);
       if (!$('#' + X.box + '-src')) {
-        box.innerHTML = '<p class="small muted">One interview at a time, one ' + (X.kind === 'tidy' ? 'piece' : 'section') + ' at a time. Qualcite prepares what you paste into ' + esc(ai) + ', and checks what comes back.</p>' +
+        box.innerHTML = '<p class="small muted">One interview at a time, one section at a time. Qualcite prepares what you paste into ' + esc(ai) + ', and checks what comes back.</p>' +
           '<label>Interview' + info('ho-i-src', 'outside.paste.interview') + '</label><select id="' + X.box + '-src"></select><div id="' + X.box + '-body"></div>';
         $('#' + X.box + '-src').onchange = function () { X.src = this.value; X.piece = null; X.last = null; loadPiece(X); };
       }
@@ -1265,13 +1265,11 @@
         function (e) { X.piece = null; body.innerHTML = '<div class="notice">' + esc(e.message) + '</div>'; });
     }
     function drawPiece(X) {
-      var p = X.piece, b = X.box, word = X.kind === 'tidy' ? 'piece' : 'section', Word = X.kind === 'tidy' ? 'Piece' : 'Section';
-      var done = p.all_saved ? (X.kind === 'tidy'
-        ? '<div class="counts" id="pt-all">Every piece of this transcript is saved. <button type="button" id="pt-check">Check the tidied wording</button> Then build it into the project (step 4).<span id="pt-checkout"></span></div>'
-        : '<div class="counts" id="pc-all"><b>Every section of this interview has its codings.</b><div id="pc-kept"></div></div>') : '';
+      var p = X.piece, b = X.box, word = 'section', Word = 'Section';
+      var done = p.all_saved ? '<div class="counts" id="pc-all"><b>Every section of this interview has its codings.</b><div id="pc-kept"></div></div>' : '';
       $('#' + b + '-body').innerHTML = '<p class="piece-head"><b id="' + b + '-which">' + Word + ' ' + p.k + ' of ' + p.of + '</b> <span class="muted small">' +
-        (X.kind === 'tidy' ? 'cues ' + p.first + ' to ' + p.last : 'turns #' + p.first + ' to #' + p.last) + '</span> ' +
-        (p.saved ? '<span class="pill ok" id="' + b + '-saved">saved' + (X.kind === 'code' ? ': ' + plural(p.kept, 'coding') : '') + '</span>' : '<span class="pill warn">not done yet</span>') +
+        'turns #' + p.first + ' to #' + p.last + '</span> ' +
+        (p.saved ? '<span class="pill ok" id="' + b + '-saved">saved: ' + plural(p.kept, 'coding') + '</span>' : '<span class="pill warn">not done yet</span>') +
         ' <button type="button" class="link" id="' + b + '-prev"' + (p.k <= 1 ? ' disabled' : '') + '>' + W('outside.paste.previous.button') + '</button> <button type="button" class="link" id="' + b + '-next"' + (p.k >= p.of ? ' disabled' : '') + '>' + W('outside.paste.next.button') + '</button></p>' +
         '<p><button type="button" class="primary" id="' + b + '-copy">Copy ' + word + ' ' + p.k + '</button> <span class="small muted">then paste it into ' + esc(ai) + ' and send it</span></p>' +
         '<details class="seen"><summary>' + W('outside.paste.seen.heading') + '</summary><textarea readonly id="' + b + '-text" class="tall"></textarea></details>' +
@@ -1284,13 +1282,10 @@
       $('#' + b + '-next').onclick = function () { loadPiece(X, p.k + 1); };
       $('#' + b + '-go').onclick = function () { send(X, {}); };
       if ($('#' + b + '-redo')) $('#' + b + '-redo').onclick = function () {
-        if (!confirm(X.kind === 'tidy' ? 'Set aside the tidied turns saved for this piece and for the later pieces of this transcript?' : 'Set aside the codings kept for this section?')) return;
+        if (!confirm('Set aside the codings kept for this section?')) return;
         api(P('paste/' + X.kind + '/clear'), { source: X.src, k: p.k }).then(function () { return load(); }).then(function () { return loadPiece(X, p.k); });
       };
-      if ($('#pt-check') && X.kind === 'tidy') $('#pt-check').onclick = function () {
-        api(P('prep/tidy-check'), {}).then(function (r) { $('#pt-checkout').textContent = ' ' + (r.counts.errors ? 'There are errors to fix: the list is under 4b. ' : '') + 'Across all transcripts: ' + counts(r.counts); });
-      };
-      if (X.kind === 'code' && p.all_saved) drawKept();
+      if (p.all_saved) drawKept();
       if (X.last) showResult(X, X.last);
     }
     function send(X, extra) {
@@ -1300,7 +1295,7 @@
       $('#' + b + '-go').disabled = true;
       api(P('paste/' + X.kind), body).then(function (r) {
         if (r.saved) {
-          toast((X.kind === 'tidy' ? plural(r.rows, 'row') : plural(r.placed, 'coding')) + ' saved');
+          toast(plural(r.placed, 'coding') + ' saved');
           X.last = null;
           return load().then(function () { return loadPiece(X, r.left ? null : p.k); });
         }
@@ -1309,20 +1304,13 @@
     }
     function showResult(X, r) {
       var b = X.box, html = '<div class="error" id="' + b + '-bad"><b>Not saved.</b> ';
-      if (X.kind === 'tidy') {
-        html += (r.errors.length ? plural(r.errors.length, 'error') : 'No errors') + ', ' + plural(r.warnings.length, 'warning') + (r.rows ? ' in ' + plural(r.rows, 'row') : '') + '.<ul>' +
-          r.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + r.warnings.map(function (e) { return '<li class="warn-text">warning: ' + esc(e) + '</li>'; }).join('') + '</ul>';
-      } else {
-        html += (r.errors.length ? esc(r.errors.join(' ')) : r.placed + ' placed, ' + r.refused.length + ' could not be placed.') + '<ul>' +
-          r.refused.map(function (x) { return '<li>' + esc(x.t) + ' &ldquo;' + esc(x.from) + '&rdquo;: ' + esc(x.why) + '</li>'; }).join('') + '</ul>';
-      }
+      html += (r.errors.length ? esc(r.errors.join(' ')) : r.placed + ' placed, ' + r.refused.length + ' could not be placed.') + '<ul>' +
+        r.refused.map(function (x) { return '<li>' + esc(x.t) + ' &ldquo;' + esc(x.from) + '&rdquo;: ' + esc(x.why) + '</li>'; }).join('') + '</ul>';
       html += '</div><p>' + (r.fix ? '<button type="button" id="' + b + '-fix">' + W('outside.paste.correction.button') + '</button> ' : '') +
-        (X.kind === 'tidy' && !r.errors.length && r.warnings.length ? '<button type="button" id="pt-accept">Accept the rows as they are</button>' : '') +
-        (X.kind === 'code' && !r.errors.length && r.refused.length ? '<button type="button" id="pc-drop">' + W('outside.paste.leave-out.button') + '</button>' : '') + '</p>';
+        (!r.errors.length && r.refused.length ? '<button type="button" id="pc-drop">' + W('outside.paste.leave-out.button') + '</button>' : '') + '</p>';
       $('#' + b + '-out').innerHTML = html;
       if ($('#' + b + '-fix')) $('#' + b + '-fix').onclick = function () { copyText(r.fix, 'Copied. Paste it into the same conversation, then paste the new reply here.'); };
-      if ($('#pt-accept') && X.kind === 'tidy') $('#pt-accept').onclick = function () { send(X, { accept: true }); };
-      if ($('#pc-drop') && X.kind === 'code') $('#pc-drop').onclick = function () { send(X, { drop: true }); };
+      if ($('#pc-drop')) $('#pc-drop').onclick = function () { send(X, { drop: true }); };
     }
     function drawKept() {
       api(P('paste/code/kept?source=' + C.src)).then(function (k) {
@@ -1853,7 +1841,6 @@
           if (FP_BUSY[act] !== undefined) { fpBusy = null; drawFactory(); }
           say(n, r, line);
           if (act === 'add' && r.ok) { $('#pa-term').value = ''; $('#pa-sub').value = ''; $('#pa-form').value = ''; }
-          if (act === 'tidy-prepare' && T.src) loadPiece(T);
           if (b.isConnected) { b.disabled = false; b.textContent = label; }
         });
       }).catch(function (err) {

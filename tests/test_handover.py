@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests on handing work over to an AI (roadmap Phase 7): the report of what is
 waiting, the Claude route (the sentences and the instructions), the second look
-as a file, and the copy-and-paste route for tidying and coding.
+as a file, and the copy-and-paste route for coding.
 
     python -B -m unittest discover -s tests -v
 
@@ -54,24 +54,6 @@ def identifiable_strings(p):
     return out
 
 
-def turns_as_rows(cues, first=None, last=None, change=None):
-    """Stands in for an AI tidying a piece: one row for each run of cues by one speaker."""
-    rows, prev = [], None
-    for c in cues:
-        if (first and c["n"] < first) or (last and c["n"] > last):
-            continue
-        if c["speaker"] != prev:
-            rows.append({"cue": c["n"], "content": c["text"]})
-        else:
-            rows[-1]["content"] += " " + c["text"]
-        prev = c["speaker"]
-    for r in rows:
-        r["content"] = re.sub(r"\b(\w+) \1\b", r"\1", r["content"])
-        if change:
-            r["content"] = change(r["content"])
-    return rows
-
-
 class HandOver(unittest.TestCase):
     """One study taken from raw Zoom files to coded interviews, with the report read at each stage."""
 
@@ -103,10 +85,6 @@ class HandOver(unittest.TestCase):
     def sid(self, name):
         return next(x["id"] for x in self.s.get(self.P + "summary")["sources"] if x["name"] == name)
 
-    def cues(self, name):
-        with open(os.path.join(self.p["root"], "work", "tidy", name + "_anon", "cues.json"), encoding="utf-8") as f:
-            return json.load(f)["cues"]
-
     def anonymise(self):
         s = self.s
         self.assertTrue(s.post(self.P + "prep/scan")["ok"])
@@ -133,9 +111,16 @@ class HandOver(unittest.TestCase):
                                    "not_built": 4, "changed": 0, "not_coded": 0, "no_group": 0})
         self.assertEqual(r["waiting"]["not_reviewed"]["names"], NAMES)        # anonymised names, and only those
         self.assertEqual((r["interviews"], r["for_ai"], r["review"]["n"], r["tidy"]["n"], r["code"]["n"]), (4, 4, 4, 4, 0))
-        self.assertFalse(r["review"]["ready"] or r["tidy"]["ready"] or r["code"]["ready"])
-        # the Prepare page knows that neither instruction file is there, so it offers neither sentence
-        self.assertEqual(self.s.get(self.P + "prep/status")["ready"], {"review": False, "tidy": False})
+        self.assertFalse(r["code"]["ready"])
+        # since 4.2.1 the one job an outside AI is given is coding: no sentence and no brief for anything else
+        self.assertEqual((sorted(r["say"]), sorted(r["writes"]), sorted(r["then"])), (["code"], ["code"], ["code"]))
+        self.assertNotIn("ready", self.s.get(self.P + "prep/status"))
+        for gone in ("prep/review-ready", "prep/tidy-prepare", "prep/tidy-check"):
+            self.assertIn("unknown", self.s.post(self.P + gone, {}, ok=400)["error"])
+        for gone in ("paste/tidy", "paste/tidy/clear"):
+            self.s.post(self.P + gone, {"source": "x", "k": 1}, ok=404)
+        self.assertFalse(os.path.exists(os.path.join(self.p["root"], "work", "tidy")))
+        self.assertFalse(os.path.exists(os.path.join(self.p["root"], "work", "review", "HOW-TO-REVIEW.md")))
 
     def test_03_a_raw_transcript_with_no_anonymised_one_is_counted_not_named(self):
         stray = os.path.join(self.p["raw"], "GMT20260401-020000_Recording.transcript.vtt")
@@ -152,8 +137,7 @@ class HandOver(unittest.TestCase):
 
     def test_04_the_sentences_name_the_project_folder_and_nothing_identifiable(self):
         r = self.report()
-        for job, start in (("review", "Review the anonymised transcripts"), ("tidy", "Tidy the transcripts"),
-                           ("code", "Code the AI export")):
+        for job, start in (("code", "Code the AI export"), ):
             say = r["say"][job]
             self.assertTrue(say.startswith(start), say)                       # the words the skills answer to
             self.assertIn(self.p["root"], say)
@@ -165,25 +149,6 @@ class HandOver(unittest.TestCase):
             for text in (r["writes"][job], r["then"][job]):
                 self.assertNotIn("locked", text.lower())
         self.assertEqual(self.s.get(self.P + "summary")["say"], r["say"])     # the same sentences on every page
-
-    def test_04b_step_4_of_prepare_makes_the_second_look_ready_itself(self):
-        """Found on Governance (0.15.3): step 4 gave the sentence, and the file it names was written
-        only by a button on the Hand-over page. Step 4 now writes it, with no visit to that page."""
-        brief = os.path.join(self.p["root"], "work", "review", "HOW-TO-REVIEW.md")
-        self.assertFalse(os.path.exists(brief))
-        r = self.s.post(self.P + "prep/review-ready")
-        self.assertTrue(r["ok"])
-        self.assertEqual(r["counts"], {"transcripts to read": 4, "guidance files": 4})
-        text = read(brief)
-        for name in NAMES:
-            self.assertIn("- " + name, text)
-        for leak in self.bad:
-            self.assertNotIn(leak, text)
-        self.assertEqual(len(os.listdir(os.path.join(self.p["root"], "work", "review", "guidance"))), 4)
-        self.assertEqual(self.s.get(self.P + "prep/status")["ready"], {"review": True, "tidy": False})
-        self.assertTrue(self.report()["review"]["ready"])               # and the Hand-over page agrees
-        shutil.rmtree(os.path.join(self.p["root"], "work", "review", "guidance"))
-        os.remove(brief)                                                # the next check starts from nothing, as before
 
     def test_04c_a_sentence_is_offered_only_when_its_file_is_there_and_each_job_in_one_place(self):
         with open(os.path.join(ROOT, "app", "ui", "app.js"), encoding="utf-8") as f:
@@ -198,20 +163,6 @@ class HandOver(unittest.TestCase):
         self.assertNotIn("esc(st.say.review)", js)                      # the sentences are drawn in one place only
         self.assertNotIn("esc(st.say.tidy)", js)
         self.assertNotIn("First make it ready for Claude on the", js)   # no step of Prepare sends you to another page first
-
-    def test_05_made_ready_for_the_second_look(self):
-        r = self.s.post(self.P + "handover/ready", {"what": "review"})
-        self.assertEqual(r["counts"], {"transcripts to read": 4, "guidance files": 4})
-        self.assertTrue(r["report"]["review"]["ready"])
-        brief = os.path.join(self.p["root"], "work", "review", "HOW-TO-REVIEW.md")
-        text = read(brief)
-        for name in NAMES:
-            self.assertIn("- " + name, text)
-        self.assertIn("work/review/suggestions.json", text)
-        self.assertIn("Never ask for another folder", text)
-        self.assertEqual(len(os.listdir(os.path.join(self.p["root"], "work", "review", "guidance"))), 4)
-        for leak in self.bad:
-            self.assertNotIn(leak, text)
 
     def test_06_the_second_look_comes_back_as_a_file(self):
         path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
@@ -399,13 +350,6 @@ class HandOver(unittest.TestCase):
         self.assertNotIn("post office", vtt)
         r = self.report()
         self.assertEqual(r["waiting"]["not_reviewed"]["names"], ["VOL_Agnes", "VOL_Julian"])
-        # the instructions already in the folder were written again by step 3: they list those two and no others
-        brief = read(os.path.join(self.p["root"], "work", "review", "HOW-TO-REVIEW.md"))
-        to_read = brief.split("## Transcripts to read")[1].split("All the anonymised transcripts")[0]
-        self.assertIn("- VOL_Agnes", to_read)
-        self.assertIn("- VOL_Julian", to_read)
-        self.assertNotIn("- COORD_Helena", to_read)
-        self.assertNotIn("- COORD_Sylvia", to_read)
         # Qualcite's own rewriting of the file (a rejection) is not a second look by anyone
         path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
         with open(path, "w", encoding="utf-8") as f:
@@ -417,94 +361,16 @@ class HandOver(unittest.TestCase):
             json.dump({"reviewed": ["VOL_Julian_anon.vtt", "VOL_Agnes"], "suggestions": []}, f)
         self.assertEqual(self.report()["waiting"]["not_reviewed"]["n"], 0)
 
-    def test_08_made_ready_for_tidying(self):
-        r = self.s.post(self.P + "handover/ready", {"what": "tidy"})
-        self.assertEqual(r["counts"], {"transcripts made ready": 4})
-        w = n_of(r["report"])
-        self.assertEqual((w["not_ready"], w["to_tidy"], w["tidy_part"]), (0, 4, 0))
-        self.assertTrue(r["report"]["tidy"]["ready"])
-        self.assertTrue(self.s.get(self.P + "prep/status")["ready"]["tidy"])
-        text = read(os.path.join(self.p["root"], "work", "tidy", "HOW-TO-TIDY.md"))
-        self.assertIn("rows-NN.json", text)
-        for name in NAMES:
-            self.assertIn("- " + name, text)
-        for leak in self.bad:
-            self.assertNotIn(leak, text)
-        # the instructions sit beside the pieces and do not disturb the check
-        self.assertEqual(self.s.post(self.P + "prep/tidy-check")["counts"]["not tidied yet"], 4)
-
-    def test_09_tidying_by_copy_and_paste(self):
-        sid = self.sid("VOL_Agnes")
-        piece = self.s.get(self.P + "paste/tidy?source=" + sid)
-        self.assertEqual((piece["k"], piece["of"], piece["first"], piece["saved"], piece["ai"]), (1, 1, 1, False, "Spark"))
-        self.assertIn("[1] 00:00:", piece["text"])
-        self.assertIn("Reply with a JSON list of rows", piece["text"])
-        for leak in self.bad:                                   # what is pasted into the AI is anonymised text only
-            self.assertNotIn(leak, piece["text"])
-        cues = self.cues("VOL_Agnes")
-        good = turns_as_rows(cues, change=lambda t: t.replace("You feel like it's yours.", "You feel as though it's yours."))
-        P = self.P + "paste/tidy"
-        # nothing to read
-        r = self.s.post(P, {"source": sid, "k": 1, "reply": "I'm sorry, I can't help with that."})
-        self.assertFalse(r["saved"])
-        self.assertIn("No complete list of rows", r["errors"][0])
-        # an error: a replacement in square brackets dropped. Not saved, and a request for correction is offered
-        broken = json.loads(json.dumps(good))
-        at = next(i for i, x in enumerate(broken) if "[" in x["content"])
-        broken[at]["content"] = re.sub(r"\[[^\]]+\]", "someone", broken[at]["content"])
-        r = self.s.post(P, {"source": sid, "k": 1, "reply": json.dumps(broken)})
-        self.assertFalse(r["saved"])
-        self.assertTrue(any("dropped anonymisation marker" in e for e in r["errors"]), r)
-        self.assertIn("Return the complete corrected JSON", r["fix"])
-        r = self.s.post(P, {"source": sid, "k": 1, "reply": json.dumps(broken), "accept": True})
-        self.assertFalse(r["saved"])                            # an error cannot be accepted
-        # a warning: a name the transcript does not hold. Not saved until accepted
-        named = json.loads(json.dumps(good))
-        named[-1]["content"] += " Thanks, Marguerite."
-        r = self.s.post(P, {"source": sid, "k": 1, "reply": json.dumps(named)})
-        self.assertFalse(r["saved"])
-        self.assertEqual(r["errors"], [])
-        self.assertTrue(any("new capitalised word" in w for w in r["warnings"]), r)
-        self.assertFalse(os.path.exists(os.path.join(self.p["root"], "work", "tidy", "VOL_Agnes_anon", "rows-01.json")))
-        # a good reply, with the AI's own words around the answer
-        reply = "Here are the rows.\n```json\n%s\n```\nNOTES: nothing looked like a name.\n" % json.dumps(good, indent=1)
-        r = self.s.post(P, {"source": sid, "k": 1, "reply": reply})
-        self.assertTrue(r["saved"], r)
-        self.assertEqual((r["left"], r["notes"]), (0, "nothing looked like a name."))
-        # what came back passes the check Claude's work passes, and is used the same way
-        chk = self.s.post(self.P + "prep/tidy-check")
-        self.assertEqual((chk["counts"]["errors"], chk["counts"]["not tidied yet"]), (0, 3))
-        w = n_of(self.report())
-        self.assertEqual((w["to_tidy"], w["tidy_part"]), (3, 0))
+    def test_09_built_into_the_project(self):
+        """Until 4.2.1 this was where tidying by copy and paste was checked, and one interview was built
+        from the rows that came back. Every interview is now built here from Zoom's turns (this study has no
+        twins: tests/test_twin.py has those)."""
         fin = self.s.post(self.P + "prep/finish", {"mode": "auto"})
         self.assertEqual(fin["counts"]["new"], 4)
         st = {f["name"]: f["wording"] for f in self.s.get(self.P + "prep/status")["files"]}
-        self.assertEqual((st["VOL_Agnes"], st["VOL_Julian"]), ("tidied", "zoom"))
-        v = self.s.get(self.P + "source/" + sid)
-        self.assertIn("You feel as though it's yours.", " ".join(b["text"] for b in v["blocks"]))
-
-    def test_10_pieces_are_done_in_order_and_part_done_is_reported(self):
-        st = self.study()
-        sources.run_turns(st, "prepare", ["--chunk-words", "40"])          # shorter pieces, so a transcript has several
-        sid = self.sid("VOL_Julian")
-        piece = self.s.get(self.P + "paste/tidy?source=" + sid)
-        self.assertGreater(piece["of"], 1)
-        cues = self.cues("VOL_Julian")
-        two = self.s.get(self.P + "paste/tidy?source=%s&k=2" % sid)
-        r = self.s.post(self.P + "paste/tidy", {"source": sid, "k": 2,
-                                                "reply": json.dumps(turns_as_rows(cues, two["first"], two["last"]))}, ok=400)
-        self.assertIn("done in order", r["error"])
-        r = self.s.post(self.P + "paste/tidy", {"source": sid, "k": 1,
-                                                "reply": json.dumps(turns_as_rows(cues, piece["first"], piece["last"]))})
-        self.assertTrue(r["saved"], r)
-        self.assertEqual(r["left"], piece["of"] - 1)
-        rep = self.report()
-        self.assertIn("VOL_Julian", rep["waiting"]["tidy_part"]["names"])
-        row = next(x for x in rep["paste"]["tidy"] if x["name"] == "VOL_Julian")
-        self.assertEqual((row["stage"], row["saved"]), ("pieces", [1]))
-        self.assertEqual(self.s.get(self.P + "paste/tidy?source=" + sid)["k"], 2)        # carries on from the next piece
-        self.assertEqual(self.s.post(self.P + "paste/tidy/clear", {"source": sid, "k": 1})["cleared"], 1)
-        self.assertIn("VOL_Julian", self.report()["waiting"]["to_tidy"]["names"])
+        self.assertEqual(set(st.values()), {"zoom"})
+        v = self.s.get(self.P + "source/" + self.sid("VOL_Agnes"))
+        self.assertTrue(any(b["text"] for b in v["blocks"]))
 
     def test_11_built_in_and_waiting_to_be_coded(self):
         r = self.report()
@@ -604,16 +470,12 @@ class HandOver(unittest.TestCase):
         self.s.post(self.P + "settings", {"paste_ai": ""})
         self.assertEqual(self.s.get(self.P + "summary")["paste_ai"], "Spark")
 
-    def test_14_anonymised_again_after_tidying(self):
+    def test_14_anonymised_again_after_it_was_built(self):
         self.s.post(self.P + "prep/add", {"sheet": "Roles and descriptions", "term": "seventy-three", "substitution": "[age]"})
         self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
         r = self.report()
-        self.assertIn("VOL_Agnes", r["waiting"]["tidy_again"]["names"])
         self.assertIn("VOL_Agnes", r["waiting"]["changed"]["names"])
         self.assertIn("VOL_Agnes", r["waiting"]["not_reviewed"]["names"])
-        self.assertFalse(r["tidy"]["ready"])
-        e = self.s.get(self.P + "paste/tidy?source=" + self.sid("VOL_Agnes"), ok=400)
-        self.assertIn("anonymised again", e["error"])          # wording tidied before is not taken by this route either
         self.s.post(self.P + "prep/finish", {"mode": "auto"})
         # the sections cut for coding follow the text: codings kept for an earlier wording are set aside
         sid = self.sid("VOL_Agnes")
@@ -980,24 +842,6 @@ class PeopleAreKeptApart(unittest.TestCase):
         got = {x["name in transcripts"]: x["substitution"] for x in self.table(have[0][0])}
         self.assertEqual(got[have[0][1]], syn.REPLACE[0][2])     # the table kept its own
 
-    def test_5_the_instructions_tell_the_ai_how_to_mark_people(self):
-        self.write([{"term": "Leopold", "sheet": "Third parties", "substitution": "[third party 41]", "same_as": "tp41"}])
-        self.assertTrue(self.s.post(self.P + "prep/review-ready")["ok"])
-        text = read(os.path.join(self.p["root"], "work", "review", "HOW-TO-REVIEW.md"))
-        for words in ('write the indefinite marker [a name]', 'Qualcite turns each of those into [a name]', "Start at [third party 42].",
-                      "Every form of the same person gets the same marker", "Two different people never share a numbered marker",
-                      '"same_as" is optional', "go on from the highest number in it",
-                      "do not correct the spelling", "it covers a pseudonym", "list the surname alone",
-                      "You cannot see the researcher's table"):
-            self.assertIn(words, " ".join(text.split()), words)
-        for leak in self.bad:
-            self.assertNotIn(leak, text)
-        block = re.search(r"```json\n(.*?)```", text, re.S).group(1)          # the example is valid, and passes
-        example = json.loads(block)["suggestions"]
-        self.assertEqual({x["same_as"] for x in example if "same_as" in x}, {"tp42"})
-        self.assertFalse(any(handover.is_generic(x["substitution"]) for x in example))
-
-
 class OnThisComputerOnly(unittest.TestCase):
     """Qualcite never calls an AI: both routes are things the researcher does."""
 
@@ -1014,13 +858,7 @@ class OnThisComputerOnly(unittest.TestCase):
             socket.socket.connect, socket.create_connection, socket.getaddrinfo = refuse, refuse, refuse
             st = Study(p["root"])
             handover.report(st, 0)
-            handover.ready_review(st, "test")
-            handover.ready_tidy(st, "test")
             sid = st.sources[0]["id"]
-            piece = paste.tidy_piece(st, sid)
-            with open(os.path.join(p["root"], "work", "tidy", st.sources[0]["name"] + "_anon", "cues.json"), encoding="utf-8") as f:
-                rows = turns_as_rows(json.load(f)["cues"])
-            self.assertTrue(paste.tidy_reply(st, sid, piece["k"], json.dumps(rows))["saved"])
             sources.bring_in(st, "auto")
             handover.ready_code(st, "test")
             sec = paste.code_piece(st, sid)

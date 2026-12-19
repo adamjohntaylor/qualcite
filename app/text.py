@@ -69,19 +69,6 @@ def parse_units(text):
              "start": 0, "body": 0, "end": len(text)}]
 
 
-def blocks_of(text, researchers=()):
-    """What the interface shows: speaker turns, or paragraphs for other texts."""
-    turns = parse_turns(text, researchers)
-    if len(turns) >= 3:
-        return [{"n": t["n"], "o": t["body"], "text": text[t["body"]:t["end"]], "ts": t["ts"],
-                 "t": t["t"], "speaker": t["speaker"], "researcher": t["researcher"]} for t in turns], True
-    out = []
-    for i, m in enumerate(PARA_RX.finditer(text)):
-        out.append({"n": i + 1, "o": m.start(), "text": m.group(0).rstrip(), "ts": "", "t": None,
-                    "speaker": "", "researcher": False})
-    return out, False
-
-
 class Carry:
     """Maps a character position in text a to the same place in text b, where b
     is a newer wording of the same anonymised transcript: anonymised again after

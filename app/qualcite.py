@@ -24,7 +24,6 @@ anonymising are done by the scripts in app/pipeline, which need openpyxl.
     qualcite.py add <project folder> --sheet S --term X --substitution Y [--form F]
     qualcite.py run <project folder> [--only PART]   (the unattended run, or one part of it)
     qualcite.py tidy <project folder> [--piece-words N] | twin | look | nvivo <project folder>
-    qualcite.py tidy-prepare | tidy-check <project folder>
     qualcite.py sources <project folder> [--zoom-turns]
     qualcite.py handover <project folder>
     qualcite.py ai-export <project folder>
@@ -51,7 +50,6 @@ work is done by the modules beside it:
 
     model.py      the two places, the project file, the machine file, Prepare
     text.py       turns, and carrying positions to a newer wording
-    search.py     the search query language
     study.py      codebook, codings and the views the pages show
     sources.py    each source's working text; tidying; carrying codings across
     media.py      recordings, by source id, from the locked store
@@ -826,7 +824,7 @@ def summary(st):
     for src in s["sources"]:
         src["media"] = states.get(src["id"], {"state": "none", "kind": None})
     s.update(version=VERSION, locked_known=bool(locked), locked_why="" if locked else NO_STORE,
-             say={k: handover.say(st, k) for k in ("review", "tidy", "code")})
+             say={"code": handover.say(st, "code")})
     return s
 
 
@@ -845,9 +843,7 @@ def prep_status(st):
          "route": routes(st),
          "raw": 0, "recordings": 0, "review": False, "table": False, "with_recording": 0, "interviews": 0, "decisions": 0,
          "inbox": 0, "audio": 0, "chat": 0, "misplaced": 0,
-         "say": {k: handover.say(st, k) for k in ("review", "tidy", "code")},
-         "ready": {"review": os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)),     # the file each sentence names
-                   "tidy": os.path.isfile(st.p.path(*handover.TIDY_BRIEF))},
+         "say": {"code": handover.say(st, "code")},
          "suggestions": suggestions_view(st), "held": [], "made": [], "undo": [], "draft": DRAFTING.status(st),
          "run": RUNNING.status(st), "tidied": {}, "unreviewed": handover.n_unreviewed(st),
          "look": dict(LOOKING.status(st), state=secondlook.state(st))}
@@ -1535,12 +1531,6 @@ def prep_do(st, action, d, each=None):
     if action == "look":
         r = LOOKING.stop(st) if d.get("action") == "stop" else LOOKING.start(st)
         return dict(r, state=secondlook.state(st))
-    if action == "review-ready":
-        return handover.ready_review(st, VERSION)
-    if action == "tidy-prepare":
-        return handover.ready_tidy(st, VERSION)
-    if action == "tidy-check":
-        return sources.tidy_check(st)
     if action == "finish":
         r = sources.bring_in(st, "zoom" if d.get("mode") == "zoom" or 5 in (st.settings.get("skip") or []) else "auto",
                              each=each)
@@ -1576,8 +1566,6 @@ def prep_do(st, action, d, each=None):
                 r["counts"].update({k: v for k, v in again.items() if v})
         except (ModelError, OSError, ValueError):
             pass
-        if os.path.isfile(st.p.path(*handover.REVIEW_BRIEF)):
-            handover.ready_review(st, VERSION)       # its list of transcripts to read is now out of date
     return r
 
 
@@ -1883,8 +1871,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"prompts": answers.prompts(st), "copies": answers.copies(st)})
         if what == "handover":
             return self.send_json(handover_report(st))
-        if what == "paste/tidy":
-            return self.send_json(paste.tidy_piece(st, qs["source"], int(qs["k"]) if qs.get("k") else None))
         if what == "paste/code":
             export_gate(st)
             return self.send_json(paste.code_piece(st, qs["source"], int(qs["k"]) if qs.get("k") else None))
@@ -1959,10 +1945,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": r.get("ok", True), "counts": r.get("counts") or
                                    {k: r[k] for k in ("sources", "not_built_yet", "codes") if k in r},
                                    "report": handover_report(st)})
-        if what == "paste/tidy":
-            return self.send_json(paste.tidy_reply(st, d["source"], d["k"], d.get("reply"), bool(d.get("accept"))))
-        if what == "paste/tidy/clear":
-            return self.send_json(paste.tidy_clear(st, d["source"], d["k"]))
         if what == "paste/code":
             return self.send_json(paste.code_reply(st, d["source"], d["k"], d.get("reply"), bool(d.get("drop"))))
         if what == "paste/code/clear":
@@ -2233,8 +2215,6 @@ def main(argv=None):
                        ("codes-undo", "put back the newest backup of the table made before any participant had a "
                                       "code (undoes the change-over to codes; later rows are not in it)"),
                        ("apply", "anonymise the transcripts"),
-                       ("tidy-prepare", "cut the anonymised transcripts into pieces for Claude"),
-                       ("tidy-check", "check the rows Claude wrote"),
                        ("handover", "counts of what is waiting for an AI"),
                        ("ai-export", "write the anonymised text and codebook for an AI to code"),
                        ("draft", "the language model on this computer reads the raw transcripts and adds to "
@@ -2363,7 +2343,7 @@ def main(argv=None):
                 return show("backups", {"ok": True, "counts": model.thin_backups(prep.locked)})
             return show("carry", model.carry(prep, a.old, not a.copy_recordings))
         st.backup()
-        if a.cmd in ("scan", "build", "check", "codes", "apply", "tidy-prepare", "tidy-check"):
+        if a.cmd in ("scan", "build", "check", "codes", "apply"):
             code = show(a.cmd, prep_do(st, a.cmd, {}))
             if a.cmd == "apply":
                 st.fresh()

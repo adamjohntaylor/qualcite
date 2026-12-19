@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""study.py - a project as the pages use it: the codebook, the codings, and the
-views built from them (a source with its highlights, a code's passages, the
-matrix, search).
+"""study.py - a project as the program uses it: the sources and their texts, the
+codebook and the codings. (The views Qualcite's own pages showed before 1.0.0, a
+source with its highlights, a code's passages, the matrix and search, were removed
+in 4.2.1: the site has its own, in sitebuild.py and sitekit/search.)
 
 Everything here works on the project root, which holds anonymised material
 only. The project file is model.Project's; this module never touches the
@@ -9,22 +10,18 @@ locked store.
 
 Standard library only.
 """
-import bisect
 import datetime
-import math
 import os
 import re
 import shutil
 import sys
 import threading
 import uuid
-from collections import Counter, defaultdict
+from collections import Counter
 
 sys.dont_write_bytecode = True
 
 import model                                        # noqa: E402
-from search import DATE_RX, SORTS, Unit, parse_query, positive_atoms     # noqa: E402
-from text import blocks_of, natural, parse_turns    # noqa: E402
 
 SEP = " > "
 AI_USER = "Claude (auto)"
@@ -46,7 +43,7 @@ class Study:
         self.lock = threading.RLock()
         self.p = model.Project(root)
         self.mtime = self.stamp()
-        self._texts, self._units = {}, {}
+        self._texts = {}
 
     # -- storage --------------------------------------------------------
     root = property(lambda self: self.p.root)
@@ -319,148 +316,6 @@ class Study:
                            "description": c.get("description", ""), "color": self.top_color(c["id"]),
                            "own_color": c.get("color"), "count": per_code[c["id"]]} for c in self.codes],
                 "users": sorted({c["user"] for c in self.codings})}
-
-    def source_view(self, sid):
-        src = self.source(sid)
-        text = self.text(src)
-        if text is None:
-            raise ValueError("This interview has not been built into the project yet. Start the run (step 4 "
-                             "of the workflow).")
-        blocks, is_transcript = blocks_of(text, self.researchers())
-        codings = [{"id": c["id"], "start": c["start"], "end": c["end"], "code": c["code"], "user": c["user"],
-                    "note": c.get("note", ""), "created": c.get("created")}
-                   for c in self.codings if c["source"] == sid]
-        return {"id": sid, "name": src["name"], "group": src.get("group"), "transcript": is_transcript,
-                "blocks": blocks, "codings": codings, "length": len(text)}
-
-    def extracts(self, cid, children=True):
-        ids = self.descendants(cid) if children else {cid}
-        out, cache = [], {}
-        for c in self.codings:
-            if c["code"] not in ids:
-                continue
-            src = self.source(c["source"])
-            if not src:
-                continue
-            if src["id"] not in cache:
-                text = self.text(src)
-                cache[src["id"]] = (text, parse_turns(text) if text is not None else [])
-            text, turns = cache[src["id"]]
-            if text is None:
-                continue
-            i = bisect.bisect_right([t["start"] for t in turns], c["start"]) - 1
-            turn = turns[i] if i >= 0 else None
-            out.append({"id": c["id"], "source": src["id"], "source_name": src["name"], "start": c["start"],
-                        "end": c["end"], "text": text[c["start"]:c["end"]], "ts": turn["ts"] if turn else "",
-                        "speaker": turn["speaker"] if turn else "", "code": c["code"], "user": c["user"],
-                        "note": c.get("note", ""), "created": c.get("created")})
-        order = {s["id"]: i for i, s in enumerate(self.sources)}
-        out.sort(key=lambda e: (order.get(e["source"], 0), e["start"]))
-        return out
-
-    def matrix(self):
-        m = defaultdict(Counter)
-        for c in self.codings:
-            m[c["code"]][c["source"]] += 1
-        return {k: dict(v) for k, v in m.items()}
-
-    def context(self, sid, i, around=2):
-        view = self.source_view(sid)
-        blocks = view["blocks"]
-        lo, hi = max(0, i - around), min(len(blocks), i + around + 1)
-        return {"name": view["name"], "transcript": view["transcript"],
-                "blocks": [dict(blocks[k], i=k) for k in range(lo, hi)]}
-
-    # -- search ---------------------------------------------------------
-    def units(self, src, stem):
-        """The source's turns or paragraphs, tokenised (kept until the text changes)."""
-        path = self.text_path(src)
-        key = (path, os.path.getmtime(path), stem, tuple(self.researchers()))
-        if key not in self._units:
-            if len(self._units) > 400:
-                self._units.clear()
-            blocks, _ = blocks_of(self.text(src), self.researchers())
-            self._units[key] = [(b, Unit(b["text"], stem)) for b in blocks]
-        return self._units[key]
-
-    def search(self, query, scope="all", stem=True, name="", code="", within=(), sort="relevance", limit=2000):
-        """Every turn (or paragraph) that satisfies the query, grouped by source.
-        `within` holds earlier queries: only sources matching each of them somewhere are searched."""
-        ast = parse_query(query)
-        priors = [parse_query(w) for w in within if w.strip()]
-        atoms = positive_atoms(ast, [])
-        code_ids = self.descendants(code) if code and self.code(code) else None
-        cands = []
-        for src in self.readable():
-            if name and name.lower() not in src["name"].lower():
-                continue
-            units = self.units(src, stem)
-            if any(not any(u.holds(pr, stem) for _, u in units) for pr in priors):
-                continue
-            spans = None
-            if code_ids is not None:
-                spans = [(c["start"], c["end"]) for c in self.codings
-                         if c["source"] == src["id"] and c["code"] in code_ids]
-            cands.append((src, units, spans))
-        # document frequencies of the query's words, for ranking
-        n_units = sum(len(u) for _, u, _ in cands) or 1
-        total_len = sum(len(u.spans) for _, us, _ in cands for _, u in us) or 1
-        avg = total_len / float(n_units)
-        df = [0] * len(atoms)
-        for _, units, _ in cands:
-            for _, u in units:
-                for k, a in enumerate(atoms):
-                    if u.atom(a, stem):
-                        df[k] += 1
-        idf = [math.log(1 + (n_units - d + 0.5) / (d + 0.5)) for d in df]
-        docs, unit_hits = [], 0
-        for src, units, spans in cands:
-            hits = []
-            for i, (b, u) in enumerate(units):
-                if scope == "participants" and b["researcher"]:
-                    continue
-                if scope == "researchers" and not b["researcher"]:
-                    continue
-                if spans is not None and not any(s < b["o"] + len(b["text"]) and e > b["o"] for s, e in spans):
-                    continue
-                if not u.holds(ast, stem):
-                    continue
-                marks, score = set(), 0.0
-                for k, a in enumerate(atoms):
-                    occ = u.atom(a, stem)
-                    for p, n in occ:
-                        marks.add((u.spans[p][0], u.spans[p + n - 1][1]))
-                    tf = len(occ)
-                    if tf:
-                        score += idf[k] * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * len(u.spans) / avg))
-                hits.append({"i": i, "o": b["o"], "ts": b["ts"], "t": b["t"], "speaker": b["speaker"],
-                             "researcher": b["researcher"], "text": b["text"], "spans": sorted(marks),
-                             "score": round(score, 3)})
-            if hits:
-                unit_hits += len(hits)
-                m = DATE_RX.search(src["name"])
-                docs.append({"source": src["id"], "name": src["name"], "units": len(units), "hits": hits,
-                             "best": max(h["score"] for h in hits), "date": "".join(m.groups()) if m else ""})
-        if sort == "name":
-            docs.sort(key=lambda d: natural(d["name"]))
-        elif sort == "hits":
-            docs.sort(key=lambda d: -len(d["hits"]))
-        elif sort == "date":
-            docs.sort(key=lambda d: (d["date"] == "", [-ord(c) for c in d["date"]]))
-        elif sort == "date_asc":
-            docs.sort(key=lambda d: (d["date"] == "", d["date"]))
-        else:
-            docs.sort(key=lambda d: -d["best"])
-        truncated = unit_hits > limit
-        if truncated:
-            left = limit
-            for d in docs:
-                d["hits"] = d["hits"][:max(0, left)]
-                left -= len(d["hits"])
-            docs = [d for d in docs if d["hits"]]
-        return {"docs": docs, "unit_hits": unit_hits, "truncated": truncated, "read": ast.show(),
-                "searched": len(cands), "dated": any(d["date"] for d in docs), "sorts": SORTS}
-
 
 def clean_address(value, strict=True):
     """An address for a link the researcher clicks: http or https, a host, and nothing

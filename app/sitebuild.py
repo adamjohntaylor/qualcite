@@ -410,7 +410,7 @@ class Site:
                 self.group[s["group"]]["sources"].append(s)
             turns = parse_turns(s["text"], self.researchers)
             edited, aside = s.get("edited") or {}, s.get("aside") or ()
-            if len(turns) >= 3:                      # the same rule as text.blocks_of
+            if len(turns) >= 3:                      # three turns or more make a transcript
                 s["transcript"] = True
                 s["blocks"] = [{"o": t["body"], "text": s["text"][t["body"]:t["end"]], "ts": t["ts"], "tsf": t["tsf"],
                                 "t": t["t"], "speaker": t["speaker"], "researcher": t["researcher"],

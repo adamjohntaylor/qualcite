@@ -32,6 +32,7 @@ import media                            # noqa: E402
 import model                            # noqa: E402
 import sitebuild                        # noqa: E402
 from study import Study                 # noqa: E402
+from text import parse_turns            # noqa: E402
 
 PSEUDONYMS = ["Helena", "Sylvia", "Agnes", "Julian"]
 
@@ -42,6 +43,47 @@ def free_port():
     port = s.getsockname()[1]
     s.close()
     return port
+
+
+# The project file as the checks read it. Until 4.2.1 these were Study.source_view, extracts and matrix, kept
+# in the program from the days when Qualcite showed interviews itself (before 1.0.0) and used since by the
+# checks alone; they are the checks' own now. The site has its own reading of a project (sitebuild.py).
+def view_of(st, sid):
+    src = st.source(sid)
+    text = st.text(src)
+    if text is None:
+        raise ValueError("This interview has not been built into the project yet.")
+    turns = parse_turns(text, st.researchers())
+    blocks = [{"n": t["n"], "o": t["body"], "text": text[t["body"]:t["end"]], "ts": t["ts"], "t": t["t"],
+               "speaker": t["speaker"], "researcher": t["researcher"]} for t in turns]
+    codings = [{"id": c["id"], "start": c["start"], "end": c["end"], "code": c["code"], "user": c["user"],
+                "note": c.get("note", ""), "created": c.get("created")} for c in st.codings if c["source"] == sid]
+    return {"id": sid, "name": src["name"], "group": src.get("group"), "transcript": len(turns) >= 3,
+            "blocks": blocks, "codings": codings, "length": len(text)}
+
+
+def extracts_of(st, cid):
+    ids, out = st.descendants(cid), []
+    for c in st.codings:
+        src = st.source(c["source"]) if c["code"] in ids else None
+        text = st.text(src) if src else None
+        if text is None:
+            continue
+        turn = ([t for t in parse_turns(text) if t["start"] <= c["start"]] or [None])[-1]
+        out.append({"id": c["id"], "source": src["id"], "source_name": src["name"], "start": c["start"], "end": c["end"],
+                    "text": text[c["start"]:c["end"]], "ts": turn["ts"] if turn else "",
+                    "speaker": turn["speaker"] if turn else "", "code": c["code"], "user": c["user"],
+                    "note": c.get("note", ""), "created": c.get("created")})
+    order = {s["id"]: i for i, s in enumerate(st.sources)}
+    return sorted(out, key=lambda e: (order.get(e["source"], 0), e["start"]))
+
+
+def matrix_of(st):
+    m = {}
+    for c in st.codings:
+        m.setdefault(c["code"], {}).setdefault(c["source"], 0)
+        m[c["code"]][c["source"]] += 1
+    return m
 
 
 class Site:
@@ -142,8 +184,8 @@ class Server:
         if m:                                        # reading an interview: the project file, as the site reads it
             st = self.study(m.group(1))
             if m.group(2):
-                return st.source_view(m.group(2))
-            return {"extracts": st.extracts(m.group(3), True)} if m.group(3) else st.matrix()
+                return view_of(st, m.group(2))
+            return {"extracts": extracts_of(st, m.group(3))} if m.group(3) else matrix_of(st)
         status, _h, body = self.raw("GET", path, headers={"X-Qualcite-Key": self.key})
         d = json.loads(body.decode("utf-8"))
         assert status == ok, "%s -> %d %s" % (path, status, d)
@@ -590,13 +632,6 @@ class PrepareAndCode(unittest.TestCase):
         r = self.s.post(self.P + "coding", {"source": sid, "start": 5, "end": 10 ** 9, "codes": [code]}, ok=400)
         self.assertIn("not inside the text", r["error"])
 
-    def test_3_the_project_can_still_be_searched_as_it_is_kept(self):
-        st = self.s.study(self.pid)                 # the query language, kept in study.py; the site has its own search
-        self.assertEqual([d["name"] for d in st.search("roster w/5 appeared")["docs"]], ["VOL_Agnes"])
-        self.assertEqual(sorted(d["name"] for d in st.search('"tool budget" NOT letter')["docs"]), ["COORD_Sylvia"])
-        r = st.search("volunteer*", "researchers")
-        self.assertTrue(r["docs"] and all(h["researcher"] for d in r["docs"] for h in d["hits"]))
-
     def test_4_ai_export_and_import(self):
         r = self.s.post(self.P + "ai/export")
         self.assertEqual((r["sources"], r["not_built_yet"]), (4, 0))
@@ -657,8 +692,13 @@ class PrepareAndCode(unittest.TestCase):
         code = self.s.post(self.P + "code", {"name": "Ownership"})["id"]
         a, b = self.passage(sid, "You feel like it's yours.")
         self.s.post(self.P + "coding", {"source": sid, "start": a, "end": b, "codes": [code]})
-        r = self.s.post(self.P + "prep/tidy-prepare")
-        self.assertEqual(r["counts"]["transcripts made ready"], 4)
+        # Rows an outside AI wrote before 2.9.16 are still used for an interview with no twin, where a project
+        # holds them (sources.rows_for). Nothing in Qualcite makes them since 4.2.1, so this check makes the
+        # pieces itself, with the pipeline's own script, as Qualcite did.
+        made = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "app", "pipeline", "nvivo_build.py"), "prepare",
+                               os.path.join(self.p["root"], "anonymised"), "--work", os.path.join(self.p["root"], "work", "tidy")],
+                              cwd=self.p["root"], capture_output=True, timeout=300)
+        self.assertEqual(made.returncode, 0, made.stderr.decode("utf-8", "replace"))
         wd = os.path.join(self.p["root"], "work", "tidy", "VOL_Agnes_anon")
         cues = json.load(open(os.path.join(wd, "cues.json")))["cues"]
         rows, prev = [], None                      # stands in for Claude: one row per turn, lightly tidied
@@ -673,7 +713,6 @@ class PrepareAndCode(unittest.TestCase):
                                                                                            "You feel as though it's yours.")
         with open(os.path.join(wd, "rows-01.json"), "w", encoding="utf-8") as f:
             json.dump(rows, f)
-        self.assertEqual(self.s.post(self.P + "prep/tidy-check")["counts"]["errors"], 0)
         r = self.s.post(self.P + "prep/finish", {"mode": "auto"})
         self.assertEqual((r["counts"]["replaced"], r["counts"]["codings lost"]), (1, 0))
         self.assertGreaterEqual(r["counts"]["codings carried"], 1)
@@ -755,9 +794,8 @@ class PrepareAndCode(unittest.TestCase):
         said = " ".join(b["text"] for b in v["blocks"])
         self.assertIn("[age]", said)
         self.assertNotIn("seventy-three", said)
-        self.assertFalse(self.s.post(self.P + "prep/tidy-check")["ok"])
-        self.s.post(self.P + "prep/tidy-prepare")
-        self.assertFalse(os.path.exists(os.path.join(self.p["root"], "work", "tidy", "VOL_Agnes_anon", "rows-01.json")))
+        st = {f["name"]: f for f in self.s.get(self.P + "prep/status")["files"]}
+        self.assertEqual(st["VOL_Agnes"]["wording"], "zoom")             # built from Zoom's turns, not from the old rows
 
     def test_9_export_and_the_project_root_hold_nothing_identifiable(self):
         status, head, body = self.s.raw("GET", self.P + "export.qdpx?k=" + self.s.key)

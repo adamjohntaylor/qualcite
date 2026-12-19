@@ -1002,9 +1002,8 @@ Paste everything the AI replied, from its first character to its last. Anything 
 
 Check and save | finds the answer in the reply and checks it. If it passes it is saved; if not, nothing is saved and the page says what is wrong.
 Copy the correction request | puts a message on the clipboard that tells the AI exactly what was wrong. Paste it into the same conversation, then paste the new reply here.
-Accept as they are | offered for tidying when there are warnings but no errors: for example, a word the AI corrected. Read the warnings first.
-Leave those out | offered for coding: keeps the codings that could be placed and drops the ones that could not.
-Do this piece again | sets aside what was saved for it, so you can paste a new reply. For tidying, later pieces of that transcript are set aside too.
+Leave those out | keeps the codings that could be placed and drops the ones that could not.
+Do this section again | sets aside what was saved for it, so you can paste a new reply.
 
 [outside.paste.import.pop-up-hint]
 About importing
