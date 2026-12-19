@@ -912,7 +912,7 @@
        from what the computer does (settled with Adam, 2026-12-18). The belt runs in front of the bench. */
     function fpBench(kind) {
       var what = kind === 'bench-find' ? '<g class="fp-m fp-m-sweep"><circle class="fp-ink-line" cx="-6" cy="-44" r="8" stroke-width="3"/><line class="fp-ink-line" x1="0" y1="-38" x2="8" y2="-30" stroke-width="3.5"/></g>'
-        : '<path class="fp-ink-line fp-tick" d="M -16 -42 L -9 -35 L 4 -50" stroke-width="3.5"/>';
+        : '<path class="fp-m fp-m-tick fp-ink-line fp-tick" d="M -16 -42 L -9 -35 L 4 -50" stroke-width="3.5"/>';
       return { back: '<g class="fp-person"><circle cx="26" cy="-76" r="9"/><path d="M 12 -28 L 12 -54 Q 12 -64 26 -64 Q 40 -64 40 -54 L 40 -28 Z"/></g>' +
           '<rect class="fp-shell" x="-46" y="-30" width="92" height="8" rx="1"/><rect class="fp-shell" x="-42" y="-22" width="7" height="36"/><rect class="fp-shell" x="35" y="-22" width="7" height="36"/>' +
           '<rect class="fp-paper" x="-30" y="-56" width="34" height="26" rx="1" transform="rotate(-4 -13 -43)"/>' + what,
@@ -1022,12 +1022,13 @@
     }
     /* How each station stands: '' (not reached, faded), done (half faded, green lamp), doing (amber), failed (red),
        needs (blue: a step needs the researcher). From the same state as the cards, the Now line and the bar. */
+    var fpBusy = null;      /* 3.6.13: the station whose button's request is under way (step 3's build of the table) */
     function fpStates() {
       var how = partStates(), d = st.run, out = [];
       var s0 = !!st.raw && !st.inbox && !st.misplaced, s1 = !!(st.review || st.table), s2 = !!st.table;
       out.push(nowAt === 0 || nowAt === 'store' ? 'needs' : s0 ? 'done' : '');
       out.push(st.draft && st.draft.running ? 'doing' : nowAt === 1 ? 'needs' : s1 ? 'done' : '');
-      out.push(nowAt === 2 ? 'needs' : s2 ? 'done' : '');
+      out.push(fpBusy === 2 ? 'doing' : nowAt === 2 ? 'needs' : s2 ? 'done' : '');   /* 3.6.13: while the table is built */
       how.forEach(function (h) { out.push(h); });
       out.push(reportReady() ? 'done' : '');
       /* the run to be started, or started again: the first part needs you to press Start (step 4) */
@@ -1837,6 +1838,7 @@
       if (act === 'add') body2 = { sheet: $('#pa-sheet').value, term: $('#pa-term').value, substitution: $('#pa-sub').value, form: $('#pa-form').value };
       var label = b.textContent;
       b.disabled = true; b.textContent = Wt('common.working.button');
+      if (act === 'build') { fpBusy = 2; drawFactory(); }
       api(P(act === 'ai-export' ? 'ai/export' : 'prep/' + act), body2).then(function (r) {
         var n = stepOf[act], line = counts(r.counts);
         if (act === 'ai-export') line = 'Written to the folder ' + r.folder + ' in the project folder: ' + plural(r.sources, 'interview') + ', ' + plural(r.codes, 'code') + ' in the codebook' +
@@ -1845,12 +1847,14 @@
         if (act !== 'ai-export' && r.sources) line += (line ? '\n' : '') + 'In the project: ' + counts(r.sources) + '  ·  with no group: ' + (r.no_group || 0) + (r.not_identified ? '  ·  of which not matched to a participant: ' + r.not_identified : '');
         if (r.recordings) line += (line ? '\n' : '') + 'Recordings: ' + counts(r.recordings);
         return load(true).then(function () {
+          if (act === 'build') { fpBusy = null; drawFactory(); }
           say(n, r, line);
           if (act === 'add' && r.ok) { $('#pa-term').value = ''; $('#pa-sub').value = ''; $('#pa-form').value = ''; }
           if (act === 'tidy-prepare' && T.src) loadPiece(T);
           if (b.isConnected) { b.disabled = false; b.textContent = label; }
         });
       }).catch(function (err) {
+        if (act === 'build') { fpBusy = null; drawFactory(); }
         b.disabled = false; b.textContent = label;
         /* why the export was not written stays on the page, beside its button, until it is tried again */
         var o = $('#ex-out');

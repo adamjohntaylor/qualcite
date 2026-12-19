@@ -339,6 +339,23 @@ def main():
             page.click("#fp-b-1 .fp-person")
             page.wait_for_timeout(200)
             check("3.6.12: a click on the drawing of a workbench (step 2) opens its card", open_cards() == ["st-1"], str(open_cards()))
+            # ---- 3.6.13: step 3's station works while the table is built ---------------------------
+            page.dispatch_event("#fp-2", "click")
+            page.wait_for_timeout(200)
+            held = []
+            page.route("**/prep/build", lambda rt: held.append(rt))
+            page.click('#st-2 [data-act="build"]')
+            page.wait_for_function("document.querySelector('#fp-2').classList.contains('fp-doing')", timeout=10000)
+            moving = page.evaluate("""() => [document.querySelector('#fp-picture').classList.contains('fp-moving'),
+                getComputedStyle(document.querySelector('#fp-b-2 .fp-m-tick')).animationName]""")
+            check("3.6.13: while the table is built, station 3 is amber and its tick is drawn over and over", moving == [True, "fp-tick"], str(moving))
+            for _ in range(50):
+                if held: break
+                page.wait_for_timeout(100)
+            held[0].continue_()
+            page.wait_for_function("!document.querySelector('#fp-2').classList.contains('fp-doing')", timeout=120000)
+            page.unroute("**/prep/build")
+            check("3.6.13: when the table is built, station 3 stops", not page.evaluate("document.querySelector('#fp-picture').classList.contains('fp-moving')"))
             # ---- 3.6.11: one card open at a time, but for Expand all ---------------------------
             page.set_viewport_size({"width": 1280, "height": 900})
             show("words")

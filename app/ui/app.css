@@ -458,6 +458,7 @@ main.fp-both{max-width:none}
 @keyframes fp-roll{to{stroke-dashoffset:-28}}
 @keyframes fp-spin{to{transform:rotate(360deg)}}
 @keyframes fp-stamp{0%,45%{transform:translateY(0)}58%{transform:translateY(18px)}72%,100%{transform:translateY(0)}}
+@keyframes fp-tick{0%{stroke-dashoffset:32}60%,100%{stroke-dashoffset:0}}
 @keyframes fp-sweep{from{transform:translateX(-8px)}to{transform:translateX(8px)}}
 @keyframes fp-wave{0%,100%{opacity:0}40%{opacity:1}}
 @keyframes fp-flick{0%,100%{opacity:1}30%{opacity:.55}60%{opacity:.85}}
@@ -472,6 +473,7 @@ main.fp-both{max-width:none}
 .fp-moving .fp-doing .fp-m-spin{animation:fp-spin 2.4s linear infinite}
 .fp-moving .fp-doing .fp-m-spinr{animation:fp-spin 1.6s linear infinite reverse}
 .fp-moving .fp-doing .fp-m-stamp{animation:fp-stamp 1.3s ease-in infinite}
+.fp-moving .fp-doing .fp-m-tick{stroke-dasharray:32;animation:fp-tick 1.4s ease-in-out infinite}
 .fp-moving .fp-doing .fp-m-sweep{animation:fp-sweep 1.6s ease-in-out infinite alternate}
 .fp-moving .fp-doing .fp-m-w1{animation:fp-wave 1.4s infinite}
 .fp-moving .fp-doing .fp-m-w2{animation:fp-wave 1.4s .25s infinite}
