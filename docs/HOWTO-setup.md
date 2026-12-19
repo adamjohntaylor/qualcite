@@ -14,7 +14,7 @@ For a co-researcher (or anyone) running Qualcite on their own Windows computer, 
 1. Download `Qualcite-<version>.zip` from the release.
 2. Unzip it **outside OneDrive**, for example to `C:\Users\<you>\Qualcite`. Setup refuses to run from inside OneDrive.
 3. In that folder, double-click **`Setup.cmd`**. If Windows says it protected your PC, choose *More info*, then *Run anyway*.
-4. Leave it to run. The model download is 5.7 GB and can take an hour or more. If anything stops it (the network, a restart), double-click `Setup.cmd` again: it keeps what is done and carries on where it stopped.
+4. Leave it to run. The Python step can sit for several minutes with nothing new on the screen; that is the installer at work. The model download is 5.7 GB and can take an hour or more. If anything stops it (the network, a restart), double-click `Setup.cmd` again: it keeps what is done and carries on where it stopped.
 5. If Setup stops, its last line in red, *Setup stopped: ...*, says why. Put that right and run it again.
 6. At the end it lists each part and how it went. Start Qualcite from the **Qualcite** shortcut it puts on the Desktop.
 

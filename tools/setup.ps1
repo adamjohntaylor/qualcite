@@ -180,7 +180,7 @@ $py = Find-Python
 if ($py -and $py.Major -eq 3 -and $py.Minor -ge $PythonMinor) {
     Good "Python $($py.Major).$($py.Minor) is already here."
 } else {
-    Say "Installing Python $PythonVersion for this user (about 30 MB)..."
+    Say "Installing Python $PythonVersion for this user (about 30 MB). This can take several minutes, with nothing shown..."
     $inst = [IO.Path]::Combine($Downloads, "python-$PythonVersion-amd64.exe")
     Fetch $PythonUrl $inst ''
     $sig = Get-AuthenticodeSignature -FilePath $inst
@@ -245,7 +245,15 @@ $Results['Language model'] = $ModelFile
 # -- 4. ffmpeg (optional) ---------------------------------------------------------------
 Head '4. ffmpeg (only for making audio files with word_to_vtt)'
 try {
+    # What an earlier run of Setup put here is used, whether or not this window's Path knows of it yet
+    # (a second run in the same window fetched all of it again: seen in Windows Sandbox, 4.2.4).
+    $ffDir = [IO.Path]::Combine($Base, 'ffmpeg')
+    $ffLinks = [IO.Path]::Combine($env:LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links')
+    $ffHave = $null
+    if (Test-Path $ffDir) { $ffHave = Get-ChildItem -Path $ffDir -Recurse -Filter ffmpeg.exe | Select-Object -First 1 }
     if (Get-Command ffmpeg -ErrorAction SilentlyContinue) { Good 'Already here.' }
+    elseif ($ffHave) { Add-UserPath $ffHave.DirectoryName; Good 'Already here.' }
+    elseif (Test-Path ([IO.Path]::Combine($ffLinks, 'ffmpeg.exe'))) { $env:Path = $env:Path + ';' + $ffLinks; Good 'Already here.' }
     else {
         $done = $false
         if (Get-Command winget -ErrorAction SilentlyContinue) {
