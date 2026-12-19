@@ -1022,12 +1022,13 @@
     }
     /* How each station stands: '' (not reached, faded), done (half faded, green lamp), doing (amber), failed (red),
        needs (blue: a step needs the researcher). From the same state as the cards, the Now line and the bar. */
-    var fpBusy = null;      /* 3.6.13: the station whose button's request is under way (step 3's build of the table) */
+    var fpBusy = null;      /* the station whose button's request is under way: step 2's Find the names (3.6.14), step 3's build of the table (3.6.13) */
+    var FP_BUSY = { scan: 1, build: 2 };
     function fpStates() {
       var how = partStates(), d = st.run, out = [];
       var s0 = !!st.raw && !st.inbox && !st.misplaced, s1 = !!(st.review || st.table), s2 = !!st.table;
       out.push(nowAt === 0 || nowAt === 'store' ? 'needs' : s0 ? 'done' : '');
-      out.push(st.draft && st.draft.running ? 'doing' : nowAt === 1 ? 'needs' : s1 ? 'done' : '');
+      out.push(fpBusy === 1 || (st.draft && st.draft.running) ? 'doing' : nowAt === 1 ? 'needs' : s1 ? 'done' : '');
       out.push(fpBusy === 2 ? 'doing' : nowAt === 2 ? 'needs' : s2 ? 'done' : '');   /* 3.6.13: while the table is built */
       how.forEach(function (h) { out.push(h); });
       out.push(reportReady() ? 'done' : '');
@@ -1838,7 +1839,7 @@
       if (act === 'add') body2 = { sheet: $('#pa-sheet').value, term: $('#pa-term').value, substitution: $('#pa-sub').value, form: $('#pa-form').value };
       var label = b.textContent;
       b.disabled = true; b.textContent = Wt('common.working.button');
-      if (act === 'build') { fpBusy = 2; drawFactory(); }
+      if (FP_BUSY[act]) { fpBusy = FP_BUSY[act]; drawFactory(); }
       api(P(act === 'ai-export' ? 'ai/export' : 'prep/' + act), body2).then(function (r) {
         var n = stepOf[act], line = counts(r.counts);
         if (act === 'ai-export') line = 'Written to the folder ' + r.folder + ' in the project folder: ' + plural(r.sources, 'interview') + ', ' + plural(r.codes, 'code') + ' in the codebook' +
@@ -1847,14 +1848,14 @@
         if (act !== 'ai-export' && r.sources) line += (line ? '\n' : '') + 'In the project: ' + counts(r.sources) + '  ·  with no group: ' + (r.no_group || 0) + (r.not_identified ? '  ·  of which not matched to a participant: ' + r.not_identified : '');
         if (r.recordings) line += (line ? '\n' : '') + 'Recordings: ' + counts(r.recordings);
         return load(true).then(function () {
-          if (act === 'build') { fpBusy = null; drawFactory(); }
+          if (FP_BUSY[act]) { fpBusy = null; drawFactory(); }
           say(n, r, line);
           if (act === 'add' && r.ok) { $('#pa-term').value = ''; $('#pa-sub').value = ''; $('#pa-form').value = ''; }
           if (act === 'tidy-prepare' && T.src) loadPiece(T);
           if (b.isConnected) { b.disabled = false; b.textContent = label; }
         });
       }).catch(function (err) {
-        if (act === 'build') { fpBusy = null; drawFactory(); }
+        if (FP_BUSY[act]) { fpBusy = null; drawFactory(); }
         b.disabled = false; b.textContent = label;
         /* why the export was not written stays on the page, beside its button, until it is tried again */
         var o = $('#ex-out');

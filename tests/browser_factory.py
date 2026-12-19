@@ -356,6 +356,23 @@ def main():
             page.wait_for_function("!document.querySelector('#fp-2').classList.contains('fp-doing')", timeout=120000)
             page.unroute("**/prep/build")
             check("3.6.13: when the table is built, station 3 stops", not page.evaluate("document.querySelector('#fp-picture').classList.contains('fp-moving')"))
+            # ---- 3.6.14: step 2's station works while the names are found ---------------------------
+            page.dispatch_event("#fp-1", "click")
+            page.wait_for_timeout(200)
+            held = []
+            page.route("**/prep/scan", lambda rt: held.append(rt))
+            page.click('#st-1 [data-act="scan"]')
+            page.wait_for_function("document.querySelector('#fp-1').classList.contains('fp-doing')", timeout=10000)
+            moving = page.evaluate("""() => [document.querySelector('#fp-picture').classList.contains('fp-moving'),
+                getComputedStyle(document.querySelector('#fp-b-1 .fp-m-sweep')).animationName]""")
+            check("3.6.14: while the names are found, station 2 is amber and its glass sweeps", moving == [True, "fp-sweep"], str(moving))
+            for _ in range(50):
+                if held: break
+                page.wait_for_timeout(100)
+            held[0].continue_()
+            page.wait_for_function("!document.querySelector('#fp-1').classList.contains('fp-doing')", timeout=120000)
+            page.unroute("**/prep/scan")
+            check("3.6.14: when the names are found, station 2 stops", not page.evaluate("document.querySelector('#fp-picture').classList.contains('fp-moving')"))
             # ---- 3.6.11: one card open at a time, but for Expand all ---------------------------
             page.set_viewport_size({"width": 1280, "height": 900})
             show("words")
