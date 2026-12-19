@@ -1032,7 +1032,7 @@ def mishear_pass(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pau
 # The list, as step 2 shows it (for the researcher's own screen)
 # --------------------------------------------------------------------------
 def rows(locked):
-    """The waiting rows, in the shape handover.suggestions gives its own."""
+    """The waiting rows, as the list of step 3 shows them (qualcite.suggestions_view)."""
     if not locked:
         return []
     rec = record(locked)
@@ -1044,7 +1044,7 @@ def rows(locked):
                     "substitution": r.get("substitution") or "", "where": r.get("where", ""),
                     "why": r.get("why", ""), "same_as": ("m:" + r["same_as"]) if r.get("same_as") else "",
                     "certain": bool(r.get("certain")), "origin": "local", "normal": r.get("normal") or "",
-                    "only": r.get("only") or "", "marker": False, "found_in": 1})
+                    "only": r.get("only") or ""})
     return out
 
 

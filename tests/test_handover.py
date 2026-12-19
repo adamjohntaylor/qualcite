@@ -9,6 +9,7 @@ Everything runs on the synthetic study. Nothing here reads a real study, and
 no AI is called: the replies an AI would give are written by the tests.
 """
 import csv
+import hashlib
 import json
 import os
 import re
@@ -52,6 +53,24 @@ def identifiable_strings(p):
     for d, _dirs, files in os.walk(p["locked"]):
         out += [f for f in files if f not in ("qualcite-store.json",)]
     return out
+
+
+def local_rows(p, rows):
+    """Put rows on the list of step 3 as the local model keeps them, in the locked store
+    (<locked>/draft/suggestions.json). Until 4.2.3 these checks wrote the file a second look by
+    Claude came back as; what is checked is the judging and deciding of a row, which was always
+    the same for both."""
+    out = []
+    for r in rows:
+        term, sheet = " ".join(r["term"].split()), r.get("sheet", "")
+        out.append({"id": hashlib.sha1(("%s|%s" % (sheet.lower(), term)).encode("utf-8")).hexdigest()[:12],
+                    "term": term, "sheet": sheet, "substitution": r.get("substitution", ""),
+                    "where": r.get("where", ""), "why": r.get("why", ""), "same_as": " ".join(str(r.get("same_as") or "").split()).casefold(),
+                    "certain": bool(r.get("certain"))})
+    folder = os.path.join(p["locked"], "draft")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "suggestions.json"), "w", encoding="utf-8") as f:
+        json.dump({"rows": out}, f)
 
 
 class HandOver(unittest.TestCase):
@@ -107,10 +126,11 @@ class HandOver(unittest.TestCase):
         self.anonymise()
         r = self.report()
         self.assertEqual(r["raw_without"], 0)
-        self.assertEqual(n_of(r), {"not_reviewed": 4, "not_built": 4, "changed": 0, "not_coded": 0, "no_group": 0})
-        self.assertEqual(r["waiting"]["not_reviewed"]["names"], NAMES)        # anonymised names, and only those
-        self.assertEqual((r["interviews"], r["for_ai"], r["review"]["n"], r["code"]["n"]), (4, 4, 4, 0))
-        self.assertNotIn("tidy", r)
+        self.assertEqual(n_of(r), {"not_built": 4, "changed": 0, "not_coded": 0, "no_group": 0})
+        self.assertEqual(r["waiting"]["not_built"]["names"], NAMES)           # anonymised names, and only those
+        self.assertEqual((r["interviews"], r["for_ai"], r["code"]["n"]), (4, 0, 0))
+        for gone in ("tidy", "review", "skip"):                               # the one job of an outside AI is coding
+            self.assertNotIn(gone, r)
         self.assertFalse(r["code"]["ready"])
         # since 4.2.1 the one job an outside AI is given is coding: no sentence and no brief for anything else
         self.assertEqual((sorted(r["say"]), sorted(r["writes"]), sorted(r["then"])), (["code"], ["code"], ["code"]))
@@ -164,78 +184,61 @@ class HandOver(unittest.TestCase):
         self.assertNotIn("esc(st.say.tidy)", js)
         self.assertNotIn("First make it ready for Claude on the", js)   # no step of Prepare sends you to another page first
 
-    def test_06_the_second_look_comes_back_as_a_file(self):
-        path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
-        claude = {"reviewed": ["COORD_Helena", "COORD_Sylvia", "VOL_Julian"], "suggestions": [
-            {"term": "post office", "sheet": "Roles and descriptions", "substitution": "[former workplace]",
-             "where": "VOL_Julian 00:00:21 Julian", "certain": False, "why": "a former employer in a small suburb"},
-            {"term": "seventy-three", "sheet": "roles and descriptions", "substitution": "[age]", "where": "VOL_Agnes"},
-            {"term": "[suburb A] hall", "sheet": "Places", "substitution": "[hall A]", "where": "COORD_Sylvia"},
-            {"term": "", "sheet": "Places"}, "not a row"]}
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(claude, f)
+    def test_06_a_suggestion_is_decided_and_each_decision_is_recorded(self):
+        """Until 4.2.3 the rows of this check came back from Claude as a file in the project folder. They are
+        the local model's now, kept in the locked store; deciding a row and recording it is as it was."""
+        found = [{"term": "post office", "sheet": "Roles and descriptions", "substitution": "[former workplace]",
+                  "where": "VOL_Julian 00:00:21 Julian", "certain": False, "why": "a former employer in a small suburb"},
+                 {"term": "seventy-three", "sheet": "Roles and descriptions", "substitution": "[age]", "where": "VOL_Agnes"},
+                 {"term": "Wren Hall", "sheet": "Places", "substitution": "[hall A]", "where": "COORD_Sylvia"}]
+        local_rows(self.p, found)
         st = self.s.get(self.P + "prep/status")
         rows = {r["term"]: r for r in st["suggestions"]["rows"]}
-        self.assertEqual(sorted(rows), ["[suburb A] hall", "post office", "seventy-three"])   # what is not a row is left out
-        self.assertEqual(rows["seventy-three"]["sheet"], "Roles and descriptions")
-        self.assertTrue(rows["[suburb A] hall"]["marker"])
-        self.assertEqual(rows["post office"]["found_in"], 1)
+        self.assertEqual(sorted(rows), ["Wren Hall", "post office", "seventy-three"])
+        self.assertEqual((rows["seventy-three"]["sheet"], rows["post office"]["origin"]), ("Roles and descriptions", "local"))
         self.assertFalse(rows["post office"]["certain"])
-        r = self.report()
-        self.assertEqual(r["waiting"]["not_reviewed"]["names"], ["VOL_Agnes"])        # the one Claude did not list
-        self.assertEqual(r["review"]["suggestions"], 3)
-        # a phrase holding a replacement is not the raw wording, and cannot go into the table
-        e = self.s.post(self.P + "prep/suggest", {"id": rows["[suburb A] hall"]["id"], "action": "accept"}, ok=400)
-        self.assertIn("square brackets", e["error"])
-        # reject one: it leaves the file, and is not offered again when Claude writes it again
+        self.assertFalse(os.path.exists(os.path.join(self.p["root"], "work", "review", "suggestions.json")))   # none of it in the project folder
+        # reject one: it leaves the list, and is not offered again if the model finds it again
         self.s.post(self.P + "prep/suggest", {"id": rows["seventy-three"]["id"], "action": "reject"})
-        self.assertNotIn("seventy-three", read(path))
+        self.assertNotIn("seventy-three", [r["term"] for r in self.s.get(self.P + "prep/status")["suggestions"]["rows"]])
         # accept one, with the replacement changed first. It is ordinary words with no capital letter, so
         # Qualcite first says how often the raw transcripts have it (0.16.0), and adds nothing until answered
         r = self.s.post(self.P + "prep/suggest", {"id": rows["post office"]["id"], "action": "accept",
                                                   "substitution": "[former employer]"})
         self.assertEqual((r["ok"], r["need"]), (False, "checked"))
         self.assertIn("once, in 1 of the 4 raw transcripts", r["text"])
-        self.assertIn("post office", read(path))
+        self.assertIn("post office", [x["term"] for x in self.s.get(self.P + "prep/status")["suggestions"]["rows"]])
         r = self.s.post(self.P + "prep/suggest", {"id": rows["post office"]["id"], "action": "accept",
                                                   "substitution": "[former employer]", "checked": True})
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["counts"], {"rows added": 1})
-        left = json.loads(read(path))
-        self.assertEqual([x["term"] for x in left["suggestions"] if isinstance(x, dict) and x.get("term")], ["[suburb A] hall"])
-        self.assertEqual(left["reviewed"], claude["reviewed"])
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(claude, f)                                               # Claude writes the same rows again
+        self.assertEqual([x["term"] for x in self.s.get(self.P + "prep/status")["suggestions"]["rows"]], ["Wren Hall"])
+        local_rows(self.p, found)                                              # the model finds the same rows again
         sg = self.s.get(self.P + "prep/status")["suggestions"]
-        self.assertEqual(sg["rejected_before"], 1)
-        self.assertNotIn("seventy-three", [x["term"] for x in sg["rows"]])
+        self.assertNotIn("seventy-three", [x["term"] for x in sg["rows"]])     # rejected: not offered again
         self.assertEqual(sg["accepted"], 1)
-        self.s.post(self.P + "prep/suggest", {"id": rows["[suburb A] hall"]["id"], "action": "reject"})
+        self.s.post(self.P + "prep/suggest", {"id": rows["Wren Hall"]["id"], "action": "reject"})
         self.s.post(self.P + "prep/suggest", {"id": rows["post office"]["id"], "action": "reject"})
-        # the record in the project folder holds fingerprints and numbers, never a phrase
-        rec = read(os.path.join(self.p["root"], "records", "review.json"))
-        for term in ("post office", "seventy-three", "hall"):
-            self.assertNotIn(term, rec)
         # each decision, with its phrase, is recorded in the locked store and nowhere in the project folder
         with open(os.path.join(self.p["audit"], model.DECISIONS_NAME), encoding="utf-8-sig", newline="") as f:
             kept = list(csv.DictReader(f))
+        by = " (found by the local model)"
         self.assertEqual([(k["decision"], k["phrase"], k["replace with"]) for k in kept],
-                         [("rejected", "seventy-three", "[age]"), ("accepted", "post office", "[former employer]"),
-                          ("rejected", "[suburb A] hall", "[hall A]"), ("rejected", "post office", "[former workplace]")])
+                         [("rejected" + by, "seventy-three", "[age]"), ("accepted" + by, "post office", "[former employer]"),
+                          ("rejected" + by, "Wren Hall", "[hall A]"), ("rejected" + by, "post office", "[former workplace]")])
         self.assertEqual((kept[0]["sheet"], kept[1]["judgement call"], kept[0]["decided by"]),
                          ("Roles and descriptions", "yes", "Researcher"))
         self.assertTrue(all(k["when"] for k in kept))
         self.assertEqual(self.s.get(self.P + "prep/status")["decisions"], 4)
         for d, _dirs, files in os.walk(self.p["root"]):
             self.assertNotIn(model.DECISIONS_NAME, files)
+            for name in files:                                                 # and no phrase of a row either
+                if name.endswith(".json"):
+                    self.assertNotIn("Wren Hall", read(os.path.join(d, name)), name)
 
     def test_06b_no_decision_without_its_record(self):
-        path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
-        before = read(path)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"reviewed": [], "suggestions": [
-                {"term": "=cmd|' /C calc'!A0", "sheet": "Places", "substitution": "[x]"},
-                {"term": "Tuesdays", "sheet": "Dates", "substitution": "[weekday]"}]}, f)
+        local_rows(self.p, [{"term": "=cmd|' /C calc'!A0", "sheet": "Places", "substitution": "[x]"},
+                            {"term": "Tuesdays", "sheet": "Dates", "substitution": "[weekday]"}])
         rows = {r["term"]: r for r in self.s.get(self.P + "prep/status")["suggestions"]["rows"]}
         record = os.path.join(self.p["audit"], model.DECISIONS_NAME)
         held = record + ".held"
@@ -246,7 +249,7 @@ class HandOver(unittest.TestCase):
                 e = self.s.post(self.P + "prep/suggest", {"id": rows["Tuesdays"]["id"], "action": action}, ok=400)
                 self.assertIn("could not be written", e["error"])
                 self.assertNotIn(self.p["locked"], e["error"])
-            self.assertIn("Tuesdays", read(path))                              # nothing was decided
+            self.assertIn("Tuesdays", [r["term"] for r in self.s.get(self.P + "prep/status")["suggestions"]["rows"]])   # nothing was decided
             self.assertNotIn("Tuesdays", subprocess.run(
                 [sys.executable, "-B", "-c", "import openpyxl,sys;wb=openpyxl.load_workbook(sys.argv[1]);"
                  "print([c.value for ws in wb for r in ws.iter_rows() for c in r if c.value])", self.p["table"]],
@@ -262,32 +265,31 @@ class HandOver(unittest.TestCase):
             kept = list(csv.DictReader(f))
         self.assertEqual(len(kept), 6)
         self.assertTrue(kept[4]["phrase"].startswith("'="))
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(before)
-        self.s.get(self.P + "prep/status")                 # taken in now, as it was before this check
+        self.assertEqual(self.s.get(self.P + "prep/status")["suggestions"]["rows"], [])
 
     def test_06c_accept_all_takes_every_row_left_on_the_list(self):
         """Asked for by Adam on Governance (0.15.4): reject the rows that are wrong one by one,
         then accept the rest together. Each goes in exactly as Accept adds it, and is recorded."""
-        path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
         record = os.path.join(self.p["audit"], model.DECISIONS_NAME)
-        before = read(path)
+        by = " (found by the local model)"
+
+        def listed():
+            return self.s.get(self.P + "prep/status")["suggestions"]["rows"]
 
         def decided():
             with open(record, encoding="utf-8-sig", newline="") as f:
                 return list(csv.DictReader(f))
         n0 = len(decided())
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"reviewed": [], "suggestions": [
-                {"term": "Zebulon Works", "sheet": "Organisations", "substitution": "[organisation Z]", "certain": True},
-                {"term": syn.REPLACE[0][1], "sheet": syn.REPLACE[0][0], "substitution": "[something else]"},
-                {"term": "Marrowby Lane", "sheet": "Places", "substitution": "[street M]", "where": "VOL_Agnes"},
-                {"term": "Fennimore", "sheet": "Places", "substitution": "[town F]"},
-                {"term": "[suburb A] oval", "sheet": "Places", "substitution": "[oval A]"},
-                {"term": "Brindlewick", "sheet": "", "substitution": "[x]"},
-                {"term": "Osterbury", "sheet": "Places", "substitution": ""},
-                {"term": "Kettlesing", "sheet": "Places", "substitution": "[town K]"}]}, f)
-        rows = {r["term"]: r for r in self.s.get(self.P + "prep/status")["suggestions"]["rows"]}
+        local_rows(self.p, [
+            {"term": "Zebulon Works", "sheet": "Organisations", "substitution": "[organisation Z]", "certain": True},
+            {"term": syn.REPLACE[0][1], "sheet": syn.REPLACE[0][0], "substitution": "[something else]"},
+            {"term": "Marrowby Lane", "sheet": "Places", "substitution": "[street M]", "where": "VOL_Agnes"},
+            {"term": "Fennimore", "sheet": "Places", "substitution": "[town F]"},
+            {"term": "Oval (east)", "sheet": "Places", "substitution": "[oval A]"},
+            {"term": "Brindlewick", "sheet": "", "substitution": "[x]"},
+            {"term": "Osterbury", "sheet": "Places", "substitution": ""},
+            {"term": "Kettlesing", "sheet": "Places", "substitution": "[town K]"}])
+        rows = {r["term"]: r for r in listed()}
         self.assertEqual(len(rows), 8)
         # nothing is accepted unless the page says which rows it was showing
         e = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": []}, ok=400)
@@ -302,33 +304,30 @@ class HandOver(unittest.TestCase):
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["counts"], {"added to the table": 2, "already in the table": 0, "left on the list": 5})
         self.assertEqual(sorted(x["term"] for x in r["suggestions"]["rows"]),
-                         sorted(["Brindlewick", "Kettlesing", "Osterbury", "[suburb A] oval", syn.REPLACE[0][1]]))
-        for words in ("square brackets", "no sheet chosen", "nothing to be replaced with", "after this page was loaded",
+                         sorted(["Brindlewick", "Kettlesing", "Osterbury", "Oval (east)", syn.REPLACE[0][1]]))
+        for words in ("cannot be accepted until the replacement is changed", "no sheet chosen", "nothing to be replaced with", "after this page was loaded",
                       "already in your table with a different replacement"):   # seen beforehand, and not tried (0.18.0)
             self.assertIn(words, r["out"])
         kept = decided()[n0:]
         self.assertEqual([(k["decision"], k["phrase"], k["sheet"], k["replace with"]) for k in kept],
-                         [("rejected", "Fennimore", "Places", "[town F]"),
-                          ("accepted with the rest", "Zebulon Works", "Organisations", "[organisation Z]"),
-                          ("accepted with the rest", "Marrowby Lane", "Places", "[street A]")])
+                         [("rejected" + by, "Fennimore", "Places", "[town F]"),
+                          ("accepted with the rest" + by, "Zebulon Works", "Organisations", "[organisation Z]"),
+                          ("accepted with the rest" + by, "Marrowby Lane", "Places", "[street A]")])
         self.assertTrue(all(k["decided by"] == "Researcher" and k["when"] for k in kept))
         self.assertEqual([(k["where it was seen"], k["why it was suggested"]) for k in kept[1:]],
                          [("", ""), ("VOL_Agnes", "")])              # an empty cell is left empty
-        left = [x["term"] for x in json.loads(read(path))["suggestions"]]
-        self.assertNotIn("Zebulon Works", left)                     # a decided row leaves the file, as with Accept
+        left = [x["term"] for x in listed()]
+        self.assertNotIn("Zebulon Works", left)                     # a decided row leaves the list, as with Accept
         self.assertNotIn("Marrowby Lane", left)
         # a row the table already holds is counted as such, and still recorded
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"reviewed": [], "suggestions": [
-                {"term": "Zebulon Works", "sheet": "Organisations", "substitution": "[organisation Z]"}]}, f)
-        row = self.s.get(self.P + "prep/status")["suggestions"]["rows"][0]
+        local_rows(self.p, [{"term": "Zebulon Works", "sheet": "Organisations", "substitution": "[organisation Z]"}])
+        row = listed()[0]
         r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": [{"id": row["id"]}]})
         self.assertEqual(r["counts"], {"added to the table": 0, "already in the table": 1, "left on the list": 0})
-        self.assertEqual(decided()[-1]["decision"], "accepted with the rest (already in the table)")
+        self.assertEqual(decided()[-1]["decision"], "accepted with the rest" + by + " (already in the table)")
         # with the record open in Excel nothing is accepted
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"reviewed": [], "suggestions": [{"term": "Pellwater", "sheet": "Places", "substitution": "[x]"}]}, f)
-        row = self.s.get(self.P + "prep/status")["suggestions"]["rows"][0]
+        local_rows(self.p, [{"term": "Pellwater", "sheet": "Places", "substitution": "[x]"}])
+        row = listed()[0]
         held = record + ".held"
         os.rename(record, held)
         os.mkdir(record)                                             # stands in for a file that cannot be written
@@ -338,28 +337,14 @@ class HandOver(unittest.TestCase):
         finally:
             os.rmdir(record)
             os.rename(held, record)
-        self.assertEqual(len(self.s.get(self.P + "prep/status")["suggestions"]["rows"]), 1)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(before)
-        self.s.get(self.P + "prep/status")                 # taken in now, as it was before this check
+        self.assertEqual(len(listed()), 1)
+        local_rows(self.p, [])                             # the list is empty again for the checks that follow
 
-    def test_07_anonymising_again_puts_a_transcript_back_for_its_second_look(self):
+    def test_07_anonymising_again_uses_what_was_accepted(self):
         self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
         vtt = read(os.path.join(self.p["anonymised"], "VOL_Julian_anon.vtt"))
         self.assertIn("[former employer]", vtt)
         self.assertNotIn("post office", vtt)
-        r = self.report()
-        self.assertEqual(r["waiting"]["not_reviewed"]["names"], ["VOL_Agnes", "VOL_Julian"])
-        # Qualcite's own rewriting of the file (a rejection) is not a second look by anyone
-        path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"reviewed": [], "suggestions": [{"term": "bless him", "sheet": "Places", "substitution": "[x]"}]}, f)
-        row = self.s.get(self.P + "prep/status")["suggestions"]["rows"][0]
-        self.s.post(self.P + "prep/suggest", {"id": row["id"], "action": "reject"})
-        self.assertEqual(self.report()["waiting"]["not_reviewed"]["names"], ["VOL_Agnes", "VOL_Julian"])
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump({"reviewed": ["VOL_Julian_anon.vtt", "VOL_Agnes"], "suggestions": []}, f)
-        self.assertEqual(self.report()["waiting"]["not_reviewed"]["n"], 0)
 
     def test_09_built_into_the_project(self):
         """Until 4.2.1 this was where tidying by copy and paste was checked, and one interview was built
@@ -475,18 +460,14 @@ class HandOver(unittest.TestCase):
         self.assertTrue(self.s.post(self.P + "prep/apply")["ok"])
         r = self.report()
         self.assertIn("VOL_Agnes", r["waiting"]["changed"]["names"])
-        self.assertIn("VOL_Agnes", r["waiting"]["not_reviewed"]["names"])
         self.s.post(self.P + "prep/finish", {"mode": "auto"})
         # the sections cut for coding follow the text: codings kept for an earlier wording are set aside
         sid = self.sid("VOL_Agnes")
         self.assertEqual(self.s.get(self.P + "paste/code?source=" + sid)["saved"], False)
 
-    def test_15_skipped_steps_and_missing_groups(self):
-        self.s.post(self.P + "prep/set", {"skip": [4, 5]})
+    def test_15_missing_groups(self):
         r = self.report()
-        self.assertEqual((r["skip"], r["review"]["n"]), ([4], 0))               # the 5 is taken by nothing since 4.2.2
-        self.assertEqual(r["for_ai"], r["code"]["n"])
-        self.s.post(self.P + "prep/set", {"skip": []})
+        self.assertEqual(r["for_ai"], r["code"]["n"])                           # coding is the one job of an outside AI
         project = model.Project(self.p["root"])
         next(s for s in project.sources if s["name"] == "VOL_Julian")["group"] = None
         project.save()
@@ -514,24 +495,12 @@ class HandOver(unittest.TestCase):
             self.assertIsNone(r["raw_without"])
             self.assertFalse(r["locked_known"])
             self.assertEqual(r["interviews"], 4)
-            row = other.get("/api/p/%s/prep/status" % pid)["suggestions"]
-            self.assertEqual(row["rows"], [])
-            # a suggestion cannot be decided here: its record belongs in the locked store
-            path = os.path.join(self.p["root"], "work", "review", "suggestions.json")
-            before = read(path) if os.path.isfile(path) else None
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump({"reviewed": [], "suggestions": [{"term": "allotment", "sheet": "Places",
-                                                            "substitution": "[x]"}]}, f)
-            row = other.get("/api/p/%s/prep/status" % pid)["suggestions"]["rows"][0]
-            for action in ("reject", "accept"):
-                e = other.post("/api/p/%s/prep/suggest" % pid, {"id": row["id"], "action": action}, ok=400)
-                self.assertIn("locked store", e["error"])
-            self.assertIn("allotment", read(path))
-            if before is None:
-                os.remove(path)
-            else:
-                with open(path, "w", encoding="utf-8") as f:
-                    f.write(before)
+            # the suggestions are the local model's and are kept in the locked store, so none is listed here,
+            # even while one waits there (until 4.2.3 a file in the project folder could put a row on this list)
+            local_rows(self.p, [{"term": "allotment", "sheet": "Places", "substitution": "[x]"}])
+            self.assertEqual(other.get("/api/p/%s/prep/status" % pid)["suggestions"]["rows"], [])
+            self.assertEqual(len(self.s.get(self.P + "prep/status")["suggestions"]["rows"]), 1)
+            local_rows(self.p, [])
         finally:
             other.stop()
 
@@ -591,7 +560,6 @@ class PeopleAreKeptApart(unittest.TestCase):
         cls.s = Server(cls.p["machine"])
         cls.P = "/api/p/%s/" % model.Project(cls.p["root"]).id
         cls.bad = identifiable_strings(cls.p)
-        cls.path = os.path.join(cls.p["root"], "work", "review", "suggestions.json")
         cls.record = os.path.join(cls.p["audit"], model.DECISIONS_NAME)
         s = cls.s
         assert s.post(cls.P + "prep/scan")["ok"]
@@ -607,16 +575,12 @@ class PeopleAreKeptApart(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def write(self, rows):
-        with open(self.path, "w", encoding="utf-8") as f:
-            json.dump({"reviewed": [], "suggestions": rows}, f)
+        local_rows(self.p, rows)
         return self.rows()
 
     def rows(self):
-        st = self.s.get(self.P + "prep/status")
-        text = json.dumps(st["suggestions"])
-        for leak in self.bad:                       # the judging of each row gives away nothing from the locked store
-            self.assertNotIn(leak, text.replace("\\\\", "\\"))
-        return {r["term"]: r for r in st["suggestions"]["rows"]}
+        st = self.s.get(self.P + "prep/status")       # (a local row is shown in its sentence of the raw transcript,
+        return {r["term"]: r for r in st["suggestions"]["rows"]}   # for the researcher's own screen)
 
     def do(self, row, action="accept", ok=200, **more):
         return self.s.post(self.P + "prep/suggest", dict({"id": row["id"], "action": action}, **more), ok=ok)
@@ -668,7 +632,8 @@ class PeopleAreKeptApart(unittest.TestCase):
         got = {x["name in transcripts"]: x["substitution"] for x in self.table("Third parties")}
         self.assertEqual((got["Ignatius"], got["Cornelius"]), ("[a name]", "[a name]"))
         self.assertEqual([k["replace with"] for k in self.decided()[-2:]], ["[a name]"] * 2)
-        self.assertNotIn("[a name]", read(os.path.join(self.p["root"], "records", "review.json")))   # it is nobody's
+        rec = os.path.join(self.p["root"], "records", "review.json")
+        self.assertNotIn("[a name]", read(rec) if os.path.isfile(rec) else "")                       # it is nobody's
         # the same words on another sheet are not a person, and are left as they are
         row = self.write([{"term": "Fernleigh", "sheet": "Places", "substitution": "[name]"}])["Fernleigh"]
         self.assertEqual((row["indefinite"], row["eff_sub"], row["block"]), (False, "[name]", ""))
@@ -705,14 +670,14 @@ class PeopleAreKeptApart(unittest.TestCase):
         self.assertEqual([(k["decision"], k["phrase"], k["replace with"]) for k in self.decided()[n0:]],
                          [("replacement changed (was: [name])", "Zebedee", "Rosalind"),
                           ("replacement changed (was: [third party 1])", "Zebedy", "Rosalind")])
-        self.assertIn("no longer in the file", self.s.post(self.P + "prep/suggest", {"id": "nope", "action": "edit",
+        self.assertIn("no longer on the list", self.s.post(self.P + "prep/suggest", {"id": "nope", "action": "edit",
                       "substitution": "x"}, ok=400)["error"])                            # an unknown row is refused
         # accepted: the phrase is in the table word for word, with where it came from and the AI's reason
         for term in ("Zebedee", "Zebedy", "Quentin"):
             self.assertTrue(self.do(rows[term])["ok"], term)
         got = {x["name in transcripts"]: x for x in self.table("Third parties")}
         self.assertEqual((got["Zebedy"]["substitution"], got["Zebedy"]["form"], got["Zebedy"]["notes"]),
-                         ("Rosalind", "AI second look: the transcript's wording (may be a mishearing)",
+                         ("Rosalind", "Local model: a mishearing, from context",
                           "probably a mishearing of Zebedee"))
         self.assertEqual((got["Zebedee"]["substitution"], got["Quentin"]["substitution"]), ("Rosalind", "[third party 1]"))
         # one person or two? nothing is added until the researcher has said
@@ -735,7 +700,7 @@ class PeopleAreKeptApart(unittest.TestCase):
         r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
         self.assertEqual(r["counts"], {"added to the table": 2, "already in the table": 0, "left on the list": 0})
         self.assertEqual(r["out"], "")
-        self.assertEqual([k["decision"] for k in self.decided()[-2:]], ["accepted with the rest"] * 2)
+        self.assertEqual([k["decision"] for k in self.decided()[-2:]], ["accepted with the rest (found by the local model)"] * 2)
         # a replacement typed into the table by hand is noticed too
         rows = self.write([{"term": "Cuthbert", "sheet": "Third parties", "substitution": "[spouse]"}])
         self.assertIn("already a replacement on the Third parties sheet of your table", rows["Cuthbert"]["ask"])
@@ -745,37 +710,21 @@ class PeopleAreKeptApart(unittest.TestCase):
             self.assertNotIn(word, rec)
         self.assertIn("[third party 5]", rec)
 
-    def test_3_a_phrase_that_holds_a_pseudonym_is_not_raw_wording(self):
+    def test_3_a_phrase_with_a_bracket_or_a_semicolon_cannot_go_in_word_for_word(self):
+        """Until 4.2.3 this check also held that a phrase holding a replacement or a pseudonym, as an AI that
+        read anonymised text could write, was not raw wording. Every row is now the local model's, read from
+        the raw transcripts, so that question no longer arises."""
         rows = self.write([
-            {"term": "Julian Thistlewood", "sheet": "Third parties", "substitution": "[third party 8]"},
-            {"term": "[suburb A] hall", "sheet": "Places", "substitution": "[hall A]"},
             {"term": "Juliana", "sheet": "Third parties", "substitution": "[third party 9]"},
             {"term": "Hollis (the younger)", "sheet": "Third parties", "substitution": "[third party 10]"}])
-        self.assertEqual((rows["Julian Thistlewood"]["needs_raw"], rows["Julian Thistlewood"]["pseudonym"]),
-                         ("pseudonym", "Julian"))
-        self.assertEqual((rows["[suburb A] hall"]["needs_raw"], rows["Juliana"]["needs_raw"]), ("marker", ""))
         self.assertIn("more than one term", rows["Hollis (the younger)"]["block"])
-        self.assertEqual(self.s.get(self.P + "prep/status")["suggestions"]["stay"],
-                         {"pseudonym": 1, "marker": 1, "split": 1})          # the reasons, counted for the page
-        e = self.do(rows["Julian Thistlewood"], ok=400)
-        self.assertIn("contains a pseudonym from your table", e["error"])
-        self.assertIn("square brackets", self.do(rows["[suburb A] hall"], ok=400)["error"])
+        self.assertEqual(self.s.get(self.P + "prep/status")["suggestions"]["stay"], {"split": 1})   # the reasons, counted
+        self.assertIn("more than one term", self.do(rows["Hollis (the younger)"], ok=400)["error"])
         shown = [{"id": r["id"], "sheet": r["sheet"], "substitution": r["substitution"]} for r in rows.values()]
         r = self.s.post(self.P + "prep/suggest", {"action": "accept-all", "rows": shown})
-        self.assertEqual(r["counts"], {"added to the table": 1, "already in the table": 0, "left on the list": 3})
-        self.assertIn("Left on the list: 2 that contain a replacement", r["out"])
-        # the raw wording is asked for, and must be raw wording that the raw transcripts have
-        for typed, words in (("Julian Smith", "contains a pseudonym"), ("[x] hall", "bracket"),
-                             ("Thistlewood", "not in the raw transcripts as typed")):
-            self.assertIn(words, self.do(rows["Julian Thistlewood"], ok=400, raw_term=typed)["error"])
-        r = self.do(rows["Julian Thistlewood"], raw_term="trowel", checked=True)
-        self.assertTrue(r["ok"], r)
-        got = {x["name in transcripts"]: x for x in self.table("Third parties")}
-        self.assertNotIn("Julian Thistlewood", got)
-        self.assertEqual((got["trowel"]["substitution"], got["trowel"]["form"]),
-                         ("[third party 8]", "AI second look: raw wording entered by the researcher"))
-        self.assertEqual(self.decided()[-1]["decision"], "accepted (raw wording entered by the researcher)")
-        self.assertEqual(self.decided()[-1]["phrase"], "Julian Thistlewood")
+        self.assertEqual(r["counts"], {"added to the table": 1, "already in the table": 0, "left on the list": 1})
+        self.assertIn("Left on the list: 1 that cannot be accepted until the replacement is changed", r["out"])
+        self.do(rows["Hollis (the younger)"], "reject")
 
     def test_4_an_ordinary_or_very_short_word_is_counted_in_the_raw_transcripts_first(self):
         rows = self.write([
@@ -806,11 +755,9 @@ class PeopleAreKeptApart(unittest.TestCase):
         """Found on Governance (0.17.2): an earlier round had put a pseudonym into the table as a term, and
         from then on the table refused that pseudonym as a replacement, calling it a real name."""
         self.s.post(self.P + "prep/add", {"sheet": "Roles and descriptions", "term": "Julian", "substitution": "[x]"})
-        with open(self.path, "w", encoding="utf-8") as f:      # the second row names a real name, as a slip would
-            json.dump({"reviewed": [], "suggestions": [
-                {"term": "Applegarth", "sheet": "Third parties", "substitution": "Julian"},
-                {"term": "Hawthornden", "sheet": "Third parties", "substitution": "Marguerite"}]}, f)
-        rows = {r["term"]: r for r in self.s.get(self.P + "prep/status")["suggestions"]["rows"]}
+        rows = self.write([                                    # the second row names a real name, as a slip would
+            {"term": "Applegarth", "sheet": "Third parties", "substitution": "Julian"},
+            {"term": "Hawthornden", "sheet": "Third parties", "substitution": "Marguerite"}])
         r = self.do(rows["Applegarth"])
         self.assertTrue(r["ok"], r.get("out"))
         got = {x["name in transcripts"]: x["substitution"] for x in self.table("Third parties")}
@@ -822,11 +769,9 @@ class PeopleAreKeptApart(unittest.TestCase):
     def test_7_rows_already_in_the_table_are_rejected_together(self):
         """Asked for on Governance (0.18.0): Accept all stopped part-way on rows the table already held."""
         have = [(s, t) for s, t, _sub in syn.REPLACE[:7]]
-        with open(self.path, "w", encoding="utf-8") as f:      # these terms are real names: the file stands in for a slip
-            json.dump({"reviewed": [], "suggestions": [{"term": t.lower(), "sheet": s, "substitution": "[other]"}
-                                                       for s, t in have]
-                       + [{"term": "Quillon Street", "sheet": "Places", "substitution": "[street Q]"},
-                          {"term": have[0][1], "sheet": have[0][0], "substitution": syn.REPLACE[0][2]}]}, f)
+        local_rows(self.p, [{"term": t.lower(), "sheet": s, "substitution": "[other]"} for s, t in have]
+                   + [{"term": "Quillon Street", "sheet": "Places", "substitution": "[street Q]"},
+                      {"term": have[0][1], "sheet": have[0][0], "substitution": syn.REPLACE[0][2]}])
         sg = self.s.get(self.P + "prep/status")["suggestions"]
         self.assertEqual(sg["stay"], {"table": 7})
         self.assertEqual(sorted(r["in_table"] for r in sg["rows"]), [""] + ["other"] * 7 + ["same"])
@@ -838,7 +783,7 @@ class PeopleAreKeptApart(unittest.TestCase):
         self.assertIn("Left on the list: 7 that are already in your table with a different replacement", r["out"])
         r = self.s.post(self.P + "prep/suggest", {"action": "reject-in-table", "rows": shown})
         self.assertEqual(r["counts"], {"rejected, being in the table already": 7, "left on the list": 0})
-        self.assertEqual([k["decision"] for k in self.decided()[n0 + 2:]], ["rejected (already in the table)"] * 7)
+        self.assertEqual([k["decision"] for k in self.decided()[n0 + 2:]], ["rejected (already in the table) (found by the local model)"] * 7)
         got = {x["name in transcripts"]: x["substitution"] for x in self.table(have[0][0])}
         self.assertEqual(got[have[0][1]], syn.REPLACE[0][2])     # the table kept its own
 
@@ -918,7 +863,7 @@ class NoGroupsOfAnotherStudy(unittest.TestCase):
             r = handover.report(st, 0)
             self.assertFalse(r["groups"])
             self.assertEqual((r["interviews"], r["waiting"]["no_group"]["n"]), (4, 0))
-            self.assertEqual(r["waiting"]["not_reviewed"]["names"], ["Agnes", "Helena", "Julian", "Sylvia"])
+            self.assertEqual(r["waiting"]["not_built"]["names"], ["Agnes", "Helena", "Julian", "Sylvia"])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

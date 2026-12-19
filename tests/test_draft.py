@@ -280,7 +280,7 @@ class ThroughThePage(unittest.TestCase):
         rows = {r["term"]: r for r in st["suggestions"]["rows"] if not r.get("only")}
         self.assertEqual(st["suggestions"]["local"], len(st["suggestions"]["rows"]))
         self.assertEqual(rows["Wattlebrook"]["origin"], "local")
-        self.assertEqual(rows["Wattlebrook"]["needs_raw"], "")
+        self.assertNotIn("needs_raw", rows["Wattlebrook"])       # read from the raw transcripts: it is raw wording (4.2.3)
         self.assertEqual(rows["Wattlebrook"]["group"], 4)       # two forms and two mishearings of one garden
         self.assertEqual(rows["0491 570 156"]["sheet"], "Contacts")             # whatever the model called it
         for junk in ("When", "I'm", "There", "March", "I'm Miriam Halloran", "At Wattlebrook Community Garden"):

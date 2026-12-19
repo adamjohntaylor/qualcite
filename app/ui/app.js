@@ -650,7 +650,7 @@
       state(2, st.table, st.table ? 'table built' : st.locked_known ? 'not built' : 'not available here');
       $('#pa-add').disabled = !st.locked_known;
       $('#pg-open').disabled = !st.locked_known;
-      $('#sugwrap').hidden = !st.suggestions.rows.length && !st.suggestions.exists && !st.draft.last;
+      $('#sugwrap').hidden = !st.suggestions.rows.length && !st.draft.last;
       drawSug();
       drawMade();
       drawHeld();
@@ -716,19 +716,15 @@
         return x.name + ' (' + (x.stage === 'imported' ? 'imported' : x.saved.length + ' of ' + x.sections + ' sections kept') + '; ' + plural(x.codings, 'coding') + ' in the project)';
       }, 'No interview is built into the project yet: start the run (step 4).');
     }
-    /* Step 4: Claude's suggestions. Each row carries what Qualcite found when it judged the row
-       on this computer: not raw wording (needs_raw), cannot be accepted as it stands (block),
-       a replacement in use for another phrase (ask), an ordinary or very short word (check). */
+    /* Step 3: the local model's suggestions. Each row carries what Qualcite found when it judged the row
+       on this computer: cannot be accepted as it stands (block), a replacement in use for another phrase
+       (ask), an ordinary or very short word (check). (Until 4.2.3 rows from a file Claude wrote stood here too.) */
     function sugNotes(r) {
       return (r.origin === 'local' ? ' <span class="pill ok" title="Found by the local model in the transcripts">local model</span>' : '') +
         (r.certain ? '' : ' <span class="pill">judgement call</span>') +
         (r.group > 1 ? ' <span class="pill" title="These rows were marked as one person or thing">same ' + (r.origin === 'local' ? 'person or thing' : 'person') + ': ' + r.group + ' rows</span>' : '') +
         (r.normal && r.normal !== r.term ? '<div class="small muted sg-normal">Normal form: <b>' + esc(r.normal) + '</b></div>' : '') +
         (r.only ? '<div class="small sg-check sg-only">Also an ordinary word or name, so it is replaced only where it was found: ' + plural(r.only.split(';').length, 'cue') + '.</div>' : '') +
-        (r.needs_raw === 'marker' ? ' <span class="pill warn">contains a replacement</span>'
-          : r.needs_raw === 'pseudonym' ? ' <span class="pill warn">contains the pseudonym ' + esc(r.pseudonym) + '</span>'
-          : r.found_in || r.origin === 'local' ? '' : ' <span class="pill warn">not found in the transcripts now</span>') +
-        (r.needs_raw ? '<div class="small sg-ask">Not the wording of the raw transcript. Type the raw wording below, then Accept; or reject the row.</div>' : '') +
         (r.indefinite ? '<div class="small muted sg-indef">Goes in as <strong>[a name]</strong>, the indefinite marker: a person, not said which. To keep this person apart from others, type a marker or a pseudonym instead.</div>' : '') +
         (r.in_table === 'other' ? '<div class="small sg-block sg-intable">Already in the table with a different replacement, which the table keeps. Reject this row. To change the replacement, edit the table.</div>'
           : r.in_table === 'same' ? '<div class="small muted">Already in the table with this replacement. <em>Accept</em> clears it from the list.</div>' : '') +
@@ -765,8 +761,7 @@
     }
     function drawSug() {
       var sg = st.suggestions, rows = sg.rows, offS = st.locked_known ? '' : ' disabled title="Needs the locked store on this computer"';
-      $('#pg').innerHTML = (sg.problem ? '<div class="error">' + esc(sg.problem) + '</div>' : '') +
-        '<div id="pg-extras"></div>' +
+      $('#pg').innerHTML = '<div id="pg-extras"></div>' +
         (rows.length ? '<div id="pg-all">' + sugAll(sg) + '</div>' : '') +
         (rows.length ? '<table class="sug"><tr><th>Phrase, as it appears</th><th>Sheet</th><th>Replace with</th><th>Where, and why</th><th></th></tr>' + rows.map(function (r) {
           var cx = (r.context || []).map(function (c) {
@@ -774,16 +769,15 @@
               ' <span class="muted">(' + esc(c.speaker) + ', ' + esc(c.time) + ', ' + esc(c.file) + ')</span></div>';
           }).join('') + (r.places > 3 ? '<div class="small muted">' + r.places + ' places in all; the first three shown.</div>' : '');
           return '<tr data-row="' + r.id + '"><td><b>' + esc(r.term) + '</b><span class="sg-notes">' + sugNotes(r) + '</span>' + cx +
-            (r.needs_raw ? '<div><input type="text" data-raw placeholder="The raw wording, as the raw transcript has it"' + offS + '></div>' : '') + '</td>' +
+            '</td>' +
             '<td><select><option value="">(choose)</option>' + sg.sheets.map(function (x) { return '<option' + (x === r.sheet ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td>' +
             '<td><input type="text" data-sub value="' + esc(r.substitution) + '"' + offS + '></td>' +
             '<td class="small muted">' + (r.context && r.context.length ? '' : esc(r.where) + '<br>') + esc(r.why || '') + '</td>' +
             '<td class="acts"><button type="button" data-sug="accept" data-id="' + r.id + '"' + offS + '>' + W('step3.suggestions.accept.button') + '</button> ' +
             '<button type="button" data-sug="reject" data-id="' + r.id + '"' + offS + '>' + W('step3.suggestions.reject.button') + '</button></td></tr>';
         }).join('') + '</table>'
-          : '<p class="small muted" id="pg-none">' + (sg.exists || st.draft.last ? 'No suggestions need a decision.' : 'No suggestions yet. The local model makes them in step 2.') +
-            (sg.accepted ? ' ' + sg.accepted + ' accepted so far.' : '') + '</p>') +
-        (sg.rejected_before ? '<p class="small muted">' + sg.rejected_before + ' suggestion' + (sg.rejected_before === 1 ? '' : 's') + ' you rejected before ' + (sg.rejected_before === 1 ? 'is' : 'are') + ' not shown again.</p>' : '');
+          : '<p class="small muted" id="pg-none">' + (st.draft.last ? 'No suggestions need a decision.' : 'No suggestions yet. The local model makes them in step 2.') +
+            (sg.accepted ? ' ' + sg.accepted + ' accepted so far.' : '') + '</p>');
       sugExtras();
     }
     /* Step 3: a correction made on the site that brings in a word the table does not know. The word
@@ -1792,8 +1786,8 @@
           }).catch(function () {}).then(function () { sugBusy -= 1; drawSug(); now(); });
           return;
         }
-        var tr = sgb.closest('tr'), rawBox = $('input[data-raw]', tr);
-        var body = { id: sgb.dataset.id, action: sgb.dataset.sug, sheet: $('select', tr).value, substitution: $('input[data-sub]', tr).value, raw_term: rawBox ? rawBox.value : '', quick: true };
+        var tr = sgb.closest('tr');
+        var body = { id: sgb.dataset.id, action: sgb.dataset.sug, sheet: $('select', tr).value, substitution: $('input[data-sub]', tr).value, quick: true };
         clearTimeout(sugTimers[body.id]); delete sugTimers[body.id];
         /* The row leaves the screen at once; the decision is written behind the scenes, one after
            another. Only that row is taken out of the page, so what is typed in other rows stays. */

@@ -400,24 +400,24 @@ class Projects(unittest.TestCase):
         self.s.post("/api/p/%s/locked/confirm" % pid, {"folder": locked})
         self.assertTrue(self.s.get("/api/p/%s/summary" % pid)["locked_known"])
 
-    def test_each_job_is_done_one_way_and_a_0_18_project_keeps_its_skips(self):
+    def test_coding_is_done_one_way_and_older_settings_are_read_by_nothing(self):
         pid = self.new()["id"]
         P = "/api/p/%s/" % pid
-        self.assertEqual(self.s.get(P + "prep/status")["route"], {"review": "claude", "code": "claude"})
-        # tidying by an outside AI is no job of this page since 2.9.16, and no setting since 4.2.2
+        self.assertEqual(self.s.get(P + "prep/status")["route"], {"code": "claude"})
+        # coding is the one job of an outside AI: tidying left the page at 2.9.16 and the outside second look
+        # with it; their settings went in 4.2.2 and 4.2.3
         st = self.s.post(P + "prep/set", {"route": {"tidy": "none", "code": "paste", "review": "anything"}})
-        self.assertEqual((st["route"], st["skip"]), ({"review": "claude", "code": "paste"}, []))
-        st = self.s.post(P + "prep/set", {"route": {"tidy": "paste", "review": "none"}})
-        self.assertEqual((st["route"], st["skip"]), ({"review": "none", "code": "paste"}, [4]))
-        # a project last used in 0.18.0 has only its Skip boxes: they are read as "no AI"
+        self.assertEqual(st["route"], {"code": "paste"})
+        self.assertNotIn("skip", st)
+        self.assertEqual(self.s.post(P + "prep/set", {"route": {"code": "none"}})["route"], {"code": "none"})
+        # a project last used in 0.18.0 has only its Skip boxes: they are for two jobs that are gone
         root = os.path.join(self.tmp, "research", "Study")
         with open(os.path.join(root, model.PROJECT_FILE), encoding="utf-8") as f:
             d = json.load(f)
         d["settings"].pop("route")
         d["settings"]["skip"] = [4, 5]
         model.write_json(os.path.join(root, model.PROJECT_FILE), d)
-        st = self.s.get(P + "prep/status")
-        self.assertEqual((st["route"], st["skip"]), ({"review": "none", "code": "claude"}, [4]))   # its 5 is read by nothing
+        self.assertEqual(self.s.get(P + "prep/status")["route"], {"code": "claude"})
 
     def test_the_site_is_written_in_the_locked_store(self):
         pid = self.new()["id"]
