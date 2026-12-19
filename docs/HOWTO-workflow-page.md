@@ -1,11 +1,11 @@
 # How the Workflow page is laid out (four steps; the run's bar is the way in to the rest)
 
-For Qualcite 3.1.0. Written 2026-12-14 and rewritten the same day as the page changed. It
+For Qualcite 3.1.0 onwards, brought up to the page as it reads at 4.1.1. Written 2026-12-14 and rewritten the same day as the page changed. It
 began with Adam asking why *The report*, *Site* and *NVivo file* still stood as numbered steps
 when the run already does the work of two of them. Since 3.1.0 *Zoom files* is step 1 and the
 other three have each moved up one.
 
-**Since 3.6.0 the headings, sub-headings, buttons and pop-ups of this page are in `app\ui\wording.txt`, which you can change** (`docs/HOWTO-wording.md`). This note uses the words Qualcite came with.
+**Since 3.6.0 the headings, sub-headings, buttons and pop-ups of this page are in `app\ui\wording.txt`, which you can change** (`docs/HOWTO-wording.md`). This note uses the page's words as they stand at 4.1.1: step 4 is headed *Build the project* (what it does is still called the run), and the first two optional cards *AI Coding* and *AI Gatehouse*.
 
 ## The page in one look
 
@@ -15,10 +15,10 @@ other three have each moved up one.
 | **1 Zoom files** | Add the files from Zoom; sort them into the locked store | When there are new files |
 | **2 Draft the table** | Find the names; fill in the review workbook | Yes |
 | **3 Check the table** | Build the table; decide suggestions | Yes |
-| **4 The run** | Anonymise, tidy, build the project, the `.qdpx` file and the site | Yes |
-| Coding by an outside AI | Export anonymised copies, import codings | Optional |
-| Gatehouse | Work out a prompt for your own AI, in a program of its own | Optional |
-| Export project as single package | Write a bundle: a read-only copy of the site, with its recordings, for a co-researcher | Optional |
+| **4 Build the project** | Anonymise, tidy, build the project, the `.qdpx` file and the site | Yes |
+| AI Coding | Export anonymised copies, import codings | Optional |
+| AI Gatehouse | Work out a prompt for your own AI, in a program of its own | Optional |
+| Export project as single package | Write a package: a read-only copy of the site, with its recordings, for a co-researcher | Optional |
 
 That is the whole page: four numbered steps and three optional cards. When the run ends, the
 site is built. Everything the run makes is reached from the bar in step 4.
@@ -30,8 +30,8 @@ an icon the size of a step's numbered circle (3.6.2):
 
 | Card | Its icon |
 |---|---|
-| *Coding by an outside AI* | Two sparks, white on the blue circle |
-| *Gatehouse* | Gatehouse's castle |
+| *AI Coding* | Two sparks, white on the blue circle |
+| *AI Gatehouse* | Gatehouse's castle |
 | *Export project as single package* | An arrow rising out of an open box, white on the blue circle |
 
 Before 3.6.2 the first and the last had a + in their circle. The icons are drawn in
@@ -39,11 +39,11 @@ Before 3.6.2 the first and the last had a + in their circle. The icons are drawn
 words only. To change one, ask a session: it is a drawing in code, not a picture file.
 
 **The optional cards say what they are on their own heading** (3.5.3). There is no banner above
-them. The first two are yellow, and at the right of each heading is *Optional · anonymised copies
-only*. The last is pink, and at its right is *Optional · real names and recordings, for a
-co-researcher*. Where a card has a state (*not started*, *1 bundle written*), it stands just
-before those words. The last card was headed *A bundle for a co-researcher* before 3.5.3; what it
-writes is still called a bundle (`docs/HOWTO-bundle.md`).
+them. The first two are yellow, and at the right of each heading is a padlock and *anonymised copies
+only*. The last is pink, and at its right is *real names and recordings, for a
+co-researcher*. Where a card has a state (*not started*, *1 package written*), it stands just
+before those words. The last card was headed *A bundle for a co-researcher* before 3.5.3; the page
+calls what it writes a package, and the command and the files still say bundle (`docs/HOWTO-bundle.md`).
 
 ## Step 1: Zoom files (3.1.0)
 
@@ -172,7 +172,7 @@ Click *Build the site again*:
 - when you want the pages in the site's folder to match the project (for example before
   opening a page straight from the folder).
 
-## Coding by an outside AI: the check is optional (2.9.38)
+## AI Coding (coding by an outside AI): the check is optional (2.9.38)
 
 *Write the AI export* writes the export. It does not take a second look first.
 
@@ -186,16 +186,17 @@ the check or to see what the last one counted.
 | No longer holds an export | Whether the anonymised copies have had a second look |
 | Recorded with each export | How many copies there were, and how many had been checked (numbers only, in the project's `records` folder) |
 
-## Gatehouse and Answers from your AI (3.2.5 to 3.2.7)
+## AI Gatehouse, and Answers from your AI (3.2.5 to 3.3.7)
 
-Two more closed parts at the foot of *Coding by an outside AI*:
+*AI Gatehouse* is a card of its own under *AI Coding* (since 3.3.7). *Answers from your AI* is a closed
+part of the *AI Coding* card:
 
 | | |
 |---|---|
-| *Gatehouse* | *Start Gatehouse*, then *Open Gatehouse*: a separate program, on its own page, for a dialogue with an outside AI that ends in a prompt for your own AI. *Stop Gatehouse* stops it; it also stops when Qualcite is closed. |
+| *AI Gatehouse* (its card) | *Start Gatehouse*, then *Open Gatehouse*: a separate program, on its own page, for a dialogue with an outside AI that ends in a prompt for your own AI. *Stop Gatehouse* stops it; it also stops when Qualcite is closed. |
 | *Answers from your AI* | Choose the prompt, paste your AI's answer, *Read the answer*. Themes go to the site's Themes page; codebook changes are applied after a dated copy; codings are imported. Inside it, *Roll back the codebook*. |
 
-Its line says how many prompts are kept. The list is read again each time the part is opened, so a
+The line of *Answers from your AI* says how many prompts are kept. The list is read again each time the part is opened, so a
 prompt written in Gatehouse since the page loaded is there. The whole of it is in
 `docs/HOWTO-gatehouse.md`.
 
@@ -214,9 +215,9 @@ did not finish.
 
 The step the **Now** line names is opened for you, unless it is step 4. **Step 4, the run, starts
 folded each time the page is opened** (3.5.1, Adam: "Step 4 is opening unfolded by default. have it
-folded by default"), whatever was left open last time, and also when the run or the site is next or
-nothing needs doing. Click its heading, or *Go to step 4* or *Go to the site* on the Now line, to
-open it. *Fold all* and *Unfold all* are at the top.
+folded by default"), also when the run or the site is next or nothing needs doing. Nothing is
+remembered from last time (3.6.11). Click its heading, or *Go to step 4* or *Go to the site* on the
+Now line, to open it. *Collapse all* and *Expand all* are under the line at the top of the page.
 
 ## Settings
 
@@ -226,7 +227,7 @@ the server is started* once Qualcite can start the server itself.
 
 ## The factory picture instead of the bars (3.6.3 to 3.6.5)
 
-On the Settings page, *How the Workflow page shows where things stand* offers *Factory picture*
+On the Settings page, the card *Workflow Page User Interface* offers *Factory picture*
 instead of *Words and bars*. With it, the top of the page is a picture of the whole workflow: a
 belt through a station for each step and each part of the run, with the **Now** line as its
 heading, sized to fit the window. Since 3.6.7 it takes the place of the cards: a click on a station
@@ -242,3 +243,5 @@ Opening a card, by its heading, a station of the factory picture or a *Go to* bu
 other card. The page opens with only the card for the next step open. **Expand all** (above the
 cards) opens every card and everything inside them; **Collapse all** closes them all. Adam,
 2026-12-19: "the only time all bars and their contents are open is when 'Expand all' is pressed."
+With *Factory picture* chosen alone the two buttons are not shown: the picture shows one card at a
+time.

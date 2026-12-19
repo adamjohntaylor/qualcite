@@ -5,7 +5,7 @@ Qualcite (docs/DESIGN.md section 18; Adam, 2026-12-16).
 The main program never calls an AI. This program is the one part of Qualcite that
 may, and it is kept apart:
 
-  - It is started by the main program (the Workflow page, Coding by an outside AI)
+  - It is started by the main program (the Workflow page, its own card since 3.3.7)
     and shares no code with it: nothing here imports anything from app/.
   - It is given two folders and no other path: the project's AI export folder,
     which it only reads, and a folder of its own in the project, `gatehouse`, which
@@ -57,7 +57,7 @@ import outside                             # noqa: E402
 import settings as settings_file           # noqa: E402
 import wall                                # noqa: E402
 
-VERSION = "4.1.0"                         # kept in step with app/model.py by tests/test_gatehouse.py
+VERSION = "4.1.1"                         # kept in step with app/model.py by tests/test_gatehouse.py
 DEFAULT_PORT = 8795                        # Qualcite itself is 8791; a site's own program takes the next ones
 PORT_TRIES = 10
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"

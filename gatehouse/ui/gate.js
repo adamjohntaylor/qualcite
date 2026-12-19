@@ -60,7 +60,7 @@
 
   var DIALOGS =
     dialog('i-set', 'The outside AI',
-      '<p>Gatehouse is the only part of Qualcite that can reach an outside AI. This card says which one, and whether an API key is kept on this computer.</p>' +
+      '<p>Gatehouse is the only part of Qualcite that can reach an outside AI. This card says which one, and whether an API key is kept.</p>' +
       '<p>Gatehouse reaches that address and no other. Everything else is refused by the program itself.</p>' +
       '<p>To change the provider, the address or the model, or to save, check or forget the key, go to Qualcite\'s Settings page, card <em>Gatehouse: the outside AI</em>. A change made there is used here from the next call; reload this page (F5) to see it.</p>') +
     dialog('i-seen', 'What Gatehouse can see',
@@ -96,7 +96,7 @@
     dialog('i-copy', 'Copy, and Save my edits',
       '<p><strong>Copy</strong> puts the whole prompt, with Qualcite\'s return form, on the clipboard. Paste it into your own AI, with the AI export attached or its folder connected.</p>' +
       '<p><strong>Save my edits</strong> keeps the prompt as you have edited it. The return form is added again, unchanged.</p>' +
-      '<p>When your AI has answered, paste its answer into Qualcite: on the Workflow page, under <em>Coding by an outside AI</em>, <em>Answers from your AI</em>.</p>');
+      '<p>When your AI has answered, paste its answer into Qualcite: on the Workflow page, in the card <em>AI Coding</em>, <em>Answers from your AI</em>.</p>');
 
   var seenOpen = false, setOpen = false;     /* What Gatehouse can see, and The outside AI: closed when the page opens (3.3.2) */
   function draw() {
@@ -108,7 +108,7 @@
         '<tr><td>Provider</td><td id="s-provider">' + esc(s.label) + '</td></tr>' +
         '<tr><td>Address</td><td id="s-address"><code>' + esc(s.address) + '</code></td></tr>' +
         '<tr><td>Model</td><td id="s-model">' + esc(s.model) + '</td></tr>' +
-        '<tr><td>API key</td><td><span class="pill ' + (s.has_key ? 'ok' : 'warn') + '" id="k-state">' + (s.has_key ? 'A key is kept on this computer' : 'No key is kept yet') + '</span></td></tr>' +
+        '<tr><td>API key</td><td><span class="pill ' + (s.has_key ? 'ok' : 'warn') + '" id="k-state">' + (s.has_key ? 'A key is kept' : 'No key is kept yet') + '</span></td></tr>' +
         '</table>' +
         '<p class="small muted" style="margin-bottom:0">These are set on Qualcite\'s Settings page, card <em>Gatehouse: the outside AI</em>.</p>' +
       '</details>' +
@@ -116,7 +116,7 @@
         '<table class="facts">' +
         '<tr><td>The AI export</td><td id="n-export">' + (seen.interviews || seen.codebook
           ? plural(seen.interviews, 'interview') + (seen.codebook ? ' and the codebook, written ' + esc(when(seen.written)) : ', and no codebook')
-          : 'None yet. In Qualcite, under <em>Coding by an outside AI</em>, click <em>Write the AI export</em>.') + '</td></tr>' +
+          : 'None yet. In Qualcite, in the card <em>AI Coding</em>, click <em>Write the AI export</em>.') + '</td></tr>' +
         '<tr><td>Kept in Gatehouse\'s own folder</td><td id="n-kept">' + plural(seen.dialogues, 'dialogue') + ' and ' + plural(seen.prompts, 'prompt') + ' (' + plural(seen.kept, 'file') + ')</td></tr>' +
         '<tr><td>Refused by the wall since Gatehouse was started</td><td id="n-refused">' + s.refused + '</td></tr>' +
         '</table></details>';

@@ -25,7 +25,8 @@ It brings the Participants sheet into line with that rule, in one go:
 - The new code is written on **every row** of that participant, and replaces the old name or
   code **wherever it stood as a substitution** on the other sheets.
 - A participant whose code already fits their group is left alone.
-- The table is backed up first. Nothing else in it is changed.
+- The table is backed up first. Nothing else in it is changed, but for each sheet being put in
+  alphabetical order, as at every build.
 
 "The next code" is the highest number already used in that group plus one. A number is never
 given twice, so a participant moved into group `O` becomes, say, `O6`, not `O1`.
@@ -62,22 +63,28 @@ given twice, so a participant moved into group `O` becomes, say, `O6`, not `O1`.
 
     py -3 -B app\qualcite.py codes-undo "the project folder"
 
-puts back the newest backup of the table. It undoes `codes` only if nothing else has changed
-the table since, so use it straight away, before a build or a run.
+puts back the newest backup of the table made before any participant had a code, and keeps a
+copy of the table as it was (`.before-undo-...` in the locked store's `backups` folder). It is
+for going back from the change-over from pseudonyms to codes, straight away, before a build or a
+run: anything put into the table after that backup is not in it. **It does not undo a later
+`codes`** run on a table that already had codes (moving a participant to another group, say).
+To go back from that, close Excel and copy the backup `codes` made, the newest in `backups`,
+over the table yourself.
 
 ## What to know
 
 - **It changes every participant who does not fit the rule, not only the one you have in
-  mind.** If the count is higher than you expected, undo it and look at the sheet.
+  mind.** If the count is higher than you expected, put the backup back (above) and look at the sheet.
 - Where rows that share a name or code give different groups, the group of the earliest
   interview is used. Set the Group on every row first.
 - A project with no groups uses `P` and a number.
+- In a project with groups, a participant with no Group on any row is left as they are, and counted.
 - Pseudonyms for a paper: keep your own list of codes and pseudonyms outside Qualcite.
 - Coding already done on an interview is kept when its name changes.
 
 ## For a session working on Qualcite
 
-Code: `cmd_codes` and `cmd_codes_undo` in `app/pipeline/anon_table.py` (`CODE_OF`,
+Code: `cmd_codes` (with `--undo` for `codes-undo`) in `app/pipeline/anon_table.py` (`CODE_OF`,
 `next_participant_code`, `participant_codes_used`); `Prepare.codes` in `app/model.py`; the
 commands `codes` and `codes-undo` in `app/qualcite.py`. Checks: `tests/test_codes.py`
 (4, including a participant moved to another group). Design: `docs/DESIGN.md` section 16,

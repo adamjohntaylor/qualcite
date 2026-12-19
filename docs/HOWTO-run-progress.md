@@ -7,7 +7,9 @@ and tidying had.
 
 ## Where they are
 
-On the Workflow page, in step 4 (*The run*), under the *Stop the run* button.
+On the Workflow page, in step 4 (*Build the project*), under the *Stop the run* button.
+With *Factory picture* chosen on the Settings page the two bars are not shown: the line of the second
+bar stands under the picture's heading. With *Both, side by side* they are on the left, as here.
 
 - The **top bar** is always there. It has nine segments: the eight parts of the run and
   *report*. It is coloured from the last run, and each segment is a button

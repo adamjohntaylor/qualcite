@@ -35,8 +35,8 @@ not asked again, so a run that was stopped takes up where it left off, and after
 to the table only the pieces the change touched are asked again.
 
 This module makes no connection itself: it asks through app/localmodel.py, which speaks
-to this computer only. Nothing in the workflow reads the tidied wording yet: the twin and
-the project are made from it in step 5, the site in step 8.
+to this computer only. Since 2.9.14 the twins, and so the project and the site, are made from the tidied
+wording (app/twin.py).
 """
 import hashlib
 import importlib.util

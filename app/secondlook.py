@@ -101,7 +101,7 @@ def gate(study):
             n += 1
     if n:
         raise ValueError("%s %d interview%s not had a second look by the local model since %s wording last "
-                         "changed. On the Workflow page, the button under 'Coding by an outside AI' takes the second look "
+                         "changed. On the Workflow page, the button in the 'AI Coding' card takes the second look "
                          "first; from the command line, run 'look'." % (NOT_LOOKED, n, " has" if n == 1 else "s have",
                                                                   "its" if n == 1 else "their"))
 

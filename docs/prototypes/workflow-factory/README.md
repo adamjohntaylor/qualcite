@@ -6,6 +6,10 @@ factory line, and saved here so that the session that builds the factory picture
 start from them. Open either file in a browser; each is a single page with no other file and nothing
 fetched from anywhere.
 
+**Built into Qualcite in 3.6.3 to 3.6.15 (2026-12-18 and 19):** `app/ui/app.js`,
+`docs/HOWTO-factory-picture.md`, `docs/DESIGN.md` section 21. The faults listed below were put right in
+the build. These pages are kept as they were drawn.
+
 ## The two files
 
 | File | What it is | What it is for |
@@ -29,7 +33,7 @@ fetched from anywhere.
 - **Parcels are interviews.** In the states prototype the queue before the working machine is the
   interviews still to do, the stack after it those done.
 
-## Known faults in both, to be put right when built
+## Known faults in both (put right in the build)
 
 1. **Steps 2 and 3 are drawn as machines.** They are the researcher's own work. Decided: a workbench
    with a person, not a machine, so the picture keeps human decisions apart from what the computer does.

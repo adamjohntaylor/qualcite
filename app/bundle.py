@@ -63,7 +63,7 @@ def clean(value, what):
     """One line of text the researcher typed: required, and short."""
     value = " ".join(str(value or "").split())
     if not value:
-        raise ValueError("Say %s. A bundle is not written without it." % what)
+        raise ValueError("Say %s. A package is not written without it." % what)
     if len(value) > LIMIT:
         raise ValueError("That is too long for %s (the limit is %d characters)." % (what, LIMIT))
     return value
@@ -75,7 +75,7 @@ def check_place(project, dest, locked, site_dir=""):
     build), and never into Qualcite's own folder (a git repository). Anywhere else the
     researcher chooses, on this computer."""
     if not dest:
-        raise ValueError("Choose the folder to write the bundle into.")
+        raise ValueError("Choose the folder to write the package into.")
     dest = os.path.abspath(dest)
     if not os.path.isdir(dest):
         raise ValueError("That folder is not there. Choose a folder that exists.")
@@ -84,7 +84,7 @@ def check_place(project, dest, locked, site_dir=""):
                        (site_dir, "the site's own folder, which is replaced whole each time the site is built"),
                        (model.PROGRAM, "Qualcite's own folder")):
         if place and (canon(dest) == canon(place) or inside(dest, place) or inside(place, dest)):
-            raise ModelError("A bundle holds real names and recordings, so it cannot be written into %s. "
+            raise ModelError("A package holds real names and recordings, so it cannot be written into %s. "
                              "Choose another folder." % why)
     return dest
 
@@ -135,7 +135,7 @@ def launch_text(shortcut):
              "$s.Description = 'A read-only copy of a Qualcite site'; $s.Save()\" >nul 2>nul",
              ")",
              'if not exist "%QCB%site\\index.html" (',
-             "  echo The site's pages are not here. Unzip the whole bundle, then double-click LAUNCH again.",
+             "  echo The site's pages are not here. Unzip the whole package, then double-click LAUNCH again.",
              "  pause",
              "  exit /b 1",
              ")",
@@ -247,7 +247,7 @@ def write(study, locked, dest, approval, holders, version="", make_zip=True, sit
     bar = Progress(each, make_zip)
     if not locked:
         raise ModelError("Qualcite does not know where this project's locked store is on this computer. The "
-                         "bundle is made from the site and the recordings there. Confirm the locked store on "
+                         "package is made from the site and the recordings there. Confirm the locked store on "
                          "the Settings page first.")
     approval = clean(approval, "the ethics approval reference")
     holders = clean(holders, "who may hold this copy")
@@ -261,7 +261,7 @@ def write(study, locked, dest, approval, holders, version="", make_zip=True, sit
         recs = recordings(study, locked)
     site = sitebuild.Site(rpic, version, when, bundle={"approval": approval, "holders": holders})
     if not site.sources:
-        raise ValueError("The project has no interviews in it yet, so there is nothing to put in a bundle. "
+        raise ValueError("The project has no interviews in it yet, so there is nothing to put in a package. "
                          "Start the run (step 4) first.")
     bar.tell("pages", 0.1, "making the pages")
     pages = site.files()

@@ -78,14 +78,14 @@ What Qualcite is
 [help.what.text]
 Qualcite turns the transcripts Zoom gives you into an anonymised, coded research project, an NVivo file, and a site on which each interview can be read and played against its recording.
 
-- **One page of steps.** The Workflow page has four steps: 1 Zoom files, 2 Draft the table, 3 Check the table, 4 The run. The run ends with the site built. Everything the run makes is reached from the bar in step 4, which stays on the page: click *site* to open the site, *qdpx* for the NVivo files, and the last segment, *report*, for the report. The **Now** line at the top says what to do next.
+- **One page of steps.** The Workflow page has four steps: 1 Zoom files, 2 Draft the table, 3 Check the table, 4 Build the project (the run). The run ends with the site built. Everything the run makes is reached from the bar in step 4, which stays on the page: click *site* to open the site, *qdpx* for the NVivo files, and the last segment, *report*, for the report. The **Now** line at the top says what to do next.
 - **Everything stays on this computer.** Qualcite does not use the internet. A language model that runs on this computer (the local model) finds misheard names and tidies the wording.
 - **An outside AI is optional**, and is only ever given anonymised text. See <a href="#/help/handover">Coding by an outside AI</a>.
 - **The site shows real names** and is kept with the other identifiable files. See <a href="#/help/site">The site</a>.
 
 > Anonymised does not mean unidentifiable. Jobs, circumstances and stories remain, and in a small group a participant may still be recognised. Treat the anonymised material as research data.
 
-~ The Workflow page opens as a list of steps with the step to do next open. Click the heading of any step to open or close it. Parts you will seldom need are closed: click their line to open them. Nothing opens by itself. The line at the bottom of every page gives the version.
+~ The Workflow page opens as a list of steps with the step to do next open. Click the heading of any step to open or close it. Parts you will seldom need are closed: click their line to open them. Nothing opens by itself. The line at the bottom of every page gives the version. Click it to read the licence (CC BY-NC-SA 4.0) in a new window; its full text is the file `LICENSE` in the Qualcite folder.
 
 
 # ============================================================================
@@ -188,14 +188,14 @@ So you may see a name among the codes on the Participants sheet, or an interview
 The main workflow
 
 [help.workflow.text]
-Work down the Workflow page. There are four steps. Each shows where it stands on the right, the numbers it counted, and an <span class="i">i</span> button with more detail. Parts that are seldom needed are closed until you click them. Step 4, the run, starts folded each time the page is opened: click its heading, or the button on the Now line, to open it.
+Work down the Workflow page. There are four steps. Each shows where it stands on the right, the numbers it counted, and an <span class="i">i</span> button with more detail. Parts that are seldom needed are closed until you click them. The page opens each time with only the step to do next open. Step 4, the run, is never opened for you: click its heading, or the button on the Now line, to open it.
 
 One step is open at a time: opening one, by its heading, the factory picture or a **Go to** button, closes the others. **Expand all**, above the steps, opens every step and everything in it; **Collapse all** closes them.
 
 1 Zoom files | Click **Add Zoom files from this computer** and choose the files you downloaded from Zoom. Then click **Sort the inbox**.
 2 Draft the table | Click **Find the names**. Open the review workbook in Excel. On *Speakers*, say who is a participant and who is a researcher. On *Candidates*, mark each name replace, keep or ignore. Save and close Excel.
 3 Check the table | Click **Build the table from my decisions**. Decide any suggestions, and read the table through.
-4 The run | Click **Start the run**. Qualcite anonymises and tidies every transcript and builds the project, the anonymised `.qdpx` file and the site. A bar of nine segments shows how far it has got, and stays on the page afterwards as the way in to everything the run made.
+4 Build the project | Click **Start the run**. Qualcite anonymises and tidies every transcript and builds the project, the anonymised `.qdpx` file and the site. A bar of nine segments shows how far it has got, and stays on the page afterwards as the way in to everything the run made.
 
 ## After the run: the site, the NVivo files, the report {#results}
 
@@ -280,7 +280,7 @@ The local model reads the transcripts as language, so it can find what a simple 
 
 ## Suggestions and rows to check (step 3)
 
-Suggestions | **Accept** adds the row to the table. **Reject** takes it off the list for good. The last three decisions can be undone. **Accept all** accepts everything still on the list, so reject what you do not want first.
+Suggestions | **Accept** adds the row to the table. **Reject** takes it off the list for good. The last three decisions can be undone. **Accept all** accepts every row still on the list that can go into the table as it stands, so reject what you do not want first. Rows that cannot go in stay on the list, and each says why.
 Rows the local model added during the run | **Reviewed** if the row is right. **Remove** if it is wrong: it is taken out of the table and not added again. If you remove any, start the run again.
 A row that cannot be accepted | The row says why. Usually the term is already in the table with a different replacement (reject it), or it is not the exact wording of the transcript (type the exact wording in the box).
 An ordinary or very short word | A term such as Bill or Star would be replaced everywhere it appears. The row says how often, and *Accept* asks you to confirm.
@@ -363,19 +363,19 @@ Model and settings used | For your methods section.
 
 ## The factory picture {#factory}
 
-A second way of showing where things stand. Choose it on the Settings page, in *How the Workflow page shows where things stand*: **Factory picture** instead of **Words and bars**. It is a setting of this computer, for every project.
+A second way of showing where things stand. Choose it on the Settings page, in the card *Workflow Page User Interface*: **Factory picture** instead of **Words and bars**. It is a setting of this computer, for every project.
 
 The top of the page is then a conveyor belt that winds down the page, through a station for each step and each part of the run. The **Now** line is its heading. Steps 2 and 3 are workbenches with a person at them: they are your decisions. The coral bands are the locked store, with real names; the green band holds anonymised copies only. The belt passes into it after *tidy* and back into the locked store before *site*.
 
-Amber | The part being done now.
+Amber | Being done now: a part of the run, or, in steps 1 to 3, files being added or sorted, the names being found, the table being built.
 Red | The run stopped here.
 Blue, with a small marker | This step needs you.
 Half faded, with a green lamp | Finished.
 Faded most | Not reached.
 
-The belt, the parcel in hand and the working station move only while a part is being done. Nothing moves when a step waits for you, after a run, or where Windows is set to show fewer animations. The parcels are interviews, by number only.
+The belt, the parcel in hand and the working station move only while something is being done. Nothing moves when a step waits for you, after a run, while the tab is hidden, or where Windows is set to show fewer animations. The parcels are interviews, by number only.
 
-The picture takes the place of the cards, and is sized to fit the window: make the window bigger or smaller and it grows or shrinks with it. Click a station to show its card under the picture, alone; click it again to close it. A machine of the run shows step 4's card with that part open, as its segment of the bar would. Click *4 Build the project* for step 4's card itself, with *Start the run*. The **Go to** button of the Now line shows the card it names. Notices, such as a locked store not yet confirmed, are shown above the picture as before.
+The picture takes the place of the cards, and is sized to fit the window: make the window bigger or smaller and it grows or shrinks with it. Click a station to show its card under the picture, alone; click it again to close it. A machine of the run shows step 4's card with that part open, as its segment of the bar would. Click *4 Build the project* for step 4's card itself, with *Start the run*. The **Go to** button of the Now line shows the card it names. Notices, such as a locked store not yet confirmed, are shown above the picture as before. **Expand all** and **Collapse all** are not shown with the picture alone.
 
 A third choice, **Both, side by side**, shows the page as it came on the left half of the window and the picture on the right half, the page as wide as the window. The picture stays in view while the left half scrolls. A click on a station does what its counterpart on the left does: a machine opens its part's panel in step 4, and a workbench or one of the optional cards goes to its card.
 
@@ -392,7 +392,7 @@ Nothing is exported until two things are true: every row the local model added h
 
 ## An optional check of the anonymised copies {#look}
 
-You can have the local model read each anonymised copy before you export, and list anything that could still identify someone. It is your choice: the export does not wait for it. It is a closed part at the foot of the outside coding card, *Optional: have the local model check the anonymised copies first*, which says how many copies have been checked.
+You can have the local model read each anonymised copy before you export, and list anything that could still identify someone. It is your choice: the export does not wait for it. It is a closed part of the *AI Coding* card, *Optional: have the local model check the anonymised copies first*, which says how many copies have been checked. (It is not shown while *no AI* is chosen.)
 
 For it | It is the only check that reads the text an outside AI will be given, after tidying and after your corrections.
 Against it | The same model has already read the transcripts for names. A first check of a whole study can take hours, and most of what it lists is not a real find.
@@ -405,7 +405,7 @@ Whether or not you take it, read the anonymised transcripts yourself.
 
 Gatehouse is a separate program that comes with Qualcite. It is for working out a prompt in a dialogue with an outside AI. You then copy the prompt into your own AI subscription, which does the work on the anonymised copies. The API is charged by use, so Gatehouse is used only to write the prompt; your subscription does the heavy reading.
 
-Start it | On the Workflow page, open the card *Gatehouse*, under *Coding by an outside AI*, and click *Start Gatehouse*.
+Start it | On the Workflow page, open the card *AI Gatehouse*, under *AI Coding*, and click *Start Gatehouse*.
 Open it | Click *Open Gatehouse*. Its page opens in a new tab, at an address of its own on this computer.
 Stop it | Click *Stop Gatehouse*. It also stops when Qualcite is closed.
 
@@ -436,9 +436,9 @@ How it is paid for | API use is billed apart from a Claude plan, from credits in
 Your plan's credits | The Ultra plan includes US$200 of API credits a month. Claim them once: on claude.ai, *Settings*, *Billing*, *API credits*, choose the Console organisation. They appear under *Promotional credits* in the Console and do not roll over. When they run out, calls stop until the next month unless you buy credits; nothing is charged to the plan. (`platform.claude.com/docs/en/about-claude/api-credits-for-subscribers`)
 Prices, US dollars per million tokens | Opus 5.5: 4 in, 20 out, 5 kept for the next turn, 0.20 read back. Sonnet 5.5: 2, 10, 2.50, 0.10. Haiku 5.5: 0.10, 0.50, 0.125, 0.01 (over 100,000 tokens: 0.50, 2.50, 0.625, 0.05). Fable 5.2: 8, 40, 10, 0.20. Each takes up to 1,000,000 tokens in and writes up to 128,000. (`platform.claude.com/docs/en/about-claude/pricing`, `.../models/overview`)
 What a dialogue costs | Measured on a study of 36 interviews (about 327,000 words): six turns and *Write the prompt* on Opus 5.5 cost about US$0.09 with no interview text, US$0.25 with two interviews added, US$0.10 with the passages of one code, when each turn follows the last within five minutes (otherwise about US$0.13, US$0.86 and US$0.21). The page shows the cost of each answer.
-When a call is refused | Gatehouse says why in plain words, followed by the provider's own: a spending limit, no credit left or a model that needs data retention (400); the key (401); billing (402); permission (403); a model's name (404); too large (413); a rate limit or monthly cap (429); the provider's own fault or overload (500, 504, 529). Nothing is kept of a refused send. If your very first call is refused for the key, tell the session that built Gatehouse: the way the key is sent is the first thing to check.
+When a call is refused | Gatehouse says why in plain words, followed by the provider's own: a spending limit, no credit left or a model that needs data retention (400); the key (401); billing (402); permission (403); a model's name (404); a clash with something already under way (409); too large (413); a rate limit or monthly cap (429); the provider's own fault or overload (500, 504, 529). Nothing is kept of a refused send. If your very first call is refused for the key, tell the session that built Gatehouse: the way the key is sent is the first thing to check.
 
-The dialogue, on Gatehouse's page. The page shows *The outside AI* that is set and *What Gatehouse can see*, each as a closed section (click a heading to open it), at the same width as Qualcite's pages; click its heading to open it. A kept dialogue opens beneath its own row of *Kept dialogues*; the row's *Open* becomes *Close*, which folds it back into the row. The *Close* at the dialogue's foot does the same.
+The dialogue, on Gatehouse's page. The page is as wide as Qualcite's pages. It shows *The outside AI* that is set and *What Gatehouse can see*, each as a closed section: click a heading to open it. A kept dialogue opens beneath its own row of *Kept dialogues*; the row's *Open* becomes *Close*, which folds it back into the row. The *Close* at the dialogue's foot does the same.
 
 First | In Qualcite, click *Write the AI export*. Gatehouse reads only the export: the anonymised interviews, the codebook, each interview's group and the passages coded to each code. Write it again after coding changes.
 The study, in a few sentences | Its aim, its questions, who was interviewed. The box is as tall as its text, so all of it shows. Sent with every turn of every dialogue. What you type is sent as typed: it is not checked for real names.
@@ -450,7 +450,7 @@ Send | Sends your turn and shows the answer, with the numbers the provider charg
 Write the prompt | The outside AI writes the prompt from the dialogue. You can edit it. Qualcite adds a fixed return form to the end, which the dialogue cannot change and editing does not remove. *Copy* copies both.
 What is kept | Each dialogue, dated, in the project's `gatehouse/dialogues` folder: what was sent, what came back, and what it cost; and each prompt written from it. Nothing in a dialogue is checked against the transcripts.
 
-When your AI has answered, the answer comes back on Qualcite's Workflow page, under *Coding by an outside AI*, in *Answers from your AI*:
+When your AI has answered, the answer comes back on Qualcite's Workflow page, in the card *AI Coding*, in *Answers from your AI*:
 
 The prompt it answers | Choose the kept prompt, newest first. The answer is kept beside it.
 Read the answer | Paste the whole answer and click it. Qualcite takes the one block of JSON in it, in the return form the prompt ended with. What does not fit is refused with the reason; nothing is changed or kept.
@@ -547,7 +547,7 @@ Where Qualcite cannot be sure which name a marker stood for, the marker is left 
 
 ## What is on it
 
-Overview; Corpus (every interview, with coded passages highlighted; on each interview's card, beside its code, the participant's real name as the *Canonical real name* cell of the Participants sheet of your table has it; the full note is `docs\HOWTO-corpus-names.md` in the Qualcite folder); Codebook (each code with every passage coded to it; click a passage's link to open its interview with the passage in the middle of the window); Groups; Search (words, "exact phrases", `w/5` for words near each other, OR, NOT, `prepar*`; click a hit to read it in context, and click the time beside a turn there to play the recording from that turn without leaving the search); and Ethics and About pages that you write under the *site* segment in step 4, in *The words on the site, and its folder*.
+Overview; Corpus (every interview, with coded passages highlighted; on each interview's card, beside its code, the participant's real name as the *Canonical real name* cell of the Participants sheet of your table has it; the full note is `docs\HOWTO-corpus-names.md` in the Qualcite folder); Codebook (each code with every passage coded to it; click a passage's link to open its interview with the passage in the middle of the window); Groups; Themes (once an answer from your AI has been pasted back; see <a href="#/help/gatehouse">Gatehouse</a>); Search (words, "exact phrases", `w/5` for words near each other, OR, NOT, `prepar*`; click a hit to read it in context, and click the time beside a turn there to play the recording from that turn without leaving the search); and Ethics and About pages that you write under the *site* segment in step 4, in *The words on the site, and its folder*.
 
 ## Playing a recording
 
@@ -590,7 +590,7 @@ The pages in the site's folder are rewritten only when the site is built: by a r
 
 On the site itself, a line at the top of a page says the same after you code or correct a turn: your work is saved in the project, and only the copy of the pages in the site's folder is behind. It is not a warning that something was not saved. **Update the pages in the folder** on that line brings the copy up to date from the site.
 
-Build the site by itself when you have changed its words, or when you want the pages in the folder to match. After codings come back from an outside AI, the outside coding card says the same.
+Build the site by itself when you have changed its words, or when you want the pages in the folder to match. After codings come back from an outside AI, the *AI Coding* card says the same.
 
 The Ethics and About pages are yours to write there: replace the two paragraphs in square brackets, and name no participant.
 
@@ -643,8 +643,9 @@ Your name as coder | Recorded on every passage you code.
 Researcher speaker labels | Extra labels that mark a speaker as a researcher.
 Names for AI codings | The names that codings from Claude, or from an AI used by copy and paste, are recorded under. Keep them different from your own name.
 Participant groups | Add, rename or remove groups. A group that still has interviews cannot be removed.
-The locked store | Shows where it is, or offers **Confirm the locked store**.
-How the Workflow page shows where things stand | *Words and bars* (as Qualcite came), *Factory picture* or *Both, side by side* (see <a href="#/help/factory">The factory picture</a>). A setting of this computer, for every project.
+The locked store on this computer | Shows where it is, or offers **Confirm the locked store**.
+Gatehouse: the outside AI | The provider, address, model and API key Gatehouse uses. See <a href="#/help/gatehouse">Gatehouse</a>.
+Workflow Page User Interface | How the Workflow page shows where things stand: *Words and bars* (as Qualcite came), *Factory picture* or *Both, side by side* (see <a href="#/help/factory">The factory picture</a>). A setting of this computer, for every project.
 
 ## The local model {#model}
 

@@ -3,22 +3,27 @@
 project, its .qdpx file, and a research site with synced recordings.
 
 Qualcite is the tool that makes these things; it does not present them. Its one
-working page is the six steps of the workflow (docs/DESIGN.md section 13). The
+working page is the steps of the workflow (four since 3.1.0; docs/DESIGN.md
+sections 13 and 16). The
 site it builds is kept in a folder of its own and has a program of its own
 (siteserve.py), which shows the interviews, plays the recordings and takes
 coding.
 
 Runs a small web server on this computer only (127.0.0.1) and opens the
-interface in a browser. Standard library only; Python 3.8+. Steps 1 to 3 run
-the scripts in app/pipeline, which need openpyxl.
+interface in a browser. Standard library only; Python 3.8+. The table and the
+anonymising are done by the scripts in app/pipeline, which need openpyxl.
 
     qualcite.py serve [--port 8791] [--open]
     qualcite.py new <project folder> --name NAME [--group CODE=Label ...] [--onedrive DIR]
     qualcite.py open <project folder>
     qualcite.py confirm-locked <project folder> [<locked store>]
+    qualcite.py carry <project folder> --from FOLDER [--copy-recordings]
+    qualcite.py backups <project folder>
     qualcite.py status <project folder>
-    qualcite.py scan | build | check | apply <project folder>
-    qualcite.py add <project folder> --sheet S --term X --substitution Y
+    qualcite.py scan | build | check | codes | codes-undo | apply <project folder>
+    qualcite.py add <project folder> --sheet S --term X --substitution Y [--form F]
+    qualcite.py run <project folder> [--only PART]   (the unattended run, or one part of it)
+    qualcite.py tidy <project folder> [--piece-words N] | twin | look | nvivo <project folder>
     qualcite.py tidy-prepare | tidy-check <project folder>
     qualcite.py sources <project folder> [--zoom-turns]
     qualcite.py handover <project folder>
@@ -29,6 +34,7 @@ the scripts in app/pipeline, which need openpyxl.
     qualcite.py build-site <project folder>
     qualcite.py bundle <project folder> --to FOLDER --approval REF --holders NAMES [--no-zip]
     qualcite.py model [--setup] [--new-key] [--url http://127.0.0.1:9931] [--digest]
+                      [--server FILE] [--model-file FILE]
     qualcite.py draft <project folder>          (the model on this computer adds to the scan)
     siteserve.py <site folder> [--open]         (the site's own program; see that file)
 
@@ -36,8 +42,9 @@ Every command also takes --machine FILE (default config/projects.json).
 
 A project is two places (docs/DESIGN.md): the project folder, which holds
 anonymised material only, and its locked store on OneDrive, which holds the
-raw transcripts, the recordings and the Anonymisation Table. Qualcite shows
-anonymised text only. What the commands print about a project is counts.
+raw transcripts, the recordings, the Anonymisation Table and, since 1.9.0, the
+site. Some steps of the Workflow page show real names (the suggestions and the
+model's rows, in step 3). What the commands print about a project is counts.
 
 This file is the one entry point: the web server and the command line. The
 work is done by the modules beside it:
@@ -57,6 +64,11 @@ work is done by the modules beside it:
     localmodel.py the language model on this computer: the one outgoing connection, loopback only
     tidy.py       the checks every answer of that model is put to
     draft.py      the table drafted by that model: what it finds, tied and given replacements by code
+    restore.py    the real wording put back for the site; edits.py, a turn corrected on the site
+    modelserver.py  starting and stopping the model server; unattended.py, the run
+    tidying.py    the wording tidied by the model; twin.py, the anonymised twins; secondlook.py
+    nvivo.py      the identifiable NVivo file with recordings
+    answers.py    answers pasted back from the researcher's AI; gatehousedoor.py starts Gatehouse
     wording.py    the fixed words of the pages and Help, read from app/ui/wording.txt and help.txt, which the researcher can edit
     siteserve.py  a built site's own program (not used by this file)
 """
@@ -2187,8 +2199,8 @@ def main(argv=None):
     for name, text in (("status", "counts for the project and its locked store"),
                        ("scan", "find the names"), ("build", "build the table"), ("check", "check the table"),
                        ("codes", "give every participant a code in place of a pseudonym (once, for an older table)"),
-                       ("codes-undo", "put back the newest backup of the table (undoes 'codes' if nothing else "
-                                      "has changed the table since)"),
+                       ("codes-undo", "put back the newest backup of the table made before any participant had a "
+                                      "code (undoes the change-over to codes; later rows are not in it)"),
                        ("apply", "anonymise the transcripts"),
                        ("tidy-prepare", "cut the anonymised transcripts into pieces for Claude"),
                        ("tidy-check", "check the rows Claude wrote"),
@@ -2196,8 +2208,7 @@ def main(argv=None):
                        ("ai-export", "write the anonymised text and codebook for an AI to code"),
                        ("draft", "the language model on this computer reads the raw transcripts and adds to "
                                  "the scan: suggestions for step 3, and mishearings of names the table holds"),
-                       ("build-site", "build the site into its own folder, beside the project folder unless "
-                                      "another was chosen")):
+                       ("build-site", "build the site into its own folder, 'web' in the locked store")):
         sub.add_parser(name, help=text).add_argument("project")
     s = sub.add_parser("carry", help="bring a study forward into this new project from an older project's "
                                      "locked store: raw transcripts, chat, the table, the review workbook and "

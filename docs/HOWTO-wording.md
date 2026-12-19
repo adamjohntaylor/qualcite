@@ -1,6 +1,6 @@
 # How to change the words on Qualcite's pages (`wording.txt`) and its Help (`help.txt`)
 
-For Qualcite 3.6.0. Written 2026-12-18. It began with Adam asking where the words of the
+For Qualcite 3.6.1 onwards. Written 2026-12-18. It began with Adam asking where the words of the
 banners on the Workflow page live, and whether they were in the code or in a separate file.
 They were in the code (`app/ui/app.js`). He agreed that the fixed labels and the pop-up text
 should be in one file he can edit, and chose its form: plain text, with a heading, a
@@ -11,7 +11,7 @@ sub-heading and a pop-up for each card, and the words on the buttons as well.
 | | |
 |---|---|
 | The file | `app\ui\wording.txt` in the Qualcite folder (on the university laptop: `C:\Users\attaylo\Utilities\Qualcite\app\ui\wording.txt`) |
-| What is in it | The headings, the sub-headings, the words on the buttons and the text of the pop-ups of the Projects, Workflow and Settings pages: 297 entries |
+| What is in it | The headings, the sub-headings, the words on the buttons and the text of the pop-ups of the Projects, Workflow and Settings pages: about 300 entries (308 at 4.1.1) |
 | To change some words | Change them in the file, save, and reload the page (F5) |
 | Does Qualcite have to be started again | No |
 | What you must not change | The names in square brackets |
@@ -59,7 +59,7 @@ The end of a name says what the words are:
 | `.heading` | a bold heading |
 | `.sub-heading` | the lighter words beside or under a heading |
 | `.button` | the words on a button |
-| `.label` | any other short label, such as *Optional · anonymised copies only* |
+| `.label` | any other short label, such as *anonymised copies only*, at the right of an optional card's heading |
 | `.pop-up-hint` | what an i button says when the pointer rests on it |
 | `.pop-up-title` | the title of the pop-up that the i button opens |
 | `.pop-up` | the text of that pop-up |
@@ -142,7 +142,7 @@ carries the line above it on.
   *click Sort the inbox*; so do some sentences Qualcite puts together, Help, and these how-to
   notes. Search `wording.txt` and `help.txt` for the old words and change them there. The
   sentences in the program are not changed by either file: ask a session to bring them into line.
-  (For example, step 4's heading is now *Build the project*, but Help still calls it *The run*.)
+  (Help was brought up to the page's words at 4.1.1; a heading changed after that is yours to change in Help too.)
 - **Run `Qualcite-UPDATE.cmd` before you start editing, if a session has changed Qualcite since
   your last update.** A session may have added entries to the same file. Updating first, then
   editing, then pushing, keeps the two sets of changes apart.

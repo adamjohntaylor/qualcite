@@ -1,6 +1,6 @@
 # Phase 0 of version 3: a language model measured on this computer
 
-Part of the methods record. `docs/DESIGN.md` section 16 says why this comes before anything is built. Begun 2026-12-06. **State (2026-12-06): the server is installed, three models have been measured, and Qwen3.5-9B is chosen for both jobs (section 6). One real interview is still to be read by Adam.** The sections marked *to fill in* take figures that only Adam can read off the laptop.
+Part of the methods record. `docs/DESIGN.md` section 16 says why this comes before anything is built. Begun 2026-12-06. **State (2026-12-07): finished.** The server is installed, three models were measured, Qwen3.5-9B is chosen for both jobs (section 6), and one real interview has been read by Adam (section 7). This is a dated record: what it says is to be done in build steps 1 and 4 was done in 2.9.0 and 2.9.13 (`docs/DESIGN.md` section 16), the prompts went on to `phase0-3` (below), and the harder interview is now made by `tools/make_synthetic_study.py --harder`.
 
 ## 1. The server: llama.cpp's own (`llama-server`), Vulkan build for Windows
 
@@ -48,7 +48,7 @@ Standard library; talks only to a server on this computer (the host must be `127
 
 **What this does not measure.** Four short invented interviews and one of nine cues are a small sample: differences of one or two items between models mean little. Invented names may be easier or harder than real ones. Speed on a real hour-long interview is an estimate until section 6 is done.
 
-## 4. Inventory (*to fill in, from the laptop*)
+## 4. Inventory (from the laptop)
 
 | | |
 |---|---|

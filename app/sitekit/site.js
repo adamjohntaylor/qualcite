@@ -1,7 +1,7 @@
 /*
  * A Qualcite site's own script, on every page.
  *
- * The pages hold anonymised text and, on an interview's page, the interview's id. They hold no
+ * The pages hold the real wording (since 1.9.0; anonymised before that) and, on an interview's page, the interview's id. They hold no
  * recording, no file name and no key. This script asks the program that is showing the page whether
  * it is the site's own program (siteserve.py, started by Open-site in the site's folder): a request
  * to the page's own address, nothing else. If it is, the answer says where each recording stands and

@@ -68,7 +68,7 @@ WRITES = {
 THEN = {
     "review": "Then, in step 3 of the workflow: accept or reject each suggestion, and start the run (step 4) again.",
     "tidy": "Then, in step 4 of the workflow: Check the tidied wording (4b), and Build into the project (4c).",
-    "code": "Then, on the Workflow page, under Coding by an outside AI: Import codings.",
+    "code": "Then, on the Workflow page, in the AI Coding card: Import codings.",
 }
 
 RULES = """## Rules that do not bend
@@ -855,7 +855,7 @@ Write one file, ai_export/codings.json, and nothing else (codings.template.json 
 Tell the researcher: the codebook as a table (code, description, codings, interviews); what is common
 and what rests on one or two interviews; contrasting cases; codes that follow an interviewer's prompt;
 what you were unsure of. Do not call codes themes. Then say that the next step is theirs: on
-Qualcite's Workflow page, under Coding by an outside AI, "Import codings". The codings are recorded under the name the researcher
+Qualcite's Workflow page, in the AI Coding card, "Import codings". The codings are recorded under the name the researcher
 has set for an AI's codings in Qualcite.
 """ % (version, study.p.name, RULES, _listing(todo, "(none: every interview has some coding)"), _listing(done))
     _write(study.p.path(*CODE_BRIEF), text)

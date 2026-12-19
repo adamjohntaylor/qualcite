@@ -5,21 +5,21 @@ outside AI, by its API, that ends in a **prompt**. You copy the prompt into your
 which does the work on the anonymised interviews, and paste its answer back into Qualcite. The API is
 charged by use, so it is used only to write the prompt; your subscription does the heavy reading.
 
-The design is `docs/DESIGN.md` section 18. Built so far: the wall (3.2.2), the dialogue and *Write the
-prompt* (3.2.5), what comes back (3.2.6) and the Themes page (3.2.7). Since 3.3.2 its settings and the API
+The design is `docs/DESIGN.md` section 18. Built in five steps: the wall (3.2.2), the dialogue and *Write the
+prompt* (3.2.5), what comes back (3.2.6), the Themes page (3.2.7) and the words (3.2.8); together 3.3.0. Since 3.3.2 its settings and the API
 key are on Qualcite's Settings page, and are kept in `O:\Qualcite-gatehouse`.
 
 ## Before the first dialogue
 
-1. **Claim your plan's API credits, or buy some.** API use is billed apart from a Claude plan. The
-   Gatehouse makes no call until you ask it to.
-2. **Write the AI export.** On Qualcite's Workflow page, under *Coding by an outside AI*, click *Write the
+1. **Claim your plan's API credits, or buy some.** API use is billed apart from a Claude plan. Gatehouse
+   makes no call until you ask it to.
+2. **Write the AI export.** On Qualcite's Workflow page, in the card *AI Coding*, click *Write the
    AI export*. Gatehouse reads only the export. Write it again after coding changes.
 3. **Your API key.** On Qualcite's **Settings** page, card *Gatehouse: the outside AI*, paste the key and
    click *Save the key*, then *Check the key*. That call sends the key and nothing from the project. The
    provider, address and model are on the same card. One set serves every project, on both computers.
    Each button runs Gatehouse for a moment; it need not be started. A change is used from its next call.
-4. **Start Gatehouse.** On the Workflow page, open the card *Gatehouse*, under *Coding by an outside AI*, click
+4. **Start Gatehouse.** On the Workflow page, open the card *AI Gatehouse*, under *AI Coding*, click
    *Start Gatehouse*, then *Open Gatehouse*. Its page opens in a new tab. It shows *The outside AI* that is
    set and *What Gatehouse can see*, each as a closed section (click its heading to open it).
 
@@ -48,7 +48,7 @@ becomes **Close**, which folds it back into the row. The **Close** at its bottom
 
 ## When the answer comes back
 
-1. On Qualcite's Workflow page, under *Coding by an outside AI*, open **Answers from your AI**.
+1. On Qualcite's Workflow page, in the card *AI Coding*, open **Answers from your AI**.
 2. Choose **the prompt it answers**: newest first, by date and kind.
 3. Paste the whole answer into **The answer** and click **Read the answer**. Qualcite takes the one block
    of JSON in it.
@@ -100,6 +100,8 @@ In the project folder, `gatehouse/`:
 - `study.md`: the study's description.
 - `dialogues/<date>-<kind>/dialogue.json`: what was sent, what came back, and what each turn cost.
 - `dialogues/<date>-<kind>/prompt-<date>.md`: each prompt as it is copied, with its return form.
+- `dialogues/<date>-<kind>/prompt-<date>.json`: the same prompt in its parts; Qualcite reads this one
+  when an answer comes back.
 - `dialogues/<date>-<kind>/returned-<date>-<date>.json`: each answer read back for that prompt.
 
 And in `backups/codebook/`: the copies of the codebook and its codings, never deleted.

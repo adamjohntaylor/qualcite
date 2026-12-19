@@ -1,6 +1,6 @@
 # The factory picture of the Workflow page
 
-For Qualcite 3.6.8 onwards. Written 2026-12-18, when the picture was built at Adam's request
+For Qualcite 3.6.15 onwards. Written 2026-12-18, when the picture was built at Adam's request
 (`claude/Factory-UI-build-start-prompt.md` in the Project).
 
 ## What it is
@@ -20,7 +20,7 @@ the window.
 ## Choosing it
 
 1. Open **Settings** (top of the page).
-2. In the card *How the Workflow page shows where things stand*, choose one of three:
+2. In the card *Workflow Page User Interface*, choose one of three:
    - **Words and bars**: the page as Qualcite came (the default).
    - **Factory picture**: the picture alone; it takes the place of the cards (see *Clicking*).
    - **Both, side by side** (since 3.6.8): words and bars on the left half of the window, the
@@ -71,7 +71,7 @@ The colours are the bar's:
 
 | Looks like | Means |
 |---|---|
-| Amber, in full colour, its name in a pill | The part being done now |
+| Amber, in full colour, its name in a pill | The part being done now, or a step whose button is at work |
 | Red, in full colour | The run stopped here |
 | Blue, in full colour, with a small marker above | This step needs you (for example *Draft the table* before the table exists, or *the model* when the run is to be started) |
 | Half faded, with a green lamp | Finished |
@@ -80,6 +80,11 @@ The colours are the bar's:
 **Motion is true.** The belt, the parcel in hand and the working machine move only while a part is
 actually being done. A step that needs you is still: colour, the marker and the heading say so. A
 finished, stopped or idle page has no motion at all.
+
+Since 3.6.13 to 3.6.15 the first three stations work too: *1 Zoom files* is amber, a sheet dropping
+into its hopper, while files are added or the inbox is sorted; *2 Draft the table* while *Find the
+names* or the local model's reading is under way; *3 Check the table* while the table is built. The
+belt moves then as well.
 
 - Where Windows is set to show fewer animations (*Settings, Accessibility, Visual effects,
   Animation effects* off), nothing moves at all, even during a run. Colour, lamps and the heading

@@ -60,7 +60,7 @@ def ai_export(study, version=""):
         f.write("Qualcite AI export. This folder holds anonymised text: the transcripts in turns/ and the\n"
                 "codebook. The project folder it sits in holds anonymised material only.\n\n"
                 "Write your codings to ai_export/codings.json (see codings.template.json), then import\n"
-                "them in Qualcite (Workflow page, Coding by an outside AI) or with: qualcite.py ai-import <project folder> <file>\n")
+                "them in Qualcite (Workflow page, the AI Coding card) or with: qualcite.py ai-import <project folder> <file>\n")
     about_for_gatehouse(study, out)
     template = {"codebook": [{"code": "Parent" + SEP + "Child", "description": "what belongs here"}],
                 "codings": [{"source": "source name", "t": "00:01:15", "from": "first words of the passage",

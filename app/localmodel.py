@@ -3,7 +3,8 @@
 
 Version 3 drafts the table and tidies the wording with a language model that runs
 on the researcher's own computer. This module is the only part of Qualcite that
-speaks to it, and the only part of Qualcite that makes an outgoing connection.
+speaks to it, and the only module of app/ that makes an outgoing connection (Gatehouse, a
+program of its own since 3.2.2, has one of its own: gatehouse/outside.py).
 
 THE CONNECTION RULE. The only address this module will talk to is a model server
 on this same computer:

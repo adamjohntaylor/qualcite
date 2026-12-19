@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """media.py - recordings, played from the locked store by source id.
 
-Recordings are never copied and never leave the locked store. Pages ask the
-local server for /media/<project>/<source id> and hold no path and no file
-name. Which recording belongs to which source is recorded in the locked store
+Recordings are never copied and never leave the locked store. Since 1.0.0 a site's pages ask the
+site's own program (siteserve.py) for a recording by source id, and hold no path
+and no file name. Which recording belongs to which source is recorded in the locked store
 (audit/media.json), worked out from the anonymiser's manifest there (which raw
 transcript made which anonymised one) and Zoom's file names (a recording's
 name starts as its transcript's does). Nothing about it is written to the

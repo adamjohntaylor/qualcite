@@ -14,6 +14,9 @@ config/archive/
 *.vtt
 *.mp4
 *.m4a
+*.mp3
+*.wav
+*.docx
 *.xlsx
 *.qdpx
 # the production copy built by tools/make_release.py

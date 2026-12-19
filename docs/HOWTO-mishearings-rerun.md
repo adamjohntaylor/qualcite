@@ -3,7 +3,7 @@
 ## What happens
 
 The *mishearings* part of the run (step 4), and the second reading in step 2's *Add what
-the model on this computer finds*, ask the model which words in each transcript are
+the local model finds*, ask the model which words in each transcript are
 mishearings of the names in your table.
 
 After you change names in the table, the next run:

@@ -290,13 +290,13 @@
     var el = document.getElementById(b.dataset.copy);
     if (el) copyText(/^(TEXTAREA|INPUT)$/.test(el.tagName) ? el.value : el.textContent);
   });
-  /* ---------- the workflow: three steps, then what they made (2.9.37) ----------
-     Main line, on this computer, with real names: Zoom files, 1 Draft the table, 2 Check the table,
-     3 The run, which ends with the project, the .qdpx file and the site built. The report of the run
+  /* ---------- the workflow: four steps, then what they made (2.9.37; four since 3.1.0) ----------
+     Main line, on this computer, with real names: 1 Zoom files, 2 Draft the table, 3 Check the table,
+     4 the run (headed Build the project), which ends with the project, the .qdpx file and the site built. The report of the run
      is the last segment of that bar, and the site (open it, build it again, its words) is under the
      site segment, and the NVivo files under the qdpx segment (2.9.41). Then the optional cards, each in
      its own colour with what it is at the right of its heading (3.5.3): coding by an outside AI and
-     Gatehouse, on anonymised copies only; and the bundle, with real names.
+     Gatehouse, on anonymised copies only; and the bundle (a package, on the page), with real names.
      The skeleton is drawn once. What changes is drawn into its own boxes, so what the researcher has
      typed (a reply being pasted, the words of the site, a file's path) is never swept away. */
   function workPage() {
@@ -359,8 +359,10 @@
        the page the whole width of the window. FACTORY: the picture is drawn; REPLACE: it takes the place of the cards. */
     var REPLACE = S.display === 'factory', BOTH = S.display === 'both', FACTORY = REPLACE || BOTH;
     main.innerHTML = '<h1>' + esc(S.sum.name) + '</h1><p class="lede">' + W('workflow.sub-heading') + '</p>' +
-      (REPLACE ? '<div id="factory" class="factory"><div id="fp-head"><div id="wf-now"></div><p class="small" id="fp-count" hidden></p></div><div id="fp-picture">' + fpPicture() + '</div></div>'
-        : '<div id="wf-now"></div>') + '<div id="wf-need"></div>' +
+      /* 4.1.1: with the picture alone the notices stand above it, as Help has always said; they were under it,
+         where the picture, fitted to the window, could push them out of sight. */
+      (REPLACE ? '<div id="wf-need"></div><div id="factory" class="factory"><div id="fp-head"><div id="wf-now"></div><p class="small" id="fp-count" hidden></p></div><div id="fp-picture">' + fpPicture() + '</div></div>'
+        : '<div id="wf-now"></div><div id="wf-need"></div>') +
       zone('yours', W('workflow.main-line.label')) +
       '<div class="card wf main-step" id="wf-store"><h2 style="margin-top:0"><span class="num">1</span><span class="wf-name">' + W('step1.heading') + '</span><span class="wf-what">' + W('step1.sub-heading') + '</span>' + info('p-0', 'step1') +
         '<span class="state" id="ss-0"></span></h2><div class="body"><div id="b0"></div>' +
@@ -435,7 +437,7 @@
         '<label for="bd-folder">The folder to write it into</label><div class="row"><input type="text" id="bd-folder" spellcheck="false">' + browse('bd-folder', 'dir') + '</div>' +
         '<label class="check"><input type="checkbox" id="bd-zip" checked> Also make a zip of it, to send</label>' +
         '<p><button type="button" class="primary" id="bd-write">' + W('package.write.button') + '</button>' + info('p-bundle-write', 'package.write') + '</p>' +
-        '</details><div id="bd-out"></div><div id="bd-list"></div></div></div>' +   /* the bar shows with Write a bundle closed too */
+        '</details><div id="bd-out"></div><div id="bd-list"></div></div></div>' +   /* the bar shows with Write a package closed too */
       DIALOGS();
     /* 3.6.4: with the picture, a click on a station opens the same panel as its segment, under the picture. The
        panels are the same elements, moved; the bars stay in step 4, hidden, so every id is where it was. */
@@ -468,7 +470,7 @@
         svg.style.maxHeight = Math.max(240, window.innerHeight - top - 16) + 'px';
       };
       window.addEventListener('resize', fpFit);
-      if (window.ResizeObserver) new ResizeObserver(fpFit).observe($('#fp-head'));
+      if (window.ResizeObserver) { var fpSeen = new ResizeObserver(fpFit); fpSeen.observe($('#fp-head')); if ($('#wf-need')) fpSeen.observe($('#wf-need')); }
       fpFit();
     }
 
@@ -1494,7 +1496,7 @@
       var el = $('#ss-gate');
       el.textContent = w.running ? 'started' : 'not started'; el.className = 'state' + (w.running ? ' done' : '');
       $('#bgate').innerHTML = w.running
-        ? '<p class="small muted">Gatehouse is running for this project, as a separate program. Its page has its settings and the dialogue that writes prompts.</p>' +
+        ? '<p class="small muted">Gatehouse is running for this project, as a separate program. Its page has the dialogue that writes prompts; its settings are on Qualcite\'s Settings page.</p>' +
           '<p><a class="btn" id="gate-open" href="http://localhost:' + w.port + '/" target="_blank" rel="noopener">' + W('gatehouse.open.button') + '</a> <button type="button" id="gate-stop" data-gate="stop">' + W('gatehouse.stop.button') + '</button></p>'
         : '<p class="small muted">A separate program for working out prompts with an outside AI. It can read this project\'s AI export and a folder of its own, and nothing else. On its page you hold a dialogue with an outside AI that ends in a prompt for your own AI.</p>' +
           '<p><button type="button" id="gate-start" data-gate="start">' + W('gatehouse.start.button') + '</button></p>';
@@ -1509,26 +1511,26 @@
        The recordings and the zip fill by the bytes copied, so one long video still moves. */
     var BUNDLE_STAGE = { pages: 'the pages', recordings: 'the recordings', zip: 'the zip' };
     function bundleBar(d) {
-      return '<ol class="segs" id="bd-bar" aria-label="Writing the bundle: ' + esc(BUNDLE_STAGE[d.stages[d.stage]] || '') + '">' + d.stages.map(function (k, i) {
+      return '<ol class="segs" id="bd-bar" aria-label="Writing the package: ' + esc(BUNDLE_STAGE[d.stages[d.stage]] || '') + '">' + d.stages.map(function (k, i) {
         var cls = i < d.stage ? 'done' : i > d.stage ? '' : d.error ? 'failed' : 'doing';
         var fill = i < d.stage ? 1 : i > d.stage ? 0 : d.error ? 1 : d.fill;
         return '<li class="' + cls + '"><span class="seg"><i style="width:' + Math.round(fill * 100) + '%"></i></span><span class="lab">' + esc(k) + '</span></li>';
       }).join('') + '</ol>';
     }
     function bundleLine(d) {
-      var k = d.stages[d.stage], s = 'Writing the bundle: ' + esc(d.what);
+      var k = d.stages[d.stage], s = 'Writing the package: ' + esc(d.what);
       if ((k === 'recordings' || k === 'zip') && d.of_bytes) s += ', ' + sizeOf(d.bytes) + ' of ' + sizeOf(d.of_bytes) + ' (' + Math.round(100 * d.bytes / d.of_bytes) + '%)';
       return s + '. You can go on working meanwhile.';
     }
     function drawBundle(d) {
       if (!$('#bd-list')) return;
       var w = d.written || [];
-      $('#ss-bundle').textContent = d.running ? 'writing' : w.length ? plural(w.length, 'bundle') + ' written' : '';
+      $('#ss-bundle').textContent = d.running ? 'writing' : w.length ? plural(w.length, 'package') + ' written' : '';
       $('#bd-write').disabled = !!d.running || !d.store;
       $('#bd-out').innerHTML = !d.store ? '<p class="small muted" id="bd-said">Qualcite does not know where this project\'s locked store is on this computer. Confirm it on the Settings page.</p>'
         : d.running ? bundleBar(d) + '<p class="counts" id="bd-said">' + bundleLine(d) + '</p>'
         : d.error ? (d.stages.length ? bundleBar(d) : '') + '<div class="error" id="bd-said">' + esc(d.error) + '</div>'
-        : d.last ? '<div class="good" id="bd-said">The bundle is written: ' + plural(d.last.counts.interviews, 'interview') + ', ' + d.last.counts['with a recording'] + ' with a recording (' + d.last.counts.video + ' video, ' + d.last.counts.audio + ' audio only), ' + sizeOf(d.last.bytes) + '.' +
+        : d.last ? '<div class="good" id="bd-said">The package is written: ' + plural(d.last.counts.interviews, 'interview') + ', ' + d.last.counts['with a recording'] + ' with a recording (' + d.last.counts.video + ' video, ' + d.last.counts.audio + ' audio only), ' + sizeOf(d.last.bytes) + '.' +
             (d.last.counts['without a recording'] ? ' ' + plural(d.last.counts['without a recording'], 'interview') + ' had no recording to copy.' : '') + '</div>' : '';
       $('#bd-list').innerHTML = w.length ? '<h3>' + W('package.written.heading') + '</h3><table class="plain" id="bd-table">' + w.map(function (b, i) {
         return '<tr><td>' + esc(when(b.made)) + '</td><td>For ' + esc(b.holders) + '<br><span class="small muted">Approval ' + esc(b.approval) + ' &middot; ' + plural(b.counts.interviews, 'interview') + ', ' + b.counts['with a recording'] + ' with a recording &middot; ' + sizeOf(b.bytes) +
@@ -2009,7 +2011,7 @@
         ((p.notes || {})[g.model] ? '<p class="small notice" id="sgh-note">' + esc(p.notes[g.model]) + '</p>' : '') +
         '<p><button type="button" class="primary" id="sgh-save">' + W('settings.gatehouse.save.button') + '</button></p>' +
         '<div class="error" id="sgh-err" hidden></div>' +
-        '<h3>' + W('settings.gatehouse.key.heading') + ' <span class="pill ' + (g.has_key ? 'ok' : 'warn') + '" id="sgh-state">' + (g.has_key ? 'A key is kept on this computer' : 'No key is kept yet') + '</span></h3>' +
+        '<h3>' + W('settings.gatehouse.key.heading') + ' <span class="pill ' + (g.has_key ? 'ok' : 'warn') + '" id="sgh-state">' + (g.has_key ? 'A key is kept' : 'No key is kept yet') + '</span></h3>' +
         '<div class="row"><input type="password" id="sgh-key" autocomplete="off" spellcheck="false" placeholder="' + (g.has_key ? 'Type or paste a new key to replace the one kept' : 'Type or paste your API key') + '">' +
         '<button type="button" class="primary" id="sgh-keygo">' + W('settings.gatehouse.save-key.button') + '</button></div>' +
         '<p><button type="button" id="sgh-check"' + (g.has_key ? '' : ' disabled') + '>' + W('settings.gatehouse.check-key.button') + '</button> &nbsp; ' +
@@ -2030,7 +2032,7 @@
       $('#sgh-keygo').onclick = function () {
         var typed = $('#sgh-key').value;
         $('#sgh-key').value = '';
-        ask({ do: 'key', key: typed }).then(function (r) { drawGate(r); toast('Key saved on this computer'); }, function (e) { out('error', e.message); });
+        ask({ do: 'key', key: typed }).then(function (r) { drawGate(r); toast('Key saved'); }, function (e) { out('error', e.message); });
       };
       $('#sgh-key').onkeydown = function (e) { if (e.key === 'Enter') $('#sgh-keygo').click(); };
       $('#sgh-forget').onclick = function () {
@@ -2086,8 +2088,9 @@
 
   /* ---------- folding, on every page that has sections (0.15.0) ----------
      A card that opens with a heading (each step of the workflow among them), and each
-     section of Help, folds on a click of its heading, with Fold all and Unfold all above them.
-     Folding changes nothing but the screen. What is folded is remembered on this computer, page by page. */
+     section of Help, folds on a click of its heading, with Collapse all and Expand all above them.
+     Folding changes nothing but the screen. What is folded is remembered on this computer, page by page,
+     but not on the Workflow page, where since 3.6.11 one card is open at a time (foldOthers). */
   var FOLD = { key: null, map: {} };
   /* 3.5.1 (Adam): "Step 4 is opening unfolded by default. have it folded by default". These cards start
      folded each time their page is opened, whatever was left open last time; a click on the heading, or a

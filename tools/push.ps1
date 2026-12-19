@@ -4,7 +4,7 @@
 # token is needed here.
 #
 # Three things differ from PDFSearch:
-#   - the version number is read from app\qualcite.py, and a commit message is "0.15.4: what changed";
+#   - the version number is read from app\model.py, and a commit message is "0.15.4: what changed";
 #   - no tag is made (fixes are not released one by one with tags); a tag made by hand is pushed;
 #   - nothing that could come from a study is ever committed (see the check below).
 
@@ -38,19 +38,19 @@ if ($changes) {
     Write-Host "Uncommitted changes:" -ForegroundColor Yellow
     git status --short
     Write-Host ""
-    # The commit message is led by the version number from app\qualcite.py: "0.15.4" on its own if
+    # The commit message is led by the version number from app\model.py: "0.15.4" on its own if
     # Enter is pressed, or "0.15.4: <what you type>". A note appears if the number has not changed
     # since the last commit: right for a change to the log or the documents, but a change to the
     # program is meant to have a new number (see docs\CHANGELOG.md).
     $version = $null
-    if (Test-Path "app\qualcite.py") {
-        $m = [regex]::Match((Get-Content "app\qualcite.py" -Raw), '(?m)^VERSION\s*=\s*"([^"]+)"')
+    if (Test-Path "app\model.py") {
+        $m = [regex]::Match((Get-Content "app\model.py" -Raw), '(?m)^VERSION\s*=\s*"([^"]+)"')
         if ($m.Success) { $version = $m.Groups[1].Value }
     }
     if ($version) {
-        $committed = Invoke-GitQuiet @("show", "HEAD:app/qualcite.py")
+        $committed = Invoke-GitQuiet @("show", "HEAD:app/model.py")
         if ($committed -and ($committed -join "`n") -match ('(?m)^VERSION\s*=\s*"' + [regex]::Escape($version) + '"')) {
-            Write-Host ("Note: app\qualcite.py still says " + $version + " - the last commit had the same number.") -ForegroundColor Yellow
+            Write-Host ("Note: app\model.py still says " + $version + " - the last commit had the same number.") -ForegroundColor Yellow
         }
         $default = $version
         $msg = Read-Host "Commit message [$default] (type a note to append after the version)"

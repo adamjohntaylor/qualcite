@@ -284,7 +284,7 @@ Go to {where}
 step {n}
 
 [workflow.go.outside.label]
-outside coding
+AI Coding
 
 [workflow.go.site.label]
 the site
@@ -563,7 +563,7 @@ Keep
 Ignore the correction
 
 
-# ---- Step 4: The run -------------------------------------------------------
+# ---- Step 4: Build the project (the run) -------------------------------------------------------
 
 [step4.heading]
 Build the project
@@ -575,7 +575,7 @@ Anonymise, tidy and build everything
 About this step
 
 [step4.pop-up-title]
-Step 4: The run
+Step 4: Build the project (the run)
 
 [step4.pop-up]
 One click takes the study from the checked table to the finished site. It runs on this computer and needs no attention.
@@ -1124,7 +1124,7 @@ The ethics approval reference
 [package.approval.pop-up]
 The reference of the approval that allows this copy to be given to the people named below it.
 
-Both are asked for every time. They are written on every page of the package, in its README and in its `package.json`, and in the record of packages kept in the locked store.
+Both are asked for every time. They are written on every page of the package, in its README and in its `bundle.json`, and in the record of packages kept in the locked store.
 
 [package.write.heading]
 Write a package
@@ -1304,7 +1304,7 @@ How the Workflow page shows where things stand
 Three ways of showing the Workflow page.
 
 Words and bars | The **Now** line at the top, the four steps as cards, and the bar of nine segments in step 4. This is how Qualcite came.
-Factory picture | The whole workflow drawn as a conveyor belt through a station for each step and each part of the run, with the **Now** line as its heading, sized to fit the window. It takes the place of the cards: click a station to show its card under the picture, and click it again to close it. The station that is current is in colour; the rest are faded. The belt moves only while a part of the run is being done.
+Factory picture | The whole workflow drawn as a conveyor belt through a station for each step and each part of the run, with the **Now** line as its heading, sized to fit the window. It takes the place of the cards: click a station to show its card under the picture, and click it again to close it. The station that is current is in colour; the rest are faded. The belt moves only while something is being done.
 
 Both, side by side | Words and bars on the left half of the window, the factory picture on the right half, the page as wide as the window. The picture stays in view while the left half scrolls. A click on a station does what its segment or card does on the left.
 
