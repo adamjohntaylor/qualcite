@@ -1059,12 +1059,13 @@
     }
     /* 5.0.1 (Adam): a box may carry its card's icon inside it, at the left or the right, its name moved a little the other
        way to make room: icon is [which, 'left' or 'right'], which being 'ai' (the two sparks, white on the blue circle, as on
-       the card) or 'gate' (Gatehouse's own, blue). */
+       the card), 'export' (5.0.2: the arrow rising out of a box, white on the blue circle, as on its card) or 'gate'
+       (Gatehouse's own, blue). */
     function fpDockIcon(icon, x, y, w) {
       if (!icon) return '';
       var cx = icon[1] === 'left' ? x - w / 2 + 19 : x + w / 2 - 19;
-      if (icon[0] === 'ai') return '<g class="fp-dock-icon"><circle class="fp-dock-disc" cx="' + cx + '" cy="' + y + '" r="10.5"/>' +
-        AI_ICON.replace('class="card-glyph" viewBox="0 0 24 24" width="16" height="16"', 'class="fp-dock-glyph" viewBox="0 0 24 24" x="' + (cx - 7.5) + '" y="' + (y - 7.5) + '" width="15" height="15"') + '</g>';
+      if (icon[0] === 'ai' || icon[0] === 'export') return '<g class="fp-dock-icon"><circle class="fp-dock-disc" cx="' + cx + '" cy="' + y + '" r="10.5"/>' +
+        (icon[0] === 'ai' ? AI_ICON : EXPORT_ICON).replace('class="card-glyph" viewBox="0 0 24 24" width="16" height="16"', 'class="fp-dock-glyph" viewBox="0 0 24 24" x="' + (cx - 7.5) + '" y="' + (y - 7.5) + '" width="15" height="15"') + '</g>';
       return '<g class="fp-dock-icon">' + GATE_ICON.replace('class="gate-icon" viewBox="0 0 32 32" width="18" height="18"', 'class="fp-dock-gate" viewBox="3 4 26 26" x="' + (cx - 11) + '" y="' + (y - 11) + '" width="22" height="22"') + '</g>';
     }
     function fpDock(id, x, y, w, cls, label, data, from, icon) {
@@ -1103,7 +1104,7 @@
         fpDock('fp-dock-side', 230, 575, 150, 'fp-anon-dock', Wt('outside.heading'), 'data-goto="side"', [335, 522], ['ai', 'left']) +
         fpDock('fp-dock-gate', 410, 575, 150, 'fp-anon-dock', Wt('gatehouse.heading'), 'data-goto="gate"', [365, 522], ['gate', 'right']) +
         fpDock('fp-dock-nvivo', 580, 815, 170, 'fp-real-dock', Wt('step4.nvivo-recordings.heading'), 'data-fpnv="1"', [500, 522]) +
-        fpDock('fp-dock-bundle', 380, 815, 170, 'fp-real-dock', Wt('package.heading'), 'data-goto="bundle"', [425, 772]) +
+        fpDock('fp-dock-bundle', 380, 815, 170, 'fp-real-dock', Wt('package.heading'), 'data-goto="bundle"', [425, 772], ['export', 'left']) +
         '<g id="fp-parcels"></g>' +
         sts.map(function (s) {
           return '<g class="fp-st" id="fp-' + s.i + '" ' + s.data + ' role="button" tabindex="0" transform="translate(' + s.x + ',' + s.y + ')"><title id="fp-t-' + s.i + '"></title>' +
