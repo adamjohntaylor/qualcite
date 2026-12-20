@@ -290,7 +290,7 @@ AI Coding
 the site
 
 [workflow.factory.label]
-The workflow as a factory line: each step and each part of the run is a station on the belt. The current one is in colour; click a station to open what it holds.
+The workflow. Each part of the run is a station on the belt. The current one is highlighted; click a station to open what it holds.
 
 [workflow.factory.real-names.label]
 Locked store: real names
