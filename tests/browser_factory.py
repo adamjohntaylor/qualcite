@@ -348,6 +348,12 @@ def main():
             check("side by side: the space inside a card and the space between cards are in balance, and both grow with the window",
                   all(v[5] and 8 <= v[4] <= 30 and (abs(v[4] - v[6]) <= 1 or v[4] in (8, 30)) for v in level)
                   and level[1][4] < level[0][4] < level[2][4], str(level))
+            # 5.0.3 (Adam): each gate stands with the belt in its middle, where the belt goes through its wall
+            gates = page.evaluate("""() => { const belt = document.querySelector('#fp-belt'), n = belt.getTotalLength();
+                return [['#fp-gate-1', 380], ['#fp-gate-2', 605]].map(([q, wall]) => { let best = 0, far = 1e9;
+                    for (let l = 0; l <= n; l += 0.5) { const p = belt.getPointAtLength(l), d = Math.abs(p.y - wall); if (d < far && (q === '#fp-gate-1' ? p.x < 100 : p.x > 600)) { far = d; best = p.x; } }
+                    const b = document.querySelector(q).getBBox(); return Math.round((b.x + b.width / 2 - best) * 10) / 10; }); }""")
+            check("each gate of the picture stands with the belt in its middle", all(abs(g) <= 0.5 for g in gates), str(gates))
             # 5.0.0 (Adam): where the attention is among the cards, it is in the picture too: darker, with thicker lines
             lit = "() => [...document.querySelectorAll('#fp-svg [data-focus]:not(.fp-back)')].map(g => g.id || g.getAttribute('class').split(' ')[0]).sort().join(' ')"
             page.mouse.move(5, 5)

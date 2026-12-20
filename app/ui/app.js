@@ -1096,10 +1096,12 @@
         sts.map(function (s) { return '<g class="fp-back" id="fp-b-' + s.i + '" transform="translate(' + s.x + ',' + s.y + ')">' + s.d.back + '</g>'; }).join('') +
         '<path class="fp-belt-under" d="' + FP_BELT + '" transform="translate(0,6)"/><path id="fp-belt" class="fp-belt" d="' + FP_BELT + '"/>' +        '<path id="fp-rollers" class="fp-rollers" d="' + FP_BELT + '"/>' +
         /* the two walls, each with its gate where the belt passes through */
-        '<line class="fp-wall" x1="40" y1="' + FP_WALL1 + '" x2="690" y2="' + FP_WALL1 + '"/>' +
-        '<g class="fp-gate"><rect x="0" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="30" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="-4" y="' + (FP_WALL1 - 21) + '" width="44" height="6"/></g>' +
-        '<line class="fp-wall" x1="-8" y1="' + FP_WALL2 + '" x2="646" y2="' + FP_WALL2 + '"/>' +
-        '<g class="fp-gate"><rect x="650" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="680" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="646" y="' + (FP_WALL2 - 21) + '" width="44" height="6"/></g>' +
+        /* 5.0.3 (Adam: "not quite centred"): each gate stands with the belt in its middle. The belt crosses the first wall at
+           x 15 and the second at x 665 (the middles of its two bends); the gates had stood 3 to the right of that. */
+        '<line class="fp-wall" x1="37" y1="' + FP_WALL1 + '" x2="690" y2="' + FP_WALL1 + '"/>' +
+        '<g class="fp-gate" id="fp-gate-1"><rect x="-3" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="27" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="-7" y="' + (FP_WALL1 - 21) + '" width="44" height="6"/></g>' +
+        '<line class="fp-wall" x1="-8" y1="' + FP_WALL2 + '" x2="643" y2="' + FP_WALL2 + '"/>' +
+        '<g class="fp-gate" id="fp-gate-2"><rect x="647" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="677" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="643" y="' + (FP_WALL2 - 21) + '" width="44" height="6"/></g>' +
         /* the optional cards, as docks: the anonymised ones off the project, the two with real names off the site */
         fpDock('fp-dock-side', 230, 575, 150, 'fp-anon-dock', Wt('outside.heading'), 'data-goto="side"', [335, 522], ['ai', 'left']) +
         fpDock('fp-dock-gate', 410, 575, 150, 'fp-anon-dock', Wt('gatehouse.heading'), 'data-goto="gate"', [365, 522], ['gate', 'right']) +
