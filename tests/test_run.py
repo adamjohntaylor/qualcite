@@ -191,6 +191,29 @@ class TheServer(unittest.TestCase):
             modelserver.Running(self.cfg, wait=30, poll=0.1).start()
         self.assertIn("stopped as soon as it was started", str(e.exception))
 
+    @unittest.skipUnless(os.name == "nt", "Windows' number for a missing file")
+    def test_8a_a_program_that_lacks_a_file_of_windows_is_said_plainly_and_at_once(self):
+        # 6.1.0: on a new Windows llama-server lacked MSVCP140.dll; Windows showed a box and Qualcite waited five minutes
+        self.cfg.setup(url="http://127.0.0.1:%d" % free_port())
+        modelserver.BEFORE[:] = ["-c", "import ctypes; ctypes.windll.kernel32.ExitProcess(0xC0000135)"]
+        t0 = time.time()
+        with self.assertRaises(lm.Refused) as e:
+            modelserver.Running(self.cfg, wait=60, poll=0.1).start()
+        self.assertIn("Visual C++ runtime", str(e.exception))
+        self.assertIn("Setup.cmd", str(e.exception))
+        self.assertLess(time.time() - t0, 30)
+
+    def test_8b_the_command_line_says_what_a_test_of_the_model_found(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            good = qualcite.model_tested({"ok": True, "why": "", "checks": {
+                "answering": True, "key_accepted": True, "asks_for_key": True, "chosen": True, "digest": "matches"}})
+            bad = qualcite.model_tested({"ok": False, "why": modelserver.NO_RUNTIME, "checks": None})
+        self.assertEqual((good, bad), (0, 1))
+        self.assertIn("The model works.", out.getvalue())
+        self.assertIn("does NOT work", out.getvalue())
+        self.assertIn("Visual C++ runtime", out.getvalue())
+
     def test_9_the_settings_keep_the_two_paths_and_the_page_is_told_whether_qualcite_can_start_it(self):
         old = qualcite.DESK.machine_file
         qualcite.DESK.machine_file = os.path.join(self.tmp, "projects.json")

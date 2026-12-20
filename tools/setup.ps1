@@ -5,11 +5,14 @@
 #      add-ons Qualcite uses, openpyxl and lxml
 #   2. llama.cpp's model server, build b13024 for Windows (Vulkan), the same file as on
 #      Adam's laptop, its SHA-256 checked
+#   2b. Microsoft's Visual C++ runtime, which the model server needs and a new Windows does
+#      not have: its three files put beside the server, each signed by Microsoft; only where
+#      that fails, Microsoft's own installer, which asks for an administrator
 #   3. the language model, Qwen3.5-9B-Q4_K_M.gguf (5.68 GB), its SHA-256 checked
 #   4. ffmpeg (used only by tools\word_to_vtt.py --audio)
 # then tells Qualcite where the server and the model are (qualcite.py model --setup),
-# maps O: to OneDrive for Gatehouse where O: is free, and puts a Qualcite shortcut on the
-# Desktop.
+# maps O: to OneDrive for Gatehouse where O: is free, puts a Qualcite shortcut on the
+# Desktop, and last starts the model once to see that it works on this computer.
 #
 # The server, the model and ffmpeg go in %LOCALAPPDATA%\Qualcite, outside OneDrive, where
 # Qualcite requires them. Safe to run again: what is already there and checks out is kept,
@@ -43,6 +46,8 @@ $ModelUrl      = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/$M
 $ModelSha      = '03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8'
 $ModelBytes    = 5680522464
 $FfmpegUrl     = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
+$RuntimeUrl    = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'     # Microsoft's Visual C++ runtime
+$RuntimeFiles  = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')     # what the model server asks Windows for
 
 $Here = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)      # Qualcite's folder
 $Base = [IO.Path]::Combine($env:LOCALAPPDATA, 'Qualcite')
@@ -51,6 +56,13 @@ New-Item -ItemType Directory -Force -Path $Downloads | Out-Null
 try { Start-Transcript -Path ([IO.Path]::Combine($Base, 'setup-log.txt')) -Append | Out-Null } catch { }
 
 $Results = [ordered]@{}
+$Trouble = ''                     # what keeps the language model from working; said at the end, where it is seen
+# Where a file a program needs is missing, Windows shows a box and the program waits behind
+# it. With this, such a program ends at once with a number, here and in what Setup starts.
+try {
+    Add-Type -Namespace Qc -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint m);'
+    [void][Qc.Win]::SetErrorMode(0x8001)
+} catch { }
 function Say([string]$t)  { Write-Host $t }
 function Head([string]$t) { Write-Host ''; Write-Host ('== ' + $t + ' ==') -ForegroundColor Cyan }
 function Good([string]$t) { Write-Host ('   ' + $t) -ForegroundColor Green }
@@ -180,7 +192,7 @@ $py = Find-Python
 if ($py -and $py.Major -eq 3 -and $py.Minor -ge $PythonMinor) {
     Good "Python $($py.Major).$($py.Minor) is already here."
 } else {
-    Say "Installing Python $PythonVersion for this user (about 30 MB). This can take several minutes, with nothing shown..."
+    Say "Installing Python $PythonVersion for this user (about 30 MB). This can take a quarter of an hour, with nothing shown..."
     $inst = [IO.Path]::Combine($Downloads, "python-$PythonVersion-amd64.exe")
     Fetch $PythonUrl $inst ''
     $sig = Get-AuthenticodeSignature -FilePath $inst
@@ -228,6 +240,84 @@ else {
     Good 'Installed (its SHA-256 matches).'
 }
 $Results['Model server'] = $LlamaBuild
+
+# -- 2b. Microsoft's Visual C++ runtime -------------------------------------------------
+# The server is asked for its version: where Windows lacks a file it needs, it ends with
+# Windows' number for that (found in Windows Sandbox at 6.0.0, where Setup said all was done
+# and the model could not start).
+Head "2b. Microsoft's Visual C++ runtime (the model server needs it)"
+$MissingFile = -1073741515
+$v = Run $Server @('--version')
+if ($v.Code -eq 0) { Good 'Already here: the model server runs.'; $Results['Visual C++ runtime'] = 'already here' }
+elseif ($v.Code -ne $MissingFile) {
+    Warn "The model server does not run on this computer (it gave the number $($v.Code))."
+    $Results['Visual C++ runtime'] = 'not known'
+    $Trouble = "The model server does not run on this computer (it gave the number $($v.Code))."
+}
+else {
+    # First without an administrator: Microsoft's three files, taken from the Python package
+    # 'msvc-runtime' on pypi.org, each used only if it carries Microsoft's own signature, and put
+    # beside the model server in Qualcite's own folder. Nothing is installed into Windows.
+    Say "Not on this computer. Putting Microsoft's three files beside the model server (about 2 MB)."
+    $why = ''
+    try {
+        $rt = [IO.Path]::Combine($Downloads, 'msvc-runtime')
+        if (Test-Path $rt) { Remove-Item -Recurse -Force $rt }
+        New-Item -ItemType Directory -Force -Path $rt | Out-Null
+        $r = Run $Python @('-m', 'pip', 'download', '--disable-pip-version-check', '--quiet', '--no-deps',
+                           '--only-binary', ':all:', '-d', $rt, 'msvc-runtime')
+        $wheel = Get-ChildItem -Path $rt -Filter 'msvc_runtime-*.whl' | Select-Object -First 1
+        if (-not $wheel) { throw 'the package could not be fetched' }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zf = [IO.Compression.ZipFile]::OpenRead($wheel.FullName)
+        try {
+            foreach ($n in $RuntimeFiles) {
+                $e = $zf.Entries | Where-Object { $_.Name -ieq $n } | Select-Object -First 1
+                if (-not $e) { throw "$n is not in the package" }
+                $f = [IO.Path]::Combine($rt, $n)
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $f, $true)
+                $sig = Get-AuthenticodeSignature -FilePath $f
+                if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+                    throw "$n is not signed by Microsoft"
+                }
+            }
+        } finally { $zf.Dispose() }
+        foreach ($n in $RuntimeFiles) { Copy-Item -Force ([IO.Path]::Combine($rt, $n)) ([IO.Path]::Combine($LlamaDir, $n)) }
+    } catch { $why = $_.Exception.Message }
+    $v = Run $Server @('--version')
+    if ($v.Code -eq 0) {
+        Good "In place, each signed by Microsoft: the model server runs. Nothing was installed into Windows."
+        $Results['Visual C++ runtime'] = 'beside the model server'
+    }
+    else {
+        # That did not do it: Microsoft's own installer, which needs an administrator.
+        foreach ($n in $RuntimeFiles) { Remove-Item -Force ([IO.Path]::Combine($LlamaDir, $n)) -ErrorAction SilentlyContinue }
+        Warn "That did not work ($(if ($why) { $why } else { "the model server gives the number $($v.Code)" })). Installing it from Microsoft (about 25 MB)."
+        Say 'Windows will ask whether to allow it: choose Yes. It needs an administrator of this computer.'
+        $why = ''
+        try {
+            $inst = [IO.Path]::Combine($Downloads, 'vc_redist.x64.exe')
+            Fetch $RuntimeUrl $inst ''
+            $sig = Get-AuthenticodeSignature -FilePath $inst
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+                Remove-Item -Force $inst
+                throw 'the installer is not signed by Microsoft; it was deleted'
+            }
+            $p = Start-Process -FilePath $inst -Wait -PassThru -ArgumentList @('/install', '/quiet', '/norestart')
+            if (@(0, 1638, 3010) -notcontains $p.ExitCode) { $why = "Microsoft's installer stopped with code $($p.ExitCode)" }
+        } catch { $why = $_.Exception.Message }
+        $v = Run $Server @('--version')
+        if ($v.Code -eq 0) { Good 'Installed: the model server runs.'; $Results['Visual C++ runtime'] = 'installed' }
+        else {
+            if (-not $why) { $why = "the model server still gives the number $($v.Code)" }
+            Warn "It could not be installed ($why)."
+            $Results['Visual C++ runtime'] = 'NOT INSTALLED: needs an administrator'
+            $Trouble = ("Microsoft's Visual C++ runtime is not on this computer and could not be installed ($why). " +
+                        "Without it the language model cannot start. Ask whoever looks after this computer to install " +
+                        "'Microsoft Visual C++ Redistributable (x64)' from $RuntimeUrl , then run Setup.cmd again.")
+        }
+    }
+}
 
 # -- 3. the model ---------------------------------------------------------------------
 Head "3. The language model ($ModelFile, 5.7 GB)"
@@ -331,9 +421,29 @@ $s.Save()
 Good 'Qualcite is on the Desktop.'
 $Results['Desktop shortcut'] = 'made'
 
+# -- 8. the model, started once ---------------------------------------------------------
+# Qualcite itself starts the server, asks it what it is and stops it, as 'Test the model now'
+# on the Settings page does. Nothing of a study is sent to it.
+Head '8. Starting the language model once, to see that it works'
+if ($Trouble) { Warn 'Not tried: the model server does not run (see 2b above).'; $Results['Model works'] = 'NO' }
+else {
+    Say 'This can take a few minutes, with nothing shown...'
+    $r = Run $Python @('-B', [IO.Path]::Combine($Here, 'app', 'qualcite.py'), 'model', '--test')
+    if ($r.Code -eq 0) { Good 'It started, answered Qualcite and was stopped again.'; $Results['Model works'] = 'yes' }
+    else {
+        Say $r.Out
+        $Results['Model works'] = 'NO'
+        $Trouble = 'The language model did not start on this computer. What Qualcite found is in the lines above.'
+    }
+}
+
 # -- done -------------------------------------------------------------------------------
 Head 'Finished'
 foreach ($k in $Results.Keys) { Say ('   {0,-18} {1}' -f $k, $Results[$k]) }
 Say ''
+if ($Trouble) {
+    Say 'Everything else is set up, and Qualcite will open from the shortcut on the Desktop.'
+    throw $Trouble
+}
 Say 'Start Qualcite from the shortcut on the Desktop.'
 try { Stop-Transcript | Out-Null } catch { }

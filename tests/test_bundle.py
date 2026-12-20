@@ -177,7 +177,9 @@ class ABundle(unittest.TestCase):
         # 5.1.0: the shortcut opens the page in a window of its own, maximised (Edge's app mode),
         # and is the page itself where Edge is not found; LAUNCH opens the page by the shortcut
         self.assertIn("App Paths\\msedge.exe", text)
-        self.assertIn("'--app=' + ([Uri]$page).AbsoluteUri + ' --start-maximized'", text)
+        self.assertIn("'--app=' + ([Uri]$page).AbsoluteUri", text)
+        self.assertIn("$env:LOCALAPPDATA + '\\Qualcite\\window-package'", text)    # an Edge of its own, so it is maximised (6.1.0)
+        self.assertIn("--disable-features=msImplicitSignin,msEdgeImplicitSignin --start-maximized'", text)
         self.assertIn("else { $s.TargetPath = $page; $s.Arguments = '' }", text)
         self.assertIn('if exist "%QCB%%QCL%.lnk" (start "" "%QCB%%QCL%.lnk")', text)
         self.assertIn("qualcite.ico", text)

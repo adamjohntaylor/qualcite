@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""window.py - Qualcite in a window of its own (5.1.0; Adam, 2026-12-20;
+"""window.py - Qualcite in a window of its own (6.0.0; Adam, 2026-12-20;
 docs/ADVICE-standalone-window.md).
 
 Qualcite is still a Python program serving pages to this computer only. This module
@@ -43,14 +43,16 @@ SWITCHES = ("--no-first-run", "--no-default-browser-check", "--disable-sync",
 START_WAIT = 30                            # seconds for the window to be there after it is asked for
 
 
-def profile():
-    """The folder Edge keeps this window's own profile in. QUALCITE_WINDOW_PROFILE names
-    another, for the checks."""
+def profile(name="window"):
+    """The folder Edge keeps a window's own profile in. Qualcite's windows (and Gatehouse's)
+    share the profile `window`; a built site's windows have another, `window-site` (6.1.0),
+    so that its Edge is its own and the site's program can tell when its last window is
+    closed. QUALCITE_WINDOW_PROFILE names another folder, for the checks."""
     given = os.environ.get("QUALCITE_WINDOW_PROFILE")
     if given:
-        return given
+        return given if name == "window" else given + "-" + name[len("window-"):]
     base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    return os.path.join(base, "Qualcite", "window")
+    return os.path.join(base, "Qualcite", name)
 
 
 def find():
@@ -89,9 +91,10 @@ def command(browser, url, folder):
 class Window:
     """The windows this run of Qualcite has opened. They share one profile, so one Edge."""
 
-    def __init__(self):
+    def __init__(self, name="window"):
         self.lock = threading.Lock()
         self.proc = None
+        self.name = name                     # of its profile folder: "window", or "window-site" for a site
 
     def open(self, url):
         """Open a window on this address. True if Edge was started (or handed the address
@@ -99,7 +102,7 @@ class Window:
         browser = find()
         if not browser:
             return False
-        folder = profile()
+        folder = profile(self.name)
         try:
             os.makedirs(folder, exist_ok=True)
             proc = subprocess.Popen(command(browser, url, folder), stdin=subprocess.DEVNULL,
@@ -119,7 +122,7 @@ class Window:
             proc = self.proc
         if proc is not None and proc.poll() is None:
             return True
-        return os.path.exists(os.path.join(profile(), "lockfile"))
+        return os.path.exists(os.path.join(profile(self.name), "lockfile"))
 
     def pid(self):
         """The process of the Edge this run started, while it runs; else 0."""
@@ -139,7 +142,8 @@ class Window:
 def to_front(pid=0, title=TITLE, seconds=6.0):
     """Bring Qualcite's window to the front, restoring it if it is minimised: the window
     with exactly this title that belongs to the process `pid` (the Edge that Qualcite
-    started), or, where that is not known, any with the title. True if one was found. Only
+    started), or, where that is not known, any with the title. With no title (a site's
+    window is titled by its page), any window of that process. True if one was found. Only
     the program the researcher has just started may do this: Windows lets a program that
     was just clicked put a window in front."""
     if os.name != "nt":
@@ -158,7 +162,8 @@ def to_front(pid=0, title=TITLE, seconds=6.0):
                 user.GetClassNameW(hwnd, cls, 100)
                 owner = wintypes.DWORD(0)
                 user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
-                if text.value == title and cls.value == WINDOW_CLASS and (not pid or owner.value == pid):
+                if cls.value == WINDOW_CLASS and (text.value == title if title else bool(pid and text.value)) \
+                        and (not pid or owner.value == pid):
                     found.append(hwnd)
             return True
         end = time.time() + seconds

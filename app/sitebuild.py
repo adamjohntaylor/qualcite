@@ -1433,8 +1433,9 @@ def launcher_text(program, machine_file=None):
     script = os.path.join(program, "app", "siteserve.py")
     extra = ' --machine "%s"' % machine_file if machine_file else ""
     lines = ["@echo off",
-             "rem Opens this Qualcite site in your browser, with its recordings and with coding.",
-             "rem Double-click to start. Close the window it opens to stop.",
+             "rem Opens this Qualcite site in a window of its own, with its recordings and with coding.",
+             "rem Double-click to start. Close the site's window to stop. No console window stays open.",
+             'rem "Open-site.cmd console" starts it as before 6.1.0: this green window, and the site in the browser.',
              "title Qualcite site",
              "color 2F",
              'set "QC=%s"' % script,
@@ -1447,6 +1448,12 @@ def launcher_text(program, machine_file=None):
              "  pause",
              "  exit /b 1",
              ")",
+             'if /i "%~1"=="console" goto console',
+             "where pyw >nul 2>nul",
+             'if %%errorlevel%%==0 (start "" pyw -3 -B "%%QC%%" "%%SITE%%" --window%s & exit /b 0)' % extra,
+             "where pythonw >nul 2>nul",
+             'if %%errorlevel%%==0 (start "" pythonw -B "%%QC%%" "%%SITE%%" --window%s & exit /b 0)' % extra,
+             ":console",
              "where py >nul 2>nul",
              'if %%errorlevel%%==0 (py -3 -B "%%QC%%" "%%SITE%%" --open%s) else (python -B "%%QC%%" "%%SITE%%" --open%s)'
              % (extra, extra),

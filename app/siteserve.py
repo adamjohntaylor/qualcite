@@ -40,6 +40,7 @@ import re
 import secrets
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
@@ -55,6 +56,7 @@ import media                                      # noqa: E402
 import model                                      # noqa: E402
 import qdpx                                       # noqa: E402
 import sitebuild                                  # noqa: E402
+import window                                     # noqa: E402
 from model import ModelError                      # noqa: E402
 from study import SEP, Study                      # noqa: E402
 
@@ -269,6 +271,24 @@ class Desk:
 
 
 
+# A window of its own (6.1.0, Adam: "a similar 'app' appearance as Qualcite itself"): Edge in its
+# app mode, as Qualcite's, with a profile of the sites' own, so that this program can tell when
+# its last window is closed. All sites open on this computer share that profile and its Edge.
+WINDOW = window.Window("window-site")
+OWN = {"on": False, "url": ""}                    # in a window of its own, and the address it was opened at
+IN_HAND = {"n": 0}                                # changes a page has asked for and not yet had its answer to
+IN_HAND_GUARD = threading.Lock()
+QUIET = {"on": False}                             # started with no console (pythonw)
+LINK = re.compile(r"^[\w./%-]+(#[\w.:%-]*)?$")     # a page of this site, as a link on one of its pages names it
+
+
+def busy():
+    """True while a change a page asked for (coding, a correction, the pages being updated) is
+    still being made: closing the window must not cut it short."""
+    with IN_HAND_GUARD:
+        return IN_HAND["n"] > 0
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "QualciteSite/" + VERSION
     protocol_version = "HTTP/1.1"
@@ -382,8 +402,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             if rel == "_qualcite/ping":              # lets a second start recognise a site already open
+                shown = False                        # a second start asks for the window to be shown; a page
+                if OWN["on"] and self.headers.get("X-Qualcite-Show") == "1":    # of another site cannot send this
+                    shown = bool(WINDOW.pid()) or WINDOW.open(OWN["url"])
                 return self.send_json({"app": "Qualcite site", "version": VERSION,
-                                       "project": self.server.desk.study.p.id})
+                                       "project": self.server.desk.study.p.id, "window": bool(shown),
+                                       "pid": WINDOW.pid() if shown else 0})
             if rel == "_qualcite/enter":             # how this program lets the browser it opens in
                 given = (qs.get("k") or "").encode("utf-8")
                 to = qs.get("to") or "index.html"
@@ -434,6 +458,30 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(500, "%s: %s" % (type(err).__name__, err))
 
     def do_POST(self):
+        with IN_HAND_GUARD:
+            IN_HAND["n"] += 1
+        try:
+            return self.post()
+        finally:
+            with IN_HAND_GUARD:
+                IN_HAND["n"] -= 1
+
+    def outward(self, what, data):
+        """In a window of its own a link that opens another window is handed to this program
+        (site.js): a website goes to the researcher's browser, a page of this site to another
+        window like this one. Otherwise Edge would open its ordinary window, tabs and all."""
+        if what == "outside":
+            href = str(data.get("href") or "")
+            if not OWN["on"] or not href.startswith("https://") or len(href) > 2000:
+                return {"opened": False}
+            import webbrowser
+            return {"opened": bool(webbrowser.open(href))}
+        to = str(data.get("to") or "")
+        if not OWN["on"] or not LINK.match(to) or ".." in to or to.startswith("/") or len(to) > 500:
+            return {"opened": False}
+        return {"opened": bool(WINDOW.open("http://localhost:%d/%s" % (self.server.server_port, to)))}
+
+    def post(self):
         try:                                         # the body is read before anything is refused
             n = int(self.headers.get("Content-Length") or 0)
             sent = self.rfile.read(n) if n else b""
@@ -455,7 +503,10 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(sent.decode("utf-8")) if sent else {}
             if not rel.startswith("_qualcite/"):
                 return self.fail(404, "Not found")
-            return self.send_json(self.server.desk.change(rel[len("_qualcite/"):], data))
+            what = rel[len("_qualcite/"):]
+            if what in ("outside", "window"):
+                return self.send_json(self.outward(what, data))
+            return self.send_json(self.server.desk.change(what, data))
         except KeyError as err:
             return self.fail(400, "Missing or unknown: %s" % str(err).strip("'"))
         except (ModelError, ValueError, OSError) as err:
@@ -470,21 +521,23 @@ class LocalServer(ThreadingHTTPServer):
     desk = None                                      # the one site this server shows
 
 
-def same_site_on(port, pid):
-    """True if the program already listening on this port is this project's site."""
+def same_site_on(port, pid, show=False):
+    """What the program already listening on this port says of itself, if it is this project's
+    site; else None. With show, it is asked to show its own window if it has one."""
     import http.client
     try:
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
-        c.request("GET", "/_qualcite/ping", headers={"Host": "localhost:%d" % port})
+        c.request("GET", "/_qualcite/ping", headers=dict({"Host": "localhost:%d" % port},
+                                                         **({"X-Qualcite-Show": "1"} if show else {})))
         r = c.getresponse()
         d = json.loads(r.read(4096).decode("utf-8")) if r.status == 200 else {}
         c.close()
-        return d.get("app") == "Qualcite site" and d.get("project") == pid
+        return d if d.get("app") == "Qualcite site" and d.get("project") == pid else None
     except Exception:
-        return False
+        return None
 
 
-def serve(site_dir, port=DEFAULT_PORT, machine_file=None):
+def serve(site_dir, port=DEFAULT_PORT, machine_file=None, show=False):
     """Start the site's program. Returns (server, desk); the caller runs serve_forever."""
     desk = Desk(site_dir, machine_file)
     last = None
@@ -495,16 +548,69 @@ def serve(site_dir, port=DEFAULT_PORT, machine_file=None):
             return httpd, desk
         except OSError as err:
             last = err
-            if same_site_on(p, desk.study.p.id):
-                raise ModelError("already:%d" % p)
+            there = same_site_on(p, desk.study.p.id, show)
+            if there is not None:
+                raise ModelError("already:%d:%d:%d" % (p, 1 if there.get("window") else 0, int(there.get("pid") or 0)))
     raise ModelError("The site could not start: ports %d to %d are all in use (%s)." % (port, port + PORT_TRIES - 1, last))
 
 
+NO_EDGE = ("The site is open in your browser, because Microsoft Edge was not found on this computer to give "
+           "it a window of its own.\n\nLeave this box open while you read and code. Click OK to stop the site.")
+TITLE = "Qualcite site"
+
+
+def tell(text, warn=False):
+    """Said at the start: printed where there is a console, in a box where there is none."""
+    if QUIET["on"]:
+        window.box(text, TITLE, warn)
+    else:
+        print(text)
+
+
+def watch_window(httpd):
+    """Closing the site's window stops its program, as closing the green window did; never in
+    the middle of a change a page has asked for. Looked at twice, a moment apart, so that a
+    window being opened again is not taken for none."""
+    while True:
+        time.sleep(1.5)
+        if WINDOW.alive() or busy():
+            continue
+        time.sleep(1.5)
+        if WINDOW.alive() or busy():
+            continue
+        httpd.shutdown()
+        return
+
+
+def stop_box(httpd):
+    """With neither a window of its own nor a console: a box that stays open while the site is
+    in the browser, and stops it when OK is clicked."""
+    window.box(NO_EDGE, TITLE)
+    while busy():
+        time.sleep(0.5)
+    httpd.shutdown()
+
+
+def quiet_start():
+    """Started with no console (pythonw, as Open-site.cmd does since 6.1.0) there is nothing to
+    print to, and print would stop the program. What would be printed goes nowhere; what must
+    be said is said in a box."""
+    if sys.stdout is None or sys.stderr is None:
+        QUIET["on"] = True
+        nowhere = open(os.devnull, "w", encoding="utf-8")
+        sys.stdout = sys.stdout or nowhere
+        sys.stderr = sys.stderr or nowhere
+
+
 def main(argv=None):
+    quiet_start()
     ap = argparse.ArgumentParser(description="Show a site built by Qualcite, with its recordings and coding.")
     ap.add_argument("site", help="the site's folder")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--open", action="store_true")
+    ap.add_argument("--window", action="store_true",
+                    help="open the site in a window of its own (Microsoft Edge without its tabs and address bar); "
+                         "closing that window stops this program")
     ap.add_argument("--machine", default=None, help="the machine file (default config/projects.json)")
     a = ap.parse_args(argv)
     try:
@@ -512,28 +618,45 @@ def main(argv=None):
     except OSError:
         pass
     try:
-        httpd, desk = serve(a.site, a.port, a.machine)
+        httpd, desk = serve(a.site, a.port, a.machine, show=a.window)
     except ModelError as err:
-        m = re.match(r"already:(\d+)$", str(err))
+        m = re.match(r"already:(\d+):(\d):(\d+)$", str(err))
         if m:
             url = "http://localhost:%s/" % m.group(1)
             print("This site is open already. Opening %s" % url)
-            if a.open:
+            if a.window and m.group(2) == "1":       # it has its own window: that one comes forward
+                window.to_front(int(m.group(3)), None)
+            elif a.open or a.window:
                 import webbrowser
                 webbrowser.open(url)
             return 0
-        print("The site was not opened. %s" % err)
+        tell("The site was not opened. %s" % err, warn=True)
+        return 1
+    except Exception as err:
+        if not QUIET["on"]:
+            raise
+        tell("The site was not opened. %s: %s" % (type(err).__name__, err), warn=True)
         return 1
     port = httpd.server_port
     url = "http://localhost:%d/" % port
+    enter = "%s_qualcite/enter?k=%s" % (url, desk.key)
     print("Qualcite site %s: %s (this computer only).\n" % (VERSION, desk.study.p.name))
-    print("  Open it at  %s\n" % url)
-    print("The pages show the project as it is now, play the recordings, and take coding and corrections.")
-    print("Close this window to stop.")
     sys.stdout.flush()
-    if a.open:
-        import webbrowser
-        threading.Timer(0.6, webbrowser.open, ["%s_qualcite/enter?k=%s" % (url, desk.key)]).start()
+    if a.window and WINDOW.open(enter) and WINDOW.wait_until_there():
+        OWN["on"], OWN["url"] = True, enter
+        print("It is in a window of its own. Close that window to stop.")
+        sys.stdout.flush()
+        threading.Thread(target=watch_window, args=(httpd, ), daemon=True).start()
+    else:
+        print("  Open it at  %s\n" % url)
+        print("The pages show the project as it is now, play the recordings, and take coding and corrections.")
+        print("Close this window to stop.")
+        sys.stdout.flush()
+        if a.open or a.window:
+            import webbrowser
+            threading.Timer(0.6, webbrowser.open, [enter]).start()
+        if QUIET["on"]:                              # nothing to close: a box that stops it
+            threading.Thread(target=stop_box, args=(httpd, ), daemon=True).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

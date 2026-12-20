@@ -147,6 +147,24 @@ def can_start(config, machine=None):
         return str(err)
 
 
+MISSING_FILE = 0xC0000135                  # Windows' number for "a file this program needs was not found"
+NO_RUNTIME = ("The model server could not start: Windows does not have a file it needs, most likely Microsoft's "
+              "Visual C++ runtime (MSVCP140.dll). Run Setup.cmd in Qualcite's folder again: it puts it in place.")
+
+
+def no_box():
+    """Where a file a program needs is missing, Windows shows a box and the program waits behind
+    it, unseen, until someone clicks: Qualcite then waited its whole five minutes (found in
+    Windows Sandbox, 6.1.0). With this the program ends at once with Windows' number instead.
+    It holds for this process and for what it starts."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetErrorMode(0x8001)
+        except Exception:
+            pass
+
+
 class Running:
     """The model server for the length of one run.
 
@@ -170,6 +188,7 @@ class Running:
         check_paths(self.config, self.machine)
         cmd = command(self.config)
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        no_box()
         try:
             self.proc = subprocess.Popen(cmd, cwd=os.path.dirname(cmd[0]) or None, stdin=subprocess.DEVNULL,
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
@@ -181,6 +200,8 @@ class Running:
             code = self.proc.poll()
             if code is not None:
                 self.proc = None
+                if code & 0xFFFFFFFF == MISSING_FILE:
+                    raise localmodel.Refused(NO_RUNTIME)
                 raise localmodel.Refused("The model server stopped as soon as it was started (it gave the number %s). "
                                          "Start it by hand once, in a window, to see what it says." % code)
             st = localmodel.status(self.config)

@@ -545,7 +545,7 @@ Where Qualcite cannot be sure which name a marker stood for, the marker is left 
 
 ## Opening it
 
-**Open the site** (Workflow page, step 4: click the green *site* segment), or `Open-site.cmd` in its folder | Starts the site in a green window. You can read, play, code and correct. Close the green window to stop.
+**Open the site** (Workflow page, step 4: click the green *site* segment), or `Open-site.cmd` in its folder | Opens the site in a window of its own, as Qualcite's: maximised, with no tabs and no address bar. You can read, play, code and correct. Close the window to stop the site. A site built before version 6.1.0 opens in your browser beside a green window until it is built again.
 `index.html` in its folder | Opens the pages as last built. They can be read and searched, but not played or coded.
 
 ## What is on it
@@ -714,7 +714,7 @@ You are looking for *Do one part by itself* | Click the part's segment in the ba
 The buttons of the steps are greyed out | This computer has not been told where the locked store is. Confirm it on the Settings page.
 The recording will not play | See <a href="#/help/site">The site</a>, under Playing a recording.
 A page of the site is silent and cannot be coded | It was opened from `index.html`. Use **Open the site** instead (step 4: click the green *site* segment).
-"The site folder could not be replaced" | Close the site's green window, wait a moment, and build again.
+"The site folder could not be replaced" | Close the site's window, wait a moment, and build again.
 An import from NVivo leaves an interview out because its "text differs" | Export a fresh `.qdpx` from Qualcite, open that in NVivo, and code there.
 "This page is out of date" | Press F5.
 The browser says the page cannot be reached | The blue window was closed. Start Qualcite again.

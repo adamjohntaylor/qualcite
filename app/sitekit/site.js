@@ -249,4 +249,25 @@
     fromHash();
     window.addEventListener('hashchange', fromHash);
   }
+  // In a window of its own (6.1.0: Open-site.cmd opens the site in Edge without its tabs and
+  // address bar) a link that opens another window would bring up Edge's ordinary window. So it
+  // is handed to the site's program: a website goes to your browser, a page of this site to
+  // another window like this one. Not in a package, which has no program.
+  if (location.protocol === 'http:' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+    document.addEventListener('click', function (ev) {
+      var a = ev.target && ev.target.closest ? ev.target.closest('a[target="_blank"]') : null;
+      if (!a || ev.defaultPrevented || !a.href) return;
+      var what, body;
+      if (a.protocol === 'https:') { what = 'outside'; body = { href: a.href }; }
+      else if (a.origin === location.origin) { what = 'window'; body = { to: a.pathname.replace(/^\//, '') + a.hash }; }
+      else return;
+      ev.preventDefault();
+      var href = a.href;
+      fetch('/_qualcite/' + what, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-From-Site': '1' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (!d || !d.opened) window.open(href, '_blank', 'noopener'); })
+        .catch(function () { window.open(href, '_blank', 'noopener'); });
+    });
+  }
 })();

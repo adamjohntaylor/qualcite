@@ -316,13 +316,30 @@ MODEL_LINES = (("set_up", "set up on this computer"), ("answering", "the server 
                ("key_accepted", "it takes Qualcite's key"), ("asks_for_key", "it refuses a request without the key"))
 
 
+def model_tested(last):
+    """qualcite.py model --test: what the test found, in lines; 0 where every check passed."""
+    checks = last.get("checks") or {}
+    print("The language model on this computer, tested")
+    for k, label in (("answering", "the server started and answers"), ("key_accepted", "it takes Qualcite's key"),
+                     ("asks_for_key", "it refuses a request without the key"),
+                     ("chosen", "it is the model Qualcite was measured with")):
+        print("  %-40s %s" % (label, "yes" if checks.get(k) is True else "NO"))
+    print("  %-40s %s" % ("the model file's SHA-256", checks.get("digest") or "not checked"))
+    if last.get("why"):
+        print("  " + last["why"])
+    print("The model works." if last.get("ok") else "The model does NOT work on this computer yet.")
+    return 0 if last.get("ok") else 1
+
+
 def cmd_model(a):
     """qualcite.py model: set up, and say how things stand. Facts only; never the key."""
     try:
         if a.setup or a.new_key or a.url or a.server is not None or a.model_file is not None:
             model_setup({"url": a.url, "new_key": a.new_key, "server": a.server, "model_file": a.model_file})
+        if a.test:                                       # as 'Test the model now' on the Settings page (6.1.0)
+            return model_tested(model_test().get("last") or {})
         st = model_status(a.digest)
-    except (localmodel.Refused, ModelError) as err:
+    except (localmodel.Refused, ModelError, ValueError) as err:
         print("Not done. %s" % err)
         return 1
     yes = {True: "yes", False: "NO", None: "not known"}
@@ -729,7 +746,7 @@ class Keeper:
 
 AUTO = Keeper()
 
-# Qualcite in a window of its own (5.1.0; app/window.py). OWN says whether this run was
+# Qualcite in a window of its own (6.0.0; app/window.py). OWN says whether this run was
 # started so, and at what address; IN_HAND counts the changes being made at this moment.
 WINDOW = window.Window()
 OWN = {"on": False, "url": ""}
@@ -1766,7 +1783,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.fail(404, "Not found")
                 return self.send_file(os.path.join(APP_DIR, "ui", name))
             if path == "/api/ping":                   # lets a second start recognise a running Qualcite
-                shown = False                         # and, since 5.1.0, ask for its window: a header a page
+                shown = False                         # and, since 6.0.0, ask for its window: a header a page
                 if OWN["on"] and self.headers.get("X-Qualcite-Show") == "1":    # of another site cannot send
                     shown = WINDOW.alive() or WINDOW.open(OWN["url"])
                 return self.send_json({"app": "Qualcite", "version": VERSION, "window": bool(shown),
@@ -1802,7 +1819,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(500, "%s: %s" % (type(err).__name__, err))
 
     def do_POST(self):
-        with IN_HAND_GUARD:                               # so that a closed window does not cut a change short (5.1.0)
+        with IN_HAND_GUARD:                               # so that a closed window does not cut a change short (6.0.0)
             IN_HAND["n"] += 1
         try:
             return self.post()
@@ -1825,7 +1842,7 @@ class Handler(BaseHTTPRequestHandler):
             data = self.body()
             if path == "/api/projects/new":
                 return self.send_json({"id": DESK.create(data)})
-            if path == "/api/outside":                   # a link out of Qualcite's own window: in the browser (5.1.0)
+            if path == "/api/outside":                   # a link out of Qualcite's own window: in the browser (6.0.0)
                 href = str(data.get("href") or "")
                 if not OWN["on"] or not href.startswith(OUTSIDE) or len(href) > 2000:
                     return self.send_json({"opened": False})
@@ -1940,7 +1957,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(DOOR.start(st, gate_place()))
         if what == "gatehouse/stop":
             return self.send_json(DOOR.stop(st))
-        if what == "gatehouse/window":                   # Gatehouse's page in a window like Qualcite's own (5.1.0)
+        if what == "gatehouse/window":                   # Gatehouse's page in a window like Qualcite's own (6.0.0)
             w = DOOR.status(st)
             return self.send_json({"opened": bool(OWN["on"] and w["running"]
                                                   and WINDOW.open("http://localhost:%d/" % w["port"]))})
@@ -2156,7 +2173,7 @@ class LocalServer(ThreadingHTTPServer):
 def qualcite_on(port, show=False):
     """What the program already listening on this port says of itself, if it is Qualcite;
     None if it is another program. With `show`, a Qualcite started in a window of its own
-    is asked to open that window if it has been closed (5.1.0).
+    is asked to open that window if it has been closed (6.0.0).
     Asks 127.0.0.1 only; nothing leaves this computer."""
     import http.client
     try:
@@ -2294,7 +2311,7 @@ QUIET = {"on": False}
 
 
 def quiet_start():
-    """Started with no console (pythonw, as Qualcite.cmd does since 5.1.0) there is nothing
+    """Started with no console (pythonw, as Qualcite.cmd does since 6.0.0) there is nothing
     to print to, and print's flush would stop the program (seen on the laptop, 2026-12-20:
     exit code 1). What would have been printed goes nowhere; what must be said is said in
     a box (window.box)."""
@@ -2403,6 +2420,8 @@ def main(argv=None):
     s.add_argument("--url", default="", help="where the model server is; this computer only (default %s)"
                                               % localmodel.DEFAULT_URL)
     s.add_argument("--digest", action="store_true", help="also compare the model file's SHA-256 with Phase 0's")
+    s.add_argument("--test", action="store_true", help="start the server, make the four checks of 'Test the model "
+                                                       "now' on the Settings page, and stop it")
     s.add_argument("--server", default=None, metavar="FILE", help="where the model server's program (llama-server) "
                    "is on this computer, so that Qualcite can start it for a run; not in a OneDrive folder")
     s.add_argument("--model-file", default=None, metavar="FILE", help="where the model file (.gguf) is on this "

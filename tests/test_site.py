@@ -355,7 +355,8 @@ class Built(unittest.TestCase):
                         "sendBeacon", "<img"):
                 self.assertNotIn(ask, text, name)
         site_js = read(self.st, "assets", "site.js")
-        self.assertEqual(re.findall(r"fetch\(([^,)]+)", site_js), ["root + '_qualcite/state'"])
+        self.assertEqual(re.findall(r"fetch\(([^,)]+)", site_js),
+                         ["root + '_qualcite/state'", "'/_qualcite/' + what"])    # both to the site's own program (6.1.0)
         code_js = read(self.st, "assets", "code.js")                # coding asks only the page's own address
         self.assertEqual(set(re.findall(r"fetch\(([^,)]+)", code_js)), {"root + '_qualcite/' + what", "location.pathname"})
         self.assertNotIn("fetch(", read(self.st, "search", "ui.js"))

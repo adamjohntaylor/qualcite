@@ -125,10 +125,16 @@ def launch_text(shortcut):
     has been moved. Paths reach PowerShell through the environment, never inside its
     quotes, so a folder with an apostrophe is safe.
 
-    Since 5.1.0 (Adam, 2026-12-20) the shortcut opens the page in a window of its own,
+    Since 6.0.0 (Adam, 2026-12-20) the shortcut opens the page in a window of its own,
     maximised, with no tabs and no address bar: Microsoft Edge, found where Windows records
     it, with --app=<the page's file address> --start-maximized. Where Edge is not found the
-    shortcut is the page itself, as before, and opens in the browser."""
+    shortcut is the page itself, as before, and opens in the browser.
+
+    Since 6.1.0 that Edge has a profile of its own, %LOCALAPPDATA%\\Qualcite\\window-package on
+    the co-researcher's computer, kept from signing in as Qualcite's own window is. Without it,
+    wherever Edge was already running the page was handed to that Edge, which opened it at the
+    size of its last window and took no notice of --start-maximized (found by Adam, on the
+    laptop). With a profile of its own the Edge is started for this window and opens maximised."""
     lines = ["@echo off",
              "rem Opens this read-only copy of a Qualcite site in a window of its own (Microsoft Edge),",
              "rem or in your browser where Edge is not found.",
@@ -145,7 +151,10 @@ def launch_text(shortcut):
              "foreach ($k in 'HKLM:', 'HKCU:') { try { $p = (Get-ItemProperty ($k + "
              "'\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\msedge.exe') -ErrorAction Stop).'(default)'; "
              "if ($p -and (Test-Path -LiteralPath $p)) { $edge = $p; break } } catch { } }; "
-             "if ($edge) { $s.TargetPath = $edge; $s.Arguments = '--app=' + ([Uri]$page).AbsoluteUri + ' --start-maximized' } "
+             "if ($edge) { $s.TargetPath = $edge; $s.WindowStyle = 3; $s.Arguments = '--app=' + ([Uri]$page).AbsoluteUri + "
+             "' --user-data-dir=' + [char]34 + $env:LOCALAPPDATA + '\\Qualcite\\window-package' + [char]34 + "
+             "' --no-first-run --no-default-browser-check --disable-sync "
+             "--disable-features=msImplicitSignin,msEdgeImplicitSignin --start-maximized' } "
              "else { $s.TargetPath = $page; $s.Arguments = '' }; "
              "$s.WorkingDirectory = $env:QCB + 'site'; $s.IconLocation = $env:QCB + 'qualcite.ico'; "
              "$s.Description = 'A read-only copy of a Qualcite site'; $s.Save()\" >nul 2>nul",

@@ -170,5 +170,87 @@ class TheLauncher(unittest.TestCase):
         self.assertIn("serve --open", text)
 
 
+class TheSite(unittest.TestCase):
+    """6.1.0: a built site opens in a window of its own too, by its own program."""
+
+    @classmethod
+    def setUpClass(cls):
+        import siteserve
+        from test_app import Site
+        cls.siteserve = siteserve
+        cls.tmp = tempfile.mkdtemp(prefix="qualcite-sitewindow-")
+        cls.p = syn.copy_of(os.path.join(cls.tmp, "study"), "anonymised", quiet=True)
+        st = qualcite.Study(cls.p["root"])
+        cls.web = os.path.join(cls.p["locked"], "web")
+        qualcite.sitebuild.build(st, cls.web, qualcite.VERSION, cls.p["machine"], locked=cls.p["locked"])
+        cls.s = Site(cls.web, cls.p["machine"])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_its_windows_have_a_profile_of_their_own(self):
+        with mock.patch.dict(os.environ, {"LOCALAPPDATA": r"C:\Users\x\AppData\Local"}):
+            os.environ.pop("QUALCITE_WINDOW_PROFILE", None)
+            self.assertTrue(window.profile("window-site").endswith(os.path.join("Qualcite", "window-site")))
+            self.assertNotEqual(window.profile("window-site"), window.profile())
+        with mock.patch.dict(os.environ, {"QUALCITE_WINDOW_PROFILE": os.path.join(self.tmp, "p")}):
+            self.assertEqual(window.profile(), os.path.join(self.tmp, "p"))
+            self.assertEqual(window.profile("window-site"), os.path.join(self.tmp, "p-site"))
+        self.assertEqual(self.siteserve.WINDOW.name, "window-site")
+
+    def test_open_site_cmd_starts_it_with_no_console_and_keeps_the_old_way(self):
+        with open(os.path.join(self.web, "Open-site.cmd"), "rb") as f:
+            raw = f.read()
+        text = raw.decode("ascii")
+        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))
+        self.assertIn('start "" pyw -3 -B "%QC%" "%SITE%" --window', text)
+        self.assertIn('start "" pythonw -B "%QC%" "%SITE%" --window', text)
+        self.assertIn('if /i "%~1"=="console" goto console', text)
+        self.assertIn('"%SITE%" --open', text)
+
+    def test_a_site_not_in_its_own_window_opens_nothing_for_anyone(self):
+        said = self.siteserve.same_site_on(self.s.port, self.s.desk.study.p.id, show=True)
+        self.assertEqual((said["app"], said["window"], said["pid"]), ("Qualcite site", False, 0))
+        self.assertIsNone(self.siteserve.same_site_on(self.s.port, "another-project"))
+        self.assertEqual(self.s.post("outside", {"href": "https://creativecommons.org/"}), {"opened": False})
+        self.assertEqual(self.s.post("window", {"to": "index.html"}), {"opened": False})
+
+    def test_in_its_own_window_only_a_website_or_one_of_its_own_pages_is_opened(self):
+        opened, shown = [], []
+        with mock.patch.dict(self.siteserve.OWN, {"on": True}), \
+                mock.patch("webbrowser.open", lambda href: opened.append(href) or True), \
+                mock.patch.object(self.siteserve.WINDOW, "open", lambda url: shown.append(url) or True):
+            self.assertEqual(self.s.post("outside", {"href": "https://creativecommons.org/"}), {"opened": True})
+            for href in ("file:///C:/Windows/win.ini", "http://example.org/", "C:\\Windows\\notepad.exe", ""):
+                self.assertEqual(self.s.post("outside", {"href": href}), {"opened": False}, href)
+            self.assertEqual(self.s.post("window", {"to": "sources/a.html#t-3"}), {"opened": True})
+            for to in ("../x.html", "/etc", "https://example.org/", "a.html?k=1", "a b.html", ""):
+                self.assertEqual(self.s.post("window", {"to": to}), {"opened": False}, to)
+        self.assertEqual(opened, ["https://creativecommons.org/"])
+        self.assertEqual(shown, ["http://localhost:%d/sources/a.html#t-3" % self.s.port])
+
+    def test_a_closed_window_stops_the_site_but_not_in_the_middle_of_a_change(self):
+        class Httpd:
+            stopped = False
+
+            def shutdown(self):
+                self.stopped = True
+        h = Httpd()
+        with mock.patch.object(self.siteserve.WINDOW, "alive", lambda: False), \
+                mock.patch.object(self.siteserve.time, "sleep", lambda s: None):
+            self.siteserve.watch_window(h)
+        self.assertTrue(h.stopped)
+        with self.siteserve.IN_HAND_GUARD:
+            self.siteserve.IN_HAND["n"] += 1
+        try:
+            self.assertTrue(self.siteserve.busy())
+        finally:
+            with self.siteserve.IN_HAND_GUARD:
+                self.siteserve.IN_HAND["n"] -= 1
+        self.assertFalse(self.siteserve.busy())
+
+
 if __name__ == "__main__":
     unittest.main()
