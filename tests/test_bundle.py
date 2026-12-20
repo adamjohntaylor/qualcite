@@ -174,6 +174,12 @@ class ABundle(unittest.TestCase):
         text = raw.decode("ascii")
         self.assertIn('start "" "%QCB%site\\index.html"', text)
         self.assertIn("CreateShortcut", text)
+        # 5.1.0: the shortcut opens the page in a window of its own, maximised (Edge's app mode),
+        # and is the page itself where Edge is not found; LAUNCH opens the page by the shortcut
+        self.assertIn("App Paths\\msedge.exe", text)
+        self.assertIn("'--app=' + ([Uri]$page).AbsoluteUri + ' --start-maximized'", text)
+        self.assertIn("else { $s.TargetPath = $page; $s.Arguments = '' }", text)
+        self.assertIn('if exist "%QCB%%QCL%.lnk" (start "" "%QCB%%QCL%.lnk")', text)
         self.assertIn("qualcite.ico", text)
         self.assertNotIn("python", text.lower())
         self.assertNotIn("siteserve", text)

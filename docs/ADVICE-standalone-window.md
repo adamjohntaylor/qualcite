@@ -1,6 +1,6 @@
 # Advice: Qualcite as a program of its own on Windows
 
-Written on 20 December 2026 for Adam, at version 5.0.3, by the session started from `docs/prompts/Standalone-window-advice-start-prompt.md`. **Advice only: nothing in the program is changed.** Where something was tried on the laptop it says *tried*; where it was only read about it says *not tried*.
+Written on 20 December 2026 for Adam, at version 5.0.3, by the session started from `docs/prompts/Standalone-window-advice-start-prompt.md`. **Advice only: nothing in the program is changed.** (Way A was built the same day as 6.0.0: `docs/DESIGN.md` section 23.) Where something was tried on the laptop it says *tried*; where it was only read about it says *not tried*.
 
 ## The short answer
 

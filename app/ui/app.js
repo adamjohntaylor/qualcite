@@ -2383,4 +2383,19 @@
     window.addEventListener('hashchange', route);
     route();
   });
+  /* 5.1.0: in a window of its own (Edge's app mode) a link that opens a new tab would fall into an ordinary
+     Edge window, with tabs and an address bar. So there Gatehouse's page is given a window like this one, and a
+     link to a website is opened in the researcher's own browser, both by Qualcite. In a browser nothing changes. */
+  var OWN_WINDOW = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  document.addEventListener('click', function (e) {
+    if (!OWN_WINDOW) return;
+    var a = e.target.closest && e.target.closest('a[target="_blank"]');
+    if (!a) return;
+    var href = a.href, gate = a.id === 'gate-open', m = location.hash.match(/^#\/p\/(\w+)/);
+    if (!(gate && m) && !/^https:\/\//.test(href)) return;
+    e.preventDefault();
+    var fall = function () { window.open(href, '_blank', 'noopener'); };
+    (gate ? api('/api/p/' + m[1] + '/gatehouse/window', {}, true) : api('/api/outside', { href: href }, true))
+      .then(function (j) { if (!j.opened) fall(); }, fall);
+  });
 })();

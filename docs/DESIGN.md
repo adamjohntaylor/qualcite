@@ -1010,3 +1010,28 @@ Adam, having kept the layout of 3.6.8 (bars on the left, the picture on the righ
 
 The network rule is as it was: the test asks through `app/localmodel.py`, the one module that connects, to this computer only.
 
+## 23. A window of its own (6.0.0, 2026-12-20)
+
+Adam asked how Qualcite could "appear" not to be running in a browser while keeping its code. The advice, with what was tried on the laptop, is `docs/ADVICE-standalone-window.md`; he chose the first way ("let's do the built version"), then asked for the package's shortcut and for Gatehouse to open the same way, and numbered it 6.0.0.
+
+**What it is.** Microsoft Edge, which every Windows 11 computer has, started in its app mode by Qualcite: `msedge --app=<address> --start-maximized`. Nothing is added to what a co-researcher installs, there is no new package and no build step, and the pages are the same pages.
+
+**The parts.**
+
+- `Qualcite.cmd` starts `app\qualcite.py serve --window` with `pyw` (else `pythonw`) and ends, so no console window is left. The Desktop shortcut still names `Qualcite.cmd`; `tools/setup.ps1` is unchanged. `Qualcite.cmd console` is the start as it was.
+- `app/window.py`, standard library, no connection: `find` (Edge, from Windows' own record of where it is), `profile` (`%LOCALAPPDATA%\Qualcite\window`), `command`, `Window.open`, `alive`, `pid`, `to_front`, `box`. The profile is Qualcite's own so that the window is apart from the researcher's everyday Edge and so that Qualcite can tell when it is closed. `SWITCHES` keep that profile from signing in and synchronising: on the laptop the university's policy signs a new Edge profile in without asking.
+- A window is open while the Edge this run started is running, or while Edge's own mark (`lockfile`) is in the profile folder. The second covers an Edge of that profile that was running already.
+- `app/qualcite.py`: `cmd_serve` (`--window`), `watch_window`, `busy`, `stop_box`, `quiet_start`, `tell`; `OWN`, `WINDOW`, `IN_HAND`. `/api/ping` with the header `X-Qualcite-Show: 1` asks a running Qualcite for its window; a page of another site cannot send that header.
+
+**Decisions** (the session's recommendations in the advice, taken by Adam with "the built version"):
+
+1. Closing the window stops Qualcite; work under way is never cut short by it, and there is no question on closing. The browser's own question would have read "changes you made may not be saved", which is not true and has been misread before.
+2. Gatehouse has a window of the same kind, opened by Qualcite at the page's request. Both windows are one Edge and one Qualcite.
+3. A link to a website goes to the researcher's own browser. Only `https://` addresses, and only when Qualcite was started in its own window.
+4. The site started with `Open-site.cmd` stays in the browser: it is many pages, and an app window has no Back button and no tabs. Left to be judged by seeing it.
+5. A package's shortcut opens in the same kind of window (Adam). It uses the co-researcher's own Edge profile: a package installs and keeps nothing.
+
+**The network rule is as it was.** `app/window.py` starts a program, as `gatehousedoor.py` does. What Edge itself sends to Microsoft is not Qualcite's, as what Chrome sent to Google was not; the switches reduce it.
+
+**Known limits.** Find, print, zoom and back are by keyboard only (not yet pressed in the window). An outside link in Gatehouse's own page opens an ordinary Edge window. If a library is missing, a start with no console fails silently before Qualcite can say so: `Qualcite.cmd console` shows the reason. What another university's policies do to Edge's app mode is not known; the fallback is the browser.
+

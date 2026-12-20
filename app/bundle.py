@@ -118,28 +118,38 @@ def recordings(study, locked):
 
 
 def launch_text(shortcut):
-    """LAUNCH.cmd: opens the bundle's first page in the browser. On its first run it also
-    makes a shortcut with Qualcite's icon beside itself, pointing where the bundle is now.
-    A shortcut made on the researcher's computer would point at the researcher's folder,
-    so it is made here, on the co-researcher's. Paths reach PowerShell through the
-    environment, never inside its quotes, so a folder with an apostrophe is safe."""
+    """LAUNCH.cmd: makes a shortcut with Qualcite's icon beside itself, pointing where the
+    bundle is now, and opens the bundle's first page by it. A shortcut made on the
+    researcher's computer would point at the researcher's folder, so it is made here, on
+    the co-researcher's, and made again at each run, so that it is right after the folder
+    has been moved. Paths reach PowerShell through the environment, never inside its
+    quotes, so a folder with an apostrophe is safe.
+
+    Since 5.1.0 (Adam, 2026-12-20) the shortcut opens the page in a window of its own,
+    maximised, with no tabs and no address bar: Microsoft Edge, found where Windows records
+    it, with --app=<the page's file address> --start-maximized. Where Edge is not found the
+    shortcut is the page itself, as before, and opens in the browser."""
     lines = ["@echo off",
-             "rem Opens this read-only copy of a Qualcite site in your browser.",
-             "rem On its first run it also makes the shortcut \"%s\" beside itself." % shortcut,
+             "rem Opens this read-only copy of a Qualcite site in a window of its own (Microsoft Edge),",
+             "rem or in your browser where Edge is not found.",
+             "rem At each run it also makes the shortcut \"%s\" beside itself." % shortcut,
              'set "QCB=%~dp0"',
              'set "QCL=%s"' % shortcut,
-             'if not exist "%QCB%%QCL%.lnk" (',
-             '  powershell -NoProfile -ExecutionPolicy Bypass -Command "$w = New-Object -ComObject WScript.Shell; '
-             "$s = $w.CreateShortcut($env:QCB + $env:QCL + '.lnk'); $s.TargetPath = $env:QCB + 'site\\index.html'; "
-             "$s.WorkingDirectory = $env:QCB + 'site'; $s.IconLocation = $env:QCB + 'qualcite.ico'; "
-             "$s.Description = 'A read-only copy of a Qualcite site'; $s.Save()\" >nul 2>nul",
-             ")",
              'if not exist "%QCB%site\\index.html" (',
              "  echo The site's pages are not here. Unzip the whole package, then double-click LAUNCH again.",
              "  pause",
              "  exit /b 1",
              ")",
-             'start "" "%QCB%site\\index.html"', ""]
+             'powershell -NoProfile -ExecutionPolicy Bypass -Command "$w = New-Object -ComObject WScript.Shell; '
+             "$s = $w.CreateShortcut($env:QCB + $env:QCL + '.lnk'); $page = $env:QCB + 'site\\index.html'; $edge = $null; "
+             "foreach ($k in 'HKLM:', 'HKCU:') { try { $p = (Get-ItemProperty ($k + "
+             "'\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\msedge.exe') -ErrorAction Stop).'(default)'; "
+             "if ($p -and (Test-Path -LiteralPath $p)) { $edge = $p; break } } catch { } }; "
+             "if ($edge) { $s.TargetPath = $edge; $s.Arguments = '--app=' + ([Uri]$page).AbsoluteUri + ' --start-maximized' } "
+             "else { $s.TargetPath = $page; $s.Arguments = '' }; "
+             "$s.WorkingDirectory = $env:QCB + 'site'; $s.IconLocation = $env:QCB + 'qualcite.ico'; "
+             "$s.Description = 'A read-only copy of a Qualcite site'; $s.Save()\" >nul 2>nul",
+             'if exist "%QCB%%QCL%.lnk" (start "" "%QCB%%QCL%.lnk") else (start "" "%QCB%site\\index.html")', ""]
     return "\r\n".join(lines)
 
 
@@ -170,8 +180,9 @@ def readme_text(info):
         "1. Before unzipping: right-click the zip file, choose Properties, tick Unblock at the bottom if it is",
         "   there, and click OK. Otherwise Windows may stop LAUNCH from running.",
         "2. Right-click the zip and choose Extract All. Extract it to a folder of your own.",
-        "3. In the extracted folder, double-click LAUNCH. The site opens in your browser.",
-        "   The first time, LAUNCH also makes a shortcut, \"%s\", with Qualcite's icon. Use that from then on."
+        "3. In the extracted folder, double-click LAUNCH. The site opens in a window of its own (Microsoft",
+        "   Edge), or in your browser where Edge is not found.",
+        "   LAUNCH also makes a shortcut, \"%s\", with Qualcite's icon. Use that from then on."
         % info["shortcut"],
         "4. In an interview, click the time beside a turn to play the recording from there.",
         "",

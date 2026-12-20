@@ -6,7 +6,7 @@ Canonical facts for the project. Update when a fact changes; log the change in `
 
 | Path | What it is | Status |
 |---|---|---|
-| `Qualcite.cmd` | Launcher: `py -3 -B app\qualcite.py serve --open`, http://localhost:8791 (next free port if taken) | 0.7.0, live |
+| `Qualcite.cmd` | Launcher. Since 6.0.0: `pyw -3 -B app\qualcite.py serve --window`, no console, Qualcite in a window of its own (`app/window.py`: Edge's app mode, profile in `%LOCALAPPDATA%\Qualcite\window`; `docs/DESIGN.md` section 23); `Qualcite.cmd console` is the start as it was: `py -3 -B app\qualcite.py serve --open`, http://localhost:8791 (next free port if taken) | 0.7.0, live |
 | `README.md` | User-facing description of the app | live |
 | `LICENSE` | Full legal code of CC BY-NC-SA 4.0, the licence of Qualcite and of the sites it builds | new 4.0.0 |
 | `app/qualcite.py` | The one entry point: web server and command line (`serve`, `new`, `open`, `confirm-locked`, `carry`, `backups`, `status`, `scan`, `build`, `check`, `codes`, `codes-undo`, `add`, `apply`, `run`, `look`, `nvivo`, `sources`, `handover`, `ai-export`, `ai-import`, `export-qdpx`, `import-qdpx`, `build-site`, `bundle`, `model`, `draft`, `tidy`, `twin`). Request checks: localhost `Host` with the port, `X-Qualcite` header on writes, per-start key on everything but the interface files and `/api/ping`. A built site is served by its own program, `app/siteserve.py` (port 8792), not by Qualcite (since 1.0.0). Its `Keeper` keeps each open project's `.qdpx` file current | 0.13.0 |

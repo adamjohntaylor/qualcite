@@ -94,9 +94,12 @@ Qualcite turns the transcripts Zoom gives you into an anonymised, coded research
 Starting and stopping
 
 [help.start.text]
-- **Start:** double-click `Qualcite.cmd` in the Qualcite folder. A blue window opens and your browser shows Qualcite.
-- **Stop:** close the blue window.
-- If you close the browser tab by accident, go to `http://localhost:8791` while the blue window is open.
+- **Start:** double-click the *Qualcite* shortcut on the Desktop, or `Qualcite.cmd` in the Qualcite folder. Qualcite opens in a window of its own.
+- **Stop:** close the window.
+- If you close the window while Qualcite is working (a draft, the run, a package being written), the work goes on with no window, and Qualcite stops by itself when the work is done. To see how far it has got, start Qualcite again.
+- Starting Qualcite while it is running brings its window to the front.
+- The window is Microsoft Edge's, without its tabs and address bar. Find (Ctrl+F), zoom (Ctrl with + or -), print (Ctrl+P) and back (Alt+Left) work as in a browser. Where Edge is not on the computer, Qualcite opens in your browser, and a small box stays open: click OK in it to stop Qualcite.
+- `Qualcite.cmd console` starts Qualcite as it was before version 5.1: a blue window stays open, your browser shows Qualcite at `http://localhost:8791`, and closing the blue window stops it.
 - Your work is saved as you go. There is no Save button.
 - If a page says it is out of date, reload it (F5).
 

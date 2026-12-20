@@ -41,7 +41,7 @@ The same from the command line:
 
 ```
 Qualcite-<project>-<date>\
-  LAUNCH.cmd      opens the site; on its first run also makes the shortcut below
+  LAUNCH.cmd      makes the shortcut below, at every run, and opens the site by it
   README.txt      what this is, who may hold it, how to open it
   bundle.json     the date, the version, the approval, the holders, counts, a checksum of every file
   qualcite.ico    the icon the shortcut uses
@@ -70,7 +70,7 @@ Qualcite-<project>-<date>\
 1. Right-click the zip, choose *Properties*, tick *Unblock* at the bottom if it is there, and click OK.
    Otherwise Windows may stop `LAUNCH` from running.
 2. Right-click the zip and choose *Extract All*, into a folder of their own.
-3. Double-click **LAUNCH** in the extracted folder. The site opens in their browser.
+3. Double-click **LAUNCH** in the extracted folder. Since 6.0.0 the site opens in a window of its own, maximised, with no tabs and no address bar (Microsoft Edge); in their browser where Edge is not found.
 4. The first time, LAUNCH also makes a shortcut, *Qualcite - <study>*, with Qualcite's icon, beside
    itself. They can use that from then on, or copy it to their Desktop.
 5. In an interview, click the time beside a turn to play the recording from there.
