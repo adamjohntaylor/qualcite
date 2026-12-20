@@ -495,3 +495,179 @@ main.fp-both{max-width:none}
 .fp-moving .fp-inhand .fp-p-body{animation:fp-feed 2.4s linear infinite}
 /* where the computer asks for reduced motion, nothing moves at all: colour, lamps and the heading carry the state */
 @media (prefers-reduced-motion: reduce){#fp-picture *{animation:none!important;transition:none!important}}
+
+/* ==== 5.0.0: the look of the pages gone through as one piece (Adam: "make the whole thing"). Nothing the pages
+   do is changed here. One grey ground with white cards; blue for what is pressed; green, amber and red only for
+   how a thing stands; one scale of sizes; fewer lines and a soft shadow where something is open; the factory
+   picture in the same colours, line and corners, its names dark enough to read. The rules above stand where
+   these say nothing. */
+:root{--fg:#1b2330;--muted:#5a6472;--bg:#f3f5f8;--surface:#fff;--panel:#f3f5f8;--border:#e1e5ea;--line:#c9d0d8;
+  --link:#0b5cad;--accent:#0b5cad;--accent-soft:#e7f0fa;--ok:#15803d;--ok-soft:#e8f6ed;--doing:#b45309;--doing-soft:#fdf2d8;
+  --bad:#b42318;--bad-soft:#fdeceb;--warn:#9a3412;--shadow:0 1px 2px #1b233012;--lift:0 1px 2px #1b233012,0 6px 20px #1b233014;--r:10px}
+html,body{font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+::selection{background:#cfe2f7}
+/* one scale: 12, 13, 15, 17, 26 */
+h1{font-size:26px;line-height:1.2;font-weight:650;letter-spacing:-.01em;margin:0 0 6px}
+h2{font-size:17px;font-weight:650}
+h3{font-size:12px;font-weight:600;letter-spacing:.06em}
+.lede{font-size:15px;margin:0 0 18px}
+td.num,th.num,.counts,.stage table td:last-child,.stat b,ol.segs .lab{font-variant-numeric:tabular-nums}
+.stage table td:last-child{text-align:right}
+/* the bar at the top: white, the page in hand marked */
+#top{background:var(--surface);border-bottom:1px solid var(--border);box-shadow:var(--shadow);padding:8px 24px;gap:18px}
+.brand{font-size:17px;font-weight:700;letter-spacing:0}
+#nav{gap:4px}
+#nav a,#helplink{padding:5px 11px;border-radius:7px;color:var(--muted);font-weight:500}
+#nav a:hover,#helplink:hover{background:var(--panel);color:var(--fg);text-decoration:none}
+#nav a.on,#helplink.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+#nav .pname{padding-right:14px;margin-right:8px;border-right:1px solid var(--border)}
+#anon{border:0;background:var(--ok-soft);color:var(--ok);padding:3px 11px;font-weight:500}
+main{padding:26px 24px 44px}
+#credit{padding:0 24px 24px;font-size:12px}
+/* what is pressed and typed into */
+button{border-color:var(--line);border-radius:8px;padding:6px 14px;font-weight:500;transition:background .12s,border-color .12s,box-shadow .12s}
+button:hover{background:var(--panel);border-color:#aeb7c2}
+button.primary{font-weight:600;box-shadow:0 1px 1px #0b5cad33}
+button.primary:hover{background:#0a4f96;border-color:#0a4f96;filter:none}
+button.link{font-weight:400;border-radius:3px}button.link:hover{background:none;text-decoration:underline}
+button:disabled{opacity:.55;cursor:default}
+a.btn{border-radius:8px;padding:6px 14px;font-weight:600}
+input[type=text],input[type=search],textarea,select{border-color:var(--line);border-radius:8px;padding:7px 10px;transition:border-color .12s,box-shadow .12s}
+input[type=text]:focus,input[type=search]:focus,textarea:focus,select:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+input[readonly]{background:var(--panel);color:var(--muted)}
+label{font-size:13px;font-weight:500;margin:12px 0 4px}
+label.check,.filters label,.routesw label.rt{font-weight:400}
+button.info,button.info.small{width:20px;height:20px;border:0;background:#e6eaef;color:var(--muted);font:600 12px/20px "Segoe UI",system-ui,sans-serif;font-style:normal;box-shadow:none}
+button.info:hover,button.info.small:hover{background:var(--accent-soft);color:var(--accent)}
+.help .i{border:0;background:#e6eaef;color:var(--muted);font:600 12px/18px "Segoe UI",system-ui,sans-serif}
+/* cards: white on the grey ground, a line and a little shadow; the open one stands up */
+.card,.box,.transcript{border-color:var(--border);border-radius:var(--r);box-shadow:var(--shadow)}
+.card{padding:16px 20px}
+.stat,.route,.pastebox,.locked-line,pre.out,.help .toc{border-color:var(--border);border-radius:8px}
+th{font-size:12px;letter-spacing:.05em;border-bottom-color:var(--line)}
+th,td{border-bottom-color:var(--border)}
+.pill{border:0;background:#e9edf1;padding:2px 9px}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--doing-soft);color:var(--doing)}
+.notice{border:0;border-left:3px solid #d97706;background:var(--doing-soft);border-radius:8px}
+.error,.counts.bad{border:0;border-left:3px solid var(--bad);background:var(--bad-soft)}
+.good,.counts{border:0;border-left:3px solid #16a34a;background:var(--ok-soft)}
+dialog.syntax{border:0;border-radius:14px;padding:20px 24px;box-shadow:0 20px 60px #1b233040}
+dialog.syntax::backdrop,.overlay{background:#1b233066}
+.picker{border-radius:14px;box-shadow:0 20px 60px #1b233040}
+#toast{border-radius:10px;box-shadow:var(--lift);padding:9px 18px}
+code{background:#1b23300f;border-radius:4px}
+/* the Workflow page */
+.zone{border-top:0;margin:24px 0 10px;padding-top:0;font-size:11.5px;font-weight:600;letter-spacing:.08em}
+.foldbar{font-size:0;margin:0 0 12px}
+.foldbar button.link{font-size:12.5px;color:var(--muted);border:1px solid var(--border);background:var(--surface);padding:2px 11px;border-radius:999px;margin-right:6px}
+.foldbar button.link:hover{background:var(--panel);color:var(--fg);text-decoration:none}
+.now{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:var(--r);box-shadow:var(--lift);padding:12px 16px;margin:0 0 16px}
+.now.done{background:var(--surface);border-color:var(--border);border-left-color:#16a34a}
+.factory[data-mode="doing"] #fp-head .now{background:var(--surface);border-color:var(--border);border-left-color:#d97706}
+.factory[data-mode="failed"] #fp-head .now{background:var(--surface);border-color:var(--border);border-left-color:#dc2626}
+/* a step is a white card; green, amber and red are kept for how a thing stands (they had also marked the kind
+   of card). The optional cards keep their sign as a stripe and as the words at the right of their heading. */
+.card.wf{margin:10px 0;transition:box-shadow .15s,border-color .15s}
+.card.wf.main-step,.card.wf.opt-lock,.card.wf.opt-real{background:var(--surface);border-color:var(--border)}
+.card.wf.opt-lock{border-left:3px solid #d97706}
+.card.wf.opt-real{border-left:3px solid #c2410c}
+.card.wf:not(.folded){box-shadow:var(--lift);border-color:var(--line)}
+.card.wf.opt-lock:not(.folded){border-left-color:#d97706}.card.wf.opt-real:not(.folded){border-left-color:#c2410c}
+.card.wf.folded:hover{border-color:var(--line)}
+.card.wf.opt-lock.folded:hover{border-left-color:#d97706}.card.wf.opt-real.folded:hover{border-left-color:#c2410c}
+.card.wf.folded,#wf-store.folded{padding-top:11px;padding-bottom:11px;margin-bottom:8px}
+.wf h2 .num,.job h3 .num,.step h2 .num,.job h2 .num{font-weight:600;font-size:13px}
+.wf h2 .wf-what{font-size:14px}
+.wf h2 .wf-opt{font-size:12.5px;padding:2px 10px;border-radius:999px}
+.wf h2 .wf-opt.lock{background:var(--doing-soft);color:#8a4b08}
+.wf h2 .wf-opt.real{background:#fdeee6;color:#9a3412}
+.wf .state,.job h3 .state,.step .state,.job .state{border:0;background:#e9edf1;padding:2px 10px;font-size:12.5px}
+.wf .state.done,.job h3 .state.done,.step .state.done,.job .state.done,.card.wf.main-step>h2 .state.done{background:var(--ok-soft);color:var(--ok)}
+.step .state.skip{background:var(--doing-soft);color:var(--doing)}
+.wf details,.wf .job,#sm-more{border-top-color:var(--border)}
+.wf details.opt>summary{font-size:14px}
+.wf #opt-bundle>summary,.wf #opt-bundle[open]>summary{border-radius:8px;padding:6px 14px;font-weight:600}
+/* the bars of the run: full round ends, no line round a part, the part in hand standing out */
+ol.segs{gap:4px}
+ol.segs .seg{height:8px;border:0;border-radius:999px;background:#e3e8ed}
+ol.segs.thin .seg{height:6px;border-radius:999px}
+ol.segs li.doing .seg{background:#f6e3b4}
+ol.segs .lab{font-size:12px;margin-top:5px}
+ol.segs li.done .lab{color:var(--muted)}
+ol.segs.pick li{border-radius:8px;padding:7px 3px 4px}
+ol.segs.pick li:hover{background:#e9edf1}
+ol.segs.pick li.sel{background:var(--accent-soft);box-shadow:none}
+ol.segs.pick li.sel .lab{color:var(--accent)}
+ol.parts li{border:0;background:#e9edf1}
+ol.parts li.done{background:var(--ok-soft);color:var(--ok)}ol.parts li.doing{background:var(--doing-soft);color:var(--doing)}
+.stage{border-color:var(--border);border-radius:var(--r);background:var(--surface);padding:14px 16px}
+.stage .pnum{font-weight:600}
+/* something being fetched: a moving line, not a sentence alone */
+.wait{display:flex;align-items:center;gap:8px}
+/* ---- the factory picture, in the page's colours. Side by side, the right column is exactly as wide as the
+   picture, which is as tall as the window allows, so there is no empty space round it (Adam); the words and bars
+   have the rest. The script sets the picture's size (fpFit). */
+.fp-split{grid-template-columns:minmax(0,1fr) auto;gap:28px}
+main.fp-both #fp-svg{margin:0;border-radius:12px;filter:drop-shadow(0 1px 2px #1b233018)}
+/* the last card's foot is level with the picture's, and the room is shared between the space inside a card and the
+   space between cards, in balance, whatever the window's size (fpLead in app.js gives the three numbers) */
+.fp-left.fp-fit .card.wf,.fp-left.fp-fit .card.wf.folded,.fp-left.fp-fit #wf-store{margin-top:0;margin-bottom:0;padding:var(--fp-pad) var(--fp-side)}
+.fp-left.fp-fit .card.wf~.card.wf{margin-top:var(--fp-gap)}
+#fp-svg{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+.fp-band.fp-real{fill:#faf1ec}.fp-band.fp-anon{fill:#eaf5ef}
+.fp-band-text{font-size:12px;font-weight:600;letter-spacing:.03em;fill:#4a5462}
+.fp-step4{font-size:14px;font-weight:650;fill:var(--fg);opacity:1}.fp-step4:hover{fill:var(--accent)}
+.fp-belt{stroke:#c3cad2}.fp-belt-under{stroke:#5e6875}.fp-rollers{stroke:#909aa6}
+.fp-wall{stroke:#5e6875;stroke-width:4;stroke-dasharray:12 6}.fp-gate rect{fill:#4a5462}
+.fp-shell{fill:#fff;stroke:#5e6875;stroke-width:1}
+.fp-paper{stroke:#7d8793;stroke-width:.8}.fp-tint{fill:#dbe2ea;stroke:#5e6875;stroke-width:.8}
+.fp-ink{fill:#4a5462}.fp-ink-line{stroke:#4a5462}.fp-ink-soft{fill:#dbe2ea;stroke:#5e6875}
+.fp-person{fill:#a9b4c0;stroke:#4a5462;stroke-width:.8}
+.fp-small{font-size:11px;fill:#334155}
+/* a station not reached is faint, but its name is read as easily as the others */
+.fp-st.fp-idle,.fp-st.fp-done{opacity:1}
+.fp-st.fp-idle>:not(.fp-name):not(title),.fp-back.fp-idle{opacity:.38}
+.fp-st.fp-done>:not(.fp-name):not(title):not(.fp-lamp),.fp-back.fp-done{opacity:.8}
+.fp-name{font-size:13px;fill:#3a4452}
+.fp-st.fp-idle .fp-name{fill:#5a6472}
+.fp-done .fp-name{fill:var(--fg)}
+.fp-doing .fp-name,.fp-failed .fp-name,.fp-needs .fp-name{font-size:14px;font-weight:650;fill:var(--fg)}
+.fp-done .fp-lamp{fill:#16a34a;stroke:#fff;stroke-width:1.2}
+.fp-doing .fp-shell,.fp-doing .fp-tint{fill:#fde9b0;stroke:#b45309}
+.fp-doing .fp-pill{fill:var(--doing-soft);stroke:#d97706}
+.fp-failed .fp-shell,.fp-failed .fp-tint{fill:#fbd5d1;stroke:#b42318}
+.fp-failed .fp-pill{fill:var(--bad-soft);stroke:#dc2626}
+.fp-needs .fp-shell,.fp-needs .fp-tint{fill:#cfe2f7;stroke:#0b5cad}
+.fp-needs .fp-pill{fill:var(--accent-soft);stroke:#0b5cad}
+.fp-st.sel .fp-name{text-decoration:none;font-weight:650;fill:var(--accent)}
+.fp-st.sel .fp-pill{fill:var(--accent-soft);stroke:none}
+.fp-st:hover .fp-name{fill:var(--accent)}
+.fp-dock{opacity:1}
+.fp-dock:hover .fp-dock-box{stroke-width:1.6}
+.fp-anon-dock .fp-dock-box{fill:#fff;stroke:#d97706;stroke-width:1}.fp-anon-dock .fp-dock-side{fill:#d97706}
+.fp-real-dock .fp-dock-box{fill:#fff;stroke:#c2410c;stroke-width:1}.fp-real-dock .fp-dock-side{fill:#c2410c}
+.fp-dock-text{font-size:12px;font-weight:500;fill:var(--fg)}
+.fp-spur{stroke:#909aa6}
+input[type=password]{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;width:100%;transition:border-color .12s,box-shadow .12s}
+input[type=password]:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+/* 5.0.0 (Adam): the station of the card the attention is on is drawn darker and with thicker lines (not lit), its
+   name dark and bold, and in full even where it has not been reached. A station at work, stopped or waiting for
+   the researcher keeps its colour and has the thicker line. The pointer on a station marks its card. */
+.fp-st[data-focus]>:not(.fp-name):not(title){opacity:1}
+.fp-st[data-focus] .fp-shell,.fp-st[data-focus] .fp-tint{stroke:#1b2330;stroke-width:2.2}
+.fp-st[data-focus]:not(.fp-doing):not(.fp-failed):not(.fp-needs) .fp-shell{fill:#cdd5df}
+.fp-st[data-focus]:not(.fp-doing):not(.fp-failed):not(.fp-needs) .fp-tint{fill:#aab6c4}
+.fp-st[data-focus] .fp-paper,.fp-st[data-focus] .fp-ink-soft,.fp-back[data-focus] .fp-ink-soft{stroke:#1b2330;stroke-width:1.6}
+.fp-back[data-focus]{opacity:1}
+.fp-back[data-focus] .fp-ink-soft{fill:#aab6c4}
+.fp-back[data-focus] .fp-person{fill:#7c8a9a;stroke:#1b2330;stroke-width:2}
+.fp-st[data-focus] .fp-ink{fill:#1b2330}.fp-st[data-focus] .fp-ink-line{stroke:#1b2330}
+.fp-st[data-focus] .fp-dark{fill-opacity:.3}
+.fp-st[data-focus] .fp-name,.fp-st.fp-idle[data-focus] .fp-name{fill:#0f1620;font-weight:700}
+.fp-step4[data-focus]{fill:#0f1620;font-weight:800}
+.fp-dock[data-focus] .fp-dock-box{fill:#e3e8ee;stroke-width:2.6}
+.fp-dock[data-focus] .fp-dock-text{font-weight:700;fill:#0f1620}
+.card.wf[data-hot]{border-color:#5e6875;box-shadow:0 0 0 2px #c9d0d8}
+/* side by side the page is the window's width, and so is the line at its foot */
+body:has(main.fp-both) #credit{max-width:none}

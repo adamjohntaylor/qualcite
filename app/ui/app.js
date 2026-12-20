@@ -468,10 +468,111 @@
           /* and stays whole at the foot of the page, where the right half stops at the end of the left */
           top = bar + 12 + parseFloat(getComputedStyle(main).paddingBottom) + ($('#credit') ? $('#credit').offsetHeight : 0);
         }
-        svg.style.maxHeight = Math.max(240, window.innerHeight - top - 16) + 'px';
+        /* 5.0.0: the picture stands in a card; the card's own edge and padding are taken off, so all of it is still in view */
+        var tall = Math.max(240, window.innerHeight - top - 16);
+        if (BOTH) {    /* 5.0.0 (Adam): no empty space beside the picture. Its column is as wide as the picture itself, never more than
+                          half the page; where half the page is the limit the picture is as wide as that and less tall. */
+          var box = svg.viewBox.baseVal, shape = box.width / box.height, gap = parseFloat(getComputedStyle($('.fp-split')).columnGap) || 0;
+          var wide = Math.min(tall * shape, ($('.fp-split').clientWidth - gap) / 2);
+          svg.style.maxHeight = 'none';
+          svg.style.width = Math.floor(wide) + 'px'; svg.style.height = Math.floor(wide / shape) + 'px';
+          fpLead();
+        } else svg.style.maxHeight = tall + 'px';
+      };
+      /* 5.0.0 (Adam): side by side, the foot of the last card is level with the foot of the picture, as the window grows and
+         shrinks, and the room this gives is shared between the space inside each card and the space between one card and the
+         next, in balance: the space above and below a card's heading is the same as the space between two cards (FP_PAD_MIN
+         to FP_PAD_MAX pixels; past that the rest goes between the cards), and a card's sides widen with it. Where the cards
+         are taller than the picture (one is open, or the window is very short) they keep their usual spacing and run on
+         below it. The numbers are given to app.css as --fp-pad, --fp-side and --fp-gap on the left column (.fp-fit). */
+      var FP_PAD_MIN = 8, FP_PAD_MAX = 30, FP_GAP_MIN = 3;
+      var fpLead = function () {
+        var left = $('.fp-left'), svg = $('#fp-svg');
+        if (!left || !svg) return;
+        var cards = $$('.card.wf', left).filter(function (c) { return c.offsetParent !== null; }), n = cards.length;
+        var plain = function () { if (left.classList.contains('fp-fit')) left.classList.remove('fp-fit'); };
+        if (n < 2) return plain();
+        var inside = 0;                 /* the cards' own height, without the space above and below what is in them */
+        cards.forEach(function (c) { var cs = getComputedStyle(c); inside += c.getBoundingClientRect().height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom); });
+        var room = svg.getBoundingClientRect().height - (cards[0].getBoundingClientRect().top - left.getBoundingClientRect().top) - inside;
+        var pad = room / (3 * n - 1), gap = pad;                       /* 2 pads a card and 1 gap between: all the same */
+        if (pad > FP_PAD_MAX) { pad = FP_PAD_MAX; gap = (room - 2 * n * pad) / (n - 1); }
+        if (pad < FP_PAD_MIN) { pad = FP_PAD_MIN; gap = (room - 2 * n * pad) / (n - 1); }
+        if (gap < FP_GAP_MIN) return plain();
+        /* a number is changed only where it differs by a third of a pixel, so that setting it cannot start it off again */
+        var set = function (k, v) { if (Math.abs((parseFloat(left.style.getPropertyValue(k)) || 0) - v) > 0.33) left.style.setProperty(k, v.toFixed(2) + 'px'); };
+        set('--fp-pad', pad); set('--fp-gap', gap); set('--fp-side', Math.max(20, Math.min(32, pad * 1.25)));
+        if (!left.classList.contains('fp-fit')) left.classList.add('fp-fit');
       };
       window.addEventListener('resize', fpFit);
-      if (window.ResizeObserver) { var fpSeen = new ResizeObserver(fpFit); fpSeen.observe($('#fp-head')); if ($('#wf-need')) fpSeen.observe($('#wf-need')); }
+      /* 5.0.0 (Adam): where the attention is among the cards, it is in the picture too. The card that is open has its
+         station drawn darker, with thicker lines; while the pointer or the keyboard is on another card, that card's
+         station is, in its place. Step 4's card is the nine machines of the run and their heading. The other way about,
+         the pointer on a station marks its card. Kept as data-focus and data-hot, which the redrawing of the picture
+         (drawFactory sets class) leaves alone. */
+      var FP_OF = { 'wf-store': ['#fp-0'], 'st-1': ['#fp-1'], 'st-2': ['#fp-2'],
+                    'st-3': ['.fp-step4', '#fp-3', '#fp-4', '#fp-5', '#fp-6', '#fp-7', '#fp-8', '#fp-9', '#fp-10', '#fp-11'],
+                    'st-side': ['#fp-dock-side'], 'st-gate': ['#fp-dock-gate'], 'st-bundle': ['#fp-dock-bundle'] };
+      var fpHot = null, fpPartHot = null;       /* the card, and the part of the run in its bar, under the pointer or the keyboard */
+      /* A part pressed keeps its machine alone only while the attention stays on step 4's card: as soon as the pointer or the
+         keyboard leaves the card, step 4 is all nine machines again (Adam), until a part is pressed once more. */
+      var fpPartKept = false;
+      var fpFocus = function () {
+        var pic = $('#fp-svg'), lit = {}, run = false;
+        if (!pic) return;
+        (fpHot ? [fpHot] : $$('.card.wf').filter(function (c) { return c.offsetParent !== null && !c.classList.contains('folded'); }))
+          .forEach(function (c) { if (c.id === 'st-3') run = true; else (FP_OF[c.id] || []).forEach(function (q) { lit[q] = 1; }); });
+        if (run) {
+          /* Step 4: the drawings of the machines go into and out of the darker state (Adam). One machine where one part is in
+             hand (the part under the pointer in the bar; else the part pressed, whose panel is open; else the part being done,
+             so a run is followed from the model on); otherwise all nine, from the model to the report, and nothing else. */
+          var one = fpPartHot !== null ? $('.fp-st[data-part="' + fpPartHot + '"]', pic) : null;
+          one = one || (fpPartKept ? $('.fp-st.sel[data-part]', pic) : null) || $('.fp-st.fp-doing[data-part]', pic);
+          if (one) lit['#' + one.id] = 1;
+          else FP_OF['st-3'].forEach(function (q) { if (q !== '.fp-step4') lit[q] = 1; });        /* the nine machines, from the model to the report */
+        }
+        Object.keys(FP_OF).forEach(function (id) {
+          FP_OF[id].forEach(function (q) {
+            var g = $(q, pic), back = /^#fp-\d+$/.test(q) ? $(q.replace('#fp-', '#fp-b-'), pic) : null;      /* what stands behind the belt is the station's too */
+            if (g) g.toggleAttribute('data-focus', !!lit[q]);
+            if (back) back.toggleAttribute('data-focus', !!lit[q]);
+          });
+        });
+      };
+      $$('.card.wf').forEach(function (c) {
+        if (!FP_OF[c.id]) return;
+        var on = function () { fpHot = c; fpFocus(); }, off = function () { if (fpHot === c) { fpHot = null; fpFocus(); } };
+        c.addEventListener('mouseenter', on); c.addEventListener('mouseleave', off);
+        c.addEventListener('focusin', on); c.addEventListener('focusout', off);
+        new MutationObserver(fpFocus).observe(c, { attributes: true, attributeFilter: ['class'] });      /* opened or closed */
+        if (c.id === 'st-3') {            /* the parts of the run in its bar: the one under the pointer or the keyboard */
+          var part = function (e) {
+            var li = e.target.closest && e.target.closest('#run-parts li[data-part]'), p = li ? li.dataset.part : null;
+            if (p !== fpPartHot) { fpPartHot = p; fpFocus(); }
+          };
+          c.addEventListener('mouseover', part); c.addEventListener('focusin', part);
+          var press = function (e) { if (e.target.closest && e.target.closest('[data-part]')) { fpPartKept = true; fpFocus(); } };
+          c.addEventListener('click', press); $('#fp-svg').addEventListener('click', press);       /* in the bar, or on a machine in the picture */
+          var gone = function (e) {
+            if (e.type === 'focusout' && e.relatedTarget && c.contains(e.relatedTarget)) return;          /* still within the card */
+            fpPartHot = null; fpPartKept = false; fpFocus();
+          };
+          c.addEventListener('mouseleave', gone); c.addEventListener('focusout', gone);
+        }
+        FP_OF[c.id].forEach(function (q) {
+          var g = $(q, $('#fp-svg'));
+          if (!g) return;
+          g.addEventListener('mouseenter', function () { c.toggleAttribute('data-hot', true); });
+          g.addEventListener('mouseleave', function () { c.toggleAttribute('data-hot', false); });
+        });
+      });
+      /* a part pressed (sel) or begun (fp-doing) is told by the class of its station, which drawFactory sets */
+      new MutationObserver(fpFocus).observe($('#fp-svg'), { attributes: true, attributeFilter: ['class'], subtree: true });
+      fpFocus();
+      if (window.ResizeObserver) {
+        var fpSeen = new ResizeObserver(fpFit); fpSeen.observe($('#fp-head')); if ($('#wf-need')) fpSeen.observe($('#wf-need'));
+        if (BOTH) new ResizeObserver(fpLead).observe($('.fp-left'));        /* a card opened or closed, or its contents drawn */
+      }
       fpFit();
     }
 
@@ -981,8 +1082,7 @@
         '<text class="fp-band-text" x="14" y="' + (FP_H - 12) + '">' + esc(real) + '</text>' +
         '<g class="fp-step4" data-goto="3" role="button" tabindex="0"><title>' + esc('4 ' + Wt('step4.heading')) + '</title><text x="40" y="182">4 ' + esc(Wt('step4.heading')) + '</text></g>' +
         sts.map(function (s) { return '<g class="fp-back" id="fp-b-' + s.i + '" transform="translate(' + s.x + ',' + s.y + ')">' + s.d.back + '</g>'; }).join('') +
-        '<path class="fp-belt-under" d="' + FP_BELT + '" transform="translate(0,6)"/><path id="fp-belt" class="fp-belt" d="' + FP_BELT + '"/>' +
-        '<path id="fp-rollers" class="fp-rollers" d="' + FP_BELT + '"/>' +
+        '<path class="fp-belt-under" d="' + FP_BELT + '" transform="translate(0,6)"/><path id="fp-belt" class="fp-belt" d="' + FP_BELT + '"/>' +        '<path id="fp-rollers" class="fp-rollers" d="' + FP_BELT + '"/>' +
         /* the two walls, each with its gate where the belt passes through */
         '<line class="fp-wall" x1="40" y1="' + FP_WALL1 + '" x2="690" y2="' + FP_WALL1 + '"/>' +
         '<g class="fp-gate"><rect x="0" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="30" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="-4" y="' + (FP_WALL1 - 21) + '" width="44" height="6"/></g>' +
@@ -1885,11 +1985,12 @@
       '<div id="sd-choice" role="radiogroup">' + [['words', 'settings.display.words.label'], ['factory', 'settings.display.factory.label'], ['both', 'settings.display.both.label']].map(function (o) {
         return '<label class="check"><input type="radio" name="sd-display" value="' + o[0] + '"' + (S.display === o[0] ? ' checked' : '') + '> ' + W(o[1]) + '</label>';
       }).join('') + '</div><div class="error" id="sd-err" hidden style="margin-top:10px"></div></div>' +
-      '<div class="card" style="max-width:760px"><h2 style="margin-top:0">' + W('settings.local-model.heading') + info('se-i-model', 'settings.local-model') + '</h2><div id="sm"><p class="small muted">Asking the model server...</p></div></div>' +
-      '<div class="card" style="max-width:760px" id="sgh-card"><h2 style="margin-top:0">' + GATE_ICON + W('settings.gatehouse.heading') + info('se-i-gate', 'settings.gatehouse') + '</h2><div id="sgh"><p class="small muted">Asking Gatehouse...</p></div></div>' +
+      '<div class="card" style="max-width:760px"><h2 style="margin-top:0">' + W('settings.local-model.heading') + info('se-i-model', 'settings.local-model') + '</h2><div id="sm"><p class="small muted wait"><span class="spin" aria-hidden="true"></span> Asking the model server...</p></div></div>' +
+      '<div class="card" style="max-width:760px" id="sgh-card"><h2 style="margin-top:0">' + GATE_ICON + W('settings.gatehouse.heading') + info('se-i-gate', 'settings.gatehouse') + '</h2><div id="sgh"><p class="small muted wait"><span class="spin" aria-hidden="true"></span> Asking Gatehouse...</p></div></div>' +
       infoDialog('se-i-gate', 'settings.gatehouse') +
       infoDialog('se-i-display', 'settings.display') +
       infoDialog('se-i-model', 'settings.local-model') +
+      infoDialog('se-i-modeltest', 'settings.local-model.test') +
       infoDialog('se-i-proj', 'settings.project') +
       infoDialog('se-i-approval', 'package.approval') +
       infoDialog('se-i-aiuser', 'settings.claude-name') +
@@ -1953,15 +2054,43 @@
         html = '<div class="notice" id="sm-none">Not set up on this computer yet. Setting up makes this computer\'s own settings file and a key for the model server. Nothing is sent anywhere.</div>' +
           '<p style="margin-bottom:0"><button class="primary" id="sm-setup">' + W('settings.local-model.set-up.button') + '</button></p>';
       } else {
-        html = '<table class="groups" id="sm-table"><tr><td>Address (this computer only)</td><td><code>' + esc(m.address) + '</code></td></tr>' +
-          '<tr><td>The server is answering</td><td>' + yn(m.answering) + '</td></tr>' +
-          '<tr><td>It takes Qualcite\'s key</td><td>' + (m.answering ? yn(m.key_accepted) : 'not known') + '</td></tr>' +
-          '<tr><td>It refuses a request without the key</td><td>' + yn(m.asks_for_key) + '</td></tr>' +
+        /* 5.0.0 (Adam: the card was "actually unhelpful"). The server runs only while a step needs it, so the card no longer
+           leads with whether it is answering this minute, which was nearly always NO. It says whether the model is ready to
+           be used, how its last use went (kept by modelserver.note), and has a button that starts it, checks it and stops it.
+           What can only be told while it runs, and the files, are under the fold; a fault of a running server is said first. */
+        var fault = m.answering && (!m.key_accepted || m.asks_for_key === false), can = m.can_start === '', L = m.last;
+        var at = function (iso) { var d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+        var lastLine = '';
+        if (L) {
+          var c = L.checks, bad = [];
+          if (c) {
+            if (!c.answering) bad.push('it did not answer');
+            else {
+              if (!c.key_accepted) bad.push('it did not take Qualcite\'s key');
+              if (c.asks_for_key !== true) bad.push('it answered a request that had no key');
+              if (!c.chosen || c.digest !== 'matches') bad.push('it is not the model Qualcite was measured with');
+            }
+          }
+          lastLine = L['for'] === 'a test'
+            ? 'Last tested ' + at(L.when) + '. ' + (L.ok ? 'All four checks passed.' : '<strong>It did not pass:</strong> ' + esc(L.why || bad.join('; ') || 'the reason was not kept') + '.')
+            : 'Last started ' + at(L.when) + ', for ' + esc(L['for']) + '. ' + (L.ok ? 'It worked.' : '<strong>It did not work:</strong> ' + esc(L.why || 'the reason was not kept'));
+        } else lastLine = 'Qualcite has not started the model on this computer yet.';
+        var name = m.model_file || (L && L['model file']) || '', measured = m.model_file ? m.chosen : (L && L.checks ? L.checks.chosen && L.checks.digest === 'matches' : null);
+        html = (fault ? '<div class="error" id="sm-why">' + esc(m.why) + '</div>' : '') +
+          '<p id="sm-start">' + (can ? '<span class="pill ok">' + (m.answering ? W('settings.local-model.running.label') : W('settings.local-model.ready.label')) + '</span> ' + W('settings.local-model.starts-itself.label')
+            : '<span class="pill warn">' + (m.answering ? W('settings.local-model.running.label') : W('settings.local-model.not-ready.label')) + '</span> Qualcite cannot start the server itself yet. ' + esc(m.can_start || '')) + '</p>' +
+          '<p id="sm-last" class="small' + (L && !L.ok ? '' : ' muted') + '">' + lastLine + '</p>' +
+          (name ? '<p id="sm-name" class="small muted">Model: ' + esc(name) + (measured === true ? ', the one Qualcite was measured with.' : measured === false ? ', which is <strong>not</strong> the model Qualcite was measured with (' + esc(m.chosen_file) + ').' : '.') + '</p>' : '') +
+          '<p><button id="sm-test"' + (can || m.answering ? '' : ' disabled title="Say where the model\'s files are first, below."') + '>' + W('settings.local-model.test.button') + '</button>' + info('se-i-modeltest', 'settings.local-model.test') + '</p>' +
+          '<div id="sm-testing" hidden><p class="small muted wait"><span class="spin" aria-hidden="true"></span> ' + W('settings.local-model.testing.label') + '</p></div>' +
+          '<details class="opt" id="sm-more"' + (can && !fault ? '' : ' open') + '><summary>' + W('settings.local-model.files.heading') + '</summary>' +
+          '<table class="groups" id="sm-table"><tr><td>Address (this computer only)</td><td><code>' + esc(m.address) + '</code></td></tr>' +
+          '<tr><td>The server is running at this moment</td><td>' + (m.answering ? 'yes' : 'no (it runs only while a step needs it)') + '</td></tr>' +
+          '<tr><td>It takes Qualcite\'s key</td><td>' + (m.answering ? yn(m.key_accepted) : 'told only while it runs') + '</td></tr>' +
+          '<tr><td>It refuses a request without the key</td><td>' + (m.answering ? yn(m.asks_for_key) : 'told only while it runs') + '</td></tr>' +
           (m.model_file ? '<tr><td>Model file</td><td>' + esc(m.model_file) + (m.chosen ? ' (the model chosen for Qualcite)' : ' (<strong>not</strong> the model chosen for Qualcite, which is ' + esc(m.chosen_file) + ')') + '</td></tr>' : '') +
-          '</table>' + (m.why ? '<div class="notice" id="sm-why">' + esc(m.why) + '</div>' : '') +
-          '<p id="sm-start" class="small">' + (m.can_start === '' ? '<span class="pill ok">Qualcite can start the server itself</span>' : '<span class="pill warn">Qualcite cannot start the server itself yet</span> ' + esc(m.can_start || '')) + '</p>' +
+          '</table>' +
           '<p><button id="sm-check">' + W('settings.local-model.check.button') + '</button></p>' +
-          '<details class="opt" id="sm-more"' + (m.can_start === '' ? '' : ' open') + '><summary>' + W('settings.local-model.files.heading') + '</summary>' +
           '<p class="small muted">For the run (step 4 of the Workflow page), Qualcite starts the model server if none is running and stops it when the run ends. Say where the two files are on this computer. Neither may be in a OneDrive folder.</p>' +
           '<label>The model server\'s program (<code>llama-server.exe</code>)</label><div class="row"><input type="text" id="sm-server" spellcheck="false" value="' + esc(m.server_program || '') + '">' + browse('sm-server', 'file', '.exe') + '</div>' +
           '<label>The model file (<code>.gguf</code>)</label><div class="row"><input type="text" id="sm-model" spellcheck="false" value="' + esc(m.model_path || '') + '">' + browse('sm-model', 'file', '.gguf') + '</div>' +
@@ -1980,6 +2109,11 @@
         api('/api/model/setup', { server: $('#sm-server').value.trim(), model_file: $('#sm-model').value.trim() }, true).then(function (r) { toast('Saved'); drawModel(r); }, function (e) { $('#sm-err').hidden = false; $('#sm-err').textContent = e.message; });
       };
       if ($('#sm-check')) $('#sm-check').onclick = function () { $('#sm-check').disabled = true; api('/api/model').then(drawModel, function () {}); };
+      if ($('#sm-test')) $('#sm-test').onclick = function () {       /* starts the server, asks what it is, stops it: a minute or two with the real model */
+        $('#sm-test').disabled = true; $('#sm-err').hidden = true; $('#sm-testing').hidden = false;
+        api('/api/model/test', {}, true).then(function (r) { drawModel(r); toast(r.last && r.last.ok ? 'The model passed its test' : 'The model did not pass its test', !(r.last && r.last.ok)); },
+          function (e) { $('#sm-testing').hidden = true; $('#sm-test').disabled = false; $('#sm-err').hidden = false; $('#sm-err').textContent = e.message; });
+      };
     }
     api('/api/model').then(drawModel, function (e) { $('#sm').innerHTML = '<div class="error">' + esc(e.message) + '</div>'; });
     /* 4.2.0 (Adam: "Gatehouse's settings folder needs to be adjustable in Settings"): where Gatehouse keeps its

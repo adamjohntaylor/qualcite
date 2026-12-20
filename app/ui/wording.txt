@@ -1094,10 +1094,10 @@ Start Gatehouse
 # ---- Export project as single package --------------------------------------
 
 [package.heading]
-Export project as single package
+Export the project
 
 [package.sub-heading]
-A read-only copy of the site, with its recordings
+Read-only copy of the site
 
 [package.pop-up-hint]
 About exporting the project as a single package
@@ -1214,7 +1214,7 @@ The local model
 [settings.local-model.pop-up]
 Qualcite uses a language model that runs on this computer to find misheard names and to tidy the wording. Nothing is sent anywhere else: Qualcite connects only to a model server on this same computer.
 
-This card sets up that connection and shows whether it is working.
+This card sets up that connection. It says whether the model is ready to be used and how its last use went. The server runs only while a step needs it, so it is usual for it not to be running when you look; *Test the model now* starts it, checks it and stops it. The lines below are what the fold at the foot of the card shows.
 
 Set up | makes this computer's own settings file and a key, in the folder `config` of the Qualcite folder. They are never shared and never part of an update.
 The key | a model server started without a key answers any program on this computer, and any web page open in a browser on it. So Qualcite makes a key and sends it with every request, and you start the server with the same key by adding the words this card shows to its start command. The key is in a file the server reads; it is never typed and never shown.
@@ -1346,6 +1346,40 @@ Set up
 
 [settings.local-model.check.button]
 Check again
+
+[settings.local-model.ready.label]
+Ready
+
+[settings.local-model.running.label]
+Running now
+
+[settings.local-model.not-ready.label]
+Not ready
+
+[settings.local-model.starts-itself.label]
+Qualcite can start the server itself when a step needs it, and stops it afterwards.
+
+[settings.local-model.test.button]
+Test the model now
+
+[settings.local-model.testing.label]
+Starting the model and checking it. With the real model this takes a minute or two.
+
+[settings.local-model.test.pop-up-hint]
+About testing the model
+
+[settings.local-model.test.pop-up-title]
+Test the model now
+
+[settings.local-model.test.pop-up]
+The model server runs only while a step needs it, so most of the time it is not running and nothing about it can be checked. This button starts it, checks it, and stops it again.
+
+It answers | the server started and answered on this computer.
+It takes Qualcite's key | so Qualcite can use it.
+It refuses a request without the key | so no other program, and no web page, can ask it anything.
+It is the right model | the file is the one Qualcite was measured with, by its name and by its SHA-256.
+
+Nothing from a study is sent to it. If a step is already using the model, the test checks the server that is running and leaves it running. The result is kept and shown on this card with its time.
 
 [settings.local-model.places.button]
 Save the two places

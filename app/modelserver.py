@@ -31,6 +31,7 @@ This module makes no connection: whether the server answers is asked through
 app/localmodel.py. What the server writes on its own output is thrown away (at its usual
 setting it is timings and counts, but nothing of it is kept). Standard library only.
 """
+import json
 import os
 import subprocess
 import sys
@@ -100,6 +101,43 @@ def check_paths(config, machine=None):
         config.save()                                  # the key file is written from the settings
 
 
+LAST_FILE = "model-last.json"              # beside config/model.json: when the server was last started, and how it went
+
+
+def last_path(config):
+    return os.path.join(os.path.dirname(config.path), LAST_FILE)
+
+
+def note(config, purpose, ok, why="", started=False, checks=None, model_file=""):
+    """Keep, for the Settings page, how the last use of the model server went (5.0.0): when,
+    what for, whether it could be given work, and whether Qualcite started it. A setting of
+    this computer, beside config/model.json. Nothing of a study is in it and never the key.
+    A record that cannot be written is not worth stopping for."""
+    rec = {"when": time.strftime("%Y-%m-%dT%H:%M:%S"), "for": str(purpose or "a step"), "ok": bool(ok),
+           "why": str(why or ""), "started by Qualcite": bool(started), "model file": str(model_file or "")}
+    if checks is not None:
+        rec["checks"] = checks
+    try:
+        os.makedirs(os.path.dirname(last_path(config)), exist_ok=True)
+        tmp = last_path(config) + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(rec, f, indent=1, sort_keys=True)
+        os.replace(tmp, last_path(config))
+    except OSError:
+        pass
+    return rec
+
+
+def last(config):
+    """The record note() kept, or None."""
+    try:
+        with open(last_path(config), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) and d.get("when") else None
+    except (OSError, ValueError):
+        return None
+
+
 def can_start(config, machine=None):
     """'' if Qualcite could start the server itself, otherwise why not, in plain words."""
     try:
@@ -120,8 +158,9 @@ class Running:
     `facts` says, for the record of the run: whether Qualcite started it, how often it was
     started again, and the command (no key)."""
 
-    def __init__(self, config, machine=None, wait=START_WAIT, poll=1.0):
+    def __init__(self, config, machine=None, wait=START_WAIT, poll=1.0, purpose="a run"):
         self.config, self.machine, self.wait, self.poll = config, machine, wait, poll
+        self.purpose = purpose                         # what it is wanted for, in the words of the Settings page
         self.proc = None
         self.facts = {"started by Qualcite": False, "started again": 0, "command": ""}
         self.state = None
@@ -155,14 +194,19 @@ class Running:
 
     def start(self, each=None):
         each = each or (lambda *a: None)
-        each(0, self.STEPS)
-        st = localmodel.status(self.config)
-        if not st["answering"]:
-            each(1, self.STEPS)
-            self._spawn()
-            self.facts["started by Qualcite"] = True
-        each(2, self.STEPS)
-        self.state = localmodel.ready(self.config)     # Refused unless it may be given real wording
+        try:
+            each(0, self.STEPS)
+            st = localmodel.status(self.config)
+            if not st["answering"]:
+                each(1, self.STEPS)
+                self._spawn()
+                self.facts["started by Qualcite"] = True
+            each(2, self.STEPS)
+            self.state = localmodel.ready(self.config)     # Refused unless it may be given real wording
+        except localmodel.Refused as err:              # kept for the Settings page (5.0.0), then said as before
+            note(self.config, self.purpose, False, str(err), self.facts["started by Qualcite"])
+            raise
+        note(self.config, self.purpose, True, "", self.facts["started by Qualcite"], model_file=self.state.get("model_file"))
         return self.state
 
     def again(self):

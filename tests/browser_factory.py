@@ -309,9 +309,111 @@ def main():
             show("both")
             halves = page.evaluate("""() => { const l = document.querySelector('.fp-left').getBoundingClientRect(),
                 r = document.querySelector('.fp-right').getBoundingClientRect(), m = document.querySelector('#main').getBoundingClientRect();
-                return [Math.round(l.width), Math.round(r.width), Math.round(m.width), innerWidth, l.right <= r.left]; }""")
-            check("side by side: words and bars on the left half, the picture on the right, the page the width of the window",
-                  halves[4] and abs(halves[0] - halves[1]) < 4 and halves[2] >= halves[3] - 40, str(halves))
+                const s = document.querySelector('#fp-svg').getBoundingClientRect();
+                return [Math.round(l.width), Math.round(r.width), Math.round(m.width), innerWidth, l.right <= r.left,
+                        Math.round(s.width), Math.round(s.width / s.height * 1000), Math.round(s.bottom), innerHeight]; }""")
+            # 5.0.0 (Adam): no empty space beside the picture: its column is as wide as the picture, never more than half
+            # the page, and the words and bars have the rest (two equal halves from 3.6.8 until then)
+            check("side by side: words and bars on the left, the picture on the right in a column of its own width, the page the width of the window",
+                  halves[4] and halves[1] == halves[5] and halves[1] <= halves[0] + 2 and halves[2] >= halves[3] - 40
+                  and abs(halves[6] - round(698 / 872 * 1000)) < 6 and halves[7] <= halves[8], str(halves))
+            page.set_viewport_size({"width": 1000, "height": 1000})
+            page.wait_for_timeout(200)
+            narrow = page.evaluate("""() => { const l = document.querySelector('.fp-left').getBoundingClientRect(),
+                r = document.querySelector('.fp-right').getBoundingClientRect(), s = document.querySelector('#fp-svg').getBoundingClientRect();
+                return [Math.round(l.width), Math.round(r.width), Math.round(s.width), Math.round(s.width / s.height * 1000)]; }""")
+            check("side by side in a narrow window: the picture has half the page at most, its shape kept, nothing empty beside it",
+                  narrow[1] == narrow[2] and narrow[1] <= narrow[0] + 2 and abs(narrow[3] - round(698 / 872 * 1000)) < 6, str(narrow))
+            page.set_viewport_size({"width": 1800, "height": 1000})
+            page.wait_for_timeout(200)
+            # 5.0.0 (Adam): with the cards closed, the foot of the last card is level with the foot of the picture, the space
+            # between the cards the same between each, whatever the window's height
+            level = []
+            for hh in (930, 760, 1150):            # 930: this laptop's window at its largest
+                page.set_viewport_size({"width": 1707 if hh == 930 else 1800, "height": hh})
+                page.click('[data-foldpage="1"]')
+                page.wait_for_timeout(300)
+                if a.shots:
+                    page.screenshot(path=os.path.join(a.shots, "f-both-closed-%d.png" % hh))
+                level.append(page.evaluate("""() => { const c = [...document.querySelectorAll('.fp-left .card.wf')].filter(x => x.offsetParent),
+                    r = c.map(x => x.getBoundingClientRect()), s = document.querySelector('#fp-svg').getBoundingClientRect(),
+                    g = r.slice(1).map((x, i) => Math.round((x.top - r[i].bottom) * 10) / 10);
+                    p = c.map(x => parseFloat(getComputedStyle(x).paddingTop)), pad = Math.round(p[0] * 10) / 10;
+                    return [Math.round(r[r.length - 1].bottom - s.bottom), Math.max(...g) - Math.min(...g) <= 1, Math.min(...g) >= 3, c.length,
+                            pad, Math.max(...p) - Math.min(...p) <= 0.1, g[0]]; }"""))
+            check("side by side: the last card's foot is level with the picture's at every height of the window, the cards evenly spaced",
+                  all(abs(v[0]) <= 2 and v[1] and v[2] and v[3] == 7 for v in level), str(level))
+            # the room is shared in balance: the space above and below a card's heading is the space between two cards,
+            # from 8 to 30 pixels, and it grows with the window
+            check("side by side: the space inside a card and the space between cards are in balance, and both grow with the window",
+                  all(v[5] and 8 <= v[4] <= 30 and (abs(v[4] - v[6]) <= 1 or v[4] in (8, 30)) for v in level)
+                  and level[1][4] < level[0][4] < level[2][4], str(level))
+            # 5.0.0 (Adam): where the attention is among the cards, it is in the picture too: darker, with thicker lines
+            lit = "() => [...document.querySelectorAll('#fp-svg [data-focus]:not(.fp-back)')].map(g => g.id || g.getAttribute('class').split(' ')[0]).sort().join(' ')"
+            page.mouse.move(5, 5)
+            none = page.evaluate(lit)
+            page.click('#st-1 > h2')
+            page.mouse.move(5, 5)
+            page.wait_for_timeout(200)
+            one = page.evaluate(lit)
+            thick = page.evaluate("() => ['#fp-b-1 .fp-person', '#fp-b-2 .fp-person'].map(q => parseFloat(getComputedStyle(document.querySelector(q)).strokeWidth))")
+            page.hover('#st-side > h2')
+            other = page.evaluate(lit)
+            page.mouse.move(5, 5)
+            back = page.evaluate(lit)
+            page.click('#st-3 > h2')
+            page.mouse.move(5, 5)
+            page.wait_for_timeout(200)
+            run = page.evaluate(lit)
+            # step 4 open and no one part in hand: the run's stretch of the belt and nothing else; a part of the bar under
+            # the pointer, or pressed, is its one machine
+            page.hover('#run-parts li[data-part="0"]')
+            hover_model = page.evaluate(lit)
+            page.hover('#run-parts li[data-part="3"]')
+            hover_tidy = page.evaluate(lit)
+            page.mouse.move(5, 5)
+            away = page.evaluate(lit)
+            page.click('#run-parts li[data-part="1"]')
+            page.hover('#st-3 > h2 .wf-name')            # off the bar, still on the card
+            page.wait_for_timeout(200)
+            pressed = page.evaluate(lit)
+            page.mouse.move(5, 5)                        # off the card: all nine again, though the part's panel is still open
+            page.wait_for_timeout(200)
+            left_card = page.evaluate(lit)
+            still_open = page.locator('#run-parts li.sel[data-part="1"]').count()
+            page.click('#run-parts li[data-part="1"]')
+            page.mouse.move(5, 5)
+            page.wait_for_timeout(200)
+            released = page.evaluate(lit)
+            check("side by side: within step 4 a part under the pointer, or pressed, is its one machine; once the card is left, all nine again",
+                  [hover_model, hover_tidy, away, pressed, left_card, still_open, released] == ["fp-3", "fp-6", run, "fp-4", run, 1, run],
+                  str([hover_model, hover_tidy, away, pressed, left_card, still_open, released]))
+            page.hover('#fp-dock-gate')
+            hot = page.evaluate("() => [...document.querySelectorAll('.card.wf[data-hot]')].map(c => c.id).join(' ')")
+            page.mouse.move(5, 5)
+            check("side by side: the open card's station is drawn darker with thicker lines; the pointer on another card does it for that one; step 4 is the run's machines",
+                  none == "" and one == "fp-1" and other == "fp-dock-side" and back == "fp-1" and thick[0] >= 2 > thick[1]
+                  and run == " ".join(sorted("fp-%d" % k for k in range(3, 12))), str([none, one, other, back, run, thick]))
+            check("side by side: the pointer on a station marks its card", hot == "st-gate"
+                  and page.evaluate("document.querySelectorAll('.card.wf[data-hot]').length") == 0, hot)
+            if a.shots:
+                page.screenshot(path=os.path.join(a.shots, "f-both-focus-step4.png"))
+                page.hover('#run-parts li[data-part="3"]')
+                page.screenshot(path=os.path.join(a.shots, "f-both-focus-part.png"))
+                page.mouse.move(5, 5)
+                page.click('#st-1 > h2')
+                page.mouse.move(5, 5)
+                page.wait_for_timeout(200)
+                page.screenshot(path=os.path.join(a.shots, "f-both-focus.png"))
+            page.click('[data-foldpage="0"]')
+            page.wait_for_timeout(300)
+            over = page.evaluate("""() => { const c = [...document.querySelectorAll('.fp-left .card.wf')].filter(x => x.offsetParent),
+                r = c.map(x => x.getBoundingClientRect()); return Math.round(r[1].top - r[0].bottom); }""")
+            check("side by side: with the cards open and taller than the picture they keep their usual space", 8 <= over <= 12, str(over))
+            page.set_viewport_size({"width": 1800, "height": 1000})
+            page.click('[data-foldpage="1"]')
+            page.click('#st-3 > h2')
+            page.wait_for_timeout(300)
             check("side by side: the Now line, the cards and the bar are shown on the left",
                   page.locator(".fp-left #now").is_visible() and page.locator(".fp-left #run-parts").count() == 1
                   and all(page.locator(".fp-left " + x).is_visible() for x in ("#wf-store", "#st-1", "#st-2", "#st-3")))

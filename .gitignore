@@ -8,6 +8,7 @@ config/projects.json
 # machine-specific: where the model server is, and the key Qualcite sends it
 config/model.json
 config/model-key.txt
+config/model-last.json
 config/archive/
 # never commit research data or test output
 /scratch/

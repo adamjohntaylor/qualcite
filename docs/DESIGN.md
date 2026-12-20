@@ -983,3 +983,30 @@ Adam, 2026-12-18, in a chat: "imagine the workflow like a fun animated factory p
 **3.6.12 (found by Adam, 2026-12-19): a click on the drawing of a workbench works.** A workbench (steps 2 and 3) is drawn behind the belt (`.fp-back`), outside the part that answered to a click; it now answers as its station.
 
 **3.6.13 to 3.6.15 (Adam, 2026-12-19): the stations of steps 1 to 3 move while their own button's request is under way.** These are single requests with no state in the project's status, so the page keeps it itself: `fpBusy`, set from `FP_BUSY` (`sort` 0, `scan` 1, `build` 2) when the button is pressed and cleared when the answer comes, and `uploading` while files are copied into the inbox. `fpStates` shows that station as being done: amber and moving, a sheet dropping into the hopper for step 1 (`fp-m-drop`), step 2's workbench for *Find the names*, step 3's tick drawn again and again for *Build the table from my decisions* (`fp-tick`). Not with reduced motion. `tests/browser_factory.py`, 76 checks.
+
+## 22. The look of the pages gone through as one piece, and the model's card (5.0.0, 2026-12-20)
+
+Adam, having kept the layout of 3.6.8 (bars on the left, the picture on the right), asked how the look compared with commercial programs and then: "don't do it in parts. make the whole thing locally. i will then check it out". He checked it on the laptop over a morning and said to number it 5.0.0. Nothing the workflow does is changed; one thing the program does is new (the test of the model, below).
+
+**The look** (`app/ui/app.css`, one block at its end; `gatehouse/ui/gate.css` the same by hand; built sites are not touched: they follow section 15).
+
+- One light grey ground with white cards. Blue is for what is pressed. Green, amber and red say only how a thing stands: so the four numbered steps are white (they were light green from 3.5.4) and the optional cards are white with a stripe down the left and their words on a tinted chip (wholly yellow or pink from 3.5.3). Two requests of Adam's reversed, with his eyes on the result.
+- One scale of sizes; counts in equal-width digits at the right; fewer lines round things, and a soft shadow under the card that is open and under the Now line.
+- The top bar is white with the page in hand marked; *Collapse all* and *Expand all* are small buttons; the i buttons are quiet; boxes show where the typing is.
+- The picture is in the page's colours, with crisper outlines; a station's name is dark enough to read, and a station not reached fades its drawing but not its name.
+
+**Side by side** (`fpFit`, `fpLead`, `fpFocus` in `app/ui/app.js`).
+
+- *No empty space beside the picture* (Adam): the right column is as wide as the picture, which is as tall as the window allows and never more than half the page; the words and bars have the rest. Two equal halves, 3.6.8, are gone.
+- *The foot of the last card is level with the foot of the picture*, as the window grows and shrinks (Adam), and the room that gives is shared in balance: the space above and below a card's heading equals the space between two cards, from 8 to 30 pixels, past which the rest goes between the cards; a card's sides widen with it. On the laptop's largest window (about 1707 by 930) that is about 17 pixels each. With a card open, or in a window too short, the cards keep their fixed spacing and run on below the picture. The numbers are given to the stylesheet as `--fp-pad`, `--fp-side` and `--fp-gap` on `.fp-left.fp-fit`; a number is changed only where it differs by a third of a pixel, so that setting it cannot set it off again.
+- *Where the attention is among the cards, it is in the picture too* (Adam). The station of the open card is drawn darker and with thicker lines, its name bold ("don't lighten the station, darken it and thicken its lines"); the pointer or the keyboard on another card moves that to its station for as long as it is there; the pointer on a station marks its card. Step 4's card is the nine machines of the run, all of them; one part of the bar under the pointer, or pressed, is its one machine, and "as soon as the 4 card loses focus, the 4 card focus is reset to all elements"; during a run the machine of the part being done is the one. A first reading, the run's stretch of the belt drawn dark, was not what Adam meant ("I want the IMAGES to go on and off highlighted state") and was taken out. Kept as `data-focus` and `data-hot`, which the redrawing of the picture leaves alone.
+
+**The model's card on the Settings page.** Adam, shown a bold NO and a Windows error on a computer where a run had just gone through: "the setting section re the model is actually unhelpful". The server runs only while a step needs it, so the card had answered a question nobody asks. Now:
+
+- it leads with *Ready* (Qualcite can start the server itself), *Running now* or *Not ready* with the reason;
+- it says how the last use went, from a record kept beside the settings (`config/model-last.json`; `modelserver.note`, written when `Running.start` ends, well or badly; `purpose` names what it was for);
+- ***Test the model now*** (`POST /api/model/test`, `model_test` in `app/qualcite.py`) starts the server if none is running, asks it what it is, and stops it again if Qualcite started it. Four checks, which can only be made while it runs: it answers, it takes Qualcite's key, it refuses a request without the key, it is the model Qualcite was measured with (name and SHA-256). Nothing of a study is sent. One test at a time;
+- what can only be told while it runs, *Check again* and the files are under the fold, which opens by itself only where something is to be put right; a server running without a key is still said first, in red.
+
+The network rule is as it was: the test asks through `app/localmodel.py`, the one module that connects, to this computer only.
+

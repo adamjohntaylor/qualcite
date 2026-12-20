@@ -59,3 +59,27 @@ details.fold[open]>summary{margin-bottom:8px}
 #d-now{border-left:3px solid var(--accent);padding:2px 0 2px 14px}
 #f-study{overflow-y:hidden;min-height:5.5em}      /* the study: as tall as its text; the scroll bar remains hidden (3.3.4) */
 .d-foot{display:flex;justify-content:flex-end;margin-top:10px}
+
+/* ==== 5.0.0: the look of Qualcite's pages, gone through as one piece, kept the same here by hand */
+:root{--fg:#1b2330;--muted:#5a6472;--bg:#f3f5f8;--panel:#f3f5f8;--border:#e1e5ea;--line:#c9d0d8;--accent-soft:#e7f0fa;--ok:#15803d;--ok-soft:#e8f6ed;--doing-soft:#fdf2d8;--bad-soft:#fdeceb}
+html,body{font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#top{background:#fff;box-shadow:0 1px 2px #1b233012;padding:8px 24px}
+main{padding:26px 24px 44px}
+#credit{padding:0 24px 24px;font-size:12px}
+button{border-color:var(--line);border-radius:8px;padding:6px 14px;font-weight:500}
+button:hover{border-color:#aeb7c2}
+button.primary{font-weight:600;box-shadow:0 1px 1px #0b5cad33}
+button.primary:hover{background:#0a4f96;border-color:#0a4f96;filter:none}
+input[type=text],input[type=password],select,textarea{border-color:var(--line);border-radius:8px;padding:7px 10px}
+input[type=text]:focus,input[type=password]:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+label{font-weight:500}
+h2{font-weight:650}
+.card{border-color:var(--border);border-radius:10px;padding:16px 20px;box-shadow:0 1px 2px #1b233012}
+.pill,#where{border:0;background:#e9edf1;padding:2px 10px}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--doing-soft);color:#b45309}
+.notice{border:0;border-left:3px solid #d97706;background:var(--doing-soft)}
+.error{border:0;border-left:3px solid #b42318;background:var(--bad-soft)}
+.good{border:0;border-left:3px solid #16a34a;background:var(--ok-soft)}
+button.info{width:20px;height:20px;border:0;background:#e6eaef;color:var(--muted);font:600 12px/20px "Segoe UI",system-ui,sans-serif;box-shadow:none}
+button.info:hover{background:var(--accent-soft);color:var(--accent)}

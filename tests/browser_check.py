@@ -164,15 +164,16 @@ def main():
             opts = page.evaluate("""() => ['st-side', 'st-gate', 'st-bundle'].map(id => { const c = document.getElementById(id),
                 o = c.querySelector(':scope > h2 .wf-opt'), h = c.querySelector(':scope > h2').getBoundingClientRect(), r = o.getBoundingClientRect();
                 return [c.className.split(' ').filter(x => x.startsWith('opt-')).join(), o.lastChild.textContent.trim(),
-                        getComputedStyle(c).backgroundColor, Math.round(h.right - r.right)]; })""")
-            check("each optional card has its banner's colour, and the banner's words at the right of its heading",
+                        getComputedStyle(c).borderLeftColor + ' ' + getComputedStyle(o).backgroundColor, Math.round(h.right - r.right)]; })""")
+            # 5.0.0: the card is white, as every card; its sign is a stripe down its left side and the colour behind its words
+            check("each optional card has its sign as a stripe and behind its words, the words at the right of its heading",
                   [o[:2] for o in opts] == [["opt-lock", W("optional.anonymised.label")], ["opt-lock", W("optional.anonymised.label")],
                                             ["opt-real", W("optional.real-names.label")]]
-                  and [o[2] for o in opts] == ["rgb(255, 251, 235)", "rgb(255, 251, 235)", "rgb(254, 242, 242)"]
+                  and [o[2] for o in opts] == ["rgb(217, 119, 6) rgb(253, 242, 216)"] * 2 + ["rgb(194, 65, 12) rgb(253, 238, 230)"]
                   and all(o[3] == 0 for o in opts), str(opts))
-            # 3.5.4 (Adam): the four numbered cards are light green
+            # 5.0.0: the four numbered cards are white, as every card (light green from 3.5.4 until then): green says done, and nothing else
             greens = page.evaluate("() => ['wf-store', 'st-1', 'st-2', 'st-3'].map(id => getComputedStyle(document.getElementById(id)).backgroundColor)")
-            check("the four numbered steps are shaded light green", greens == ["rgb(240, 253, 244)"] * 4, str(greens))
+            check("the four numbered steps are white cards", greens == ["rgb(255, 255, 255)"] * 4, str(greens))
             sizes = page.evaluate("() => ['#st-side > h2 .num', '#st-gate > h2 svg.gate-icon', '#st-bundle > h2 .num'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.left)]; })")
             check("Gatehouse's icon is as large as the circle above it and set where it is, and the bundle's card has a circle of the same size",
                   sizes[0] == sizes[1] == sizes[2] == [26, 26, sizes[0][2]], str(sizes))
@@ -517,11 +518,16 @@ def main():
             check("setting up gives the words to start the server with, and not the key",
                   "--api-key-file" in text("#sm-words") and "model-key.txt" in text("#sm-words")
                   and lm.Config(lm.config_path(server.machine)).key not in page.content())
-            check("with no server running the card says so in plain words", "No answer from the model server" in text("#sm-why"))
+            # 5.0.0 (Adam): a server that is not running is the usual state and no fault. The card leads with whether the
+            # model is ready to be used; whether it runs this minute is under the fold, in ordinary words
+            check("with no server running the card raises no alarm: not ready until the files are said, never started, and no test yet",
+                  page.locator("#sm-why").count() == 0 and "NO" not in text("#sm") and "Not ready" in text("#sm-start")
+                  and "has not started the model" in text("#sm-last") and page.is_disabled("#sm-test")
+                  and "no (it runs only while a step needs it)" in text("#sm-table"), text("#sm")[:300])
             mfake = Fake("faithful", key=lm.Config(lm.config_path(server.machine)).key)
             lm.Config(lm.config_path(server.machine)).setup(mfake.url)
             page.click("#sm-check")
-            page.wait_for_function("document.querySelector('#sm-table') && !document.querySelector('#sm-why')")
+            page.wait_for_function("document.querySelector('#sm-start') && document.querySelector('#sm-start').textContent.indexOf('Running now') === 0 && !document.querySelector('#sm-why')")
             check("with a server that wants the key the card says yes three times", text("#sm-table").count("yes") == 3, text("#sm-table"))
             check("the card asks where the server's program and the model file are, and says Qualcite cannot start it yet",
                   page.locator("#sm-server").count() == 1 and page.locator("#sm-model").count() == 1 and "cannot start" in text("#sm-start"), text("#sm-start"))
@@ -535,12 +541,29 @@ def main():
                   "can start the server itself" in text("#sm-start") and "--offline" in page.locator("#sm-cmd").inner_html()
                   and page.evaluate("document.querySelector('#sm-more').open") is False
                   and lm.Config(lm.config_path(server.machine)).key not in page.content(), text("#sm-start"))
+            # Test the model now: the server that is running is asked what it is; the stand-in is not the model Qualcite was
+            # measured with, so the test says so, and what was found is kept on the card with its time
+            check("with a server running and the files said, the card says Running now and the test can be made",
+                  "Running now" in text("#sm-start") and page.is_enabled("#sm-test"), text("#sm-start"))
+            page.click("#sm-test")
+            page.wait_for_function("document.querySelector('#sm-last') && document.querySelector('#sm-last').textContent.indexOf('Last tested') === 0", timeout=120000)
+            check("Test the model now asks the server what it is and keeps what it found: here, not the model Qualcite was measured with",
+                  "It did not pass" in text("#sm-last") and "not the model Qualcite was measured with" in text("#sm-last")
+                  and "not the model" in text("#sm-name") and page.locator("#sm-why").count() == 0
+                  and lm.Config(lm.config_path(server.machine)).key not in page.content(), text("#sm-last"))
             mfake.stop()
+            page.evaluate("document.querySelector('#sm-more').open = true")
+            page.click("#sm-check")
+            page.wait_for_function("document.querySelector('#sm-start') && document.querySelector('#sm-start').textContent.indexOf('Ready') === 0")
+            check("with the server stopped again the card says Ready, and still what the last test found",
+                  "can start the server itself" in text("#sm-start") and text("#sm-last").startswith("Last tested") and "NO" not in text("#sm"), text("#sm-start"))
             mfake = Fake("faithful")
             lm.Config(lm.config_path(server.machine)).setup(mfake.url)
+            page.evaluate("document.querySelector('#sm-more').open = true")
             page.click("#sm-check")
             page.wait_for_selector("#sm-why")
-            check("a server started without a key is named as a fault", "without a key" in text("#sm-why") and "NO" in text("#sm-table"))
+            check("a server started without a key is named as a fault, first on the card, with the fold open",
+                  "without a key" in text("#sm-why") and "NO" in text("#sm-table") and page.evaluate("document.querySelector('#sm-more').open") is True)
             mfake.stop()
             # ---- Gatehouse's settings, on this Settings page (3.3.2) ----------------
             pfake = Provider(key="sk-test-" + "b7" * 20)

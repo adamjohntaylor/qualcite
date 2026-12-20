@@ -377,7 +377,7 @@ The belt, the parcel in hand and the working station move only while something i
 
 The picture takes the place of the cards, and is sized to fit the window: make the window bigger or smaller and it grows or shrinks with it. Click a station to show its card under the picture, alone; click it again to close it. A machine of the run shows step 4's card with that part open, as its segment of the bar would. Click *4 Build the project* for step 4's card itself, with *Start the run*. The **Go to** button of the Now line shows the card it names. Notices, such as a locked store not yet confirmed, are shown above the picture as before. **Expand all** and **Collapse all** are not shown with the picture alone.
 
-A third choice, **Both, side by side**, shows the page as it came on the left half of the window and the picture on the right half, the page as wide as the window. The picture stays in view while the left half scrolls. A click on a station does what its counterpart on the left does: a machine opens its part's panel in step 4, and a workbench or one of the optional cards goes to its card.
+A third choice, **Both, side by side**, shows the page as it came on the left of the window and the picture on the right, the page as wide as the window. The picture's column is as wide as the picture, so nothing is empty beside it, and the picture stays in view while the left scrolls. With the cards closed, the foot of the last card is level with the foot of the picture. The station of the card you are on is drawn darker, with thicker lines: for step 4 that is the nine machines of the run, or the one machine of the part under the pointer, the part you pressed, or the part being done. A click on a station does what its counterpart on the left does: a machine opens its part's panel in step 4, and a workbench or one of the optional cards goes to its card.
 
 
 # ============================================================================
@@ -704,7 +704,7 @@ A person appears on the Researchers sheet who is a participant | On the Speakers
 An interview is named `Interview`, or is "not matched to a participant" | No speaker label in it matches a participant. Follow the note in step 4.
 The build counts "replacements on a sheet that cannot hold one (skipped)" | In the review workbook, a candidate marked *replace* names a sheet that cannot take it. Give it another sheet, such as Third parties, and build again.
 The run stopped | Click **Start the run again**. If the laptop went to sleep, plug it in and leave the lid open.
-"The language model is not set up", or the model server "is not answering" | See the local model card on the Settings page.
+"The language model is not set up", or the model server "is not answering" | See the local model card on the Settings page. It says whether the model is ready and how its last use went; the server runs only while a step needs it, so it is usual for it not to be running. *Test the model now* starts it, checks it and stops it.
 "Not written" when exporting for an outside AI | The message says what is still needed: rows to check in step 3, or suggestions to accept or reject in step 3.
 You are looking for *The report*, *Site*, *NVivo file* or *Results* | They are no longer steps or cards. All three are under the bar in step 4: click **report** (the last segment), **site** or **qdpx**.
 You are looking for *Do one part by itself* | Click the part's segment in the bar in step 4. Its button is underneath.

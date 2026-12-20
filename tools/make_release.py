@@ -59,7 +59,7 @@ LEAVE_OUT = ["archive", "__pycache__", "*.pyc", "desktop.ini", "Thumbs.db", "*.l
 
 # Research data must never be in a release; the build stops if any is found.
 NEVER = ["*.vtt", "*.mp4", "*.m4a", "*.mp3", "*.xlsx", "*.qdpx", "*.docx",
-         "projects.json", "model.json", "model-key.txt", "key.txt", "settings.json"]
+         "projects.json", "model.json", "model-key.txt", "model-last.json", "key.txt", "settings.json"]
 
 
 def version():

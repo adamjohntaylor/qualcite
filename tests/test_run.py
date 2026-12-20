@@ -207,6 +207,44 @@ class TheServer(unittest.TestCase):
         finally:
             qualcite.DESK.machine_file = old
 
+    def test_9a_how_the_last_start_went_is_kept_for_the_settings_page(self):
+        # 5.0.0: the server is seldom running when the Settings page looks, so what the page says is how its last use went
+        self.assertIsNone(modelserver.last(self.cfg))
+        with modelserver.Running(self.cfg, wait=60, poll=0.1, purpose="a run"):
+            pass
+        rec = modelserver.last(self.cfg)
+        self.assertEqual((rec["for"], rec["ok"], rec["started by Qualcite"], rec["why"]), ("a run", True, True, ""))
+        self.assertRegex(rec["when"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")
+        self.assertFalse(lm.status(self.cfg)["answering"])
+        modelserver.BEFORE[:] = [STAND_IN, "--not-a-word-the-server-knows"]       # a program that stops at once
+        with self.assertRaises(lm.Refused):
+            modelserver.Running(self.cfg, wait=30, poll=0.1, purpose="a run").start()
+        rec = modelserver.last(self.cfg)
+        self.assertEqual((rec["for"], rec["ok"]), ("a run", False))
+        self.assertTrue(rec["why"])
+        with open(modelserver.last_path(self.cfg), encoding="utf-8") as f:
+            self.assertNotIn(self.cfg.key, f.read())
+
+    def test_9b_test_the_model_now_starts_it_asks_what_it_is_and_stops_it(self):
+        old = qualcite.DESK.machine_file
+        qualcite.DESK.machine_file = os.path.join(self.tmp, "projects.json")
+        try:
+            st = qualcite.model_test()
+            self.assertFalse(st["answering"])                  # stopped again: Qualcite started it
+            rec = st["last"]
+            self.assertEqual((rec["for"], rec["started by Qualcite"]), ("a test", True))
+            self.assertEqual((rec["checks"]["answering"], rec["checks"]["key_accepted"], rec["checks"]["asks_for_key"]), (True, True, True))
+            self.assertFalse(rec["ok"])                        # the stand-in is not the model Qualcite was measured with
+            self.assertNotEqual(rec["checks"]["digest"], "matches")
+            self.assertNotIn(self.cfg.key, json.dumps(st))
+            self.assertEqual(qualcite.model_status()["last"], rec)
+            modelserver.BEFORE[:] = [STAND_IN, "--not-a-word-the-server-knows"]       # it cannot be started: said, kept, nothing left running
+            st = qualcite.model_test()
+            self.assertEqual((st["last"]["for"], st["last"]["ok"], st["answering"]), ("a test", False, False))
+            self.assertIn("stopped as soon as it was started", st["last"]["why"])
+        finally:
+            qualcite.DESK.machine_file = old
+
 
 class TheRun(unittest.TestCase):
     """One study, in order: a run stopped part-way, taken up to the end, then run again."""

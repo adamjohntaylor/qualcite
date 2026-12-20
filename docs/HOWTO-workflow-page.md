@@ -25,7 +25,7 @@ site is built. Everything the run makes is reached from the bar in step 4.
 
 **In a card's heading the name and the smaller words after it stand on one line of writing** (3.5.5).
 
-**The four numbered steps are shaded light green** (3.5.4), folded or open. Each optional card has
+**The four numbered steps are white cards** since 5.0.0, as every card is, on a light grey page (they were shaded light green from 3.5.4): green, amber and red now say only how a thing stands. The card that is open stands a little off the page. Each optional card has
 an icon the size of a step's numbered circle (3.6.2):
 
 | Card | Its icon |
@@ -39,9 +39,10 @@ Before 3.6.2 the first and the last had a + in their circle. The icons are drawn
 words only. To change one, ask a session: it is a drawing in code, not a picture file.
 
 **The optional cards say what they are on their own heading** (3.5.3). There is no banner above
-them. The first two are yellow, and at the right of each heading is a padlock and *anonymised copies
-only*. The last is pink, and at its right is *real names and recordings, for a
-co-researcher*. Where a card has a state (*not started*, *1 package written*), it stands just
+them. Since 5.0.0 each is a white card with a stripe down its left side, amber for the first two and
+red-orange for the last (the whole card was yellow, or pink, before). At the right of each of the first
+two headings is a padlock and *anonymised copies only*, on amber; at the right of the last is *real
+names and recordings, for a co-researcher*. Where a card has a state (*not started*, *1 package written*), it stands just
 before those words. The last card was headed *A bundle for a co-researcher* before 3.5.3; the page
 calls what it writes a package, and the command and the files still say bundle (`docs/HOWTO-bundle.md`).
 
@@ -233,8 +234,8 @@ belt through a station for each step and each part of the run, with the **Now** 
 heading, sized to fit the window. Since 3.6.7 it takes the place of the cards: a click on a station
 shows its card alone under the picture (a machine of the run shows step 4's card with its part
 open), and a second click closes it. What is in the cards is the same. Since 3.6.8 a third choice,
-*Both, side by side*, shows this page on the left half of the window and the picture on the right
-half, the page as wide as the window. It is a setting of this computer,
+*Both, side by side*, shows this page on the left of the window and the picture on the right,
+the page as wide as the window (since 5.0.0 the picture's column is as wide as the picture and no wider; `docs/HOWTO-factory-picture.md`). It is a setting of this computer,
 for every project. `docs/HOWTO-factory-picture.md` says what each colour means.
 
 ## One card open at a time (3.6.11)

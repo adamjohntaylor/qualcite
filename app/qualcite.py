@@ -255,7 +255,40 @@ def model_status(digest=False):
     st = localmodel.status(cfg, digest)
     st["can_start"] = modelserver.can_start(cfg, DESK.machine()) if st["set_up"] else ""
     st["start_command"] = modelserver.shown(cfg) if st["set_up"] and cfg.server_program and cfg.model_file else ""
+    st["last"] = modelserver.last(cfg)                 # how its last use went (5.0.0): the server is seldom running when the page looks
     return st
+
+
+MODEL_TEST = threading.Lock()
+
+
+def model_test():
+    """Settings, 'Test the model now' (5.0.0, Adam): the server is started if none is running, asked
+    what it is, and stopped again if Qualcite started it. Four things are checked, and they can
+    only be checked while it runs: it answers, it takes Qualcite's key, it refuses a request
+    without the key, and it is the model Qualcite was measured with (by name and by SHA-256).
+    Nothing of a study is sent to it. What was found is kept (modelserver.note) and told."""
+    cfg = model_config()
+    if not (cfg.exists and cfg.key):
+        raise ModelError("The language model is not set up on this computer yet.")
+    if not MODEL_TEST.acquire(False):
+        raise ValueError("The model is already being tested. Wait for that to finish.")
+    try:
+        checks, why, started = None, "", False
+        try:
+            with modelserver.Running(cfg, DESK.machine(), purpose="a test") as server:
+                started = server.facts["started by Qualcite"]
+                s = localmodel.status(cfg, True)
+                checks = {k: s[k] for k in ("answering", "key_accepted", "asks_for_key", "chosen", "digest")}
+                model_file = s["model_file"]
+        except localmodel.Refused as err:
+            why, model_file = str(err), ""
+        ok = bool(checks) and checks["answering"] and checks["key_accepted"] and checks["asks_for_key"] is True \
+            and bool(checks["chosen"]) and checks["digest"] == "matches"
+        modelserver.note(cfg, "a test", ok, why, started, checks, model_file)
+    finally:
+        MODEL_TEST.release()
+    return model_status()
 
 
 def model_setup(d):
@@ -562,7 +595,7 @@ class Running:
 def look_now(st, prep, say=None, stop=None):
     """The second look at the twins, in this thread: the model server is used as found or
     started and stopped by Qualcite, as in the run. Counts come back."""
-    with modelserver.Running(model_config(), DESK.machine()):
+    with modelserver.Running(model_config(), DESK.machine(), purpose="a second look at the anonymised copies"):
         with st.lock:
             st.fresh()
             first = handover.next_marker(st)
@@ -1763,6 +1796,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True})
             if path == "/api/model/setup":
                 return self.send_json(model_setup(data))
+            if path == "/api/model/test":                # start it, ask what it is, stop it (5.0.0)
+                return self.send_json(model_test())
             if path == "/api/gatehouse/settings":        # save, key, forget or check: Gatehouse does it (3.3.2)
                 r = gatehousedoor.settings(data, gate_place())
                 return self.send_json(dict(r, chosen=bool(gate_place())) if "kept_in" in r else r)

@@ -23,9 +23,11 @@ the window.
 2. In the card *Workflow Page User Interface*, choose one of three:
    - **Words and bars**: the page as Qualcite came (the default).
    - **Factory picture**: the picture alone; it takes the place of the cards (see *Clicking*).
-   - **Both, side by side** (since 3.6.8): words and bars on the left half of the window, the
-     picture on the right half, and the page as wide as the window. The picture stays in view
-     while the left half scrolls, and is sized to fit the window.
+   - **Both, side by side** (since 3.6.8): words and bars on the left of the window, the
+     picture on the right, and the page as wide as the window. The picture stays in view
+     while the left scrolls, and is sized to fit the window. Since 5.0.0 the picture's column
+     is exactly as wide as the picture, so nothing is empty beside it, and the words and bars
+     have the rest (two equal halves before that).
    *Saved* shows at the foot of the window.
 3. Open **Workflow**.
 
@@ -35,9 +37,25 @@ of a study). On another computer the page is *Words and bars* until it is chosen
 
 ## Both, side by side
 
-The left half is the *Words and bars* page, whole: the Now line, the four steps, the bar of the
-run and the optional cards. The right half is the picture, without a heading of its own (the Now
-line is on the left). The two always say the same thing. A click on a station does what its
+The left is the *Words and bars* page, whole: the Now line, the four steps, the bar of the
+run and the optional cards. The right is the picture, without a heading of its own (the Now
+line is on the left).
+
+Since 5.0.0:
+
+- **The cards and the picture end level.** With the cards closed, the foot of the last card is
+  level with the foot of the picture, whatever the size of the window. The room is shared in
+  balance: the space above and below a card's heading is the same as the space between two
+  cards (8 to 30 pixels; in a very tall window the rest goes between the cards). With a card
+  open the left is taller than the picture, so the cards keep their usual spacing and scroll.
+- **Where your attention is, the picture shows it.** The station of the open card is drawn
+  darker, with thicker lines, its name in bold. While the pointer or the keyboard is on
+  another card, that card's station is, in its place. The other way about, the pointer on a
+  station marks its card.
+- **Step 4's card is the nine machines of the run.** With the card open they are all drawn
+  darker. The pointer on one part of the bar (*tidy*, say) darkens that machine alone; so does
+  a part you have pressed, until the pointer leaves the card, when it is all nine again.
+  During a run the machine of the part being done is the dark one, from *the model* on. The two always say the same thing. A click on a station does what its
 counterpart on the left does: a machine of the run opens its part's panel in step 4 (a second
 click closes it), and a workbench, a dock or *4 Build the project* goes to its card.
 
@@ -60,7 +78,7 @@ From the top:
   site and the run's record are kept in the locked store, with real names).
 - **The optional cards are docks.** *AI Coding* and *AI Gatehouse* hang off *project*, on the
   anonymised side. *Export project as single package* hangs off *site*, and *The NVivo file with
-  recordings* off *qdpx*; both are in the locked store and pink, because they hold real names.
+  recordings* off *qdpx*; both are in the locked store and edged in red-orange (pink before 5.0.0), because they hold real names.
 - **Parcels are interviews**, by number only. While a part goes through the interviews, those
   still to do wait before its machine and those done stand after it, five at most on each side.
   The heading says how many in all. Rest the pointer on a parcel: *Interview 13 of 36*. No name.
