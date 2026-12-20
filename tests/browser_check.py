@@ -65,6 +65,7 @@ def main():
     shutil.copyfile(wording.HELP, help_file)
     os.environ[wording.HELP_ENV] = help_file
     server = Server(p["machine"])
+    server.post("/api/display", {"workflow": "words"})     # this file checks Words and bars; since 6.1.1 a new computer shows both
     base = "http://localhost:%d/" % server.port
     pid = model.Project(p["root"]).id
     P = "/api/p/%s/" % pid

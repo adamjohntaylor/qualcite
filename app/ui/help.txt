@@ -648,7 +648,7 @@ Names for AI codings | The names that codings from Claude, or from an AI used by
 Participant groups | Add, rename or remove groups. A group that still has interviews cannot be removed.
 The locked store on this computer | Shows where it is, or offers **Confirm the locked store**.
 Gatehouse: the outside AI | The provider, address, model and API key Gatehouse uses. See <a href="#/help/gatehouse">Gatehouse</a>.
-Workflow Page User Interface | How the Workflow page shows where things stand: *Words and bars* (as Qualcite came), *Factory picture* or *Both, side by side* (see <a href="#/help/factory">The factory picture</a>). A setting of this computer, for every project.
+Workflow Page User Interface | How the Workflow page shows where things stand: *Words and bars* (as Qualcite came), *Factory picture* or *Both, side by side*, which a computer shows until one is chosen (see <a href="#/help/factory">The factory picture</a>). A setting of this computer, for every project.
 
 ## The local model {#model}
 

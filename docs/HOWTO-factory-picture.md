@@ -9,8 +9,9 @@ A second way of showing where things stand on the Workflow page. The whole workf
 conveyor belt that winds down the page, through a station for each step and each part of the run.
 It shows the same thing as the **Now** line and the bar in step 4, drawn from the same state.
 
-The present page, *Words and bars*, is the default. Nothing changes for anyone who does not choose
-the picture.
+Since 6.1.1 a computer where nothing has been chosen shows *Both, side by side*: the words and
+bars with the picture beside them. Before that it was *Words and bars*. A choice already made on a
+computer stays as it is.
 
 Since 3.6.7 (Adam, 2026-12-19) the picture **takes the place of the cards**: with it chosen, the page
 is the Now line and the picture, and nothing else until you click a station. It is **sized to fit the
@@ -21,9 +22,9 @@ the window.
 
 1. Open **Settings** (top of the page).
 2. In the card *Workflow Page User Interface*, choose one of three:
-   - **Words and bars**: the page as Qualcite came (the default).
+   - **Words and bars**: the page as Qualcite came (the default before 6.1.1).
    - **Factory picture**: the picture alone; it takes the place of the cards (see *Clicking*).
-   - **Both, side by side** (since 3.6.8): words and bars on the left of the window, the
+   - **Both, side by side** (since 3.6.8; the default since 6.1.1): words and bars on the left of the window, the
      picture on the right, and the page as wide as the window. The picture stays in view
      while the left scrolls, and is sized to fit the window. Since 5.0.0 the picture's column
      is exactly as wide as the picture, so nothing is empty beside it, and the words and bars
@@ -33,7 +34,7 @@ the window.
 
 The choice is a setting of **this computer**, for every project on it. It is kept in
 `config\projects.json` in the Qualcite folder, and never in a project folder (it holds nothing
-of a study). On another computer the page is *Words and bars* until it is chosen there too.
+of a study). On another computer the page is *Both, side by side* until another is chosen there.
 
 ## Both, side by side
 

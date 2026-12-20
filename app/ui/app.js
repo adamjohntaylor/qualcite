@@ -4,7 +4,7 @@
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   var main = $('#main');
-  var S = { pid: null, sum: null, display: 'words' };
+  var S = { pid: null, sum: null, display: 'both' };
   var KEY = (document.querySelector('meta[name="qualcite-key"]') || {}).content || '';
 
   function esc(s) {

@@ -1323,7 +1323,7 @@ Three ways of showing the Workflow page.
 Words and bars | The **Now** line at the top, the four steps as cards, and the bar of nine segments in step 4. This is how Qualcite came.
 Factory picture | The whole workflow drawn as a conveyor belt through a station for each step and each part of the run, with the **Now** line as its heading, sized to fit the window. It takes the place of the cards: click a station to show its card under the picture, and click it again to close it. The station that is current is in colour; the rest are faded. The belt moves only while something is being done.
 
-Both, side by side | Words and bars on the left half of the window, the factory picture on the right half, the page as wide as the window. The picture stays in view while the left half scrolls. A click on a station does what its segment or card does on the left.
+Both, side by side | Words and bars on the left half of the window, the factory picture on the right half, the page as wide as the window. The picture stays in view while the left half scrolls. A click on a station does what its segment or card does on the left. This is what a computer shows until one of the three is chosen.
 
 The buttons, the lists and the pop-ups are the same in all three; only how you reach them differs.
 

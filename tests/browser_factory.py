@@ -70,14 +70,14 @@ def main():
 
             # ---- the setting ----------------------------------------------------------
             workflow()
-            check("by default the page is Words and bars: no picture", page.locator("#factory").count() == 0
-                  and page.locator("#main > #wf-now #now").count() == 1)
+            check("6.1.1: where nothing is chosen the page is Both, side by side", page.locator("#factory").count() == 1
+                  and "workflow_display" not in machine_file())
             page.goto(base + "#/p/%s/settings" % pid)
             page.wait_for_selector("#sd-card")
-            check("the Settings page has the choice, with its i button, Words and bars chosen",
+            check("the Settings page has the choice, with its i button, Both, side by side chosen",
                   W("settings.display.heading") in page.locator("#sd-card h2").inner_text()
                   and page.locator('#sd-card button.info').count() == 1
-                  and page.locator('input[name="sd-display"][value="words"]').is_checked())
+                  and page.locator('input[name="sd-display"][value="both"]').is_checked())
             page.click('#sd-card button.info')
             check("its pop-up opens", page.locator("#se-i-display").is_visible()
                   and W("settings.display.pop-up-title") in page.locator("#se-i-display").inner_text())

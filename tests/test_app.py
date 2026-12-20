@@ -492,11 +492,13 @@ class MachineFile(unittest.TestCase):
         self.assertEqual(len(model.Machine(path).listing()), 1)
 
     def test_how_the_workflow_page_shows_where_things_stand_is_a_setting_of_this_computer(self):
-        """3.6.3: words and bars unless the factory picture is chosen; kept beside the projects,
-        never in a project; anything else refused."""
+        """3.6.3: a choice of words and bars or the factory picture; kept beside the projects,
+        never in a project; anything else refused. 6.1.1: side by side where nothing is chosen."""
         path = os.path.join(self.tmp, "config", "projects.json")
         m = model.Machine(path)
-        self.assertEqual(m.display(), "words")
+        self.assertEqual(m.display(), "both")
+        m.set_display("words")
+        self.assertEqual(model.Machine(path).display(), "words")
         m.set_display("factory")
         self.assertEqual(model.Machine(path).display(), "factory")
         m.set_display("both")                     # 3.6.8: side by side
@@ -506,7 +508,7 @@ class MachineFile(unittest.TestCase):
             m.set_display("oven")
         self.assertEqual(model.Machine(path).display(), "factory")
         m.d["workflow_display"] = "something else"
-        self.assertEqual(m.display(), "words")
+        self.assertEqual(m.display(), "both")
         server = Server(path)
         try:
             self.assertEqual(server.get("/api/display"), {"workflow": "factory"})
