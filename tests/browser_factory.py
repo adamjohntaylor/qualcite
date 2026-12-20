@@ -255,8 +255,16 @@ def main():
             # ---- motion (build step 3): only while a part is being done --------------------------
             page.wait_for_timeout(400)
             moving = page.evaluate("""() => document.getAnimations().filter(a => a instanceof CSSAnimation).map(a => a.animationName)""")
-            check("while tidy is being done the belt, the parcel in hand and tidy's own brush move, and nothing else",
-                  sorted(set(moving)) == ["fp-feed", "fp-roll", "fp-spin"] and len(moving) == 3, str(moving))
+            # the four belts and the chains of the three lifts roll; the wheels of the three lifts and tidy's brush spin
+            check("while tidy is being done the belts, the lifts and tidy's own brush move, and nothing else",
+                  sorted(moving) == ["fp-roll"] * 7 + ["fp-spin"] * 4, str(moving))
+            where = "() => [...document.querySelectorAll('#fp-parcels > *')].map(e => e.getAttribute('transform')).join(' ')"
+            before = page.evaluate(where)
+            page.wait_for_timeout(400)
+            check("and the parcels and the lifts' carriers run with the belt, still eleven parcels and one in hand",
+                  page.evaluate(where) != before and page.locator("#fp-parcels .fp-parcel").count() == 11 and page.locator("#fp-parcels .fp-inhand").count() == 1)
+            check("a parcel tidy has finished goes down the lift after it on a carrier, and the lift's other carriers are empty",
+                  page.locator("#fp-parcels .fp-parcel.fp-in-lift").count() >= 1 and page.locator("#fp-parcels > .fp-carrier-empty").count() >= 8)
             if a.shots:
                 for k in range(4):
                     page.locator("#fp-svg").screenshot(path=os.path.join(a.shots, "f-motion-%d.png" % k))
@@ -265,10 +273,13 @@ def main():
                 document.dispatchEvent(new Event('visibilitychange')); }""")
             page.wait_for_timeout(200)
             check("while the tab is hidden nothing moves", page.evaluate("() => document.getAnimations().filter(a => a instanceof CSSAnimation).length") == 0)
+            before = page.evaluate(where)
+            page.wait_for_timeout(300)
+            check("nor the parcels", page.evaluate(where) == before)
             page.evaluate("""() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
                 document.dispatchEvent(new Event('visibilitychange')); }""")
             page.wait_for_timeout(200)
-            check("and it moves again when the tab is shown", page.evaluate("() => document.getAnimations().filter(a => a instanceof CSSAnimation).length") == 3)
+            check("and it moves again when the tab is shown", page.evaluate("() => document.getAnimations().filter(a => a instanceof CSSAnimation).length") == 11)
             page.emulate_media(reduced_motion="reduce")
             page.wait_for_timeout(200)
             check("where the computer asks for reduced motion, nothing moves while the run is going, and tidy is still amber",
@@ -302,6 +313,11 @@ def main():
                 same("5-a-run-stopped", run=stopped)
                 alone = dict(stopped, running=True, only="twins", inner=2, inner_of=4, piece=0, pieces=0, done=0, of=1, what="making the anonymised copies, 3 of 4")
                 same("7-one-part-by-itself", run=alone)
+                site = dict(alone, only="site", inner=1, what="making the pages")
+                same("8-the-site-by-itself", run=site, then=lambda: check(
+                    "the site counts its steps, and the interviews still run through it as parcels, none in hand, none numbered",
+                    page.locator("#fp-parcels .fp-parcel").count() == 11 and page.locator("#fp-parcels .fp-inhand").count() == 0
+                    and all(t.endswith(" in the project") and not t.startswith("0") for t in page.locator("#fp-parcels title").all_text_contents())))
             finally:
                 fake.stop()
             # ---- 3.6.8: both side by side ------------------------------------------------------------
@@ -457,6 +473,8 @@ def main():
             moving = page.evaluate("""() => [document.querySelector('#fp-picture').classList.contains('fp-moving'),
                 getComputedStyle(document.querySelector('#fp-b-2 .fp-m-tick')).animationName]""")
             check("3.6.13: while the table is built, station 3 is amber and its tick is drawn over and over", moving == [True, "fp-tick"], str(moving))
+            check("and while the table is built the parcels run through its station, none in hand",
+                  page.locator("#fp-parcels .fp-parcel").count() > 0 and page.locator("#fp-parcels .fp-inhand").count() == 0)
             for _ in range(50):
                 if held: break
                 page.wait_for_timeout(100)
@@ -474,6 +492,8 @@ def main():
             moving = page.evaluate("""() => [document.querySelector('#fp-picture').classList.contains('fp-moving'),
                 getComputedStyle(document.querySelector('#fp-b-1 .fp-m-sweep')).animationName]""")
             check("3.6.14: while the names are found, station 2 is amber and its glass sweeps", moving == [True, "fp-sweep"], str(moving))
+            check("and while the names are found the parcels run through its station, none in hand",
+                  page.locator("#fp-parcels .fp-parcel").count() > 0 and page.locator("#fp-parcels .fp-inhand").count() == 0)
             for _ in range(50):
                 if held: break
                 page.wait_for_timeout(100)
@@ -491,6 +511,8 @@ def main():
             moving = page.evaluate("""() => [document.querySelector('#fp-picture').classList.contains('fp-moving'),
                 getComputedStyle(document.querySelector('#fp-0 .fp-m-drop')).animationName]""")
             check("3.6.15: while the inbox is sorted, station 1 is amber and a sheet drops into its hopper", moving == [True, "fp-drop"], str(moving))
+            check("and while the inbox is sorted the parcels run through its station, none in hand",
+                  page.locator("#fp-parcels .fp-parcel").count() > 0 and page.locator("#fp-parcels .fp-inhand").count() == 0)
             for _ in range(50):
                 if held: break
                 page.wait_for_timeout(100)

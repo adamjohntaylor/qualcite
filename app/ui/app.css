@@ -412,9 +412,21 @@ main.fp-both{max-width:none}
 .fp-band{stroke:none}.fp-band.fp-real{fill:#fdeee8}.fp-band.fp-anon{fill:#e6f6f0}
 .fp-band-text{font-size:12px;fill:#5b6570}
 .fp-step4{font-size:13px;font-weight:600;fill:#1f2328;opacity:.75;cursor:pointer;outline:none}.fp-step4:hover{opacity:1}
-.fp-belt{fill:none;stroke:#b8bec6;stroke-width:18;stroke-linecap:round}
-.fp-belt-under{fill:none;stroke:#5b6570;stroke-width:18;stroke-linecap:round}
-.fp-rollers{fill:none;stroke:#8a929c;stroke-width:12;stroke-dasharray:2 12}
+/* the belt from the side (Adam, 2026-12-21): level belts on legs, and a lift at the end of each */
+.fp-path{fill:none;stroke:none}
+/* the tread is the part that moves: near black and thick, on a pale belt, so that its movement is plain to see */
+.fp-belt-body{fill:#f4f6f8;stroke:#b4bcc6;stroke-width:1.6}
+.fp-rollers{fill:none;stroke:#d3d9e0;stroke-width:4;stroke-linecap:round;stroke-dasharray:0 12}
+.fp-tread{fill:none;stroke:#0f1620;stroke-width:3.4;stroke-dasharray:4.5 9.5}
+.fp-pulley{fill:#fff;stroke:#7d8793;stroke-width:1.4}
+.fp-leg{fill:#909aa6}
+.fp-lift-back{fill:#fff;fill-opacity:.6;stroke:none}
+.fp-lift-post{fill:#c9d1da;stroke:#4a5462;stroke-width:.9}
+.fp-carrier-empty{stroke:#909aa6;stroke-width:1.3}
+.fp-parcel .fp-carrier{display:none}.fp-parcel.fp-in-lift .fp-carrier{display:inline}
+.fp-lift-chain{stroke:#909aa6;stroke-width:1.4;stroke-dasharray:3 4}
+.fp-lift-wheel{fill:#fff;stroke:#4a5462;stroke-width:2.4;stroke-dasharray:3 2.2;transform-box:fill-box;transform-origin:center}
+.fp-carrier{fill:none;stroke:#4a5462;stroke-width:1.6;stroke-linejoin:round}
 .fp-wall{stroke:#5b6570;stroke-width:5;stroke-dasharray:14 6}
 .fp-gate rect{fill:#5b6570}
 .fp-st,.fp-back{transition:opacity .3s}
@@ -456,9 +468,10 @@ main.fp-both{max-width:none}
 .fp-dock-text{font-size:12px;fill:#1f2328}
 .fp-dock.fp-needs{opacity:1}.fp-dock.fp-needs .fp-dock-box{stroke:#0b5cad;stroke-width:2.5}
 .fp-dock.fp-doing{opacity:1}.fp-dock.fp-doing .fp-dock-box{stroke:#d97706;stroke-width:2.5}
-.fp-parcel rect,.fp-parcel polygon{stroke-width:.6}
-.fp-p-real rect,.fp-p-real polygon{fill:#f0997b;stroke:#993c1d}
-.fp-p-anon rect,.fp-p-anon polygon{fill:#5dcaa5;stroke:#0f6e56}
+.fp-parcel rect,.fp-parcel line{stroke-width:.8}
+.fp-p-real rect,.fp-p-real line{fill:#f0997b;stroke:#993c1d}
+.fp-p-anon rect,.fp-p-anon line{fill:#5dcaa5;stroke:#0f6e56}
+.fp-parcel .fp-p-tape{fill:#fff;fill-opacity:.5;stroke:none}
 /* 3.6.5: motion, only while a part is being done (.fp-moving on the picture), and only the station at work */
 @keyframes fp-roll{to{stroke-dashoffset:-28}}
 @keyframes fp-spin{to{transform:rotate(360deg)}}
@@ -473,9 +486,10 @@ main.fp-both{max-width:none}
 @keyframes fp-type{0%{transform:scaleX(0)}60%,100%{transform:scaleX(1)}}
 @keyframes fp-print{0%{transform:translateY(16px)}80%,100%{transform:translateY(0)}}
 @keyframes fp-rise{0%{transform:translateY(4px);opacity:0}40%{opacity:.9}100%{transform:translateY(-14px);opacity:0}}
-@keyframes fp-feed{0%{transform:translateX(0);opacity:1}80%{opacity:1}100%{transform:translateX(var(--fp-dx));opacity:0}}
 .fp-m{transform-box:fill-box;transform-origin:center}
-.fp-moving .fp-rollers{animation:fp-roll .6s linear infinite}
+/* the tread and the chains at the speed of the parcels (FP_SPEED in app.js: 28 units in 1.65 s) */
+.fp-moving .fp-tread,.fp-moving .fp-lift-chain{animation:fp-roll 1.65s linear infinite}
+.fp-moving .fp-lift-wheel{animation:fp-spin 2.4s linear infinite}
 .fp-moving .fp-doing .fp-m-spin{animation:fp-spin 2.4s linear infinite}
 .fp-moving .fp-doing .fp-m-spinr{animation:fp-spin 1.6s linear infinite reverse}
 .fp-moving .fp-doing .fp-m-stamp{animation:fp-stamp 1.3s ease-in infinite}
@@ -492,7 +506,6 @@ main.fp-both{max-width:none}
 .fp-moving .fp-doing .fp-m-type2{animation:fp-type 1.8s .3s infinite;transform-origin:0% 50%}
 .fp-moving .fp-doing .fp-m-print{animation:fp-print 2.2s ease-out infinite}
 .fp-moving .fp-doing .fp-m-rise{animation:fp-rise 1.8s infinite}
-.fp-moving .fp-inhand .fp-p-body{animation:fp-feed 2.4s linear infinite}
 /* where the computer asks for reduced motion, nothing moves at all: colour, lamps and the heading carry the state */
 @media (prefers-reduced-motion: reduce){#fp-picture *{animation:none!important;transition:none!important}}
 
@@ -618,7 +631,6 @@ main.fp-both #fp-svg{margin:0;border-radius:12px;filter:drop-shadow(0 1px 2px #1
 .fp-band.fp-real{fill:#faf1ec}.fp-band.fp-anon{fill:#eaf5ef}
 .fp-band-text{font-size:12px;font-weight:600;letter-spacing:.03em;fill:#4a5462}
 .fp-step4{font-size:14px;font-weight:650;fill:var(--fg);opacity:1}.fp-step4:hover{fill:var(--accent)}
-.fp-belt{stroke:#c3cad2}.fp-belt-under{stroke:#5e6875}.fp-rollers{stroke:#909aa6}
 .fp-wall{stroke:#5e6875;stroke-width:4;stroke-dasharray:12 6}.fp-gate rect{fill:#4a5462}
 .fp-shell{fill:#fff;stroke:#5e6875;stroke-width:1}
 .fp-paper{stroke:#7d8793;stroke-width:.8}.fp-tint{fill:#dbe2ea;stroke:#5e6875;stroke-width:.8}

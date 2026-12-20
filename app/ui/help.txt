@@ -368,7 +368,7 @@ Model and settings used | For your methods section.
 
 A second way of showing where things stand. Choose it on the Settings page, in the card *Workflow Page User Interface*: **Factory picture** instead of **Words and bars**. It is a setting of this computer, for every project.
 
-The top of the page is then a conveyor belt that winds down the page, through a station for each step and each part of the run. The **Now** line is its heading. Steps 2 and 3 are workbenches with a person at them: they are your decisions. The coral bands are the locked store, with real names; the green band holds anonymised copies only. The belt passes into it after *tidy* and back into the locked store before *site*.
+The top of the page is then a conveyor belt seen from the side, through a station for each step and each part of the run: four level belts, one under another, with a lift at the end of each that lowers the parcels to the belt below. The **Now** line is its heading. Steps 2 and 3 are workbenches with a person at them: they are your decisions. The coral bands are the locked store, with real names; the green band holds anonymised copies only. The parcels go down a lift into it after *tidy* and down another, back into the locked store, before *site*.
 
 Amber | Being done now: a part of the run, or, in steps 1 to 3, files being added or sorted, the names being found, the table being built.
 Red | The run stopped here.
@@ -376,7 +376,7 @@ Blue, with a small marker | This step needs you.
 Half faded, with a green lamp | Finished.
 Faded most | Not reached.
 
-The belt, the parcel in hand and the working station move only while something is being done. Nothing moves when a step waits for you, after a run, while the tab is hidden, or where Windows is set to show fewer animations. The parcels are interviews, by number only.
+The belts, the lifts, the parcels and the working station move only while something is being done: the parcels run along the belt through the station at work, each fading away at the end of the stretch as a new one appears at its start, and the lifts' trays go down. Nothing moves when a step waits for you, after a run, while the tab is hidden, or where Windows is set to show fewer animations. The parcels are interviews, by number only; at a station that does not take the interviews one at a time they carry no number.
 
 The picture takes the place of the cards, and is sized to fit the window: make the window bigger or smaller and it grows or shrinks with it. Click a station to show its card under the picture, alone; click it again to close it. A machine of the run shows step 4's card with that part open, as its segment of the bar would. Click *4 Build the project* for step 4's card itself, with *Start the run*. The **Go to** button of the Now line shows the card it names. Notices, such as a locked store not yet confirmed, are shown above the picture as before. **Expand all** and **Collapse all** are not shown with the picture alone.
 

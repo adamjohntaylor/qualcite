@@ -6,7 +6,10 @@ For Qualcite 3.6.15 onwards. Written 2026-12-18, when the picture was built at A
 ## What it is
 
 A second way of showing where things stand on the Workflow page. The whole workflow is drawn as a
-conveyor belt that winds down the page, through a station for each step and each part of the run.
+conveyor belt, through a station for each step and each part of the run. Since 6.2.0 it is seen
+from the side: four level belts, one under another, the parcels standing on them, and at the end of
+each a lift (a frame with trays on a chain) that lowers the parcels to the belt below. Before
+6.2.0 it was one belt that wound down the page.
 It shows the same thing as the **Now** line and the bar in step 4, drawn from the same state.
 
 Since 6.1.1 a computer where nothing has been chosen shows *Both, side by side*: the words and
@@ -76,13 +79,18 @@ From the top:
 - **The wall.** The coral bands are the locked store, with real names; the green band holds
   anonymised copies only. The belt goes through a gate after *tidy* (tidying is done on the wording
   with real names, in the locked store) and through a second gate before *site* and *report* (the
-  site and the run's record are kept in the locked store, with real names).
+  site and the run's record are kept in the locked store, with real names). Since 6.2.0 each gate
+  stands round a lift, where the lift goes through the wall; a parcel changes colour part-way down.
 - **The optional cards are docks.** *AI Coding* and *AI Gatehouse* hang off *project*, on the
   anonymised side. *Export project as single package* hangs off *site*, and *The NVivo file with
   recordings* off *qdpx*; both are in the locked store and edged in red-orange (pink before 5.0.0), because they hold real names.
 - **Parcels are interviews**, by number only. While a part goes through the interviews, those
-  still to do wait before its machine and those done stand after it, five at most on each side.
-  The heading says how many in all. Rest the pointer on a parcel: *Interview 13 of 36*. No name.
+  still to do are before its machine, the last of them the one in hand, and those done are after
+  it, eleven in all. The heading says how many in all. Rest the pointer on a parcel: *Interview 13
+  of 36*. No name. Since 6.2.0 parcels run through every station that is at work. Where the
+  station does not take the interviews one at a time (steps 1 to 3; *the model*, *qdpx* and
+  *site*, which count their own steps) they carry no number and none is in hand: a parcel says how
+  many transcripts came from Zoom, or how many interviews are in the project.
 
 ## Colours, and what moves
 
@@ -96,8 +104,12 @@ The colours are the bar's:
 | Half faded, with a green lamp | Finished |
 | Faded most | Not reached |
 
-**Motion is true.** The belt, the parcel in hand and the working machine move only while a part is
-actually being done. A step that needs you is still: colour, the marker and the heading say so. A
+**Motion is true.** The belts, the lifts, the parcels and the working machine move only while a part is
+actually being done. Since 6.2.0 the parcels run along the belt through the machine at work: each
+fades away at the end of the stretch as a new one appears at its start, and one that reaches a lift
+goes down it on a tray. The trays of all three lifts go down, each appearing beside the upper belt
+as one disappears at the lower. The belt's tread, near black on a pale belt, runs at the parcels'
+speed (`FP_SPEED`, a tray's space in two seconds). A step that needs you is still: colour, the marker and the heading say so. A
 finished, stopped or idle page has no motion at all.
 
 Since 3.6.13 to 3.6.15 the first three stations work too: *1 Zoom files* is amber, a sheet dropping

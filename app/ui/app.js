@@ -346,14 +346,23 @@
 
     /* 3.6.3: the factory picture, when it is chosen on the Settings page (a setting of this computer). It stands
        where the Now line stands, and the Now line becomes its heading. Words and bars: the page as before. */
-    var FP = { len: null };
-    var FP_BELT = 'M 40 110 H 580 A 85 85 0 0 1 580 280 H 115 A 100 100 0 0 0 115 480 H 540 A 125 125 0 0 1 540 730 H 140';
+    var FP = { len: null, els: {}, dist: 0, raf: 0 };
+    var FP_SPEED = 17;     /* how fast the belt runs while a part is being done: a carrier's space in two seconds */
+    /* The belt seen from the side (Adam, 2026-12-21): four level belts, the parcels standing on them, and at the end of
+       each a lift that lowers the parcels one above another to the belt below (a vertical indexing conveyor). FP_BELT is
+       the line the parcels follow, not drawn: along a belt, down a lift, along the next. */
+    var FP_BELT = 'M 40 110 H 650 V 280 H 30 V 480 H 650 V 730 H 140';
+    /* each belt: [y, from x, to x (the way it runs), where its legs stand]; each lift: [x, from y, to y, the side its belts are on] */
+    var FP_BELTS = [[110, 34, 626, [48, 195, 345, 500, 600]], [280, 626, 54, [590, 460, 340, 222, 90]],
+      [480, 54, 626, [100, 285, 415, 560]], [730, 626, 134, [590, 350, 180]]];
+    var FP_LIFTS = [[650, 110, 280, -1], [30, 280, 480, 1], [650, 480, 730, -1]];
     /* station: [x, y, kind]; 0 Zoom files, 1 Draft, 2 Check, 3 to 10 the eight parts, 11 the report */
     var FP_AT = [[120, 110, 'hopper'], [270, 110, 'bench-find'], [420, 110, 'bench-tick'],
       [520, 280, 'gears'], [400, 280, 'ear'], [280, 280, 'stamp'], [165, 280, 'brush'],
       [220, 480, 'copier'], [350, 480, 'oven'], [480, 480, 'crate'], [430, 730, 'screen'], [270, 730, 'printer']];
     var FP_WALL1 = 380, FP_WALL2 = 605, FP_H = 872;
     var FP_WIN = '<rect class="fp-paper" x="-34" y="-56" width="68" height="28" rx="2"/>';
+    var FP_PITCH = 34;     /* from one carrier of a lift to the next, and so from one parcel to the next */
     var FP_SHOWN = 5;      /* parcels drawn on each side of the machine at work; the heading gives the whole count */
     /* 3.6.8 (Adam): a third way, both side by side: words and bars on the left half, the picture on the right half,
        the page the whole width of the window. FACTORY: the picture is drawn; REPLACE: it takes the place of the cards. */
@@ -1078,6 +1087,29 @@
         fpDockIcon(icon, x, y, w) +
         lines.map(function (l, k) { return '<text class="fp-dock-text" x="' + tx + '" y="' + (y + 4 - (lines.length - 1) * 7 + k * 14) + '" text-anchor="middle">' + esc(l) + '</text>'; }).join('') + '</g>';
     }
+    /* One level belt from the side: its legs, the loop of the belt round its rollers, and the tread that moves. The loop
+       is drawn starting with its top, in the direction the belt runs, so that the tread runs the right way. */
+    function fpConveyor(c) {
+      var y = c[0], a = Math.min(c[1], c[2]) + 5, b = Math.max(c[1], c[2]) - 5, t = y + 4, u = y + 14, right = c[1] < c[2];
+      var loop = right ? 'M ' + a + ' ' + t + ' H ' + b + ' A 5 5 0 0 1 ' + b + ' ' + u + ' H ' + a + ' A 5 5 0 0 1 ' + a + ' ' + t + ' Z'
+        : 'M ' + b + ' ' + t + ' H ' + a + ' A 5 5 0 0 0 ' + a + ' ' + u + ' H ' + b + ' A 5 5 0 0 0 ' + b + ' ' + t + ' Z';
+      return '<g class="fp-conv">' +
+        c[3].map(function (x) { return '<rect class="fp-leg" x="' + (x - 1.5) + '" y="' + u + '" width="3" height="15"/><rect class="fp-leg" x="' + (x - 5) + '" y="' + (u + 14) + '" width="10" height="2.5" rx="1"/>'; }).join('') +
+        '<path class="fp-belt-body" d="' + loop + '"/><line class="fp-rollers" x1="' + (a + 10) + '" y1="' + (y + 9) + '" x2="' + (b - 6) + '" y2="' + (y + 9) + '"/>' +
+        '<path class="fp-tread" d="' + loop + '"/>' +
+        [a, b].map(function (x) { return '<circle class="fp-pulley" cx="' + x + '" cy="' + (y + 9) + '" r="3.2"/>'; }).join('') + '</g>';
+    }
+    /* One lift from the side: a frame the parcels go down inside, open towards its two belts, its chain and wheel moving
+       with the belts. The parcels in it and its carriers are drawn by fpRender. */
+    function fpLift(l) {
+      var x = l[0], y1 = l[1], y2 = l[2], top = y1 - 36, bot = y2 + 16, o = x - l[3] * 20, n = x + l[3] * 20, s = '';
+      function r(cls, rx, ry, w, h) { return '<rect class="' + cls + '" x="' + rx + '" y="' + ry + '" width="' + w + '" height="' + h + '"/>'; }
+      s += r('fp-lift-back', x - 20, top, 40, bot - top) + '<line class="fp-lift-chain" x1="' + x + '" y1="' + (top + 8) + '" x2="' + x + '" y2="' + (bot - 2) + '"/>';
+      s += r('fp-lift-post', o - 2.5, top, 5, bot - top) + r('fp-lift-post', n - 2.5, top, 5, y1 - 16 - top) + r('fp-lift-post', n - 2.5, y1 + 16, 5, y2 - y1 - 32);
+      s += r('fp-lift-post', x - 24, top - 5, 48, 6) + r('fp-lift-post', x - 24, bot, 48, 3) +
+        '<circle class="fp-lift-wheel" cx="' + x + '" cy="' + (top + 8) + '" r="5"/><circle class="fp-ink" cx="' + x + '" cy="' + (top + 8) + '" r="1.6"/>';
+      return '<g class="fp-lift">' + s + '</g>';
+    }
     function fpPicture() {
       var sts = FP_AT.map(function (a, i) {
         var d = a[2].indexOf('bench') === 0 ? fpBench(a[2]) : fpMachine(a[2]);
@@ -1094,14 +1126,14 @@
         '<text class="fp-band-text" x="14" y="' + (FP_H - 12) + '">' + esc(real) + '</text>' +
         '<g class="fp-step4" data-goto="3" role="button" tabindex="0"><title>' + esc('4 ' + Wt('step4.heading')) + '</title><text x="40" y="182">4 ' + esc(Wt('step4.heading')) + '</text></g>' +
         sts.map(function (s) { return '<g class="fp-back" id="fp-b-' + s.i + '" transform="translate(' + s.x + ',' + s.y + ')">' + s.d.back + '</g>'; }).join('') +
-        '<path class="fp-belt-under" d="' + FP_BELT + '" transform="translate(0,6)"/><path id="fp-belt" class="fp-belt" d="' + FP_BELT + '"/>' +        '<path id="fp-rollers" class="fp-rollers" d="' + FP_BELT + '"/>' +
+        '<path id="fp-belt" class="fp-path" d="' + FP_BELT + '"/>' + FP_BELTS.map(fpConveyor).join('') + FP_LIFTS.map(fpLift).join('') +
         /* the two walls, each with its gate where the belt passes through */
         /* 5.0.3 (Adam: "not quite centred"): each gate stands with the belt in its middle. The belt crosses the first wall at
            x 15 and the second at x 665 (the middles of its two bends); the gates had stood 3 to the right of that. */
-        '<line class="fp-wall" x1="37" y1="' + FP_WALL1 + '" x2="690" y2="' + FP_WALL1 + '"/>' +
-        '<g class="fp-gate" id="fp-gate-1"><rect x="-3" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="27" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="-7" y="' + (FP_WALL1 - 21) + '" width="44" height="6"/></g>' +
-        '<line class="fp-wall" x1="-8" y1="' + FP_WALL2 + '" x2="643" y2="' + FP_WALL2 + '"/>' +
-        '<g class="fp-gate" id="fp-gate-2"><rect x="647" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="677" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="643" y="' + (FP_WALL2 - 21) + '" width="44" height="6"/></g>' +
+        '<line class="fp-wall" x1="64" y1="' + FP_WALL1 + '" x2="690" y2="' + FP_WALL1 + '"/>' +
+        '<g class="fp-gate" id="fp-gate-1"><rect x="0" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="54" y="' + (FP_WALL1 - 17) + '" width="6" height="32"/><rect x="-4" y="' + (FP_WALL1 - 21) + '" width="68" height="6"/></g>' +
+        '<line class="fp-wall" x1="-8" y1="' + FP_WALL2 + '" x2="616" y2="' + FP_WALL2 + '"/>' +
+        '<g class="fp-gate" id="fp-gate-2"><rect x="620" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="674" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="616" y="' + (FP_WALL2 - 21) + '" width="68" height="6"/></g>' +
         /* the optional cards, as docks: the anonymised ones off the project, the two with real names off the site */
         fpDock('fp-dock-side', 230, 575, 150, 'fp-anon-dock', Wt('outside.heading'), 'data-goto="side"', [335, 522], ['ai', 'left']) +
         fpDock('fp-dock-gate', 410, 575, 150, 'fp-anon-dock', Wt('gatehouse.heading'), 'data-goto="gate"', [365, 522], ['gate', 'right']) +
@@ -1130,6 +1162,13 @@
       /* the two gates along the belt: real names before the first and after the second */
       FP.gate1 = samples.filter(function (p) { return p[2] >= FP_WALL1; })[0][0];
       FP.gate2 = samples.filter(function (p) { return p[0] > FP.gate1 && p[2] >= FP_WALL2; })[0][0];
+      /* the lifts along the belt: [from, to] for each stretch that goes straight down */
+      FP.lifts = [];
+      samples.forEach(function (p, k) {
+        if (!k || Math.abs(p[1] - samples[k - 1][1]) > 0.01) return;
+        var last = FP.lifts[FP.lifts.length - 1];
+        if (last && last[1] === samples[k - 1][0]) last[1] = p[0]; else FP.lifts.push([samples[k - 1][0], p[0]]);
+      });
     }
     /* How each station stands: '' (not reached, faded), done (half faded, green lamp), doing (amber), failed (red),
        needs (blue: a step needs the researcher). From the same state as the cards, the Now line and the bar. */
@@ -1153,12 +1192,62 @@
       if (i < 11) return partTip(PART_NAMES[i - 3], how === 'needs' ? '' : how) + (how === 'needs' ? ' Start the run in step 4.' : '');
       return reportTip();
     }
-    function fpParcel(len, title, cls) {
-      var at = Math.max(0, Math.min(FP.L, len)), q = FP.belt.getPointAtLength(at), on = FP.belt.getPointAtLength(Math.min(FP.L, at + 1));
-      var anon = len > FP.gate1 && len < FP.gate2, dir = on.x >= q.x ? 1 : -1;      /* which way the belt runs here */
-      return '<g class="fp-parcel ' + (anon ? 'fp-p-anon' : 'fp-p-real') + (cls ? ' ' + cls : '') + '" transform="translate(' + q.x.toFixed(1) + ',' + q.y.toFixed(1) + ')">' +
-        (title ? '<title>' + esc(title) + '</title>' : '') +
-        '<g class="fp-p-body" style="--fp-dx:' + (40 * dir) + 'px"><rect x="-8" y="-4" width="16" height="10" rx="1"/><polygon points="-8,-4 8,-4 12,-8 -4,-8"/></g></g>';
+    /* The parcels and the lifts' carriers (Adam, 2026-12-21: they move). FP.scene says what is to be shown, from
+       drawFactory; FP.dist is how far the belt has run since it started, 0 while nothing moves. Everything stands on
+       one row of places a carrier apart (FP_PITCH) that runs with the belt, so a parcel that reaches a lift is on a
+       carrier of its own, and the carriers that hold nothing go down empty: each fades in beside the upper belt and
+       out at the lower one. While a part goes through the interviews, eleven parcels run through its machine: each
+       fades in at the start of the stretch as one fades out at its end. Before the machine they are the interviews
+       still to do, the last of them the one in hand; after it, those done. An element is kept by its place in the
+       row and moved, not drawn again, so that the pointer can rest on it. */
+    var FP_BOX = '<title></title><path class="fp-carrier" d="M -13 -2 V 5 H 13 V -2"/><g class="fp-p-body"><rect x="-8" y="-8" width="16" height="12" rx="1"/><rect class="fp-p-tape" x="-2" y="-8" width="4" height="12"/><line x1="-8" y1="-4.5" x2="8" y2="-4.5"/></g>';
+    function fpRender() {
+      var g = $('#fp-parcels'), sc = FP.scene, P = FP_PITCH;
+      if (!g || !sc) return;
+      var dist = FP.dist || 0, q = Math.floor(dist / P), f = dist - q * P, want = {}, taken = {};
+      function place(key, len, cls, title, op) {
+        var e = FP.els[key], at = Math.max(0, Math.min(FP.L, len)), pt = FP.belt.getPointAtLength(at);
+        if (!e || !e.isConnected) {
+          e = FP.els[key] = document.createElementNS('http://www.w3.org/2000/svg', cls ? 'g' : 'path');
+          if (cls) e.innerHTML = FP_BOX; else { e.setAttribute('class', 'fp-carrier fp-carrier-empty'); e.setAttribute('d', 'M -13 -2 V 5 H 13 V -2'); }
+          if (cls) g.appendChild(e); else g.insertBefore(e, g.firstChild);
+        }
+        want[key] = 1;
+        e.setAttribute('transform', 'translate(' + pt.x.toFixed(1) + ',' + pt.y.toFixed(1) + ')');
+        e.style.opacity = op >= 1 ? '' : Math.max(0, op).toFixed(2);
+        if (!cls) return;
+        var lift = FP.lifts.some(function (l) { return at > l[0] && at <= l[1]; });
+        cls = 'fp-parcel ' + (len > FP.gate1 && len < FP.gate2 ? 'fp-p-anon' : 'fp-p-real') + (lift ? ' fp-in-lift' : '') + cls;
+        if (e.getAttribute('class') !== cls) e.setAttribute('class', cls);
+        if (e.firstChild.textContent !== title) e.firstChild.textContent = title;
+      }
+      if (sc.A !== undefined) {
+        var s0 = Math.max(sc.A - 6 * P, 0), s1 = Math.min(sc.A + 5 * P, FP.L), first = sc.A - 6 * P;   /* step 1 stands near the start of the belt */
+        for (var j = 0; j < 11; j++) {
+          var p = first + f + j * P, num, hand = false, fade = Math.min((p - s0) / (P / 2), (s1 - p) / (P / 2), 1);
+          if (p < s0 || p > s1) continue;
+          if (sc.all) { place('b' + (j - q), p, ' ', sc.all, fade); continue; }
+          if (p >= sc.A) num = sc.at - Math.floor((p - sc.A) / P);
+          else if (p >= sc.A - P) { num = sc.at + 1; hand = true; }
+          else num = sc.at + 2 + Math.floor((sc.A - P - p - 0.001) / P);
+          taken[Math.round(p * 10)] = 1;
+          if (num < 1 || num > sc.n) continue;
+          place('b' + (j - q), p, hand ? ' fp-inhand' : ' ', sc.unit + ' ' + num + ' of ' + sc.n + (hand ? ': in hand' : ''), fade);
+        }
+      }
+      for (var k = 0; k < (sc.end || 0); k++) { taken[Math.round((sc.from - k * P) * 10)] = 1; place('e' + k, sc.from - k * P, ' ', 'Interview ' + (sc.total - k) + ' of ' + sc.total, 1); }
+      FP.lifts.forEach(function (l, li) {
+        var m = Math.ceil((l[0] + 1 - sc.from - f) / P);
+        for (var c = sc.from + f + m * P; c < l[1] - 1; c += P, m++) if (!taken[Math.round(c * 10)]) place('c' + li + '_' + (m - q), c, '', '', Math.min((c - l[0]) / 12, (l[1] - c) / 12, 1));
+      });
+      Object.keys(FP.els).forEach(function (key) { if (!want[key]) { if (FP.els[key].parentNode) FP.els[key].parentNode.removeChild(FP.els[key]); delete FP.els[key]; } });
+    }
+    function fpTick(now) {
+      FP.raf = 0;
+      if (!alive || !FP.go || !FP.belt || !FP.belt.isConnected) return;
+      FP.dist += Math.min(now - (FP.t === undefined ? now : FP.t), 100) * FP_SPEED / 1000; FP.t = now;
+      fpRender();
+      FP.raf = requestAnimationFrame(fpTick);
     }
     function drawFactory() {
       var pic = $('#fp-picture');
@@ -1180,18 +1269,22 @@
       var c = $('#run-count'), fc = $('#fp-count');
       if (fc) { fc.textContent = d.running && c ? c.textContent : ''; fc.hidden = !fc.textContent; }
       /* parcels: interviews, by number only. Before the machine at work, those still to do; after it, those done. */
-      var html = '', n = d.inner_of || 0, at = Math.min(d.inner || 0, n), i0 = states.indexOf('doing');
+      var n = d.inner_of || 0, at = Math.min(d.inner || 0, n), i0 = states.indexOf('doing');
       var cur = d.only || PART_NAMES[Math.min(d.done || 0, PART_NAMES.length - 1)];
       var byInterview = d.running && n && ['the model', 'qdpx', 'site'].indexOf(cur) < 0 && i0 >= 3 && i0 < 11;
-      if (byInterview) {
-        var A = FP.len[i0], unit = cur === 'apply' ? 'Transcript' : 'Interview';
-        for (var k = 0; k < Math.min(FP_SHOWN, n - at - 1); k++) html += fpParcel(A - 62 - k * 18, unit + ' ' + (at + 2 + k) + ' of ' + n);
-        for (k = 0; k < Math.min(FP_SHOWN, at); k++) html += fpParcel(A + 62 + k * 18, unit + ' ' + (at - k) + ' of ' + n);
-        if (at < n) html += fpParcel(A - 40, unit + ' ' + (at + 1) + ' of ' + n + ': in hand', 'fp-inhand');
-      } else if (!d.running && d.last && d.last.ok && st.interviews) {
-        for (k = 0; k < Math.min(FP_SHOWN + 1, st.interviews); k++) html += fpParcel(FP.L - 6 - k * 18, 'Interview ' + (st.interviews - k) + ' of ' + st.interviews);
-      }
-      $('#fp-parcels').innerHTML = html;
+      var sc = { from: 0 };
+      if (byInterview) sc = { from: FP.len[i0], A: FP.len[i0], n: n, at: at, unit: cur === 'apply' ? 'Transcript' : 'Interview' };
+      /* Every other station that is at work has the parcels run through it as well (Adam, 2026-12-21): steps 1 to 3
+         while their own work is under way, and the parts of the run that count their own steps and not interviews (the
+         model, qdpx, site). None of these parcels is in hand and none is numbered. */
+      else if (i0 >= 0 && i0 < 11) sc = { from: FP.len[i0], A: FP.len[i0], all: i0 < 3 ? (st.raw ? plural(+st.raw || 0, 'transcript') + ' from Zoom' : 'Transcripts from Zoom') : st.interviews ? plural(st.interviews, 'interview') + ' in the project' : 'The interviews' };
+      else if (!d.running && d.last && d.last.ok && st.interviews) sc = { from: FP.L - 6, end: Math.min(FP_SHOWN + 1, st.interviews) };
+      var was = FP.scene; FP.scene = sc;
+      if (sc.end) { sc.total = st.interviews; }
+      FP.go = mode === 'doing' && !document.hidden && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+      if (!FP.go || !was || was.from !== sc.from) { FP.dist = 0; FP.t = undefined; }
+      fpRender();
+      if (FP.go && !FP.raf) { FP.t = undefined; FP.raf = requestAnimationFrame(fpTick); }
       /* 3.6.5: motion is true. The belt, the parcel in hand and the working machine move only while a part is being
          done; never while a step waits for you, nor when a run has stopped or finished; not while the tab is hidden
          (Qualcite's page is not being looked at); and not at all where the computer asks for reduced motion (app.css). */
