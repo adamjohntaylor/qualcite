@@ -65,7 +65,8 @@ class ABundle(unittest.TestCase):
         cls.s.post(cls.P + "site/build", {})
         cls.out = os.path.join(cls.tmp, "for co-researchers")
         os.makedirs(cls.out)
-        r = cls.s.post(cls.P + "bundle/write", {"approval": "HREC 2026-00001", "holders": "Jo Bloggs and Sam Lee",
+        cls.s.post(cls.P + "settings", {"approval": "  HREC   2026-00001 "})       # typed on the Settings page (4.2.9)
+        r = cls.s.post(cls.P + "bundle/write", {"holders": "Jo Bloggs and Sam Lee",
                                                 "folder": cls.out, "zip": True})
         for _ in range(600):
             r = cls.s.get(cls.P + "bundle/status")
@@ -193,7 +194,10 @@ class ABundle(unittest.TestCase):
     def test_the_record_is_in_the_locked_store_and_not_the_project_folder(self):
         self.assertTrue(os.path.isfile(os.path.join(self.p["locked"], "audit", bundle.RECORD)))
         self.assertEqual(self.status["written"][0]["holders"], "Jo Bloggs and Sam Lee")
-        self.assertFalse(leaks_in(self.p["root"], ["Jo Bloggs", "HREC 2026-00001"]))
+        # The holders' names stay out of the project folder. The approval reference is a setting of the
+        # project since 4.2.9 (typed on the Settings page), so it is in the project file and nowhere else there.
+        self.assertFalse(leaks_in(self.p["root"], ["Jo Bloggs", "Sam Lee"]))
+        self.assertEqual(leaks_in(self.p["root"], ["HREC 2026-00001"]), ["HREC 2026-00001 in qualcite-project.json"])
         self.assertFalse(leaks_in(self.p["root"], self.key["leaks"]))
 
     def test_a_second_bundle_never_writes_over_the_first(self):
@@ -210,9 +214,16 @@ class ABundle(unittest.TestCase):
         self.assertEqual(everything(self.folder), self.files)
 
     def test_the_approval_and_the_holders_are_required(self):
-        for body in ({"approval": "", "holders": "Jo", "folder": self.out},
-                     {"approval": "HREC 1", "holders": "  ", "folder": self.out}):
-            self.assertIn("is not written without it", self.s.post(self.P + "bundle/write", body, ok=400)["error"])
+        self.assertEqual(self.s.get(self.P + "summary")["approval"], "HREC 2026-00001")
+        self.assertIn("is not written without it", self.s.post(self.P + "bundle/write", {"holders": "  ", "folder": self.out}, ok=400)["error"])
+        # The reference is the project's, from the Settings page: one sent with the request is not read (4.2.9).
+        self.s.post(self.P + "settings", {"approval": ""})
+        try:
+            err = self.s.post(self.P + "bundle/write", {"approval": "HREC 1", "holders": "Jo", "folder": self.out}, ok=400)["error"]
+        finally:
+            self.s.post(self.P + "settings", {"approval": "HREC 2026-00001"})
+        self.assertIn("is not written without it", err)
+        self.assertIn("Settings page", err)
 
     def test_it_is_never_written_into_the_project_the_site_or_qualcite(self):
         for place in (self.p["root"], os.path.join(self.p["root"], "anonymised"), os.path.join(self.p["locked"], "web"),

@@ -338,6 +338,11 @@ ol.segs.thin .seg{height:10px;border-radius:2px}
 .wf details.opt>summary{font-weight:400;color:var(--muted);font-size:14px}
 .wf details.opt[open]>summary{color:inherit;font-weight:600}
 .wf details.opt>summary .info,.wf details.opt>summary button{margin-left:6px}
+/* 4.2.9: Write a package, which opens the package's form, looks as the page's blue buttons do (Adam) */
+.wf #opt-bundle>summary,.wf #opt-bundle[open]>summary{display:inline-block;list-style:none;background:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:5px 12px;color:#fff;font-weight:400;font-size:inherit}
+.wf #opt-bundle>summary::-webkit-details-marker{display:none}
+.wf #opt-bundle>summary:hover{filter:brightness(1.1)}
+.wf #opt-bundle[open]>summary{margin-bottom:10px}
 /* ---- 2.9.37: three steps, then Results; what a step printed is behind a click */
 .wf h3.sub{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:16px;color:inherit;text-transform:none;letter-spacing:0}
 .wf details.opt>summary .state{margin-left:10px}

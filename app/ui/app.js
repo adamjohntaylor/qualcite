@@ -432,7 +432,8 @@
       '<div class="card wf opt-real" id="st-bundle"><h2 style="margin-top:0"><span class="num icon">' + EXPORT_ICON + '</span><span class="wf-name">' + W('package.heading') + '</span><span class="wf-what">' + W('package.sub-heading') + '</span>' + info('p-bundle', 'package') + opt('real', 'ss-bundle', OPT_REAL) + '</h2>' +
         '<div class="body"><details class="opt" id="opt-bundle"><summary>' + W('package.write.heading') + '</summary>' +
         '<p class="small muted">A folder, and a zip of it, that a co-researcher unzips on their own Windows computer and opens with LAUNCH. It holds the site, with real names, and the recording of every interview. Nothing in it can be changed, and nothing else of the study is in it.</p>' +
-        '<label for="bd-approval">Ethics approval reference' + info('p-bundle-ref', 'package.approval') + '</label><input type="text" id="bd-approval" maxlength="300" placeholder="For example: HREC 2026-12345">' +
+        '<label for="bd-approval">Ethics approval reference' + info('p-bundle-ref', 'package.approval') + '</label><input type="text" id="bd-approval" readonly aria-describedby="bd-approval-where" value="' + esc(S.sum.approval || '') + '" placeholder="' + esc(W('package.approval.empty.label')) + '">' +
+        '<p class="small muted" id="bd-approval-where" style="margin:4px 0 0">' + W('package.approval.where.label') + ' <a href="' + link('settings') + '">' + W('package.approval.settings.label') + '</a></p>' +
         '<label for="bd-holders">Who may hold this copy</label><input type="text" id="bd-holders" maxlength="300" placeholder="The co-researchers\' names">' +
         '<label for="bd-folder">The folder to write it into</label><div class="row"><input type="text" id="bd-folder" spellcheck="false">' + browse('bd-folder', 'dir') + '</div>' +
         '<label class="check"><input type="checkbox" id="bd-zip" checked> Also make a zip of it, to send</label>' +
@@ -1706,7 +1707,7 @@
       if (e.target.closest('#bd-write')) {
         var bw = $('#bd-write');
         bw.disabled = true;
-        api(P('bundle/write'), { approval: $('#bd-approval').value, holders: $('#bd-holders').value, folder: $('#bd-folder').value, zip: $('#bd-zip').checked }, true)
+        api(P('bundle/write'), { holders: $('#bd-holders').value, folder: $('#bd-folder').value, zip: $('#bd-zip').checked }, true)
           .then(drawBundle, function (err) { bw.disabled = false; $('#bd-out').innerHTML = '<div class="error" id="bd-said">' + esc(err.message) + '</div>'; });
         return;
       }
@@ -1863,6 +1864,7 @@
     var s = S.sum, groups = s.groups.map(function (g) { return { code: g.code, label: g.label, set: g.set }; });
     main.innerHTML = '<h1>' + W('settings.heading') + '</h1><div class="card" style="max-width:760px"><h2 style="margin-top:0">' + W('settings.project.heading') + info('se-i-proj', 'settings.project') + '</h2>' +
       '<label>Project name</label><input type="text" id="st-name" value="' + esc(s.name) + '">' +
+      '<label for="st-approval">' + W('settings.project.approval.label') + info('se-i-approval', 'package.approval') + '</label><input type="text" id="st-approval" maxlength="300" value="' + esc(s.approval || '') + '" placeholder="' + esc(W('settings.project.approval.example.label')) + '">' +
       '<label>Your name as coder (recorded on each passage you code)</label><input type="text" id="st-coder" value="' + esc(s.coder) + '">' +
       '<label>Researcher speaker labels, separated by commas (besides [Researcher 1], Interviewer, Moderator)</label>' +
       '<input type="text" id="st-res" value="' + esc(s.researchers.join(', ')) + '">' +
@@ -1889,13 +1891,14 @@
       infoDialog('se-i-display', 'settings.display') +
       infoDialog('se-i-model', 'settings.local-model') +
       infoDialog('se-i-proj', 'settings.project') +
+      infoDialog('se-i-approval', 'package.approval') +
       infoDialog('se-i-aiuser', 'settings.claude-name') +
       infoDialog('se-i-paste', 'settings.paste-ai') +
       infoDialog('se-i-groups', 'settings.groups') +
       infoDialog('se-i-locked', 'settings.locked-store');
     $('#st-go').onclick = function () {
       $('#st-err').hidden = true;
-      api(P('settings'), { name: $('#st-name').value, coder: $('#st-coder').value, researchers: $('#st-res').value.split(','), paste_ai: $('#st-paste').value,
+      api(P('settings'), { name: $('#st-name').value, approval: $('#st-approval').value, coder: $('#st-coder').value, researchers: $('#st-res').value.split(','), paste_ai: $('#st-paste').value,
                           paste_url: $('#st-pasteurl').value, ai_user: $('#st-aiuser').value })
         .then(loadSummary).then(function () { toast('Saved'); chrome('settings'); same(); }, function (e) { $('#st-err').hidden = false; $('#st-err').textContent = e.message; });
     };

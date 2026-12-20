@@ -1069,7 +1069,22 @@ def main():
             page.wait_for_selector("#bd-said.error")
             check("without the approval reference the bundle is not written, and the page says why",
                   "ethics approval reference" in page.inner_text("#bd-said") and not os.listdir(out_dir), page.inner_text("#bd-said"))
-            page.fill("#bd-approval", "HREC 2026-00001")
+            check("the box for the reference cannot be typed in and says where to enter it",
+                  page.get_attribute("#bd-approval", "readonly") is not None and page.input_value("#bd-approval") == ""
+                  and "Settings page" in (page.get_attribute("#bd-approval", "placeholder") or "")
+                  and "Settings page" in page.inner_text("#bd-said"), page.get_attribute("#bd-approval", "placeholder") or "")
+            page.click("#bd-approval-where a")
+            page.wait_for_selector("#st-approval")
+            page.fill("#st-approval", "HREC 2026-00001")
+            page.click("#st-go")
+            page.wait_for_function("() => document.body.innerText.indexOf('Saved') >= 0")
+            fresh(base + "#/p/" + pid, reload=True)
+            page.wait_for_selector("#st-bundle")
+            if "folded" in (page.get_attribute("#st-bundle", "class") or ""):
+                page.click("#st-bundle > h2")
+            page.evaluate("document.querySelector('#opt-bundle').open = true")
+            check("typed on the Settings page, the reference is shown in the package's card",
+                  page.input_value("#bd-approval") == "HREC 2026-00001", page.input_value("#bd-approval"))
             page.fill("#bd-holders", "Jo Bloggs")
             page.fill("#bd-folder", out_dir)
             page.click("#bd-write")

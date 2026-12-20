@@ -1121,9 +1121,26 @@ About the ethics approval reference
 The ethics approval reference
 
 [package.approval.pop-up]
-The reference of the approval that allows this copy to be given to the people named below it.
+The reference of the approval that allows a copy of the site to be given to the people a package names.
 
-Both are asked for every time. They are written on every page of the package, in its README and in its `bundle.json`, and in the record of packages kept in the locked store.
+It is typed once, on the Settings page under *This project*, and kept with the project. The card *Export project as single package* shows it and cannot change it. A package is not written until it is entered.
+
+It is written on every page of a package, in its README and in its `bundle.json`, and in the record of packages kept in the locked store. Who may hold a copy is asked for each package.
+
+[package.approval.empty.label]
+Not entered yet. Enter it on the Settings page, under This project.
+
+[package.approval.where.label]
+Kept with the project. To enter or change it:
+
+[package.approval.settings.label]
+the Settings page, under This project
+
+[settings.project.approval.label]
+Ethics approval reference (written on every page of a package for a co-researcher)
+
+[settings.project.approval.example.label]
+For example: HREC 2026-12345
 
 [package.write.heading]
 Write a package

@@ -11,7 +11,9 @@ nothing.
 1. Open the project in Qualcite, on the Workflow page.
 2. Scroll to the last card, **Export project as single package** (called *A bundle for a co-researcher*
    before 3.5.3), and open **Write a package**.
-3. Type the **ethics approval reference** and **who may hold this copy**. Both are required. They are
+3. Type **who may hold this copy**. The **ethics approval reference** is shown above it and is not typed
+   here (since 4.2.9): it is entered once on the Settings page, under *This project*, and kept with the
+   project; while it is empty the box says to enter it there, and no package is written. Both are
    written on every page of the package, in its `README.txt` and its `bundle.json`, and in the record of
    packages in the locked store.
 4. Choose **the folder to write it into**. Qualcite refuses the project folder, the site's own folder
@@ -31,9 +33,9 @@ third the same day. Nothing is ever written over. The zip is beside the folder, 
 
 The same from the command line:
 
-    py -3 -B app\qualcite.py bundle "the project folder" --to "the folder" --approval "HREC ..." --holders "names"
+    py -3 -B app\qualcite.py bundle "the project folder" --to "the folder" --holders "names"
 
-`--no-zip` writes the folder only.
+`--no-zip` writes the folder only. The approval reference is the one on the Settings page; `--approval "HREC ..."` gives another for this one package.
 
 ## What is in it
 

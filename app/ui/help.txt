@@ -606,7 +606,7 @@ A read-only copy of the site, with its recordings, that a co-researcher opens on
 ## Writing one
 
 1. On the Workflow page, open **Write a package** in the card *Export project as single package*.
-2. Type the **ethics approval reference** and **who may hold this copy**. Both are required. They are written on every page of the package and in its README.
+2. Type **who may hold this copy**. The **ethics approval reference** is shown above it: it is typed once on the Settings page, under *This project*, and the box says so while it is empty. Both are required. They are written on every page of the package and in its README.
 3. Choose the folder to write it into. Not the project folder, the site's folder or Qualcite's folder.
 4. Leave *Also make a zip of it, to send* ticked unless you will send the folder another way.
 5. Click **Write the package**. A bar shows how far it has got, in three parts: the pages, the recordings and the zip. The part in hand is amber and fills as it goes; the recordings and the zip fill by the amount copied, so even one long video moves. The line under the bar says which recording, and how much of how much. Copying the recordings takes the time; you can go on working.

@@ -31,7 +31,7 @@ anonymising are done by the scripts in app/pipeline, which need openpyxl.
     qualcite.py export-qdpx <project folder> [<copy to this file>]
     qualcite.py import-qdpx <project folder> <file.qdpx> [--check]
     qualcite.py build-site <project folder>
-    qualcite.py bundle <project folder> --to FOLDER --approval REF --holders NAMES [--no-zip]
+    qualcite.py bundle <project folder> --to FOLDER --holders NAMES [--approval REF] [--no-zip]
     qualcite.py model [--setup] [--new-key] [--url http://127.0.0.1:9931] [--digest]
                       [--server FILE] [--model-file FILE]
     qualcite.py draft <project folder>          (the model on this computer adds to the scan)
@@ -127,6 +127,19 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
          ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
          ".oga": "audio/ogg", ".aac": "audio/aac", ".flac": "audio/flac"}
+NO_APPROVAL = ("The ethics approval reference is not entered, and a package is not written without it. "
+               "Enter it on the Settings page, under This project.")
+
+
+def approval_of(st):
+    """The ethics approval reference a package is written under: the one kept in the project's
+    settings (4.2.9), typed on the Settings page. A package is not written without one."""
+    ref = st.approval()
+    if not ref:
+        raise ValueError(NO_APPROVAL)
+    return bundle.clean(ref, "the ethics approval reference")
+
+
 NO_STORE = ("Qualcite does not know where this project's locked store is on this computer. Coding by an outside AI and the .qdpx file work on "
             "the anonymised material in the project folder, so they are still available. The four steps of the Workflow page, deciding "
             "a second-look suggestion, and the site, which holds real names and is kept in the locked "
@@ -745,7 +758,7 @@ class Bundling:
         if not locked:
             raise ModelError(NO_STORE)
         # Checked here, before anything is started, so a wrong answer is said at once.
-        approval = bundle.clean(d.get("approval"), "the ethics approval reference")
+        approval = approval_of(st)                       # from the Settings page since 4.2.9, not typed here
         holders = bundle.clean(d.get("holders"), "who may hold this copy")
         dest = bundle.check_place(st.p, (d.get("folder") or "").strip().strip('"'), locked, m.site_for(st.p))
         with self.guard:
@@ -2179,7 +2192,8 @@ def main(argv=None):
                                       "co-researcher: a folder and a zip, opened by LAUNCH.cmd")
     s.add_argument("project")
     s.add_argument("--to", required=True, metavar="FOLDER", help="the folder to write the bundle into")
-    s.add_argument("--approval", required=True, help="the ethics approval reference")
+    s.add_argument("--approval", default="", help="the ethics approval reference, where it is to differ from "
+                                                  "the one on the project's Settings page")
     s.add_argument("--holders", required=True, help="who may hold this copy")
     s.add_argument("--no-zip", action="store_true", help="write the folder only")
     sub.add_parser("backups", help="thin the backups of the table: older ones are moved to backups/archive, "
@@ -2406,7 +2420,7 @@ def main(argv=None):
             return 0
         if a.cmd == "bundle":
             m = DESK.machine()
-            r = bundle.write(st, m.locked_for(st.p), a.to, a.approval, a.holders, VERSION,
+            r = bundle.write(st, m.locked_for(st.p), a.to, a.approval or approval_of(st), a.holders, VERSION,
                              make_zip=not a.no_zip, site_dir=m.site_for(st.p))
             print("[ok] bundle written: %s" % json.dumps(r["counts"], sort_keys=True))
             return 0

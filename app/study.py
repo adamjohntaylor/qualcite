@@ -291,11 +291,17 @@ class Study:
             self.d["name"] = name
         if d.get("coder"):
             self.settings["coder"] = d["coder"].strip()
+        if "approval" in d:                              # the ethics approval reference (4.2.9): asked for by a package
+            self.settings["approval"] = " ".join(str(d["approval"] or "").split())[:300]
         if "paste_ai" in d:
             self.settings["paste_ai"] = " ".join(str(d["paste_ai"] or "").split())[:40]
         if "researchers" in d:
             self.settings["researchers"] = [x.strip() for x in d["researchers"] if x.strip()]
         self.save()
+
+    def approval(self):
+        """The ethics approval reference, as typed on the Settings page; empty until it is."""
+        return " ".join(str(self.settings.get("approval") or "").split())[:300]
 
     # -- views for the interface ---------------------------------------
     def summary(self):
@@ -304,7 +310,7 @@ class Study:
             per_src[c["source"]] += 1
             per_code[c["code"]] += 1
         return {"id": self.p.id, "name": self.p.name, "folder": self.root, "coder": self.coder(),
-                "researchers": self.researchers(), "groups": self.p.groups,
+                "researchers": self.researchers(), "groups": self.p.groups, "approval": self.approval(),
                 "paste_ai": " ".join(str(self.settings.get("paste_ai") or "Spark").split()) or "Spark",
                 "paste_url": self.paste_url(), "ai_user": self.ai_user(),
                 "no_group": len([s for s in self.p.ungrouped() if not s.get("missing")]),
