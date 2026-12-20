@@ -272,7 +272,7 @@ Create the project
 # ---- The top of the page ---------------------------------------------------
 
 [workflow.sub-heading]
-Four steps take a study from Zoom files to a finished site. The **Now** line says what to do next.
+Four steps take a study from Zoom files to a research site. The **Now** line says what to do next.
 
 [workflow.main-line.label]
 Main workflow · on this computer
