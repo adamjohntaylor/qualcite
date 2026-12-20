@@ -669,5 +669,10 @@ input[type=password]:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0
 .fp-dock[data-focus] .fp-dock-box{fill:#e3e8ee;stroke-width:2.6}
 .fp-dock[data-focus] .fp-dock-text{font-weight:700;fill:#0f1620}
 .card.wf[data-hot]{border-color:#5e6875;box-shadow:0 0 0 2px #c9d0d8}
+/* 5.0.1 (Adam): the icon of its card inside a box of the picture */
+.fp-dock-disc{fill:var(--accent)}
+.fp-dock-glyph{color:#fff}
+.fp-dock-gate{color:var(--accent)}
+.fp-dock-icon{pointer-events:none}
 /* side by side the page is the window's width, and so is the line at its foot */
 body:has(main.fp-both) #credit{max-width:none}

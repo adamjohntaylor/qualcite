@@ -1057,14 +1057,25 @@
       String(text).split(' ').forEach(function (w) { var l = lines[lines.length - 1]; if (l && (l + ' ' + w).length > n) lines.push(w); else lines[lines.length - 1] = l ? l + ' ' + w : w; });
       return lines;
     }
-    function fpDock(id, x, y, w, cls, label, data, from) {
-      var lines = fpWrap(label, Math.floor(w / 7));
+    /* 5.0.1 (Adam): a box may carry its card's icon inside it, at the left or the right, its name moved a little the other
+       way to make room: icon is [which, 'left' or 'right'], which being 'ai' (the two sparks, white on the blue circle, as on
+       the card) or 'gate' (Gatehouse's own, blue). */
+    function fpDockIcon(icon, x, y, w) {
+      if (!icon) return '';
+      var cx = icon[1] === 'left' ? x - w / 2 + 19 : x + w / 2 - 19;
+      if (icon[0] === 'ai') return '<g class="fp-dock-icon"><circle class="fp-dock-disc" cx="' + cx + '" cy="' + y + '" r="10.5"/>' +
+        AI_ICON.replace('class="card-glyph" viewBox="0 0 24 24" width="16" height="16"', 'class="fp-dock-glyph" viewBox="0 0 24 24" x="' + (cx - 7.5) + '" y="' + (y - 7.5) + '" width="15" height="15"') + '</g>';
+      return '<g class="fp-dock-icon">' + GATE_ICON.replace('class="gate-icon" viewBox="0 0 32 32" width="18" height="18"', 'class="fp-dock-gate" viewBox="3 4 26 26" x="' + (cx - 11) + '" y="' + (y - 11) + '" width="22" height="22"') + '</g>';
+    }
+    function fpDock(id, x, y, w, cls, label, data, from, icon) {
+      var lines = fpWrap(label, Math.floor(w / 7)), tx = x + (icon ? (icon[1] === 'left' ? 11 : -11) : 0);
       return '<g class="fp-dock ' + cls + '" id="' + id + '" ' + data + ' role="button" tabindex="0">' +
         '<title>' + esc(label) + '</title>' +
         '<line class="fp-spur" x1="' + from[0] + '" y1="' + from[1] + '" x2="' + x + '" y2="' + (y - 18) + '"/>' +
         '<rect class="fp-dock-box" x="' + (x - w / 2) + '" y="' + (y - 18) + '" width="' + w + '" height="36" rx="4"/>' +
         '<rect class="fp-dock-side" x="' + (x + w / 2) + '" y="' + (y - 14) + '" width="5" height="32"/>' +
-        lines.map(function (l, k) { return '<text class="fp-dock-text" x="' + x + '" y="' + (y + 4 - (lines.length - 1) * 7 + k * 14) + '" text-anchor="middle">' + esc(l) + '</text>'; }).join('') + '</g>';
+        fpDockIcon(icon, x, y, w) +
+        lines.map(function (l, k) { return '<text class="fp-dock-text" x="' + tx + '" y="' + (y + 4 - (lines.length - 1) * 7 + k * 14) + '" text-anchor="middle">' + esc(l) + '</text>'; }).join('') + '</g>';
     }
     function fpPicture() {
       var sts = FP_AT.map(function (a, i) {
@@ -1089,8 +1100,8 @@
         '<line class="fp-wall" x1="-8" y1="' + FP_WALL2 + '" x2="646" y2="' + FP_WALL2 + '"/>' +
         '<g class="fp-gate"><rect x="650" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="680" y="' + (FP_WALL2 - 17) + '" width="6" height="32"/><rect x="646" y="' + (FP_WALL2 - 21) + '" width="44" height="6"/></g>' +
         /* the optional cards, as docks: the anonymised ones off the project, the two with real names off the site */
-        fpDock('fp-dock-side', 230, 575, 150, 'fp-anon-dock', Wt('outside.heading'), 'data-goto="side"', [335, 522]) +
-        fpDock('fp-dock-gate', 410, 575, 150, 'fp-anon-dock', Wt('gatehouse.heading'), 'data-goto="gate"', [365, 522]) +
+        fpDock('fp-dock-side', 230, 575, 150, 'fp-anon-dock', Wt('outside.heading'), 'data-goto="side"', [335, 522], ['ai', 'left']) +
+        fpDock('fp-dock-gate', 410, 575, 150, 'fp-anon-dock', Wt('gatehouse.heading'), 'data-goto="gate"', [365, 522], ['gate', 'right']) +
         fpDock('fp-dock-nvivo', 580, 815, 170, 'fp-real-dock', Wt('step4.nvivo-recordings.heading'), 'data-fpnv="1"', [500, 522]) +
         fpDock('fp-dock-bundle', 380, 815, 170, 'fp-real-dock', Wt('package.heading'), 'data-goto="bundle"', [425, 772]) +
         '<g id="fp-parcels"></g>' +
