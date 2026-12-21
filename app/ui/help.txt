@@ -98,6 +98,7 @@ Starting and stopping
 - **Stop:** close the window.
 - If you close the window while Qualcite is working (a draft, the run, a package being written), the work goes on with no window, and Qualcite stops by itself when the work is done. To see how far it has got, start Qualcite again.
 - Starting Qualcite while it is running brings its window to the front.
+- The **-** and **+** buttons at the top of every page, to the left of *runs on this computer*, make everything on the page smaller or larger, by the same steps as zoom in a browser (50% to 200%). The size is kept on this computer. Rest the pointer on either button to see the size now.
 - The window is Microsoft Edge's, without its tabs and address bar. Find (Ctrl+F), zoom (Ctrl with + or -), print (Ctrl+P) and back (Alt+Left) work as in a browser. Where Edge is not on the computer, Qualcite opens in your browser, and a small box stays open: click OK in it to stop Qualcite.
 - `Qualcite.cmd console` starts Qualcite as it was before version 5.1: a blue window stays open, your browser shows Qualcite at `http://localhost:8791`, and closing the blue window stops it.
 - Your work is saved as you go. There is no Save button.

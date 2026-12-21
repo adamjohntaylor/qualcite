@@ -26,6 +26,29 @@
     return fill ? s.replace(/\{([a-z_]+)\}/g, function (m, k) { return fill[k] === undefined ? m : fill[k]; }) : s;
   }
   function Wt(name, fill) { var d = document.createElement('div'); d.innerHTML = W(name, fill); return d.textContent; }
+  /* 6.3.0 (Adam): two buttons in the top bar, - and +, that make everything on the page smaller or larger, as Zoom in the
+     window's own menu does (Ctrl with - or +), by the same steps. A page cannot ask the browser for its zoom, so this is
+     the page's own (CSS zoom on the whole document), kept for this computer; the two multiply where both are used.
+     zoomNow() is the factor: what the page measures of the window is divided by it (the factory picture's fit). */
+  var ZOOMS = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200], zoomAt = 5;
+  function zoomNow() { return ZOOMS[zoomAt] / 100; }
+  function zoomSet(i, quiet) {
+    zoomAt = Math.max(0, Math.min(ZOOMS.length - 1, i));
+    document.documentElement.style.zoom = zoomAt === 5 ? '' : String(zoomNow());
+    var o = $('#zoom-out'), n = $('#zoom-in'), now = ' (now ' + ZOOMS[zoomAt] + '%)';
+    if (o) { o.disabled = zoomAt === 0; o.title = 'Smaller' + now; }
+    if (n) { n.disabled = zoomAt === ZOOMS.length - 1; n.title = 'Larger' + now; }
+    if (quiet) return;
+    try { localStorage.setItem('qc-zoom', String(ZOOMS[zoomAt])); } catch (e) {}
+    window.dispatchEvent(new Event('resize'));          /* what is fitted to the window is fitted again */
+  }
+  (function () {
+    var kept = 100;
+    try { kept = +localStorage.getItem('qc-zoom') || 100; } catch (e) {}
+    zoomSet(ZOOMS.indexOf(kept) < 0 ? 5 : ZOOMS.indexOf(kept), true);
+    if ($('#zoom-out')) $('#zoom-out').addEventListener('click', function () { zoomSet(zoomAt - 1); });
+    if ($('#zoom-in')) $('#zoom-in').addEventListener('click', function () { zoomSet(zoomAt + 1); });
+  })();
   function toast(msg, bad) {
     var t = $('#toast');
     t.textContent = msg; t.className = bad ? 'err' : ''; t.hidden = false;
@@ -470,7 +493,8 @@
       var fpFit = function () {
         var svg = $('#fp-svg');
         if (!svg) return;
-        var top = $('#fp-picture').getBoundingClientRect().top + window.scrollY;
+        var z = zoomNow();        /* 6.3.0: the window and what is measured on the screen, in the page's own pixels */
+        var top = ($('#fp-picture').getBoundingClientRect().top + window.scrollY) / z;
         if (BOTH) {    /* the right half stays in view while the left scrolls: the picture fits the window under the top bar */
           var bar = $('#top') ? $('#top').offsetHeight : 0;
           $('.fp-right').style.top = (bar + 12) + 'px';
@@ -478,7 +502,7 @@
           top = bar + 12 + parseFloat(getComputedStyle(main).paddingBottom) + ($('#credit') ? $('#credit').offsetHeight : 0);
         }
         /* 5.0.0: the picture stands in a card; the card's own edge and padding are taken off, so all of it is still in view */
-        var tall = Math.max(240, window.innerHeight - top - 16);
+        var tall = Math.max(240, window.innerHeight / z - top - 16);
         if (BOTH) {    /* 5.0.0 (Adam): no empty space beside the picture. Its column is as wide as the picture itself, never more than
                           half the page; where half the page is the limit the picture is as wide as that and less tall. */
           var box = svg.viewBox.baseVal, shape = box.width / box.height, gap = parseFloat(getComputedStyle($('.fp-split')).columnGap) || 0;
@@ -501,9 +525,9 @@
         var cards = $$('.card.wf', left).filter(function (c) { return c.offsetParent !== null; }), n = cards.length;
         var plain = function () { if (left.classList.contains('fp-fit')) left.classList.remove('fp-fit'); };
         if (n < 2) return plain();
-        var inside = 0;                 /* the cards' own height, without the space above and below what is in them */
-        cards.forEach(function (c) { var cs = getComputedStyle(c); inside += c.getBoundingClientRect().height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom); });
-        var room = svg.getBoundingClientRect().height - (cards[0].getBoundingClientRect().top - left.getBoundingClientRect().top) - inside;
+        var inside = 0, z = zoomNow();  /* the cards' own height, without the space above and below what is in them */
+        cards.forEach(function (c) { var cs = getComputedStyle(c); inside += c.getBoundingClientRect().height / z - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom); });
+        var room = (svg.getBoundingClientRect().height - (cards[0].getBoundingClientRect().top - left.getBoundingClientRect().top)) / z - inside;
         var pad = room / (3 * n - 1), gap = pad;                       /* 2 pads a card and 1 gap between: all the same */
         if (pad > FP_PAD_MAX) { pad = FP_PAD_MAX; gap = (room - 2 * n * pad) / (n - 1); }
         if (pad < FP_PAD_MIN) { pad = FP_PAD_MIN; gap = (room - 2 * n * pad) / (n - 1); }

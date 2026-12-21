@@ -452,6 +452,34 @@ def main():
             if a.shots:
                 page.evaluate("scrollTo(0, 0)")
                 page.screenshot(path=os.path.join(a.shots, "f-both-1800x1000.png"))
+            # ---- 6.3.0: the two size buttons in the top bar ---------------------------------------------
+            page.evaluate("scrollTo(0, 0)")
+            fits = "() => { const r = document.querySelector('#fp-svg').getBoundingClientRect(); return r.height > 300 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; }"
+            order = page.evaluate("[...document.querySelector('#top').children].map(e => e.id || e.className)")
+            check("6.3.0: the - and + buttons stand just to the left of 'runs on this computer'", order.index("zoom") + 1 == order.index("anon"), str(order))
+            name_h = lambda: page.evaluate("document.querySelector('#st-1 .wf-name').getBoundingClientRect().height")
+            h100 = name_h()
+            page.click("#zoom-in"); page.click("#zoom-in")
+            page.wait_for_timeout(300)
+            check("6.3.0: + twice makes the page a quarter larger, and the whole picture is still in view",
+                  abs(name_h() / h100 - 1.25) < 0.03 and page.evaluate(fits) and "125%" in page.get_attribute("#zoom-in", "title"), "%s %s" % (name_h() / h100, page.evaluate(fits)))
+            if a.shots:
+                page.screenshot(path=os.path.join(a.shots, "f-zoom-125.png"))
+            page.reload()
+            page.wait_for_selector("#fp-svg")
+            page.wait_for_timeout(300)
+            check("6.3.0: the size is kept when the page is opened again", abs(name_h() / h100 - 1.25) < 0.03 and page.evaluate(fits))
+            for k in range(4):
+                page.click("#zoom-out")
+            page.wait_for_timeout(300)
+            check("6.3.0: - four times makes it 80%, and the picture fills the height it is given",
+                  abs(name_h() / h100 - 0.8) < 0.03 and page.evaluate(fits)
+                  and page.evaluate("document.querySelector('#fp-svg').getBoundingClientRect().bottom > innerHeight - 80"), str(name_h() / h100))
+            if a.shots:
+                page.screenshot(path=os.path.join(a.shots, "f-zoom-80.png"))
+            page.click("#zoom-in"); page.click("#zoom-in")
+            page.wait_for_timeout(300)
+            check("6.3.0: and back at 100% the page is as it was", abs(name_h() / h100 - 1) < 0.01 and page.evaluate("document.documentElement.style.zoom") == "" and page.evaluate(fits))
             def open_cards():
                 return page.evaluate("[...document.querySelectorAll('#main .card.wf.foldable:not(.folded)')].map(c => c.id)")
             page.dispatch_event("#fp-1", "click")

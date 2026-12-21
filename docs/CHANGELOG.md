@@ -1,5 +1,12 @@
 # Qualcite: changes
 
+- **6.3.0** (2026-12-21): **two buttons at the top of every page, - and +, make the page smaller or larger**, as *Zoom* in the window's own menu does (Ctrl with - or +). Asked for by Adam, who placed them immediately to the left of *runs on this computer*; numbered 6.3.0 by the session, no number having been given.
+  - The steps are a browser's: 50, 67, 75, 80, 90, 100, 110, 125, 150, 175 and 200%. The size is kept on this computer (the page's own storage, `qc-zoom`) and is there when Qualcite is opened again. Each button says the size now when the pointer rests on it, and is greyed at its end of the range.
+  - A page cannot ask the browser for its zoom, so this is the page's own (CSS `zoom` on the whole document; `zoomSet`, `zoomNow` in `app/ui/app.js`). Where the window's own zoom is used as well, the two multiply.
+  - The factory picture still fits the window at every size (`fpFit`, `fpLead` divide what they measure of the window by the size).
+  - Qualcite's pages only: Gatehouse's page and built sites have no such buttons.
+  - `tests/browser_factory.py`: 99 of 99 on the laptop, five of them new. Help, *Starting and stopping*, says so.
+
 - 6.2.1 (2026-12-21): **the card *AI Gatehouse* on the Workflow page shows its sub-heading**, after its name, as *AI Coding* and the package's card show theirs. Adam had added `[gatehouse.sub-heading]` to `app/ui/wording.txt` and it did not show: the card's heading did not use it. Found by Adam. `app/ui/app.js`.
 
 - **6.2.0** (2026-12-21): **the factory picture's belt is seen from the side, with lifts at its corners, and the parcels move.** Asked for by Adam, with two videos of vertical conveyors (the session cannot play video; it read their titles and still frames), and numbered 6.2.0 by him. Nothing in how the workflow works is changed; every station, workbench, dock, label, colour and click is as it was, and the picture is the same size.
