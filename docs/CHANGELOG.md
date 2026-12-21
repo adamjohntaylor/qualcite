@@ -1,5 +1,7 @@
 # Qualcite: changes
 
+- 6.2.1 (2026-12-21): **the card *AI Gatehouse* on the Workflow page shows its sub-heading**, after its name, as *AI Coding* and the package's card show theirs. Adam had added `[gatehouse.sub-heading]` to `app/ui/wording.txt` and it did not show: the card's heading did not use it. Found by Adam. `app/ui/app.js`.
+
 - **6.2.0** (2026-12-21): **the factory picture's belt is seen from the side, with lifts at its corners, and the parcels move.** Asked for by Adam, with two videos of vertical conveyors (the session cannot play video; it read their titles and still frames), and numbered 6.2.0 by him. Nothing in how the workflow works is changed; every station, workbench, dock, label, colour and click is as it was, and the picture is the same size.
   - **Four level belts, one under another**, each a loop round its rollers on short legs, in place of the one band that wound down the page (`FP_BELTS`, `fpConveyor`). The parcels are boxes seen from the side that stand on the belt.
   - **A lift at each of the three corners** (`FP_LIFTS`, `fpLift`): a frame with a chain and a wheel at its head, in which the parcels go down one above another, each on a tray. Each gate stands round its lift where the lift goes through the wall.

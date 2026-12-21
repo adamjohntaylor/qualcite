@@ -639,7 +639,7 @@ def main():
             page.wait_for_selector("#gate-start")
             check("Gatehouse is a card of its own under the outside coding card, its heading set as that card's, with its icon and i button, not started",
                   text("#ss-gate") == "not started" and page.locator("#st-gate > h2 button.info").count() == 1 and page.locator("#st-side #bgate").count() == 0
-                  and W("gatehouse.heading") in text("#st-gate > h2") and page.locator("#st-gate > h2 svg.gate-icon").is_visible()
+                  and W("gatehouse.heading") in text("#st-gate > h2") and W("gatehouse.sub-heading") in text("#st-gate > h2 .wf-what") and page.locator("#st-gate > h2 svg.gate-icon").is_visible()
                   and page.evaluate("[getComputedStyle(document.querySelector('#st-gate > h2')).font, getComputedStyle(document.querySelector('#st-side > h2')).font].reduce((a, b) => a === b)")
                   and page.evaluate("document.querySelector('#st-side').nextElementSibling.id") == "st-gate", text("#st-gate > h2"))
             page.click("#gate-start")

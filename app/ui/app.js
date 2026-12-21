@@ -433,7 +433,7 @@
         '<details class="opt" id="opt-rb"><summary>' + W('outside.roll-back.heading') + info('p-rb', 'outside.roll-back') + '<span class="state" id="ss-rb"></span></summary>' +
         '<div id="rb-list"></div></details></details></div></div>' +
       /* 3.3.7 (Adam): Gatehouse is a card of its own under the outside coding card, its heading set as that card's. */
-      '<div class="card wf opt-lock" id="st-gate"><h2 style="margin-top:0">' + GATE_ICON_CARD + W('gatehouse.heading') + info('p-gate', 'gatehouse') + opt('lock', 'ss-gate', OPT_LOCK) + '</h2>' +
+      '<div class="card wf opt-lock" id="st-gate"><h2 style="margin-top:0">' + GATE_ICON_CARD + '<span class="wf-name">' + W('gatehouse.heading') + '</span><span class="wf-what">' + W('gatehouse.sub-heading') + '</span>' + info('p-gate', 'gatehouse') + opt('lock', 'ss-gate', OPT_LOCK) + '</h2>' +
         '<div class="body"><div id="bgate"></div><div class="error" id="gate-err" hidden style="margin-top:10px"></div></div></div>' +
       /* 3.4.0 (Adam): a read-only copy of the site, with its recordings, for a co-researcher. A card of its own,
          at the bottom of the page, closed. Real names: so in another colour than the two cards above, which
