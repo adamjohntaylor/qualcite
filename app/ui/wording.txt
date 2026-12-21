@@ -1065,6 +1065,9 @@ Restore
 [gatehouse.heading]
 AI Gatehouse
 
+[gatehouse.sub-heading]
+Dialogue with an AI about your project
+
 [gatehouse.pop-up-hint]
 About Gatehouse
 
