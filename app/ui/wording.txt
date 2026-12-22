@@ -305,7 +305,7 @@ Anonymised copies only
 **anonymised copies only**
 
 [optional.real-names.label]
-**real names and recordings, for a co-researcher**
+**For a co-researcher**
 
 
 # ---- Step 1: Zoom files ----------------------------------------------------
