@@ -8,7 +8,8 @@ repository later is left out of the release until it is added here on purpose.
 Left out, because they are for building and checking Qualcite only: CLAUDE*.md,
 tests/, upstream/, the git routines (Qualcite-PUSH.cmd, Qualcite-UPDATE.cmd,
 tools/push.ps1, tools/pull.ps1), the measuring and test tools, the old prompts and
-prototypes in docs/, every archive/ folder, .github/ and git's own files.
+prototypes in docs/, media/ (the film about Qualcite), every archive/ folder, .github/
+and git's own files.
 
 Run from the Qualcite folder:
 
@@ -61,6 +62,9 @@ LEAVE_OUT = ["archive", "__pycache__", "*.pyc", "desktop.ini", "Thumbs.db", "*.l
 NEVER = ["*.vtt", "*.mp4", "*.m4a", "*.mp3", "*.xlsx", "*.qdpx", "*.docx",
          "projects.json", "model.json", "model-key.txt", "model-last.json", "key.txt", "settings.json"]
 
+# Folders at the top of Qualcite that must never be in a release, whatever the list above says.
+NEVER_FOLDERS = ["media"]                    # the film about Qualcite: kept on Adam's computer only
+
 
 def version():
     with open(os.path.join(ROOT, "app", "model.py"), encoding="utf-8") as f:
@@ -101,6 +105,10 @@ def build():
     bad = [p for p in files if any(fnmatch.fnmatch(os.path.basename(p), n) for n in NEVER)]
     if bad:
         sys.exit("make_release: stopped, %d file(s) look like research data or settings" % len(bad))
+    kept_out = [p for p in files if p.split("/")[0].lower() in NEVER_FOLDERS]
+    if kept_out:
+        sys.exit("make_release: stopped, %d file(s) are from a folder that is never released (%s)"
+                 % (len(kept_out), ", ".join(NEVER_FOLDERS)))
     for rel in files:
         dest = os.path.join(top, *rel.split("/"))
         os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -130,7 +138,7 @@ def check(zpath, name):
         with zipfile.ZipFile(zpath) as z:
             z.extractall(tmp)
         here = os.path.join(tmp, name)
-        for gone in ("tests", "upstream", "CLAUDE.md", "Qualcite-PUSH.cmd"):
+        for gone in ["tests", "upstream", "CLAUDE.md", "Qualcite-PUSH.cmd"] + NEVER_FOLDERS:
             if os.path.exists(os.path.join(here, gone)):
                 sys.exit("make_release --check: %s is in the release" % gone)
         port = free_port()

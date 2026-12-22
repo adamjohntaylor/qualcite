@@ -20,5 +20,7 @@ config/archive/
 *.docx
 *.xlsx
 *.qdpx
+# the film about Qualcite and anything kept with it: on this computer only, never on GitHub or in a release
+/media/
 # the production copy built by tools/make_release.py
 /dist/
