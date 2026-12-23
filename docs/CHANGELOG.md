@@ -1,5 +1,7 @@
 # Qualcite: changes
 
+- 6.3.1 (2026-12-23): **the sites Qualcite builds no longer carry the licence.** The last line of a built site's footer (and a package's) still ends *© Adam J. Taylor, Version n.n.n*, now as plain words and not a link to CC BY-NC-SA 4.0. Qualcite's and Gatehouse's own footers, and `LICENSE`, are unchanged. A site built earlier keeps the link until it is built again; a package already written keeps it. Asked for by Adam. `app/sitebuild.py` (`close`), `app/sitekit/style.css`.
+
 - **6.3.0** (2026-12-21): **two buttons at the top of every page, - and +, make the page smaller or larger**, as *Zoom* in the window's own menu does (Ctrl with - or +). Asked for by Adam, who placed them immediately to the left of *runs on this computer*; numbered 6.3.0 by the session, no number having been given.
   - The steps are a browser's: 50, 67, 75, 80, 90, 100, 110, 125, 150, 175 and 200%. The size is kept on this computer (the page's own storage, `qc-zoom`) and is there when Qualcite is opened again. Each button says the size now when the pointer rests on it, and is greyed at its end of the range.
   - A page cannot ask the browser for its zoom, so this is the page's own (CSS `zoom` on the whole document; `zoomSet`, `zoomNow` in `app/ui/app.js`). Where the window's own zoom is used as well, the two multiply.

@@ -107,4 +107,4 @@ From a release zip: unzip it outside OneDrive and double-click `Setup.cmd`. It i
 
 ## Licence
 
-© Adam J. Taylor. Qualcite, Gatehouse and the sites Qualcite builds are licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence](https://creativecommons.org/licenses/by-nc-sa/4.0/) (CC BY-NC-SA 4.0). The full legal code is in `LICENSE`.
+© Adam J. Taylor. Qualcite and Gatehouse are licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence](https://creativecommons.org/licenses/by-nc-sa/4.0/) (CC BY-NC-SA 4.0). The full legal code is in `LICENSE`. The sites Qualcite builds, and packages made from them, carry no licence (since 6.3.1).
