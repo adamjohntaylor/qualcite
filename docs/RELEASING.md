@@ -26,7 +26,7 @@ Built by `tools/make_release.py` from a list of what goes **in** (`FOLDERS` and 
    - runs quick checks: every `.py` compiles, `node --check app/ui/app.js`, `tests.test_wording`, and the checks that Gatehouse stays apart from the app and has the program's version;
    - builds `dist/Qualcite-<version>.zip`, unzips it elsewhere and starts Qualcite from the unzipped copy, which must answer with the right version;
    - publishes a release named *Qualcite \<version\>* with the zip attached and this version's changelog entry as its description.
-4. The release is on the repository's *Releases* page. The repository is private, so the release is too: only people with access to the repository can download it.
+4. The release is on the repository's *Releases* page. The repository has been public since 2026-12-23 (Adam), so the release is too: anyone can download it.
 
 The full set of checks is not run on GitHub; it is still `tools\Check-on-Windows.cmd` on the laptop.
 
