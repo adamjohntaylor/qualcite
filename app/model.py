@@ -24,6 +24,7 @@ import json
 import ntpath
 import os
 import re
+import stat
 import subprocess
 import sys
 import threading
@@ -36,7 +37,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "6.3.1"           # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "6.4.0"           # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -197,13 +198,133 @@ def is_old_project(folder):
         not os.path.isfile(os.path.join(folder, PROJECT_FILE))
 
 
-def write_json(path, data):
+def new_file(path):
+    """A name beside `path` to write to first. Whatever has that name is taken away before it
+    is written: were it a link, writing would go through it to another place (6.4.0)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
+    clear(tmp)
+    return tmp
+
+
+def clear(path):
+    """Take away whatever has this name, before a file is written under it. A link is taken
+    away itself, not followed; where it cannot be taken away the error stops the writing."""
+    if os.path.lexists(path):
+        os.remove(path)
+
+
+def write_json(path, data):
+    tmp = new_file(path)
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
         f.write("\n")
     os.replace(tmp, path)
+
+
+def write_text(path, text):
+    """Write a text file by writing a new file beside it and putting that in its place, so
+    that a link someone has put where the file should be is replaced, never written through
+    (6.4.0)."""
+    tmp = new_file(path)
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+# --------------------------------------------------------------------------
+# The project folder holds the project's own files and nothing else (6.4.0).
+# The project file is plain text in a folder an AI may be given, so what it says
+# about where a file is cannot be trusted: a changed line, or a link put where a
+# file or folder should be, must never lead Qualcite to read or write anywhere
+# else (the locked store above all).
+# --------------------------------------------------------------------------
+class Tampered(ModelError):
+    """The project file or the project folder is not as Qualcite leaves it."""
+
+
+ID_RX = re.compile(r"^[A-Za-z0-9_-]{1,80}$")                      # a source's id
+TEXT_RX = re.compile(r"^work/text/[A-Za-z0-9_-]{1,80}\.txt$")     # a source's text, as sources.bring_in writes it
+BAD_NAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+PUT_BACK = ("Nothing has been read from it or written. If you did not do this yourself, something other than "
+            "Qualcite has changed the project folder: look at what has had access to it.")
+
+
+def bare_name(name):
+    """True for the name of one file, with no folder, drive or stream in it."""
+    return isinstance(name, str) and 0 < len(name) <= 200 and name not in (".", "..") \
+        and not BAD_NAME.search(name) and name == name.strip() and not name.endswith(".")
+
+
+def _said(name):
+    """A name from the project file, made fit to show in a message."""
+    return " ".join(str(name if isinstance(name, str) else "").split())[:80] or "(no name)"
+
+
+def check_sources(d):
+    """Refuse a project file that names an interview's files in any shape Qualcite does not
+    write: an id that could be part of a path, a transcript that is not a bare file name, a
+    text that is not work/text/<id>.txt."""
+    for s in d.get("sources") or []:
+        if not isinstance(s, dict):
+            raise Tampered("The project file has been changed by something other than Qualcite: its list of "
+                           "interviews is not a list of interviews. Qualcite has not opened the project. "
+                           "The folder 'backups' in the project folder holds earlier copies of the file.")
+        what = None
+        if not isinstance(s.get("id"), str) or not ID_RX.match(s["id"]):
+            what = "its id is not one Qualcite gives"
+        elif s.get("file") is not None and not (bare_name(s["file"]) and s["file"].lower().endswith(".vtt")):
+            what = "its transcript is not named as a file in the folder 'anonymised'"
+        elif s.get("text") is not None and not (isinstance(s["text"], str) and TEXT_RX.match(s["text"])):
+            what = "its text is not named as a file in the folder 'work/text'"
+        if what:
+            raise Tampered("The project file has been changed by something other than Qualcite. For the interview "
+                           "%s, %s, so it could lead to a file outside the project folder. Qualcite has not "
+                           "opened the project, and nothing has been written. The folder 'backups' in the project "
+                           "folder holds earlier copies of the project file (project-<date>.json): the newest one "
+                           "made before the change can be put in its place." % (_said(s.get("name")), what))
+
+
+def _is_link(st):
+    """True for a symbolic link or a Windows junction. A OneDrive file that is not on this
+    computer yet is neither."""
+    return stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag", 0) in (
+        getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C), getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003))
+
+
+def own_path(root, *parts):
+    """The path of something of the project's own, under its folder `root`. Refused where
+    any folder on the way, or the thing itself, is a link to another place, or is a file that
+    is also known by another name somewhere else (a hard link): reading it would read, and
+    writing it would write, a file that may be outside the project folder."""
+    names = [n for p in parts for n in re.split(r"[\\/]", str(p)) if n not in ("", ".")]
+    path = root
+    for i, name in enumerate(names):
+        if name == ".." or ":" in name:
+            raise Tampered("Qualcite was asked for a place outside the project folder and has refused. " + PUT_BACK)
+        path = os.path.join(path, name)
+        try:
+            st = os.lstat(path)
+        except OSError:
+            break                                        # not there (yet): nothing under it can be either
+        rel = "/".join(names[:i + 1])
+        if _is_link(st):
+            raise Tampered("'%s' in the project folder is a link to another place, not a file or folder of the "
+                           "project's own, and Qualcite has refused to use it. %s Take the link away (delete it, "
+                           "not what it leads to), then try again." % (rel, PUT_BACK))
+        if stat.S_ISREG(st.st_mode) and st.st_nlink > 1:
+            raise Tampered("'%s' in the project folder is also a file somewhere else under another name (a hard "
+                           "link), and Qualcite has refused to use it. %s Delete it from the project folder, "
+                           "then try again." % (rel, PUT_BACK))
+    return os.path.join(root, *names)
+
+
+def check_open(f, rel=""):
+    """Looked at once more with the file open: an ordinary file, known by one name."""
+    st = os.fstat(f.fileno())
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink > 1:
+        raise Tampered("'%s' in the project folder is not a file of the project's own, and Qualcite has refused "
+                       "to read it. %s" % (rel or "A file", PUT_BACK))
 
 
 def read_json(path):
@@ -528,6 +649,7 @@ class Project:
             raise ModelError("That project was made by a newer version of Qualcite. Update Qualcite to open it.")
         for key, empty in (("groups", []), ("sources", []), ("codebook", []), ("codings", []), ("settings", {})):
             self.d.setdefault(key, empty)
+        check_sources(self.d)                            # 6.4.0: nothing in it may name a place outside the folder
 
     id = property(lambda self: self.d["id"])
     name = property(lambda self: self.d["name"])
@@ -535,7 +657,9 @@ class Project:
     sources = property(lambda self: self.d["sources"])
 
     def path(self, *parts):
-        return os.path.join(self.root, *parts)
+        """The path of something in the project folder. Since 6.4.0 refused (Tampered) where
+        a link has been put on the way to it: own_path."""
+        return own_path(self.root, *parts)
 
     def save(self):
         self.d["saved"] = now()

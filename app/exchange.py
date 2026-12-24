@@ -18,6 +18,7 @@ from collections import Counter, defaultdict
 
 sys.dont_write_bytecode = True
 
+import model                                               # noqa: E402
 from study import AI_USER, SEP, new_id, now, safe_file     # noqa: E402
 from text import parse_turns                               # noqa: E402
 
@@ -25,13 +26,14 @@ from text import parse_turns                               # noqa: E402
 # -- AI coding ---------------------------------------------------------------
 def ai_export(study, version=""):
     out = study.p.path("ai_export")
-    tdir = os.path.join(out, "turns")
+    tdir = study.p.path("ai_export", "turns")        # refused where either is a link to another place (6.4.0)
+    for src in study.sources:                        # and before anything is written, every text is looked at:
+        study.text(src)                              # one that is not the project's own stops the whole export
     os.makedirs(tdir, exist_ok=True)
-    for x in os.listdir(tdir):
-        try:
-            os.remove(os.path.join(tdir, x))
-        except OSError:
-            pass
+    for x in os.listdir(tdir):                       # 6.4.0: one that cannot be taken away stops the export,
+        os.remove(os.path.join(tdir, x))             # for it would be written over, and it may be a link
+    for name in ("codebook.md", "README.txt", "about.json", "codings.template.json"):
+        model.clear(os.path.join(out, name))         # taken away first: a link there is not written through
     per_code = Counter(c["code"] for c in study.codings)
     n = skipped = 0
     for src in study.sources:
@@ -123,6 +125,7 @@ def note_holds(study, rows, suggestions):
     except (OSError, ValueError, AttributeError):
         pass
     d["when"] = int(time.time())
+    model.clear(path + ".part")                      # 6.4.0: a link put there is taken away, never written through
     with open(path + ".part", "w", encoding="utf-8", newline="\n") as f:
         json.dump(d, f)
     os.replace(path + ".part", path)

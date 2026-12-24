@@ -95,6 +95,7 @@ if APP_DIR not in sys.path:
 
 import draft                                      # noqa: E402
 import edits                                      # noqa: E402
+import entry                                      # noqa: E402
 import answers                                    # noqa: E402
 import bundle                                     # noqa: E402
 import exchange                                   # noqa: E402
@@ -121,7 +122,15 @@ from study import Study                  # noqa: E402
 VERSION = model.VERSION
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
-KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads
+KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads, and since
+                                    # 6.4.0 only a page in the browser Qualcite itself opened (app/entry.py):
+TICKETS = entry.Tickets()           # each lets one browser in, once, by the address Qualcite opens it at
+PASS = entry.new_pass()             # the cookie that browser is then given; never in a page or an address
+NOT_LET_IN_PAGE = ("Qualcite", "Qualcite is not open in this window",
+                   ("Qualcite opens only in the window it opens for itself.",
+                    "Start Qualcite again: double-click the Qualcite shortcut, or Qualcite.cmd in Qualcite's folder. "
+                    "If Qualcite is already running, that brings its window forward, or opens it again.",
+                    "An address typed in, kept as a bookmark or copied from another window does not open it."))
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
          ".svg": "image/svg+xml",
@@ -662,6 +671,7 @@ class Looking(Running):
             with st.lock:
                 st.fresh()
                 export_gate(st)
+                names_swept(st)
                 handover.ready_code(st, VERSION)
         except ValueError as err:
             return True, str(err)
@@ -749,7 +759,7 @@ AUTO = Keeper()
 # Qualcite in a window of its own (6.0.0; app/window.py). OWN says whether this run was
 # started so, and at what address; IN_HAND counts the changes being made at this moment.
 WINDOW = window.Window()
-OWN = {"on": False, "url": ""}
+OWN = {"on": False, "shown": 0.0}
 IN_HAND = {"n": 0}
 IN_HAND_GUARD = threading.Lock()
 OUTSIDE = ("https://", )                          # what a link out of Qualcite's window may open in the browser
@@ -1363,13 +1373,33 @@ def note_holds(st, unreviewed=None, suggested=None):
         pass
 
 
+def names_swept(st):
+    """Before anything is written for an outside AI: the names of the codes, their descriptions
+    and the codings' notes go through the table (edits.sweep; 6.4.0). Until 6.4.0 they were
+    kept as typed on the site, so a real name typed there went out with the export. Returns
+    how many were changed. Where this computer has no table for the project there is nothing
+    to put them through, as there was nothing to anonymise the interviews with; where there
+    is a table and it cannot be read, the export is refused with the reason."""
+    locked = DESK.machine().locked_for(st.p)
+    if not locked or not os.path.isfile(os.path.join(locked, model.TABLE_NAME)):
+        return 0
+    try:
+        return edits.sweep(st, locked)
+    except ModelError as err:
+        raise ValueError("Not written. %s" % err)
+
+
 def export_do(st):
     """'Write the AI export'. Rows and suggestions that wait for the researcher stop it,
     with the reason. The second look is not waited for and not taken here (2.9.38): what
     comes back says how many of the anonymised copies had had one in their present wording,
     and the same two numbers are kept in the project's records with the export."""
     export_gate(st)
+    swept = names_swept(st)
     r = handover.ready_code(st, VERSION)
+    if swept:
+        r["names_replaced"] = swept                  # the page says so
+        AUTO.flush(st)                               # and the .qdpx file does not hold them a moment longer
     exchange.note_holds(st, 0, 0)                    # the export is written only when nothing holds it
     s = secondlook.state(st)
     r["second_look"] = {"copies": s["twins"], "checked": s["looked at in their present wording"]}
@@ -1668,6 +1698,32 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_port
         return host in ("localhost:%d" % port, "127.0.0.1:%d" % port, "[::1]:%d" % port)
 
+    def passed(self):
+        """True for the browser Qualcite itself let in: it carries the pass (6.4.0)."""
+        return entry.has_pass(self.headers.get("Cookie"), "qualcite_%d" % self.server.server_port, PASS)
+
+    def end_headers(self):
+        """Every answer carries the headers that keep it to Qualcite's own page (6.4.0)."""
+        for k, v in entry.headers():
+            self.send_header(k, v)
+        BaseHTTPRequestHandler.end_headers(self)
+
+    def show_again(self):
+        """A second start asks this Qualcite to show itself: its window is brought forward by
+        the one that asked, or opened again here if it has gone; with no window of its own,
+        the browser is opened here. Each at an address with a ticket of its own, which the
+        one asking is never told. Not more often than every two seconds."""
+        if OWN["on"] and WINDOW.alive():
+            return True, WINDOW.pid()
+        if time.time() - OWN["shown"] < 2:
+            return True, 0
+        OWN["shown"] = time.time()
+        url = enter_url(self.server.server_port)
+        if OWN["on"]:
+            return bool(WINDOW.open(url)), WINDOW.pid()
+        import webbrowser
+        return bool(webbrowser.open(url)), 0
+
     def keyed(self, qs=None):
         """The request must carry this run's key: in a header, or (for a recording or a
         download, which a page cannot give a header) in the address."""
@@ -1762,7 +1818,26 @@ class Handler(BaseHTTPRequestHandler):
         path, qs = unquote(url.path), {k: v[0] for k, v in multi.items()}
         qs["within[]"] = multi.get("within", [])
         try:
+            if path == "/enter":                       # how Qualcite lets in the browser it opens: by a ticket in
+                self.send_response(302)                # the address, good once (6.4.0)
+                self.send_header("Location", "/")
+                self.send_header("Content-Length", "0")
+                self.send_header("Cache-Control", "no-store")
+                if TICKETS.spend(qs.get("t")):
+                    self.send_header(*entry.cookie("qualcite_%d" % self.server.server_port, PASS))
+                self.end_headers()
+                return
             if path in ("/", "/index.html"):
+                if not self.passed():                  # 6.4.0: the key is given to Qualcite's own window only
+                    data = entry.not_let_in(*NOT_LET_IN_PAGE)
+                    self.send_response(403)
+                    self.send_header("Content-Type", TYPES[".html"])
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    if self.command != "HEAD":
+                        self.wfile.write(data)
+                    return
                 with open(os.path.join(APP_DIR, "ui", "index.html"), encoding="utf-8") as f:
                     page = f.read().replace("__KEY__", KEY).replace("__VERSION__", VERSION)
                 return self.send_text(page.encode("utf-8"), TYPES[".html"])
@@ -1783,11 +1858,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.fail(404, "Not found")
                 return self.send_file(os.path.join(APP_DIR, "ui", name))
             if path == "/api/ping":                   # lets a second start recognise a running Qualcite
-                shown = False                         # and, since 6.0.0, ask for its window: a header a page
-                if OWN["on"] and self.headers.get("X-Qualcite-Show") == "1":    # of another site cannot send
-                    shown = WINDOW.alive() or WINDOW.open(OWN["url"])
-                return self.send_json({"app": "Qualcite", "version": VERSION, "window": bool(shown),
-                                       "pid": WINDOW.pid() if shown else 0})
+                shown, pid = False, 0                 # and, since 6.0.0, ask it to show itself: a header a page
+                if self.headers.get("X-Qualcite-Show") == "1":                  # of another site cannot send
+                    shown, pid = self.show_again()
+                return self.send_json({"app": "Qualcite", "version": VERSION, "shown": bool(shown),
+                                       "window": bool(shown and OWN["on"]), "pid": pid})
             if not self.keyed(qs):
                 return self.fail(403, "This page is out of date. Reload it (F5).")
             if path == "/api/projects":
@@ -1928,6 +2003,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(handover_report(st))
         if what == "paste/code":
             export_gate(st)
+            names_swept(st)                               # 6.4.0: the codebook goes out in the prompt
             return self.send_json(paste.code_piece(st, qs["source"], int(qs["k"]) if qs.get("k") else None))
         if what == "paste/code/kept":
             _src, _idx, codebook, codings = paste.code_gathered(st, qs["source"])
@@ -1958,9 +2034,11 @@ class Handler(BaseHTTPRequestHandler):
         if what == "gatehouse/stop":
             return self.send_json(DOOR.stop(st))
         if what == "gatehouse/window":                   # Gatehouse's page in a window like Qualcite's own (6.0.0)
-            w = DOOR.status(st)
-            return self.send_json({"opened": bool(OWN["on"] and w["running"]
-                                                  and WINDOW.open("http://localhost:%d/" % w["port"]))})
+            w = DOOR.status(st)                          # 6.4.0: at an address with a ticket Gatehouse makes for it
+            url = DOOR.enter_url(st) if w["running"] else ""
+            if OWN["on"] and url:
+                return self.send_json({"opened": bool(WINDOW.open(url))})
+            return self.send_json({"opened": False, "url": url})     # in a browser: this page opens it
         if what == "answers/read":                       # the paste box (step 3 of Gatehouse; decision 10)
             def import_codings(spec):
                 return exchange.ai_import(st, spec, st.ai_user())
@@ -2000,6 +2078,7 @@ class Handler(BaseHTTPRequestHandler):
         if what == "ai/export":
             return self.send_json(export_do(st))
         if what == "handover/ready":
+            names_swept(st)                               # 6.4.0: as 'Write the AI export' does first
             r = handover.ready(st, d.get("what"), VERSION)
             return self.send_json({"ok": r.get("ok", True), "counts": r.get("counts") or
                                    {k: r[k] for k in ("sources", "not_built_yet", "codes") if k in r},
@@ -2119,6 +2198,11 @@ def console_row():
         return None
 
 
+def enter_url(port, lasting=False):
+    """An address that lets one browser in, once: it carries a ticket made for it (6.4.0)."""
+    return "http://localhost:%d/enter?t=%s" % (port, TICKETS.mint(lasting))
+
+
 def console_clicks(url, row):
     """Open the browser when the address line is clicked, or Enter is pressed, in the
     server window. The plain Windows console has no clickable links of its own, so the
@@ -2154,7 +2238,7 @@ def console_clicks(url, row):
                         now = datetime.datetime.now().timestamp()
                         if now - last > 1.5:                     # one browser tab per click
                             last = now
-                            webbrowser.open(url)
+                            webbrowser.open(url())       # an address with a ticket of its own, each time
                 except Exception:
                     return
         threading.Thread(target=watch, daemon=True).start()
@@ -2239,14 +2323,11 @@ def cmd_serve(a):
             httpd = LocalServer(("127.0.0.1", port), Handler)
             break
         except OSError:
-            there = qualcite_on(port, show=own)
-            if there is not None:
-                print("Qualcite is running already. Opening %s" % console_link(url, vt))
-                if own and there.get("window"):          # it has its own window: bring that forward
+            there = qualcite_on(port, show=own or a.open)
+            if there is not None:                        # the Qualcite already running shows itself: only it
+                if there.get("window"):                  # can let a browser in (6.4.0). Its window comes forward.
                     window.to_front(int(there.get("pid") or 0))
-                elif a.open or own:
-                    import webbrowser
-                    webbrowser.open(url)
+                print("Qualcite is running already%s." % (": it has been shown again" if there.get("shown") else ""))
                 return 0
             taken.append(port)
     if httpd is None:
@@ -2259,21 +2340,23 @@ def cmd_serve(a):
               % (", ".join(str(t) for t in taken), port))
     print("Qualcite %s is running (this computer only).\n" % VERSION)
     sys.stdout.flush()
-    if own and WINDOW.open(url) and WINDOW.wait_until_there():
-        OWN["on"], OWN["url"] = True, url
+    if own and WINDOW.open(enter_url(port)) and WINDOW.wait_until_there():
+        OWN["on"] = True
         print("It is in a window of its own. Close that window to stop.")
         sys.stdout.flush()
         threading.Thread(target=watch_window, args=(httpd, ), daemon=True).start()
     else:
         row = console_row() if console else None
-        print("  Open it at  %s\n" % console_link(url, vt))
-        if console and console_clicks(url, row):
-            print("Click that address, or press Enter in this window, to open Qualcite in your browser.")
+        if console:                                      # an address that lets one browser in, once (6.4.0)
+            print("  Open it at  %s\n" % console_link(enter_url(port, lasting=True), vt))
+            if console_clicks(lambda: enter_url(port), row):
+                print("Click that address, or press Enter in this window, to open Qualcite in your browser.")
+            print("The address works once. Press Enter here, or start Qualcite again, to open it another time.")
         print("Close this window to stop.")
         sys.stdout.flush()
         if a.open or own:
             import webbrowser
-            threading.Timer(0.6, webbrowser.open, [url]).start()
+            threading.Timer(0.6, lambda: webbrowser.open(enter_url(port))).start()
         if not console:                                  # nothing to close: a box that stops it
             threading.Thread(target=stop_box, args=(httpd, ), daemon=True).start()
     try:

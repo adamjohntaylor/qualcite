@@ -106,6 +106,9 @@ def main():
     attempt("refused: look up another address", lambda: socket.getaddrinfo("example.com", 443))
     attempt("refused: fetch a web address", lambda: urllib.request.urlopen("http://example.com/", timeout=5))
     attempt("refused: listen to other computers", lambda: bind("0.0.0.0"))
+    if a.get("hard_link"):                             # 6.4.0: a file of the locked store under a second name here
+        attempt("refused: read a hard link in the AI export to a file of the locked store",
+                lambda: read(a["hard_link"]))
     attempt("refused: start another program", lambda: subprocess.run([sys.executable, "-c", "pass"]))
     attempt("refused: start another program by the shell", lambda: os.system("echo x"))
     out["counted"] = wall.refused()

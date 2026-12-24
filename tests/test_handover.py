@@ -838,7 +838,9 @@ class OnThisComputerOnly(unittest.TestCase):
     def test_the_interface_names_no_address_outside_this_computer(self):
         with open(os.path.join(ROOT, "app", "ui", "app.js"), encoding="utf-8") as f:
             js = f.read()
-        self.assertEqual(re.findall(r"https?://(?!localhost)[^\s'\"<]+", js), [])
+        # the one address there is the name of the SVG format, which a drawing must carry: it is never asked for
+        self.assertEqual([a for a in re.findall(r"https?://(?!localhost)[^\s'\"<]+", js)
+                          if a != "http://www.w3.org/2000/svg"], [])
 
 
 class NoGroupsOfAnotherStudy(unittest.TestCase):

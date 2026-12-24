@@ -40,6 +40,11 @@
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Not done.'); return j; });
     });
   }
+  /* 6.4.0: a code's name or description, or a note, goes through the table before it is kept in the
+     project. Where the table replaced a name in it, the page says so in one line. */
+  function swapped(r) {
+    return r && r.replaced ? ' A name in your table was replaced, as it is in the anonymised interviews.' : '';
+  }
   function twice(button, label, go) {             /* a change that cannot be undone is clicked twice */
     var armed = false, was = button.textContent;
     button.addEventListener('click', function () {
@@ -208,7 +213,7 @@
       if (!sel) return;
       var note = (panel.querySelector('#cd-note') || {}).value || '';
       send('coding', { source: sid, start: sel.start, end: sel.end, codes: [codeId], note: note }).then(function (r) {
-        return refresh(r.added ? 'Coded.' : 'That passage already has that code.');
+        return refresh((r.added ? 'Coded.' : 'That passage already has that code.') + swapped(r));
       }).catch(failed);
     }
 
@@ -255,9 +260,11 @@
       add.type = 'button'; add.id = 'cd-add';
       add.onclick = function () {
         if (!name.value.trim()) { say('Give the new code a name.'); return; }
+        var made;
         send('code', { name: name.value, parent: under.value || null }).then(function (r) {
+          made = r;
           if (sel) return send('coding', { source: sid, start: sel.start, end: sel.end, codes: [r.id], note: (panel.querySelector('#cd-note') || {}).value || '' });
-        }).then(function () { return refresh('Code added.'); }).catch(failed);
+        }).then(function (r) { return refresh('Code added.' + (swapped(made) || swapped(r))); }).catch(failed);
       };
       row.appendChild(name); row.appendChild(add);
       panel.appendChild(row); panel.appendChild(under);
@@ -274,7 +281,7 @@
           var r2 = el('div', 'cd-row'), n = el('input'), save = el('button', '', 'Save note'), rm = el('button', 'danger', 'Remove');
           n.type = 'text'; n.value = c.note || ''; n.placeholder = 'Note';
           save.type = 'button'; rm.type = 'button';
-          save.onclick = function () { send('coding/update', { id: c.id, note: n.value }).then(function () { return refresh('Note saved.'); }).catch(failed); };
+          save.onclick = function () { send('coding/update', { id: c.id, note: n.value }).then(function (r) { return refresh('Note saved.' + swapped(r)); }).catch(failed); };
           rm.onclick = function () { send('coding/delete', { ids: [c.id] }).then(function () { return refresh('Coding removed.'); }).catch(failed); };
           r2.appendChild(n); r2.appendChild(save); r2.appendChild(rm);
           one.appendChild(r2);
@@ -385,7 +392,10 @@
     var current = '';
     function say(text, ok) { var m = book.querySelector('.cd-msg'); if (m) { m.textContent = text || ''; m.className = 'cd-msg' + (ok ? ' ok' : ''); } }
     function failed(e) { say(e.message); }
-    function done() { location.reload(); }          /* the page is made again from the project */
+    function done(r) {                               /* the page is made again from the project */
+      try { if (swapped(r)) sessionStorage.setItem('qualcite-said', 'Saved.' + swapped(r)); } catch (e) {}
+      location.reload();
+    }
     function field(label, input) { var w = el('div'); w.appendChild(el('label', '', label)); w.appendChild(input); return w; }
     function draw() {
       book.textContent = '';
@@ -440,6 +450,10 @@
         }
       }
       book.appendChild(el('div', 'cd-msg'));
+      try {                                          /* what the last change said, across the reload */
+        var told = sessionStorage.getItem('qualcite-said');
+        if (told) { sessionStorage.removeItem('qualcite-said'); say(told, true); }
+      } catch (e) {}
     }
     draw();
   }

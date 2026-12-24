@@ -49,6 +49,7 @@ FILES = [
     "docs/CHANGELOG.md",
     "docs/DESIGN.md",                       # README.md links to it
     "docs/HOWTO-*.md",                      # every how-to note
+    "docs/security/*",                      # what was tested, the list of parts, the checklist, the privacy draft (6.4.0)
     "tools/setup.ps1",
     "tools/Install-pipeline-requirements.cmd",
     "tools/Create-desktop-shortcut.cmd",
@@ -144,17 +145,23 @@ def check(zpath, name):
         port = free_port()
         p = subprocess.Popen([sys.executable, "-B", os.path.join("app", "qualcite.py"), "serve",
                               "--port", str(port)], cwd=here,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         try:
-            page = None
-            for _ in range(60):
-                time.sleep(0.5)
-                try:
-                    page = urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=5).read()
+            # Since 6.4.0 Qualcite shows its page only to a browser it let in. This check is let in as a
+            # researcher who starts Qualcite in a console is: by the address it prints, which works once.
+            page, address = None, ""
+            for line in p.stdout:
+                m = re.search(r"Open it at\s+(http://localhost:%d/enter\?t=[\w-]+)" % port, line)
+                if m:
+                    address = m.group(1)
                     break
+            if address:
+                import http.cookiejar
+                opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+                try:
+                    page = opener.open(address, timeout=15).read()          # the pass is given, and the page follows
                 except OSError:
-                    if p.poll() is not None:
-                        break
+                    page = None
             if not page or b"Qualcite" not in page:
                 sys.exit("make_release --check: the released copy did not start")
             if ("Version " + version()).encode() not in page:

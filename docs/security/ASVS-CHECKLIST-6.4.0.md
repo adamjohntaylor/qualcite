@@ -1,0 +1,161 @@
+# Qualcite 6.4.0 against the OWASP Application Security Verification Standard
+
+Written 24 December 2026.
+
+**The standard used:** OWASP ASVS **5.0.0**, published 30 May 2025, the current released version on owasp.org on the day this was written. Items are cited as the standard asks, `v5.0.0-<chapter>.<section>.<item>`; below, the prefix `v5.0.0-` is left off.
+
+**What was checked:** all 70 items of Level 1, and the Level 2 items that bear on data held on a local disk and a web server on the same computer. The wording of each item here is shortened; the standard's own text is at github.com/OWASP/ASVS (tag `v5.0.0_release`).
+
+**Who checked:** an AI session (Claude Code), from the program's code, its checks and the test of 24 December 2026. The same family of AI wrote most of Qualcite. **This is not an independent assessment**, and it is not a certificate. Each row says what shows it, so that a person can look.
+
+**What Qualcite is, for a reader of this list.** One researcher's program on one Windows computer. It serves pages to that computer only (`127.0.0.1`), to the researcher's own browser. It has no accounts, no passwords, no database and no server on the internet. Many items of the standard are written for a public website with many users and do not apply; each of those says why.
+
+Each item is **met**, **not met** or **not applicable**. "Met in part" is counted as not met and says which part.
+
+## Level 1
+
+### V1 Encoding and sanitisation
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 1.2.1 | Output is encoded for where it is put (HTML, attributes) | Met | `sitebuild.esc` on every value put in a page; `esc` in `app/ui/app.js`. Test 2.1 of the security test: hostile text in themes, codes and notes ran no script on any page; with the encoding switched off on purpose it ran on 8 pages, so the test can see the fault |
+| 1.2.2 | Addresses built from untrusted data are encoded; only safe kinds of address | Met | `study.clean_address` (http or https only); a link out of the window is opened only if it begins `https://`; pasted themes cannot make a `javascript:` link (test 2.1) |
+| 1.2.3 | Encoding when building JavaScript or JSON | Met | The one script written into a page (Search) is `json.dumps` with `</` broken; since 6.4.0 it runs only by its hash in the Content-Security-Policy |
+| 1.2.4 | Database queries are parameterised | Not applicable | There is no database |
+| 1.2.5 | No operating-system command injection | Met | Programs are started with a list of arguments, never through a shell (no `shell=True`, `os.system`, in `app` or `gatehouse`) |
+| 1.3.1 | Untrusted HTML is cleaned by a well-known library | Not met in the letter | No HTML is accepted. Pasted themes are plain text with a few marks, turned into HTML by Qualcite's own small function with everything encoded (test 2.1). It is not a well-known library |
+| 1.3.2 | No `eval` or the like | Met | None in the program; since 6.4.0 the pages' policy forbids it, which the browser checks ran into and had to be changed for |
+| 1.5.1 | XML is read with unsafe features off | Not met in part | `app/qdpx.py` refuses any document type declaration before reading (test 6.1: five hostile files refused). `tools/word_to_vtt.py`, run by the researcher on their own Word file, does not refuse one. Left open |
+
+### V2 Validation and business logic
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 2.1.1 | The rules for checking input are written down | Met in the main | `docs/DESIGN.md` (sections 18 and 24) for pasted answers and for the project file; not gathered in one place |
+| 2.2.1 | Input used for a security decision is checked against what is expected | Met | Since 6.4.0 `model.check_sources` (the shape of every file name in the project file); `answers.py` (the return forms); the paths asked of a site (`sitebuild.resolve`, test 1.9) |
+| 2.2.2 | Checked on the trusted side, not only in the page | Met | Every check is in the Python program |
+| 2.3.1 | Steps happen in their order | Met | The export for an outside AI is refused while a row or suggestion waits (`export_gate`); a package is refused without the ethics approval reference |
+
+### V3 Web front end
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 3.2.1 | A response cannot be shown or loaded in the wrong setting | Met since 6.4.0 | `Cross-Origin-Resource-Policy: same-origin` and `nosniff` on every answer; nothing of a site without the pass. Test 1.13: a page of another site can no longer load the corpus file |
+| 3.2.2 | Text is put in the page as text | Met | `textContent` and `esc` throughout; test 2.1 |
+| 3.3.1 | Cookies are `Secure` and named `__Host-` or `__Secure-` | Not met | The pass is `HttpOnly` and `SameSite=Strict` but not `Secure`: the pages are served over plain `http` on `127.0.0.1`, which never leaves the computer. Could be added; not tried |
+| 3.4.1 | `Strict-Transport-Security` on every response | Not applicable | No encrypted transport is used: the traffic does not leave the computer |
+| 3.4.2 | `Access-Control-Allow-Origin` fixed or checked | Met | The header is never sent, so no other origin may read an answer |
+| 3.5.1, 3.5.2 | A change cannot be made from another website | Met | Every change needs a header a form cannot send (`X-From-Site`, `X-Qualcite`), the key or the pass, and where the browser names its origin, the program's own. Tests 1.6, 1.7 |
+| 3.5.3 | Changes use POST, not GET | Met in the main | Every change a page makes is a POST. One address read with GET (`paste/code`, used by no page) can now replace names in the codebook before it answers; it needs the key |
+
+### V4 API and web service
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 4.1.1 | Every response says what it is, with its character set | Met | `TYPES` in each program; text types carry `charset=utf-8` |
+| 4.4.1 | WebSockets are encrypted | Not applicable | None are used |
+
+### V5 File handling
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 5.2.1 | Only files of a size it can cope with | Met in the main | A pasted answer has a limit; a `.qdpx` of 300 MB of zeros is refused (test 6.1). A recording added to the inbox has no limit, by design |
+| 5.2.2 | A file is what its name says | Not met in part | A `.qdpx` is checked against its schema. A file added to the inbox is filed by its name alone |
+| 5.3.1 | An uploaded file is never run as a program | Met | Nothing uploaded is ever run; a site serves files as data, with `nosniff` |
+| 5.3.2 | Paths are built from trusted data | Met since 6.4.0 | Fix 4: `model.own_path`, `check_sources`. Tests 4.1, 4.2a, 4.2b; `tests/test_security.py` |
+
+### V6 Authentication
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 6.1.1 to 6.4.2 (13 items) | Rules for passwords, sign-in and recovery | Not applicable | Qualcite has no accounts and no passwords. Who may use it is whoever is signed in to Windows on that computer. The nearest thing is the ticket of 6.4.0 (compare 6.4.1): random, 192 bits, good once, and gone after five minutes if a browser never uses it |
+
+### V7 Session management
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 7.2.1 | The pass is checked by the program, not the page | Met | `entry.has_pass` |
+| 7.2.2 | Made afresh, not a fixed secret | Met | Made at each start of each program |
+| 7.2.3 | Random, at least 128 bits | Met | `secrets.token_urlsafe(24)`: 192 bits |
+| 7.2.4 | A new one at each sign-in | Not met in the letter | One pass lasts for one run of the program; each ticket used in that run is given the same pass |
+| 7.4.1 | Ended means ended | Met | Stopping the program ends it: the next start has a new pass, and the old one opens nothing. There is no "sign out" while it runs |
+| 7.4.2 | Ended when an account is removed | Not applicable | No accounts |
+
+### V8 Authorisation
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 8.1.1 | Who may do what is written down | Met | `docs/DESIGN.md` section 24 |
+| 8.2.1 | Each function needs leave | Met since 6.4.0 | Nothing of a site without the pass; nothing of the workflow without the key, which is given only with the pass. Tests 1.1 to 1.5, 1.10 to 1.12 |
+| 8.2.2 | Each piece of data needs leave | Not applicable | One user; whoever is let in may see the whole study |
+| 8.3.1 | Enforced by the program, not the page | Met | As 7.2.1 |
+
+### V9 Self-contained tokens, V10 OAuth and OIDC
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 9.1.1 to 9.2.1, 10.4.1 to 10.4.5 | Rules for signed tokens and for OAuth | Not applicable | Neither is used |
+
+### V11 Cryptography
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 11.3.1, 11.3.2 | Only approved ways of encrypting | Not applicable | Qualcite encrypts nothing itself. Encryption at rest is Windows' and OneDrive's. An exported package is not encrypted: left open |
+| 11.4.1 | Only approved hash functions for security | Met | SHA-256 to check the model file and downloads. SHA-1 is used only to tell whether a file has changed, not for security |
+
+### V12 Secure communication
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 12.1.1, 12.2.1, 12.2.2 | Encrypted transport for services that face outward | Not applicable | Nothing faces outward. The one outgoing connection, Gatehouse's, must be `https://` (plain `http` to this computer only, for the checks) |
+
+### V13 Configuration
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 13.4.1 | No source-control folders in what is deployed | Met | A release is built from a list of files (`tools/make_release.py`), which has no `.git`; the programs serve only their own named files |
+
+### V14 Data protection
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 14.2.1 | Nothing secret in an address | Not met in part | A ticket is in the address a browser is opened at; that is why it is good once. The workflow's key is in the address of a download, which a page cannot give a header |
+| 14.3.1 | Data is cleared from the browser when the session ends | Not met in part | The pass is a cookie for the browser session. Every answer says `Cache-Control: no-store`. The Search page of a site keeps recent searches in the browser's storage for the site's window, and they may be names. Left open |
+
+### V15 Secure coding and architecture
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 15.1.1 | Written time limits for updating parts with known faults | Not met | None is written. `SBOM-6.4.0.md` lists the parts and what was known on the day |
+| 15.2.1 | No part is past those limits | Not met | No limits to be past; see the bill of materials for Python 3.13.17 and llama.cpp b13024 |
+| 15.3.1 | Only the needed fields are returned | Met in the main | The workflow returns counts and anonymised names; a site returns what its pages show, with the pass |
+
+## Level 2 items that bear on data kept on this computer
+
+| Item | Asks | Verdict | What shows it |
+|---|---|---|---|
+| 3.3.2 | `SameSite` set on each cookie | Met | `SameSite=Strict` |
+| 3.3.4 | `HttpOnly` on a cookie a script should not read | Met | |
+| 3.4.3 | A Content-Security-Policy with `object-src 'none'` and `base-uri 'none'` | Met since 6.4.0 | `entry.policy`; `tests/test_site.py`, `tests/test_app.py` |
+| 3.4.4 | `X-Content-Type-Options: nosniff` everywhere | Met since 6.4.0 | |
+| 3.4.5 | A referrer policy | Met since 6.4.0 | `no-referrer` |
+| 3.4.6 | `frame-ancestors` on every response | Met since 6.4.0 | `'none'` |
+| 5.2.3 | A zip is checked for its unpacked size first | Met in the main | `app/qdpx.py`; test 6.1 |
+| 11.5.1 | Unguessable values come from a proper random source, 128 bits or more | Met | `secrets` throughout |
+| 13.1.1 | Every connection the program makes is written down | Met | Two: the model server on this computer (`app/localmodel.py`), and Gatehouse's one address. `tests/test_localmodel.py` and `tests/test_gatehouse.py` fail if another appears |
+| 13.2.4 | A list of what it may connect to, enforced | Met | The same; Gatehouse's wall |
+| 13.3.1 | Secrets in a vault, not in files | Not met | Gatehouse's API key and the model server's key are in files, outside Qualcite's folder and every project folder. Windows' own store for secrets is not used |
+| 13.4.2 to 13.4.5 | No debug mode, folder listings, TRACE or stray documentation | Met | None exists; an error returns a plain line. An unexpected fault returns the kind of error and its message, not a trace |
+| 14.1.1, 14.1.2 | Sensitive data is named and its protection written down | Met | `CLAUDE-reference.md` (the locked store and the project folder); `PRIVACY-IMPACT-ASSESSMENT-DRAFT.md` |
+| 14.2.3 | Sensitive data is not sent to untrusted parties | Met for what was tested | Nothing is sent anywhere by the main program. What Gatehouse sends is anonymised text the researcher chooses. Not yet watched from outside the program (see the test report, "not run") |
+| 14.3.2 | `Cache-Control: no-store` | Met | On every answer of all three programs |
+| 14.3.3 | Nothing sensitive in the browser's storage | Not met in part | Recent searches on a site's Search page, as 14.3.1 |
+| 15.1.2 | A list of parts is kept | Met since 6.4.0 | `SBOM-6.4.0.md`, `sbom-6.4.0.cdx.json` |
+| 15.2.3 | No test code in what is deployed | Met | A release leaves out `tests` (`make_release.py --check` fails otherwise) |
+| 15.3.2 | Outgoing calls do not follow redirects | Met | Both connections refuse a redirect (tests) |
+| 16.2.5 | Sensitive data is not written to logs | Met | The programs keep no request log; records in the project folder hold counts only |
+| 16.5.1 | An error says nothing sensitive | Met in the main | Refusals are plain lines. Since 6.4.0 a refusal about the project file names the interview by its anonymised name and never the place it was pointed at |
+
+## Count
+
+Level 1, 70 items: 32 not applicable (passwords, signed tokens, OAuth, encryption in transit, databases and WebSockets, none of which Qualcite has, and two that need more than one user); 29 met, four of them "in the main" with the small part that is not said in the row (2.1.1, 3.5.3, 5.2.1, 15.3.1); 9 not met or met only in part (1.3.1, 1.5.1, 3.3.1, 5.2.2, 7.2.4, 14.2.1, 14.3.1, 15.1.1, 15.2.1).

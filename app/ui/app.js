@@ -2060,6 +2060,7 @@
         var n = stepOf[act], line = counts(r.counts);
         if (act === 'ai-export') line = 'Written to the folder ' + r.folder + ' in the project folder: ' + plural(r.sources, 'interview') + ', ' + plural(r.codes, 'code') + ' in the codebook' +
           (r.not_built_yet ? '; ' + r.not_built_yet + ' left out, not yet built into the project (step 4)' : '') +
+          (r.names_replaced ? '. ' + plural(r.names_replaced, 'code name, description or note') + ' held a name from your table, now replaced as in the interviews (the codebook as it was is kept in the locked store, folder backups)' : '') +
           (r.second_look && r.second_look.copies ? '. The optional check by the local model: ' + (r.second_look.checked === r.second_look.copies ? 'taken for every copy' : r.second_look.checked ? 'taken for ' + r.second_look.checked + ' of ' + r.second_look.copies + ' copies' : 'not taken') : '');
         if (act !== 'ai-export' && r.sources) line += (line ? '\n' : '') + 'In the project: ' + counts(r.sources) + '  ·  with no group: ' + (r.no_group || 0) + (r.not_identified ? '  ·  of which not matched to a participant: ' + r.not_identified : '');
         if (r.recordings) line += (line ? '\n' : '') + 'Recordings: ' + counts(r.recordings);
@@ -2293,6 +2294,7 @@
         '<p><button type="button" class="primary" id="sgh-save">' + W('settings.gatehouse.save.button') + '</button></p>' +
         '<div class="error" id="sgh-err" hidden></div>' +
         '<h3>' + W('settings.gatehouse.key.heading') + ' <span class="pill ' + (g.has_key ? 'ok' : 'warn') + '" id="sgh-state">' + (g.has_key ? 'A key is kept' : 'No key is kept yet') + '</span></h3>' +
+        '<p class="small" id="sgh-keynote">' + W('settings.gatehouse.key-change.label') + '</p>' +
         '<div class="row"><input type="password" id="sgh-key" autocomplete="off" spellcheck="false" placeholder="' + (g.has_key ? 'Type or paste a new key to replace the one kept' : 'Type or paste your API key') + '">' +
         '<button type="button" class="primary" id="sgh-keygo">' + W('settings.gatehouse.save-key.button') + '</button></div>' +
         '<p><button type="button" id="sgh-check"' + (g.has_key ? '' : ' disabled') + '>' + W('settings.gatehouse.check-key.button') + '</button> &nbsp; ' +
@@ -2309,7 +2311,7 @@
       $('#sgh-save').onclick = function () {
         $('#sgh-err').hidden = true;
         ask({ do: 'save', provider: $('#sgh-provider').value, address: $('#sgh-address').value, model: $('#sgh-model').value })
-          .then(function (r) { drawGate(r); toast('Gatehouse\'s settings saved'); }, function (e) { $('#sgh-err').hidden = false; $('#sgh-err').textContent = e.message; });
+          .then(function (r) { drawGate(r); toast(r.key_forgotten ? W('settings.gatehouse.key-forgotten.label') : 'Gatehouse\'s settings saved'); if (r.key_forgotten) out('error', W('settings.gatehouse.key-forgotten.label')); }, function (e) { $('#sgh-err').hidden = false; $('#sgh-err').textContent = e.message; });
       };
       $('#sgh-keygo').onclick = function () {
         var typed = $('#sgh-key').value;
@@ -2505,14 +2507,25 @@
      link to a website is opened in the researcher's own browser, both by Qualcite. In a browser nothing changes. */
   var OWN_WINDOW = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   document.addEventListener('click', function (e) {
-    if (!OWN_WINDOW) return;
     var a = e.target.closest && e.target.closest('a[target="_blank"]');
     if (!a) return;
     var href = a.href, gate = a.id === 'gate-open', m = location.hash.match(/^#\/p\/(\w+)/);
-    if (!(gate && m) && !/^https:\/\//.test(href)) return;
+    if (gate && m) {
+      /* 6.4.0: Gatehouse's page opens only at an address with a ticket, which Gatehouse makes each time and
+         Qualcite asks it for. In a window of its own Qualcite opens the window; in a browser this page does. */
+      e.preventDefault();
+      var tab = OWN_WINDOW ? null : window.open('', '_blank');     /* opened at the click, or the browser blocks it */
+      api('/api/p/' + m[1] + '/gatehouse/window', {}, true).then(function (j) {
+        if (j.opened) { if (tab) tab.close(); return; }
+        if (j.url && tab) { tab.opener = null; tab.location = j.url; }
+        else if (j.url) window.open(j.url, '_blank', 'noopener');
+        else { if (tab) tab.close(); toast(W('gatehouse.not-running.label'), true); }
+      }, function () { if (tab) tab.close(); });
+      return;
+    }
+    if (!OWN_WINDOW || !/^https:\/\//.test(href)) return;
     e.preventDefault();
     var fall = function () { window.open(href, '_blank', 'noopener'); };
-    (gate ? api('/api/p/' + m[1] + '/gatehouse/window', {}, true) : api('/api/outside', { href: href }, true))
-      .then(function (j) { if (!j.opened) fall(); }, fall);
+    api('/api/outside', { href: href }, true).then(function (j) { if (!j.opened) fall(); }, fall);
   });
 })();

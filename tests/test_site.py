@@ -428,7 +428,7 @@ class NoPathInTheSite(unittest.TestCase):
         never = recordings + raws + [os.path.splitext(r)[0] for r in recordings] + [
             self.p["locked"], self.p["onedrive"], self.p["root"], self.tmp, model.LOCKED_PARENT, "_Recording", "GMT2026",
             ".m4a", ".wav", ".mp4", ".vtt", ".xlsx", self.s.key, self.s.key[:12], "?k=", "&k=", "X-Qualcite", "file://"]
-        never += [self.w.cookie.split("=")[1], self.w.desk.key, "qualcite_site_"]
+        never += [self.w.cookie.split("=")[1], self.w.desk.passkey, "qualcite_site_"]
         for name, text in pages(self.site).items():
             for word in never:
                 if name == sitebuild.LAUNCHER and word == self.tmp:
@@ -484,25 +484,79 @@ class NoPathInTheSite(unittest.TestCase):
         self.assertEqual(w.raw("GET", "/_qualcite/state")[0], 403)
         self.assertEqual(w.raw("GET", "/_qualcite/state", headers={"Cookie": "qualcite_site_%d=wrong" % w.port})[0], 403)
         self.assertEqual(w.raw("GET", "/index.html", host="example.com:%d" % w.port)[0], 403)
-        status, head, _b = w.raw("GET", "/_qualcite/enter?k=wrong")
-        self.assertEqual(status, 302)
-        self.assertNotIn("Set-Cookie", head)
-        status, head, _b = w.raw("GET", "/_qualcite/enter?k=" + w.desk.key + "&to=corpus.html")
+        for wrong in ("", "?t=", "?t=wrong", "?k=wrong", "?t=" + w.desk.passkey):
+            status, head, _b = w.raw("GET", "/_qualcite/enter" + wrong)
+            self.assertEqual(status, 302)
+            self.assertNotIn("Set-Cookie", head, wrong)
+        # the pass is given for a ticket this program made, once (6.4.0)
+        ticket = w.desk.tickets.mint()
+        status, head, _b = w.raw("GET", "/_qualcite/enter?t=" + ticket + "&to=corpus.html")
         self.assertEqual((status, head["Location"]), (302, "/corpus.html"))
         self.assertIn("HttpOnly", head["Set-Cookie"])
         self.assertIn("SameSite=Strict", head["Set-Cookie"])
-        self.assertNotIn(w.desk.key, head["Set-Cookie"])                      # the pass is not the key
-        # a page is readable without the pass (anonymised text); a reader's own visit is given it, another site's is not
-        status, head, _b = w.raw("GET", "/index.html", headers={"Sec-Fetch-Site": "cross-site"})
-        self.assertEqual(status, 200)
-        self.assertNotIn("Set-Cookie", head)
-        self.assertIn("Set-Cookie", w.raw("GET", "/index.html", headers={"Sec-Fetch-Site": "none"})[1])
+        self.assertNotIn(ticket, head["Set-Cookie"])                          # the pass is not the ticket
+        self.assertNotIn("Set-Cookie", w.raw("GET", "/_qualcite/enter?t=" + ticket)[1])      # and a ticket is good once
+        self.assertNotEqual(w.desk.tickets.mint(), w.desk.tickets.mint())
+        jar = {"Cookie": w.cookie}
         for rel, kind in (("index.html", "text/html"), ("", "text/html"), ("sources/COORD-Helena.html", "text/html"),
                           ("assets/site.js", "text/javascript"), ("assets/code.js", "text/javascript"),
                           ("search/corpus.js", "text/javascript")):
-            status, head, body = w.raw("GET", "/" + rel)
+            status, head, body = w.raw("GET", "/" + rel, headers=jar)
             self.assertEqual(status, 200, rel)
             self.assertTrue(head["Content-Type"].startswith(kind), rel)
+
+    def test_the_site_shows_nothing_without_the_pass(self):
+        """6.4.0. Until then every page, and search/corpus.js with every interview in it, was
+        given to anything on this computer that asked, and the pass to any request that said
+        it came from a reader (a header any program can send). The pages hold real names."""
+        w = self.w
+        real = [x for x in syn.LEAKS if len(x) > 4 and x[0].isalpha()]
+        for rel in ("", "index.html", "corpus.html", "codebook.html", "search.html", "sources/COORD-Helena.html",
+                    "search/corpus.js", "search/engine.js", "assets/site.js", "assets/code.js", "assets/style.css",
+                    "_qualcite/state", "_qualcite/media/x", "nothing.html", "qualcite-site.json"):
+            for headers in ({}, {"Sec-Fetch-Site": "none"}, {"Sec-Fetch-Site": "same-origin"},
+                            {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Dest": "script", "Referer": "https://example.com/"},
+                            {"Cookie": "qualcite_site_%d=wrong" % w.port}, {"X-Qualcite-Show": "1"}):
+                status, head, body = w.raw("GET", "/" + rel, headers=headers)
+                self.assertEqual(status, 403, (rel, headers))
+                self.assertNotIn("Set-Cookie", head, (rel, headers))          # and the pass is not given for a header
+                text = body.decode("utf-8")
+                self.assertEqual([x for x in real if x in text], [], rel)
+                self.assertNotIn("Shared Ground", text, rel)                  # not even the project's name
+        page = w.raw("GET", "/index.html")
+        self.assertTrue(page[1]["Content-Type"].startswith("text/html"))
+        self.assertIn("Open-site", page[2].decode("utf-8"))                   # a plain page says how it is opened
+        self.assertNotIn("<script", page[2].decode("utf-8"))
+        # what stays open says nothing of the interviews
+        status, _h, body = w.raw("GET", "/_qualcite/ping")
+        self.assertEqual(status, 200)
+        self.assertEqual(sorted(json.loads(body.decode("utf-8"))), ["app", "pid", "project", "shown", "version", "window"])
+        self.assertEqual(w.raw("GET", "/favicon.ico")[0], 204)
+
+    def test_every_answer_carries_the_headers_that_keep_it_to_the_sites_own_pages(self):
+        w, jar = self.w, {"Cookie": self.w.cookie}
+        for rel, headers in (("index.html", jar), ("search/corpus.js", jar), ("assets/style.css", jar), ("index.html", {}),
+                             ("_qualcite/state", jar), ("_qualcite/ping", {}), ("_qualcite/enter", {}), ("nothing.html", jar)):
+            head = w.raw("GET", "/" + rel, headers=headers)[1]
+            self.assertEqual(head.get("Cross-Origin-Resource-Policy"), "same-origin", rel)
+            self.assertEqual(head.get("X-Content-Type-Options"), "nosniff", rel)
+            self.assertEqual(head.get("Referrer-Policy"), "no-referrer", rel)
+            csp = head.get("Content-Security-Policy") or ""
+            for part in ("default-src 'self'", "script-src 'self'", "connect-src 'self'", "object-src 'none'",
+                         "base-uri 'none'", "frame-ancestors 'none'"):
+                self.assertIn(part, csp, rel)
+            self.assertNotIn("unsafe-inline'; img", csp.split("style-src")[0], rel)       # no script written in a page runs
+        head = w.raw("POST", "/_qualcite/code", {"name": "x"})[1]
+        self.assertEqual(head.get("Cross-Origin-Resource-Policy"), "same-origin")
+        # the search page's one written-in script is allowed by its hash, and no other is
+        import base64
+        import hashlib
+        status, head, body = w.raw("GET", "/search.html", headers=jar)
+        inline = re.findall(r"<script>(.*?)</script>", body.decode("utf-8"), re.S)
+        self.assertEqual(len(inline), 1)
+        digest = base64.b64encode(hashlib.sha256(inline[0].encode("utf-8")).digest()).decode("ascii")
+        self.assertIn("'sha256-%s'" % digest, head["Content-Security-Policy"])
+        self.assertNotIn("sha256-", w.raw("GET", "/index.html", headers=jar)[1]["Content-Security-Policy"])
 
     def test_only_the_site_is_served(self):
         jar = {"Cookie": self.w.cookie}
@@ -532,7 +586,7 @@ class NoPathInTheSite(unittest.TestCase):
         slug = state["sources"][self.helena]["slug"]           # 3.2.0: the name of the interview's page, for the search page
         self.assertEqual(self.w.raw("GET", "/sources/%s.html" % slug, headers=jar)[0], 200)
         self.assertEqual(state["sources"][self.helena]["state"], "ok")
-        for word in [i["recording"] for i in self.key["interviews"]] + [self.p["locked"], "recordings", self.w.desk.key,
+        for word in [i["recording"] for i in self.key["interviews"]] + [self.p["locked"], "recordings", self.w.desk.passkey,
                                                                          self.p["root"]]:
             self.assertNotIn(word, body.decode("utf-8"))
         media = "/" + state["media"] + self.helena
@@ -548,7 +602,7 @@ class NoPathInTheSite(unittest.TestCase):
         w = self.w
         julian = next(x["id"] for x in self.s.get(self.P + "summary")["sources"] if x["name"] == "VOL_Julian")
         on_disk = pages(self.site)["sources/VOL-Julian.html"]
-        self.assertEqual(w.raw("GET", "/sources/VOL-Julian.html")[2].decode("utf-8").count("<mark"), on_disk.count("<mark"))
+        self.assertEqual(w.raw("GET", "/sources/VOL-Julian.html", headers={"Cookie": w.cookie})[2].decode("utf-8").count("<mark"), on_disk.count("<mark"))
         made = w.post("code", {"name": "Passing", "description": "made on the site"})["id"]
         try:
             # The page counts in the real wording. A passage chosen there, with a real name in
@@ -564,7 +618,7 @@ class NoPathInTheSite(unittest.TestCase):
             a, b = real.rindex(" ", 0, at - 1) + 1, real.index(" ", at + len(leak) + 1)   # a word either side
             self.assertEqual(w.post("coding", {"source": julian, "start": a, "end": b, "codes": [made],
                                                "note": "from the site"})["added"], 1)
-            live = w.raw("GET", "/sources/VOL-Julian.html")[2].decode("utf-8")
+            live = w.raw("GET", "/sources/VOL-Julian.html", headers={"Cookie": w.cookie})[2].decode("utf-8")
             new = next(c for c in w.get("source/" + julian)["codings"] if c["code"] == made)
             self.assertEqual((new["note"], new["path"], new["user"]), ("from the site", "Passing", "Researcher"))
             self.assertEqual((new["start"], new["end"]), (a, b))                   # the page is told its own positions
@@ -600,7 +654,7 @@ class NoPathInTheSite(unittest.TestCase):
             w.post("code/delete", {"id": made})
             w.post("write")
         self.assertFalse(self.s.get(self.P + "site/status")["stale"])
-        self.assertNotIn("Passing", w.raw("GET", "/codebook.html")[2].decode("utf-8"))
+        self.assertNotIn("Passing", w.raw("GET", "/codebook.html", headers={"Cookie": w.cookie})[2].decode("utf-8"))
 
     def test_the_words_are_saved_through_the_app(self):
         d = self.s.post(self.P + "site/text", {"lede": "Four interviews about two gardens."})

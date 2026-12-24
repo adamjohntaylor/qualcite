@@ -72,12 +72,17 @@ def _stamp():
 
 def _read_json(path):
     with open(path, encoding="utf-8") as f:
+        st = os.fstat(f.fileno())                        # 6.4.0: a file of the project's own, known by one name
+        if st.st_nlink > 1:
+            raise OSError("not a file of the project's own")
         return json.load(f)
 
 
 def _write_json(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".part"
+    if os.path.lexists(tmp):                             # 6.4.0: a link put there is taken away, never written through
+        os.remove(tmp)
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(obj, f, ensure_ascii=False, indent=1)
     os.replace(tmp, path)
@@ -98,7 +103,7 @@ def prompts(study):
     for did in names:
         if not DIALOGUE_RE.match(did):
             continue
-        folder = os.path.join(root, did)
+        folder = study.p.path("gatehouse", "dialogues", did)
         try:
             files = os.listdir(folder)
         except OSError:
@@ -123,7 +128,7 @@ def prompts(study):
 def the_prompt(study, did, stamp):
     if not DIALOGUE_RE.match(str(did or "")) or not STAMP_RE.match(str(stamp or "")):
         raise NotRead("Choose the prompt this answer is for.")
-    path = os.path.join(dialogues_folder(study), did, "prompt-%s.json" % stamp)
+    path = study.p.path("gatehouse", "dialogues", did, "prompt-%s.json" % stamp)
     if not os.path.isfile(path):
         raise NotRead("That prompt is not kept in this project. Choose another.")
     p = _read_json(path)
@@ -147,6 +152,9 @@ def parse(text):
     body = blocks[0] if blocks else text
     try:
         d = json.loads(body)
+    except RecursionError:                               # brackets inside brackets, thousands deep (6.4.0)
+        raise NotRead("Qualcite could not read the answer: it is nested far more deeply than any return form. "
+                      "Paste the block exactly as the AI gave it, from the first { to the last }.")
     except ValueError as err:
         raise NotRead("Qualcite could not read the answer as JSON (%s, line %d). Paste the block exactly as "
                       "the AI gave it, from the first { to the last }." % (err.msg, err.lineno))
@@ -404,7 +412,7 @@ def read_answer(study, did, stamp, text, import_codings):
         result["failures_listed"] = r["failures"][:50]
         kept = {"codebook": d.get("codebook") or [], "codings": d["codings"]}
     when = _stamp()
-    folder = os.path.join(dialogues_folder(study), did)
+    folder = study.p.path("gatehouse", "dialogues", did)
     name = "returned-%s-%s.json" % (stamp, when)
     k = 1
     while os.path.exists(os.path.join(folder, name)):
@@ -428,7 +436,7 @@ def themes(study):
     for did in dids:
         if not DIALOGUE_RE.match(did):
             continue
-        folder = os.path.join(root, did)
+        folder = study.p.path("gatehouse", "dialogues", did)
         for n in sorted(os.listdir(folder)):
             if not (n.startswith("returned-") and n.endswith(".json")):
                 continue
@@ -474,7 +482,7 @@ def prompt_text(study, did, stamp):
     """The prompt an answer was pasted for, as it was copied (with its return form), or ''."""
     if not DIALOGUE_RE.match(str(did or "")) or not STAMP_RE.match(str(stamp or "")):
         return ""
-    folder = os.path.join(dialogues_folder(study), did)
+    folder = study.p.path("gatehouse", "dialogues", did)
     try:
         with open(os.path.join(folder, "prompt-%s.md" % stamp), encoding="utf-8") as f:
             return f.read()
@@ -496,7 +504,7 @@ def stamp_of_themes(study):
     except OSError:
         return ()
     for did in dids:
-        folder = os.path.join(root, did)
+        folder = study.p.path("gatehouse", "dialogues", did)
         try:
             for n in sorted(os.listdir(folder)):
                 if n.startswith("returned-") or n.startswith("prompt-"):

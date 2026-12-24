@@ -27,7 +27,7 @@ import make_synthetic_study as syn      # noqa: E402
 import model                            # noqa: E402
 from fake_model import Fake             # noqa: E402
 import wording                          # noqa: E402
-from test_app import Server             # noqa: E402
+from test_app import Server, lets_in    # noqa: E402
 
 RESULTS = []
 W = wording.text
@@ -58,6 +58,7 @@ def main():
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
+            lets_in(browser, lambda: [server])
             page = browser.new_page(viewport={"width": 1280, "height": 900})
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "status of 400" not in m.text else None)
             page.on("pageerror", lambda e: errors.append(str(e)))
@@ -83,7 +84,7 @@ def main():
                   and W("settings.display.pop-up-title") in page.locator("#se-i-display").inner_text())
             page.keyboard.press("Escape")
             page.check('input[name="sd-display"][value="factory"]')
-            page.wait_for_function("document.querySelector('#toast') && !document.querySelector('#toast').hidden")
+            page.wait_for_function("() => document.querySelector('#toast') && !document.querySelector('#toast').hidden")
             check("the choice is kept in this computer's file, not in the project", machine_file().get("workflow_display") == "factory"
                   and "factory" not in open(os.path.join(p["root"], "qualcite-project.json"), encoding="utf-8").read())
             page.reload()
@@ -98,7 +99,7 @@ def main():
             page.goto(base + "#/p/%s/settings" % pid)
             page.wait_for_selector("#sd-card")
             page.check('input[name="sd-display"][value="words"]')
-            page.wait_for_function("document.querySelector('#toast') && !document.querySelector('#toast').hidden")
+            page.wait_for_function("() => document.querySelector('#toast') && !document.querySelector('#toast').hidden")
             workflow()
             check("Words and bars chosen again: the page as it was", page.locator("#factory").count() == 0
                   and machine_file().get("workflow_display") == "words")
@@ -111,7 +112,7 @@ def main():
                 page.goto(base + "#/p/" + pid)
                 page.reload()
                 page.wait_for_selector("#now", timeout=120000)
-                page.wait_for_function("document.querySelector('#run-parts li')")
+                page.wait_for_function("() => document.querySelector('#run-parts li')")
                 page.wait_for_timeout(300)
 
             def bar():
@@ -497,7 +498,7 @@ def main():
             held = []
             page.route("**/prep/build", lambda rt: held.append(rt))
             page.click('#st-2 [data-act="build"]')
-            page.wait_for_function("document.querySelector('#fp-2').classList.contains('fp-doing')", timeout=10000)
+            page.wait_for_function("() => document.querySelector('#fp-2').classList.contains('fp-doing')", timeout=10000)
             moving = page.evaluate("""() => [document.querySelector('#fp-picture').classList.contains('fp-moving'),
                 getComputedStyle(document.querySelector('#fp-b-2 .fp-m-tick')).animationName]""")
             check("3.6.13: while the table is built, station 3 is amber and its tick is drawn over and over", moving == [True, "fp-tick"], str(moving))
@@ -507,7 +508,7 @@ def main():
                 if held: break
                 page.wait_for_timeout(100)
             held[0].continue_()
-            page.wait_for_function("!document.querySelector('#fp-2').classList.contains('fp-doing')", timeout=120000)
+            page.wait_for_function("() => !document.querySelector('#fp-2').classList.contains('fp-doing')", timeout=120000)
             page.unroute("**/prep/build")
             check("3.6.13: when the table is built, station 3 stops", not page.evaluate("document.querySelector('#fp-picture').classList.contains('fp-moving')"))
             # ---- 3.6.14: step 2's station works while the names are found ---------------------------
@@ -516,7 +517,7 @@ def main():
             held = []
             page.route("**/prep/scan", lambda rt: held.append(rt))
             page.click('#st-1 [data-act="scan"]')
-            page.wait_for_function("document.querySelector('#fp-1').classList.contains('fp-doing')", timeout=10000)
+            page.wait_for_function("() => document.querySelector('#fp-1').classList.contains('fp-doing')", timeout=10000)
             moving = page.evaluate("""() => [document.querySelector('#fp-picture').classList.contains('fp-moving'),
                 getComputedStyle(document.querySelector('#fp-b-1 .fp-m-sweep')).animationName]""")
             check("3.6.14: while the names are found, station 2 is amber and its glass sweeps", moving == [True, "fp-sweep"], str(moving))
@@ -526,7 +527,7 @@ def main():
                 if held: break
                 page.wait_for_timeout(100)
             held[0].continue_()
-            page.wait_for_function("!document.querySelector('#fp-1').classList.contains('fp-doing')", timeout=120000)
+            page.wait_for_function("() => !document.querySelector('#fp-1').classList.contains('fp-doing')", timeout=120000)
             page.unroute("**/prep/scan")
             check("3.6.14: when the names are found, station 2 stops", not page.evaluate("document.querySelector('#fp-picture').classList.contains('fp-moving')"))
             # ---- 3.6.15: step 1's station works while the inbox is sorted ---------------------------
@@ -535,7 +536,7 @@ def main():
             held = []
             page.route("**/prep/sort", lambda rt: held.append(rt))
             page.click('#wf-store [data-act="sort"]')
-            page.wait_for_function("document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=10000)
+            page.wait_for_function("() => document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=10000)
             moving = page.evaluate("""() => [document.querySelector('#fp-picture').classList.contains('fp-moving'),
                 getComputedStyle(document.querySelector('#fp-0 .fp-m-drop')).animationName]""")
             check("3.6.15: while the inbox is sorted, station 1 is amber and a sheet drops into its hopper", moving == [True, "fp-drop"], str(moving))
@@ -545,7 +546,7 @@ def main():
                 if held: break
                 page.wait_for_timeout(100)
             held[0].continue_()
-            page.wait_for_function("!document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=120000)
+            page.wait_for_function("() => !document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=120000)
             page.unroute("**/prep/sort")
             check("3.6.15: when the inbox is sorted, station 1 stops", not page.evaluate("document.querySelector('#fp-picture').classList.contains('fp-moving')"))
             held = []
@@ -553,13 +554,13 @@ def main():
             up = os.path.join(a.shots, "x-upload.vtt")
             open(up, "w").write("WEBVTT\n")
             page.set_input_files("#up-files", up)
-            page.wait_for_function("document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=10000)
+            page.wait_for_function("() => document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=10000)
             check("3.6.15: while Zoom files are added, station 1 is amber", True)
             for _ in range(50):
                 if held: break
                 page.wait_for_timeout(100)
             held[0].fulfill(status=400, json={"error": "a check's stand-in"})
-            page.wait_for_function("!document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=60000)
+            page.wait_for_function("() => !document.querySelector('#fp-0').classList.contains('fp-doing')", timeout=60000)
             page.unroute("**/inbox/upload")
             check("3.6.15: when the files are in, station 1 stops", True)
             # ---- 3.6.11: one card open at a time, but for Expand all ---------------------------

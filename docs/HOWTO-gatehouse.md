@@ -20,6 +20,10 @@ you choose there for the computer you are at (see *Where the settings and the ke
    click *Save the key*, then *Check the key*. That call sends the key and nothing from the project. The
    provider, address and model are on the same card. One set serves every project, on both computers.
    Each button runs Gatehouse for a moment; it need not be started. A change is used from its next call.
+   **Since 6.4.0, if you change the provider or the address and save, the key is forgotten and must be
+   typed again:** a key is sent only to the address it was typed for. A change of model keeps it.
+   Gatehouse's own page opens only from *Open Gatehouse* on the Workflow page (6.4.0): its address typed
+   in or kept as a bookmark shows a page that says so.
 4. **Start Gatehouse.** On the Workflow page, open the card *AI Gatehouse*, under *AI Coding*, click
    *Start Gatehouse*, then *Open Gatehouse*. Its page opens in a new tab. It shows *The outside AI* that is
    set and *What Gatehouse can see*, each as a closed section (click its heading to open it).

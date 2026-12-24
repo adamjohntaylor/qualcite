@@ -41,8 +41,10 @@ import os
 import re
 import secrets
 import socketserver
+import stat
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -57,12 +59,55 @@ import outside                             # noqa: E402
 import settings as settings_file           # noqa: E402
 import wall                                # noqa: E402
 
-VERSION = "6.3.1"                         # kept in step with app/model.py by tests/test_gatehouse.py
+VERSION = "6.4.0"                         # kept in step with app/model.py by tests/test_gatehouse.py
 DEFAULT_PORT = 8795                        # Qualcite itself is 8791; a site's own program takes the next ones
 PORT_TRIES = 10
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"
 OLD_OWN, OLD_PLACE = "workshop", "Qualcite-prompt-workshop"     # its names in 3.2.2, when it was the prompt workshop
-KEY = secrets.token_urlsafe(24)            # made afresh at every start; the page is given it when it loads
+KEY = secrets.token_urlsafe(24)            # made afresh at every start; the page is given it when it loads, and
+                                           # since 6.4.0 only a page in the browser that was let in:
+PASS = secrets.token_urlsafe(24)           # by this cookie, given for a ticket and for nothing else
+TICKETS = {}                               # ticket -> when it stops being good; each is good once
+TICKETS_GUARD = threading.Lock()
+TICKET_KEPT = 300                          # seconds
+NOT_LET_IN = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Qualcite: Gatehouse</title>
+<style>body{font:16px/1.5 system-ui,"Segoe UI",sans-serif;color:#1f2933;background:#f3f4f6;margin:0}
+main{max-width:34em;margin:12vh auto 0;background:#fff;border:1px solid #d5d9df;border-radius:8px;padding:22px 28px 14px}
+h1{font-size:20px;margin:0 0 10px}p{margin:0 0 12px}</style></head>
+<body><main><h1>Gatehouse is not open in this window</h1>
+<p>Gatehouse opens only from Qualcite: on the Workflow page, the card AI Gatehouse, click Open Gatehouse.</p>
+<p>An address typed in, kept as a bookmark or copied from another window does not open it.</p>
+</main></body></html>
+"""
+
+
+def mint():
+    """A ticket for one opening of Gatehouse's page (6.4.0): asked for by the program that
+    started Gatehouse, down the pipe it holds, and put in the address it opens."""
+    now = time.time()
+    with TICKETS_GUARD:
+        for t in [t for t, until in TICKETS.items() if until < now]:
+            del TICKETS[t]
+        while len(TICKETS) >= 40:
+            del TICKETS[next(iter(TICKETS))]
+        ticket = secrets.token_urlsafe(24)
+        TICKETS[ticket] = now + TICKET_KEPT
+    return ticket
+
+
+def spend(given):
+    """True, once, for a ticket this run made that has not been used or run out."""
+    given = str(given or "").encode("utf-8", "replace")
+    now, hit = time.time(), None
+    with TICKETS_GUARD:
+        for t, until in TICKETS.items():
+            if secrets.compare_digest(t.encode("ascii"), given) and until >= now:
+                hit = t
+        if hit is None:
+            return False
+        del TICKETS[hit]
+        return True
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
 README = ("Gatehouse's own folder (Qualcite). Gatehouse keeps here what it makes: the dialogues and\n"
@@ -74,6 +119,15 @@ README = ("Gatehouse's own folder (Qualcite). Gatehouse keeps here what it makes
 
 class NotStarted(Exception):
     pass
+
+
+def is_link(path):
+    """True for a symbolic link or a Windows junction."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag", 0) in (0xA000000C, 0xA0000003)
 
 
 class Gate:
@@ -88,6 +142,10 @@ class Gate:
                              % (EXPORT_NAME, OWN_NAME))
         if not os.path.isdir(project):
             raise NotStarted("The project folder is not there.")
+        for folder in (self.export, self.own):           # 6.4.0: each must be a folder of the project's own.
+            if is_link(folder):                          # A link would give Gatehouse the place it leads to.
+                raise NotStarted("The project's %s folder is a link to another place, not a folder of the "
+                                 "project's own. Gatehouse does not start on it." % os.path.basename(folder))
         self.place = place or settings_file.folder()
         try:
             settings_file.check_place(self.place, (PROGRAM, project))
@@ -97,6 +155,8 @@ class Gate:
         settings_file.carry_from_this_computer(self.place)
         os.makedirs(self.place, exist_ok=True)
         os.makedirs(self.own, exist_ok=True)
+        if is_link(self.own) or is_link(self.export):    # looked at again, with every folder made (6.4.0)
+            raise NotStarted("A folder Gatehouse was given is a link to another place. Gatehouse does not start on it.")
         wall.raise_wall(read=(HERE, self.export), write=(self.own, self.place))
         readme = os.path.join(self.own, "README.txt")
         try:
@@ -135,7 +195,7 @@ class Gate:
         old_place = OLD_PLACE if os.path.basename(self.place) == settings_file.FOLDER_NAME else OLD_PLACE.lower()
         for old, new in ((os.path.join(os.path.dirname(self.own), OLD_OWN), self.own),
                          (os.path.join(os.path.dirname(self.place), old_place), self.place)):
-            if os.path.isdir(old) and not os.path.lexists(new):
+            if os.path.isdir(old) and not is_link(old) and not os.path.lexists(new):
                 try:
                     os.rename(old, new)
                 except OSError:
@@ -229,13 +289,29 @@ class Handler(BaseHTTPRequestHandler):
         given = self.headers.get("X-Qualcite-Key") or ""
         return secrets.compare_digest(given.encode("utf-8"), KEY.encode("utf-8"))
 
-    def send_bytes(self, data, ctype, status=200):
+    def passed(self):
+        """True for the browser that was let in by a ticket: it carries the pass (6.4.0)."""
+        want = PASS.encode("ascii")
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _eq, v = part.strip().partition("=")
+            if k == "qualcite_gate_%d" % self.server.server_port and \
+                    secrets.compare_digest(v.encode("utf-8", "replace"), want):
+                return True
+        return False
+
+    def send_bytes(self, data, ctype, status=200, headers=()):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")          # 6.4.0, with the next
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' "
+                         "'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; "
+                         "base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        for k, v in headers:
+            self.send_header(k, v)
         self.send_header("Connection", "close")         # one request to a connection: the browser is told so,
         self.close_connection = True                    # and never sends a second one down a closing line
         self.end_headers()
@@ -256,7 +332,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(403, "Gatehouse answers on this computer only.")
         path = urlparse(self.path).path
         try:
+            if path == "/enter":                         # let in by a ticket, good once (6.4.0)
+                ticket = (parse_qs(urlparse(self.path).query).get("t") or [""])[0]
+                headers = [("Location", "/")]
+                if spend(ticket):
+                    headers.append(("Set-Cookie", "qualcite_gate_%d=%s; Path=/; HttpOnly; SameSite=Strict"
+                                    % (self.server.server_port, PASS)))
+                return self.send_bytes(b"", "text/plain", 302, headers)
             if path in ("/", "/index.html"):
+                if not self.passed():                    # 6.4.0: the key is given to the window Qualcite opened only
+                    return self.send_bytes(NOT_LET_IN.encode("utf-8"), TYPES[".html"], 403)
                 with open(os.path.join(HERE, "ui", "index.html"), encoding="utf-8") as f:
                     page = f.read().replace("__KEY__", KEY).replace("__VERSION__", VERSION)
                 return self.send_bytes(page.encode("utf-8"), TYPES[".html"])
@@ -366,6 +451,7 @@ def settings_once(request, place=None):
     try:
         if do == "save":
             s.set(request.get("provider"), request.get("address"), request.get("model"))
+            return dict(settings_state(s, place), key_forgotten=bool(getattr(s, "forgot", False)))
         elif do == "key":
             s.set_key(request.get("key"))
         elif do == "forget":
@@ -447,8 +533,12 @@ def main(argv=None):
     if a.stay:
         def watch():
             try:
-                while sys.stdin.buffer.read(1024):
-                    pass
+                while True:
+                    line = sys.stdin.buffer.readline(1024)
+                    if not line:
+                        break
+                    if line.strip() == b"ticket":        # 6.4.0: the program that started this one asks for
+                        say("ticket " + mint())          # a ticket, to open the page with
             except (OSError, ValueError, AttributeError):
                 pass
             httpd.shutdown()

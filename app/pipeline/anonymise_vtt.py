@@ -578,6 +578,8 @@ def main(argv=None):
             manifest.pop(old, None)
             sources.pop(old, None)
             totals["renamed"] += 1
+        if os.path.lexists(os.path.join(out, outname)):      # Qualcite 6.4.0: a link put where the transcript goes
+            os.remove(os.path.join(out, outname))            # is taken away, never written through
         write_vtt(os.path.join(out, outname), r["cues"])
         if res:
             with open(os.path.join(res, outname + ".json"), "w", encoding="utf-8", newline="\n") as f:

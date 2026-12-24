@@ -369,6 +369,7 @@ def _json(path, default):
 
 def _save(path, data):
     tmp = path + ".tmp"
+    model.clear(tmp)                                   # 6.4.0: a link put there is taken away, never written through
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.write("\n")

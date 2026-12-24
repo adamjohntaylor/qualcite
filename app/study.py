@@ -76,6 +76,7 @@ class Study:
         bdir = self.p.path("backups")
         os.makedirs(bdir, exist_ok=True)
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        model.clear(os.path.join(bdir, "project-%s.json" % stamp))   # 6.4.0: never written through a link
         shutil.copyfile(self.p.file, os.path.join(bdir, "project-%s.json" % stamp))
         for x in sorted(x for x in os.listdir(bdir) if x.startswith("project-"))[:-KEEP_BACKUPS]:
             try:
@@ -107,7 +108,15 @@ class Study:
         return next((c for c in self.codes if c["id"] == cid), None)
 
     def text_path(self, src):
-        return self.p.path(*src["text"].split("/")) if src.get("text") else None
+        """Where the source's text is: work/text/<id>.txt in the project folder, and nowhere
+        else. The project file is checked when it is read (model.check_sources) and the
+        path each time it is asked for (model.own_path), so a changed line or a link put in
+        the folder is refused, never followed (6.4.0)."""
+        if not src.get("text"):
+            return None
+        if not (isinstance(src["text"], str) and model.TEXT_RX.match(src["text"])):
+            model.check_sources({"sources": [src]})
+        return self.p.path(*src["text"].split("/"))
 
     def text(self, src):
         """The source's working text, or None if it has not been built into the project yet."""
@@ -119,6 +128,7 @@ class Study:
             if len(self._texts) > 80:
                 self._texts.clear()
             with open(path, encoding="utf-8") as f:
+                model.check_open(f, src["text"])       # 6.4.0: still an ordinary file of the project's own
                 self._texts[key] = f.read()
         return self._texts[key]
 
@@ -173,12 +183,18 @@ class Study:
             code["description"] = description
         return code["id"] if code else None
 
+    def name_taken(self, name, parent, but=None):
+        """True where another code in the same place already has this name."""
+        name, parent = str(name or "").strip().lower(), parent or None
+        return any(str(c.get("name") or "").strip().lower() == name and (c.get("parent") or None) == parent
+                   and c["id"] != but for c in self.codes)
+
     def add_code(self, name, parent=None, description="", color=None):
         name = (name or "").strip()
         if not name:
             raise ValueError("A code needs a name.")
         parent = parent or None
-        if any(c["name"].lower() == name.lower() and c.get("parent") == parent for c in self.codes):
+        if self.name_taken(name, parent):
             raise ValueError("There is already a code called %r there." % name)
         code = {"id": new_id(), "name": name, "parent": parent, "description": description or "",
                 "color": color or None, "created": now()}
@@ -194,6 +210,13 @@ class Study:
             parent = d["parent"] or None
             if parent and parent in self.descendants(code["id"]):
                 raise ValueError("A code cannot be moved under itself.")
+        # 6.4.0: a code renamed or moved is not given the name of another code in the same place
+        name = (str(d["name"]).strip() or code["name"]) if "name" in d else code["name"]
+        parent = (d["parent"] or None) if "parent" in d else (code.get("parent") or None)
+        if (name.strip().lower(), parent) != (str(code["name"]).strip().lower(), code.get("parent") or None) \
+                and self.name_taken(name, parent, but=code["id"]):
+            raise ValueError("There is already a code called %r there." % name)
+        if "parent" in d:
             code["parent"] = parent
         for k in ("name", "description", "color"):
             if k in d:

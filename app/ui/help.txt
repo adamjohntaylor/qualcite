@@ -97,10 +97,11 @@ Starting and stopping
 - **Start:** double-click the *Qualcite* shortcut on the Desktop, or `Qualcite.cmd` in the Qualcite folder. Qualcite opens in a window of its own.
 - **Stop:** close the window.
 - If you close the window while Qualcite is working (a draft, the run, a package being written), the work goes on with no window, and Qualcite stops by itself when the work is done. To see how far it has got, start Qualcite again.
-- Starting Qualcite while it is running brings its window to the front.
+- Starting Qualcite while it is running brings its window to the front, or opens it again if it was closed while Qualcite worked.
+- **Qualcite opens only in the window it opens for itself** (since version 6.4.0). Its address typed into a browser, kept as a bookmark or copied from another window shows a page that says to start Qualcite again. This is so that another program on this computer, or a page of another website, cannot ask Qualcite for its pages. It does not protect against a program that runs under your own Windows account and reads your files itself: nothing in Qualcite can.
 - The **-** and **+** buttons at the top of every page, to the left of *runs on this computer*, make everything on the page smaller or larger, by the same steps as zoom in a browser (50% to 200%). The size is kept on this computer. Rest the pointer on either button to see the size now.
-- The window is Microsoft Edge's, without its tabs and address bar. Find (Ctrl+F), zoom (Ctrl with + or -), print (Ctrl+P) and back (Alt+Left) work as in a browser. Where Edge is not on the computer, Qualcite opens in your browser, and a small box stays open: click OK in it to stop Qualcite.
-- `Qualcite.cmd console` starts Qualcite as it was before version 5.1: a blue window stays open, your browser shows Qualcite at `http://localhost:8791`, and closing the blue window stops it.
+- The window is Microsoft Edge's, without its tabs and address bar. Find (Ctrl+F), zoom (Ctrl with + or -), print (Ctrl+P) and back (Alt+Left) work as in a browser. Where Edge is not on the computer, Qualcite opens in your browser, and a small box stays open: click OK in it to stop Qualcite. If you close the browser's tab, start Qualcite again to open it again.
+- `Qualcite.cmd console` starts Qualcite as it was before version 5.1: a blue window stays open, your browser shows Qualcite, and closing the blue window stops it. The address it prints works once; press Enter in the blue window to open Qualcite again.
 - Your work is saved as you go. There is no Save button.
 - If a page says it is out of date, reload it (F5).
 
@@ -547,6 +548,7 @@ Where Qualcite cannot be sure which name a marker stood for, the marker is left 
 ## Opening it
 
 **Open the site** (Workflow page, step 4: click the green *site* segment), or `Open-site.cmd` in its folder | Opens the site in a window of its own, as Qualcite's: maximised, with no tabs and no address bar. You can read, play, code and correct. Close the window to stop the site. A site built before version 6.1.0 opens in your browser beside a green window until it is built again.
+The site opens only this way (since 6.4.0) | The site shows real names, so its program shows nothing to a browser it did not open itself: no page, no search, no recording. Its address typed in, kept as a bookmark or copied from another window shows a page that says how to open it. If the site is running and you have lost its window or tab, open it again in the same way: the running site shows itself.
 `index.html` in its folder | Opens the pages as last built. They can be read and searched, but not played or coded.
 
 ## What is on it
@@ -585,6 +587,8 @@ Click a highlighted passage to see its codes, change its note, or remove a code.
 ## The codebook {#codebook}
 
 On the site's Codebook page, **Edit the codebook** adds a code or changes its name, description, parent and colour. **Merge** and **Delete** cannot be undone, so each is clicked twice.
+
+**Names in a code or a note (since 6.4.0).** The site shows real names, but the codebook and the notes on codings are kept in the project folder, which is anonymised and may be given to an AI. So a code's name, its description and a note go through your Anonymisation Table before they are kept: a name the table holds is replaced by what the table gives for it, as in the interviews, and the page says so in one line. *Write the AI export* does the same for codes and notes typed earlier, and says how many it changed; the codebook as it was is kept in the locked store, folder `backups`. <span class="small">Only what the table holds is replaced. A name the table does not hold stays as you typed it, and Qualcite does not stop a word because it has a capital, since the names of codes are full of them. Do not type a real name into a code or a note. Copies of the project file made before 6.4.0, in the project folder's `backups`, still hold whatever was typed then.</span>
 
 ## Building the site again {#rebuild}
 
@@ -718,6 +722,9 @@ A page of the site is silent and cannot be coded | It was opened from `index.htm
 "The site folder could not be replaced" | Close the site's window, wait a moment, and build again.
 An import from NVivo leaves an interview out because its "text differs" | Export a fresh `.qdpx` from Qualcite, open that in NVivo, and code there.
 "This page is out of date" | Press F5.
+"Qualcite is not open in this window", or "This site is not open in this window" | The address was typed, bookmarked or copied. Start Qualcite, or open the site, in the usual way: each opens only in the window it opens for itself.
+"The project file has been changed by something other than Qualcite", or a file or folder "is a link to another place" | Qualcite found something in the project folder that could lead it outside that folder, and has read and written nothing. If you did not do it yourself, look at what has had access to the project folder. The message says what to put back or take away.
+A code is refused because "there is already a code called that there" | With a name from your table replaced, the code would have the same name as another in the same place. Give it another name, or merge the two.
 The browser says the page cannot be reached | The blue window was closed. Start Qualcite again.
 `Qualcite.cmd` shows an error about Python | Install Python 3 from python.org and tick "Add Python to PATH".
 More recordings than transcripts, or the other way round | This need not be a fault. Zoom often saves more than one video of a meeting, and a video may have no transcript. To see which recordings go with no transcript, which transcripts have several, and which have none, open PowerShell in the Qualcite folder and run:<br>`py -3 -B tools\recordings_check.py "the project folder"`<br>It changes nothing. It shows file names, so read it on your own screen.

@@ -150,7 +150,7 @@ class TheRunningProgram(unittest.TestCase):
 
     def test_links_out_and_gatehouses_window_are_refused(self):
         self.assertEqual(self.s.post("/api/outside", {"href": "https://creativecommons.org/"}), {"opened": False})
-        self.assertEqual(self.s.post(self.P + "gatehouse/window", {}), {"opened": False})
+        self.assertEqual(self.s.post(self.P + "gatehouse/window", {}), {"opened": False, "url": ""})   # 6.4.0: no Gatehouse runs
 
     def test_only_a_website_may_be_opened_outside(self):
         self.assertTrue("https://creativecommons.org/".startswith(qualcite.OUTSIDE))

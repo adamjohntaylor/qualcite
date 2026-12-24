@@ -170,6 +170,13 @@ class Settings:
         if not MODEL_SHAPE.match(model):
             raise NotKept("The model's name should be the one the provider gives it, like claude-opus-5-5: "
                           "letters, numbers, dots and hyphens, with no spaces.")
+        # 6.4.0: a key belongs to the provider and the address it was typed for. Where either changes
+        # the saved key is forgotten, before the new address is kept, and must be typed again: otherwise
+        # anything that could change the address could have the key sent to an address of its choosing.
+        moved = keep and self.has_key() and (provider, address) != (self.d.get("provider"), self.d.get("address"))
+        if moved:
+            self.forget_key()
+        self.forgot = bool(moved)
         self.d.update(provider=provider, address=address, model=model)
         wall.set_address(host, port)
         if keep:

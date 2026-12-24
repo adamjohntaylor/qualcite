@@ -285,7 +285,7 @@ Adam's review of 0.18.0 (2026-12-02) found two faults, and 1.0.0 answers both. W
 - **The project as it is now.** Every page is made afresh from the project (`sitebuild.Site.routes`), by the same builder that writes the folder, and made again only when the project file or a text has changed. The pages in the folder are what `index.html` shows from disk; when they are older than the project, a line at the top of each served page says so and offers *Write the pages to the folder* (the same build).
 - **Recordings** are played by interview id from the locked store (`_qualcite/media/<id>`), with ranges, as before.
 - **Coding** (`app/sitekit/code.js`): on an interview's page, a selection is placed in the text by the turn's own position (`data-o` on each turn) plus the code points before it, and sent with a code; a click on a highlight shows its codings, with a note to save and a way to remove each. On the Codebook page a code is added, renamed, described, moved, coloured, merged or deleted (the last two on a second click; no browser dialog). Each change goes through `Study` (the same `add_codings`, `add_code` and the rest that the app's pages used), is saved in the project file, and the `.qdpx` is written a moment later (`Desk.touch`).
-- **Who may ask.** Requests must be addressed to this computer at this port. The program opens the browser at an address carrying a key made at that start, and answers with a pass: a session cookie, `HttpOnly`, `SameSite=Strict`, which is not the key. A page the reader opens themselves (a bookmark, a typed address) is given the pass too; a visit that arrives from another website is not. The pages themselves, being anonymised text, are readable without it. The state of the project, the recordings and every change need it; a change also needs a header a form cannot send (`X-From-Site`) and, where the browser says where it came from, the site's own origin. The pass opens nothing of the workflow program's.
+- **Who may ask (as first built; replaced at 6.4.0 by section 24, which prevails).** Requests must be addressed to this computer at this port. The program opens the browser at an address carrying a key made at that start, and answers with a pass: a session cookie, `HttpOnly`, `SameSite=Strict`, which is not the key. A page the reader opens themselves (a bookmark, a typed address) is given the pass too; a visit that arrives from another website is not. The pages themselves, being anonymised text, are readable without it. The state of the project, the recordings and every change need it; a change also needs a header a form cannot send (`X-From-Site`) and, where the browser says where it came from, the site's own origin. The pass opens nothing of the workflow program's.
 - **Two programs, one project file.** Each reads the project file again when the other has written it (`Study.fresh`) before it changes anything. Two changes in the same instant from the two programs could still lose one; the researcher works in one at a time.
 
 **Not tested on Windows at the time of writing:** `Open-site.cmd` itself, *Open the site* (which uses `os.startfile`), and replacing the site's folder while the site's window is open (the program moves its working folder out of the site so that the folder can be replaced, but a Command Prompt window started in the folder may hold it).
@@ -1039,3 +1039,61 @@ Adam asked how Qualcite could "appear" not to be running in a browser while keep
 
 **Known limits.** Find, print, zoom and back are by keyboard only (pressed in the window in Windows Sandbox at 6.1.0: all four work). An outside link in Gatehouse's own page opens an ordinary Edge window. If a library is missing, a start with no console fails silently before Qualcite can say so: `Qualcite.cmd console` shows the reason. What another university's policies do to Edge's app mode is not known; the fallback is the browser.
 
+## 24. Who is let in, and what the project folder may lead to (6.4.0, 2026-12-24)
+
+Qualcite 6.3.1 was tested on the invented study on 24 December 2026 (`docs/security/`). Four weaknesses were put right as 6.4.0, with two more in Gatehouse that Adam added the same day. This section is the design of what replaced them. It prevails over "Who may ask" in section 13 and over anything earlier that says a site's pages are readable without the pass.
+
+### What is defended against, and what is not
+
+Both programs answer on this computer only (`127.0.0.1`), which keeps other computers out. It does not keep out **another program on this computer**, or **a page of another website open in a browser here**: either can ask `127.0.0.1` for a page. And the project folder is one an AI may be given, with leave to write in it: **what is in that folder cannot be trusted to say where a file is**.
+
+**Not defended against, and said in Help:** a program running under the researcher's own Windows account can read the researcher's files directly, the locked store included, whatever Qualcite does. What follows stops reading by accident, by another website, and by a tool that merely fetches an address or is given the project folder. It does not stop malware.
+
+### 1. A site shows nothing without the pass
+
+Since version 2 a site's pages hold real names. `app/siteserve.py` now gives **no page, script, style, recording or state** to a request without the pass. What stays open says nothing of the interviews: `_qualcite/ping` (that a site is running, for a second start), `_qualcite/enter` and `favicon.ico`. Without the pass a page is answered with a small plain page (status 403) that says how the site is opened; anything else with a plain reason.
+
+**The pass** is a cookie made afresh at every start, `HttpOnly` and `SameSite=Strict`. It is given for **a ticket** and for nothing else: no longer for a request that says it comes from a reader (`Sec-Fetch-Site`), which any program can say. This reverses the choice recorded in section 13, made when a site's pages were anonymised.
+
+**A ticket** (`app/entry.py`, `Tickets`) is a long random word the program makes each time *it* opens a window or a browser, or prints its address. It is in the address the browser is started with, so it is good **once**: Windows shows the address a browser was started with to other programs of the same account, and a ticket read from there has already been used. A ticket given to a browser runs out after five minutes if never used; a printed one does not run out, and is still good only once.
+
+**Nobody is locked out.** A second start (*Open-site* clicked while the site is running) cannot let a browser in, having no ticket to give: it asks the running program to show the site (`X-Qualcite-Show`, a header a page of another website cannot send), and the running program opens its window again, or the browser, at an address with a ticket of its own. The one asking is told only that it was done. A bookmark to a site's address, and an address typed in, no longer open it.
+
+**Every answer** carries `Cross-Origin-Resource-Policy: same-origin` (another website cannot load it by any tag), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and a `Content-Security-Policy`: scripts from the site itself only, and the one script written into the Search page by its hash; nothing fetched from, sent to or framed by anywhere else; styles written in a page allowed, since the pages use them and they run nothing.
+
+A package, and a page opened from disk, have no program behind them and are as they were.
+
+### 2. The workflow gives its key only to its own window
+
+The same in `app/qualcite.py`: `/enter` with a ticket gives the pass; `/` puts the key in the page only for a request that carries the pass, and otherwise answers with a plain page that says to start Qualcite again. The key is what every request to the workflow needs, and it opens step 3's list (the wording of the raw transcripts) and the folder picker. Every start has a ticket: the window, the browser where Edge is not found, the address printed in a console (which works once; Enter in the console opens it again with a new ticket), and a second start, which the running Qualcite answers by showing itself. Reloading the page (F5) works for as long as the browser has the pass. The interface's own files (`/ui/`) hold nothing private and stay open. The same headers as a site's.
+
+### 3. A name typed on the site is replaced before it reaches the project
+
+A code's name and description and a coding's note are typed on the site, where the interviews are read with real names, and kept in the project file. Each now goes through the table first, by the function step 3 uses (`edits.through_table`), as a corrected turn has since 1.9.1, and what the table writes is what is kept. The page says so in one line when something was replaced; there is no question. Where two codes in one place would be left with one name the change is refused with the reason. Where the table cannot be read the change is refused, with the reason a correction gives.
+
+***Write the AI export* does the same for what is already there** (`edits.sweep`, `qualcite.names_swept`): every code's name and description and every note, so that what was typed before 6.4.0, or a name added to the table since, does not go out. It says how many it changed, and the `.qdpx` file is written again at once. The codebook and notes as they were are kept first, **in the locked store** (`backups/codebook-before-names-replaced-<date>.json`), not in the project folder: they hold what was replaced.
+
+**The limit.** Only what the table holds is replaced. A name the table does not hold passes, and a word with a capital is not held back as it is in a corrected turn, since the names of codes are full of them. Help says so. **Not changed:** the earlier copies of the project file in the project folder's `backups` (the last 40) and of the codebook in `backups/codebook` still hold whatever was typed before; Gatehouse's study description and dialogue are sent as typed (Adam, 2026-12-16); the project's own words for its site and the labels of its groups are typed on Qualcite's pages and are not put through the table.
+
+A pasted answer nested thousands deep is refused in plain words (`answers.parse`), where it was an error.
+
+### 4. The project file cannot point outside the project folder
+
+`qualcite-project.json` is plain text in the folder an AI may be given. One line changed in it (a source's `text`), or a link put where a text should be, made *Write the AI export* copy a raw transcript out of the locked store. Now:
+
+- **The shape of what the file says** is checked each time it is read (`model.check_sources`): a source's `id` is letters, numbers, `_` and `-`; its `file` is a bare name ending `.vtt`; its `text` is `work/text/<id>.txt`. Anything else and the project is not opened: the message names the interview, says the file has been changed by something other than Qualcite, and points to the copies in `backups`.
+- **Every path in the project folder** is made by `Project.path`, which since 6.4.0 walks from the project folder down (`model.own_path`) and refuses a symbolic link or a junction on the way, and a file that is also a file somewhere else under another name (a hard link: more than one link). A OneDrive file not yet on this computer is neither. The file is looked at once more when open (`model.check_open`).
+- **Nothing is written through a link.** A file is written under another name beside it and put in its place (`model.write_text`, `write_json`), and whatever already has the other name is taken away first (`model.clear`); the writers that had a temporary name of their own do the same (`exchange.note_holds`, `qdpx.write_picture`, `draft._save`, `answers._write_json`, `handover._write`, `Study.backup`, the anonymised transcript in `app/pipeline/anonymise_vtt.py`).
+- **Gatehouse** is not started on an `ai_export` or `gatehouse` folder that is a link (checked by the door, by Gatehouse at its start, and again when every folder is made; the old folder name `workshop` is not renamed if it is a link), and its wall refuses a hard link in the folders it was given, which has no other path to tell it by.
+
+Refusals are loud and nothing is written. **Left:** between the look and the use there is a moment; a program that can write in the project folder at exactly that moment is the malware this does not claim to stop.
+
+### 5. Gatehouse: the key belongs to its address, and its page is let in the same way
+
+Found on 6.3.1 the same day and added by Adam: a program that had the workflow's key could save a new address for the outside AI and ask for a check, and Gatehouse then sent the API key to that address. Fix 2 takes away the key; and **when the provider or the address changes, Gatehouse forgets the saved API key** (`gatehouse/settings.py`, `Settings.set`), before the new address is kept, and it must be typed again. The Settings card says so.
+
+**Gatehouse's own front page** gave its key to anything that asked; the key lets a dialogue be sent, which spends the researcher's credit. It now gives it only with the pass, given for a ticket (`/enter`). Gatehouse makes the ticket and the main program asks for it down the pipe it started Gatehouse with (`gatehousedoor.Door.enter_url`): no connection is made, and nothing of `gatehouse/` imports from `app/`, so Gatehouse has its own few lines for this. In Qualcite's own window Qualcite opens Gatehouse's window at that address; in a browser the page asks for the address and opens it.
+
+### Checks
+
+`tests/test_security.py` (fixes 3 and 4), `tests/test_site.py` (`test_the_site_shows_nothing_without_the_pass` and its neighbours), `tests/test_app.py` (`Requests`), `tests/test_gatehouse.py` (the key forgotten; the page let in by a ticket; the hard link). Each fails on 6.3.1. The checks themselves are let in as a researcher is: the workflow by the address it prints, a site by a ticket its program makes, Gatehouse by a ticket asked for down its pipe.

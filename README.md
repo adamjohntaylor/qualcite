@@ -8,6 +8,8 @@ Version 6.1.0 (2026-12-20, when a built site was given a window of its own too; 
 
 Double-click `Qualcite.cmd`, or the *Qualcite* shortcut `Setup.cmd` puts on the Desktop. Since 6.0.0 Qualcite opens in a window of its own, maximised, with no tabs and no address bar (it is Microsoft Edge in its "app mode", with a profile of Qualcite's own that signs in to nothing), and no console window is left open. Close the window to stop; while Qualcite is working it goes on with no window and stops when the work is done, and starting it again brings the window back. Where Edge is not found Qualcite opens in your browser, with a small box to stop it. `Qualcite.cmd console` starts it as before 6.0.0: a blue window stays open and your browser opens at http://localhost:8791. If another program is already using that port, Qualcite takes the next free one. The Help page inside the app covers every page in plain language.
 
+Since 6.4.0 Qualcite, a built site and Gatehouse each open only in the window they open for themselves: an address typed into a browser, kept as a bookmark or copied from another window shows a page that says how to open it. A site holds real names, and before 6.4.0 any program on the computer could ask an open site for its pages. What was tested, on an invented study, and what was not, is in `docs/security/`. Nothing there says Qualcite is secure: a program running under your own Windows account can read your files whatever Qualcite does.
+
 ## Where things are kept
 
 Every project has two places, and neither is inside the other.

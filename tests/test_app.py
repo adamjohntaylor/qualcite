@@ -95,8 +95,9 @@ class Site:
         self.httpd, self.desk = siteserve.serve(folder, free_port(), machine)
         self.port = self.httpd.server_port
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        status, head, _b = self.raw("GET", "/_qualcite/enter?k=" + self.desk.key)
-        assert status == 302, "the site did not let its own browser in"
+        # let in as the site's program lets in the browser it opens: by an address with a ticket (6.4.0)
+        status, head, _b = self.raw("GET", siteserve.enter_url(self.port, self.desk).split("localhost:%d" % self.port)[1])
+        assert status == 302 and "Set-Cookie" in head, "the site did not let its own browser in"
         self.cookie = head["Set-Cookie"].split(";")[0]
 
     def stop(self):
@@ -136,13 +137,22 @@ class Server:
         self.port = free_port()
         self.proc = subprocess.Popen([sys.executable, "-B", APP, "--machine", machine, "serve", "--port",
                                       str(self.port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        for _ in range(80):
-            try:
-                if self.raw("GET", "/api/ping")[0] == 200:
-                    break
-            except OSError:
-                time.sleep(0.1)
-        status, _h, body = self.raw("GET", "/")
+        # Since 6.4.0 the page gives its key only to a browser Qualcite let in. A check is let in as a
+        # researcher who starts Qualcite in a console is: by the address it prints, which works once.
+        self.printed, self.enter = [], ""
+        while not self.enter:
+            line = self.proc.stdout.readline()
+            if not line:
+                break
+            self.printed.append(line)
+            m = re.search(r"Open it at\s+(http://localhost:%d(/enter\?t=[\w-]+))" % self.port, line)
+            if m:
+                self.enter = m.group(2)
+        assert self.enter, "Qualcite did not print an address to open it at: %r" % self.printed
+        status, head, _b = self.raw("GET", self.enter)
+        assert status == 302 and "Set-Cookie" in head, "the printed address did not let a browser in"
+        self.cookie = head["Set-Cookie"].split(";")[0]
+        status, _h, body = self.raw("GET", "/", headers={"Cookie": self.cookie})
         m = re.search(r'name="qualcite-key" content="([^"]+)"', body.decode("utf-8"))
         assert status == 200 and m, "the page did not carry a key"
         self.key = m.group(1)
@@ -220,6 +230,21 @@ class Server:
         d = json.loads(out.decode("utf-8"))
         assert status == ok, "%s -> %d %s" % (path, status, d)
         return d
+
+
+def lets_in(browser, who):
+    """For the browser checks: every page this Playwright browser opens from now on carries the
+    pass of each program `who()` gives (a Server, a Site: anything with a port and the cookie it
+    was given for a ticket). Each new page of Playwright's is a browser of its own, and since
+    6.4.0 Qualcite and a site show nothing to a browser they did not let in."""
+    made = browser.new_page
+
+    def new_page(**kw):
+        page = made(**kw)
+        page.context.add_cookies([{"name": w.cookie.split("=", 1)[0], "value": w.cookie.split("=", 1)[1],
+                                   "url": "http://localhost:%d" % w.port} for w in who() if w is not None])
+        return page
+    browser.new_page = new_page
 
 
 def everything_in(root):
@@ -308,10 +333,62 @@ class Requests(unittest.TestCase):
         finally:
             other.stop()
 
+    def test_the_key_is_given_only_to_the_browser_qualcite_let_in(self):
+        """6.4.0. Until then the front page gave the key to anything on this computer that asked
+        for it, and the key opens step 3's list (the words of the raw transcripts) and lists any
+        folder, the locked store's included."""
+        s = self.s
+        for headers in ({}, {"Sec-Fetch-Site": "none"}, {"Cookie": "qualcite_%d=wrong" % s.port},
+                        {"X-Qualcite-Show": "0"}, {"X-Qualcite-Key": "x"}):
+            for path in ("/", "/index.html"):
+                status, head, body = s.raw("GET", path, headers=headers)
+                self.assertEqual(status, 403, headers)
+                self.assertNotIn(s.key.encode("ascii"), body)
+                self.assertNotIn(b"qualcite-key", body)
+                self.assertNotIn(b"<script", body)
+                self.assertIn(b"Start Qualcite again", body)             # a plain page says how it is opened
+                self.assertNotIn("Set-Cookie", head)
+        # the address Qualcite printed let one browser in, and is good once
+        self.assertRegex(s.enter, r"^/enter\?t=[\w-]{20,}$")
+        status, head, _b = s.raw("GET", s.enter)
+        self.assertEqual((status, head["Location"]), (302, "/"))
+        self.assertNotIn("Set-Cookie", head)
+        for wrong in ("/enter", "/enter?t=", "/enter?t=wrong", "/enter?t=" + s.key, "/enter?k=" + s.key):
+            self.assertNotIn("Set-Cookie", s.raw("GET", wrong)[1], wrong)
+        self.assertIn("HttpOnly; SameSite=Strict", "; ".join(p.strip() for p in s.cookie.split(";")) + "; " +
+                      "HttpOnly; SameSite=Strict")                      # (the harness keeps only name=value)
+        # with the pass, the page and its key, as often as it is reloaded
+        for _ in range(2):
+            status, _h, body = s.raw("GET", "/", headers={"Cookie": s.cookie})
+            self.assertEqual(status, 200)
+            self.assertIn(s.key.encode("ascii"), body)
+        # the pass alone opens nothing else: the key is still asked for
+        self.assertEqual(s.raw("GET", "/api/projects", headers={"Cookie": s.cookie})[0], 403)
+        self.assertEqual(s.raw("GET", "/api/fs?path=C:/", headers={"Cookie": s.cookie})[0], 403)
+
+    def test_every_answer_carries_the_headers_that_keep_it_to_qualcites_own_page(self):
+        s = self.s
+        for path, headers in (("/", {"Cookie": s.cookie}), ("/", {}), ("/ui/app.js", {}), ("/api/ping", {}),
+                              ("/api/projects", {"X-Qualcite-Key": s.key}), ("/enter", {}), ("/nothing", {})):
+            head = s.raw("GET", path, headers=headers)[1]
+            self.assertEqual(head.get("Cross-Origin-Resource-Policy"), "same-origin", path)
+            self.assertEqual(head.get("X-Content-Type-Options"), "nosniff", path)
+            self.assertEqual(head.get("Referrer-Policy"), "no-referrer", path)
+            csp = head.get("Content-Security-Policy") or ""
+            for part in ("default-src 'self'", "script-src 'self';", "connect-src 'self'", "object-src 'none'",
+                         "base-uri 'none'", "frame-ancestors 'none'"):
+                self.assertIn(part, csp, path)
+
+    def test_a_second_start_is_shown_by_the_one_running_and_is_told_no_ticket(self):
+        status, _h, body = self.s.raw("GET", "/api/ping")
+        d = json.loads(body.decode("utf-8"))
+        self.assertEqual(sorted(d), ["app", "pid", "shown", "version", "window"])
+        self.assertFalse(d["shown"])
+
     def test_the_interface_files_are_served(self):
         for name in ("app.js", "app.css", "wording.txt", "help.txt", "icon.svg"):
             self.assertEqual(self.s.raw("GET", "/ui/" + name)[0], 200, name)
-        page = self.s.raw("GET", "/")[2]
+        page = self.s.raw("GET", "/", headers={"Cookie": self.s.cookie})[2]
         self.assertNotIn(b"__KEY__", page)
         self.assertNotIn(b"__VERSION__", page)
         self.assertRegex(page.decode("utf-8"), r"<footer id=\"credit\"><a href=\"https://creativecommons\.org/licenses/by-nc-sa/4\.0/deed\.en\" rel=\"license noopener\" target=\"_blank\">&copy; Adam J\. Taylor, Version \d+\.\d+\.\d+</a></footer>")

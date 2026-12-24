@@ -321,9 +321,7 @@ def counts(r):
 # making a job ready: the instructions an AI is told to follow
 # --------------------------------------------------------------------------
 def _write(path, text):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    model.write_text(path, text)                     # 6.4.0: beside it and into its place, never through a link
 
 
 def _listing(names, none="(none)"):

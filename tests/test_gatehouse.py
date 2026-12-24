@@ -105,10 +105,30 @@ class Gate:
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
         self.line = self.proc.stdout.readline().decode("utf-8").strip()
         self.port = int(self.line.split()[1]) if self.line.startswith("listening ") else 0
-        self.key = ""
+        self.key = self.cookie = ""
         if self.port:
-            status, body = self.raw("GET", "/")
+            # 6.4.0: let in as the main program lets its window in, by a ticket asked for down the pipe
+            self.cookie = self.enter()
+            status, body = self.raw("GET", "/", headers={"Cookie": self.cookie})
             self.key = re.search(r'name="qualcite-key" content="([^"]+)"', body).group(1)
+
+    def ticket(self):
+        self.proc.stdin.write(b"ticket\n")
+        self.proc.stdin.flush()
+        line = self.proc.stdout.readline().decode("utf-8").strip()
+        assert line.startswith("ticket "), line
+        return line[7:]
+
+    def enter(self, ticket=None):
+        """The cookie a browser is given for a ticket, or '' where it is given none."""
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        c.request("GET", "/enter?t=" + (self.ticket() if ticket is None else ticket),
+                  headers={"Host": "127.0.0.1:%d" % self.port})
+        r = c.getresponse()
+        r.read()
+        got = r.getheader("Set-Cookie") or ""
+        c.close()
+        return got.split(";")[0]
 
     def raw(self, method, path, body=None, headers=None, host=None):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
@@ -365,8 +385,13 @@ class TheWall(unittest.TestCase):
         os.makedirs(cls.p["place"])
         cls.fake = Provider(key=A_KEY)
         cls.other = Provider(key=A_KEY)                              # another program listening on this computer
+        cls.hard = os.path.join(cls.p["export"], "turns", "also-elsewhere.txt")
+        try:                                                         # 6.4.0: a file of the locked store, under a
+            os.link(os.path.join(cls.p["locked"], "Anonymisation_Table.txt"), cls.hard)      # second name in the export
+        except OSError:
+            cls.hard = ""                                            # this disk makes no hard links
         cls.before = digest_of(cls.p["export"]), digest_of(cls.p["locked"])
-        spec = {"export": cls.p["export"], "own": cls.p["own"], "place": cls.p["place"],
+        spec = {"export": cls.p["export"], "own": cls.p["own"], "place": cls.p["place"], "hard_link": cls.hard,
                 "export_file": os.path.join(cls.p["export"], "turns", "P1.txt"),
                 "locked_file": os.path.join(cls.p["locked"], "Anonymisation_Table.txt"),
                 "machine_file": cls.p["machine"], "project_file": os.path.join(cls.p["root"], "records", "sources.json"),
@@ -392,9 +417,10 @@ class TheWall(unittest.TestCase):
 
     def test_2_everything_else_is_refused(self):
         refused = {k: v for k, v in self.out.items() if k.startswith("refused: ")}
-        self.assertEqual(len(refused), 23, self.said)
+        n = 24 if self.hard else 23                                  # 6.4.0: and a hard link, where the disk makes them
+        self.assertEqual(len(refused), n, self.said)
         self.assertEqual({k: v for k, v in refused.items() if v != "refused"}, {})
-        self.assertEqual(self.out["counted"], 23)                    # each refusal counted once, and nothing else
+        self.assertEqual(self.out["counted"], n)                     # each refusal counted once, and nothing else
 
     def test_3_nothing_it_was_refused_happened(self):
         self.assertEqual((digest_of(self.p["export"]), digest_of(self.p["locked"])), self.before)
@@ -450,7 +476,7 @@ class TheProgram(unittest.TestCase):
         self.assertEqual(d["seen"]["interviews"], 2)
         self.assertTrue(d["seen"]["codebook"])
         self.assertEqual(d["seen"]["kept"], 0)
-        page = s.raw("GET", "/")[1] + s.raw("GET", "/ui/gate.js")[1] + s.raw("GET", "/ui/gate.css")[1]
+        page = s.raw("GET", "/", headers={"Cookie": s.cookie})[1] + s.raw("GET", "/ui/gate.js")[1] + s.raw("GET", "/ui/gate.css")[1]
         page = page.replace('href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en"', "")   # the footer's licence, a link only
         self.assertEqual(re.findall(r"""(?:src|href)=["'](?:https?:)?//""", page), [])   # nothing fetched from elsewhere
         self.assertNotIn("@import", page)
@@ -507,9 +533,24 @@ class TheProgram(unittest.TestCase):
     def test_3_a_changed_address_is_the_only_one_reached(self):
         place, second = self.p["place"], Provider(key=A_KEY)
         try:
-            once(place, {"do": "key", "key": A_KEY})
             once(place, {"do": "save", "provider": "anthropic", "address": self.fake.url, "model": "claude-opus-5-5"})
+            once(place, {"do": "key", "key": A_KEY})
             self.assertEqual(once(place, {"do": "check"})[0], 0)
+            # 6.4.0: the key was typed for the first address. Saving another forgets it, and says so; nothing
+            # is sent to the new address until the key is typed again. (Until then, anything that could save
+            # an address could have the key sent to it by asking for a check.)
+            code, d, _ = once(place, {"do": "save", "provider": "anthropic", "address": second.url, "model": "claude-opus-5-5"})
+            self.assertEqual((code, d["has_key"], d["key_forgotten"], d["address"]), (0, False, True, second.url))
+            self.assertFalse(os.path.exists(os.path.join(place, "key.txt")))
+            code, d, _ = once(place, {"do": "check"})
+            self.assertEqual(code, 2)
+            self.assertIn("No API key", d["error"])
+            self.assertEqual((len(self.fake.asked), len(second.asked)), (1, 0))       # the new address heard nothing
+            self.assertNotIn(A_KEY, json.dumps([a.get("headers", {}) for a in second.asked]))
+            # the model alone changed: the key stays
+            once(place, {"do": "key", "key": A_KEY})
+            code, d, _ = once(place, {"do": "save", "provider": "anthropic", "address": second.url, "model": "claude-sonnet-5-5"})
+            self.assertEqual((d["has_key"], d["key_forgotten"]), (True, False))
             once(place, {"do": "save", "provider": "anthropic", "address": second.url, "model": "claude-opus-5-5"})
             self.assertEqual(once(place, {"do": "check"})[0], 0)
             self.assertEqual((len(self.fake.asked), len(second.asked)), (1, 1))
@@ -520,6 +561,29 @@ class TheProgram(unittest.TestCase):
             self.assertEqual((len(self.fake.asked), len(second.asked)), (1, 2))
         finally:
             second.stop()
+
+    def test_3b_its_page_gives_its_key_only_to_the_window_let_in_by_a_ticket(self):
+        """6.4.0. Until then Gatehouse's front page gave its key to anything on this computer that
+        asked, and with the key a dialogue could be sent: the researcher's API credit spent."""
+        s = self.gate()
+        for headers in ({}, {"Cookie": "qualcite_gate_%d=wrong" % s.port}, {"Sec-Fetch-Site": "none"}):
+            status, body = s.raw("GET", "/", headers=headers)
+            self.assertEqual(status, 403)
+            self.assertNotIn(s.key, body)
+            self.assertNotIn("qualcite-key", body)
+            self.assertIn("Open Gatehouse", body)                    # a plain page says how it is opened
+        self.assertEqual(s.raw("GET", "/api/state")[0], 403)
+        for wrong in ("", "wrong", s.key):
+            self.assertEqual(s.enter(wrong), "", wrong)
+        ticket = s.ticket()
+        cookie = s.enter(ticket)
+        self.assertTrue(cookie.startswith("qualcite_gate_%d=" % s.port))
+        self.assertNotIn(ticket, cookie)
+        self.assertEqual(s.enter(ticket), "")                        # a ticket is good once
+        status, body = s.raw("GET", "/", headers={"Cookie": cookie})
+        self.assertEqual(status, 200)
+        self.assertIn(s.key, body)
+        self.assertEqual(s.raw("GET", "/api/state", headers={"Cookie": cookie})[0], 403)      # the key is still asked for
 
     def test_4_it_starts_only_for_a_projects_two_folders_with_its_settings_outside(self):
         other = os.path.join(self.tmp, "research", "Other")
@@ -1037,7 +1101,12 @@ class FromTheWorkflowPage(unittest.TestCase):
             self.assertNotIn(A_KEY, json.dumps(d))
             d = s.post("/api/gatehouse/settings", {"do": "save", "provider": "anthropic",
                                                    "address": "https://api.anthropic.com", "model": "claude-sonnet-5-5"})
-            self.assertEqual(d["model"], "claude-sonnet-5-5")
+            self.assertEqual((d["model"], d["has_key"], d["key_forgotten"]), ("claude-sonnet-5-5", True, False))
+            # 6.4.0: the address changed through the Settings page: the key is forgotten, and the page is told
+            d = s.post("/api/gatehouse/settings", {"do": "save", "provider": "anthropic",
+                                                   "address": "https://example.org", "model": "claude-sonnet-5-5"})
+            self.assertEqual((d["has_key"], d["key_forgotten"]), (False, True))
+            d = s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY})
             self.assertEqual(s.get("/api/gatehouse/settings")["model"], "claude-sonnet-5-5")
             self.assertFalse(s.post("/api/gatehouse/settings", {"do": "forget"})["has_key"])
             self.assertEqual(leaks_in(self.p["root"], [A_KEY]), [])

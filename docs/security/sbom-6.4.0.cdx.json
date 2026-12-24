@@ -1,0 +1,205 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "serialNumber": "urn:uuid:854ff96e-8192-4ae7-9efc-02c11e863261",
+ "version": 1,
+ "metadata": {
+  "timestamp": "2026-12-24T00:00:00Z",
+  "component": {
+   "type": "application",
+   "name": "Qualcite",
+   "version": "6.4.0",
+   "bom-ref": "qualcite",
+   "description": "Local program for qualitative research: anonymises Zoom interview transcripts, builds a REFI-QDA project and a research site on the researcher's own computer.",
+   "licenses": [
+    {
+     "license": {
+      "id": "CC-BY-NC-SA-4.0"
+     }
+    }
+   ]
+  },
+  "properties": [
+   {
+    "name": "qualcite:versions-taken-from",
+    "value": "the university laptop on 2026-12-24 and tools/setup.ps1"
+   },
+   {
+    "name": "qualcite:note",
+    "value": "Qualcite's own code uses the Python standard library only. Packages are used only by app/pipeline."
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "platform",
+   "name": "Python",
+   "version": "3.13.17",
+   "scope": "required",
+   "bom-ref": "python",
+   "supplier": {
+    "name": "Python Software Foundation"
+   },
+   "description": "Runs Qualcite, a built site's program and Gatehouse. Installed by Setup.cmd from python.org, its signature checked.",
+   "purl": "pkg:generic/python@3.13.17"
+  },
+  {
+   "type": "library",
+   "name": "openpyxl",
+   "version": "3.1.5",
+   "scope": "required",
+   "bom-ref": "openpyxl",
+   "description": "Reads and writes the Anonymisation Table (.xlsx). Used only in app/pipeline.",
+   "purl": "pkg:pypi/openpyxl@3.1.5"
+  },
+  {
+   "type": "library",
+   "name": "et_xmlfile",
+   "version": "2.0.0",
+   "scope": "required",
+   "bom-ref": "et-xmlfile",
+   "description": "Needed by openpyxl.",
+   "purl": "pkg:pypi/et-xmlfile@2.0.0"
+  },
+  {
+   "type": "library",
+   "name": "lxml",
+   "version": "6.2.1",
+   "scope": "required",
+   "bom-ref": "lxml",
+   "description": "Checks the .qdpx file against the REFI-QDA schema. Used only in app/pipeline. Reports libxml2 2.11.9 and libxslt 1.1.45 on the laptop.",
+   "purl": "pkg:pypi/lxml@6.2.1"
+  },
+  {
+   "type": "application",
+   "name": "llama.cpp (llama-server, Windows, Vulkan)",
+   "version": "b13024",
+   "scope": "required",
+   "bom-ref": "llama-cpp",
+   "description": "The language model's server, on this computer only. llama-b13024-bin-win-vulkan-x64.zip; the hash is the zip's, checked by Setup.",
+   "purl": "pkg:github/ggml-org/llama.cpp@b13024",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "7eca536aa65ffae82f83f9a5880ba1d72366c239e43fb3a99be3938e3adf591f"
+    }
+   ]
+  },
+  {
+   "type": "machine-learning-model",
+   "name": "Qwen3.5-9B-Q4_K_M.gguf",
+   "version": "unsloth/Qwen3.5-9B-GGUF",
+   "scope": "required",
+   "bom-ref": "model",
+   "description": "The language model file (5,680,522,464 bytes), from Hugging Face; its SHA-256 is checked by Setup and by Qualcite.",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+    }
+   ]
+  },
+  {
+   "type": "application",
+   "name": "FFmpeg",
+   "version": "9.1 (laptop); latest 'release essentials' build at the time of Setup (not pinned)",
+   "scope": "optional",
+   "bom-ref": "ffmpeg",
+   "description": "Used only by tools/word_to_vtt.py --audio. Setup checks the download against the SHA-256 published beside it."
+  },
+  {
+   "type": "application",
+   "name": "Microsoft Edge",
+   "version": "159.0.4402.78",
+   "scope": "required",
+   "bom-ref": "edge",
+   "supplier": {
+    "name": "Microsoft"
+   },
+   "description": "Shows Qualcite, a site and Gatehouse in a window of their own (app mode). Part of Windows; kept up to date by Windows."
+  },
+  {
+   "type": "library",
+   "name": "Microsoft Visual C++ runtime (msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll)",
+   "version": "as supplied by the Python package msvc-runtime at Setup; each file's Microsoft signature checked",
+   "scope": "optional",
+   "bom-ref": "msvc",
+   "supplier": {
+    "name": "Microsoft"
+   },
+   "description": "Put beside the model server only where Windows lacks them."
+  },
+  {
+   "type": "library",
+   "name": "Playwright",
+   "version": "1.66.1",
+   "scope": "excluded",
+   "bom-ref": "playwright",
+   "description": "Browser checks only. Not in a release.",
+   "purl": "pkg:pypi/playwright@1.66.1"
+  },
+  {
+   "type": "application",
+   "name": "actions/checkout",
+   "version": "v4 (a movable tag)",
+   "scope": "excluded",
+   "bom-ref": "gha-checkout",
+   "description": "Release workflow (.github/workflows/release.yml).",
+   "purl": "pkg:github/actions/checkout@v4"
+  },
+  {
+   "type": "application",
+   "name": "actions/setup-python",
+   "version": "v5 (a movable tag)",
+   "scope": "excluded",
+   "bom-ref": "gha-python",
+   "description": "Release workflow.",
+   "purl": "pkg:github/actions/setup-python@v5"
+  },
+  {
+   "type": "application",
+   "name": "actions/setup-node",
+   "version": "v4 (a movable tag)",
+   "scope": "excluded",
+   "bom-ref": "gha-node",
+   "description": "Release workflow (Node 22, for a syntax check).",
+   "purl": "pkg:github/actions/setup-node@v4"
+  },
+  {
+   "type": "application",
+   "name": "actions/upload-artifact",
+   "version": "v4 (a movable tag)",
+   "scope": "excluded",
+   "bom-ref": "gha-upload",
+   "description": "Release workflow.",
+   "purl": "pkg:github/actions/upload-artifact@v4"
+  }
+ ],
+ "dependencies": [
+  {
+   "ref": "qualcite",
+   "dependsOn": [
+    "python",
+    "openpyxl",
+    "lxml",
+    "llama-cpp",
+    "model",
+    "ffmpeg",
+    "edge",
+    "msvc"
+   ]
+  },
+  {
+   "ref": "openpyxl",
+   "dependsOn": [
+    "et-xmlfile"
+   ]
+  },
+  {
+   "ref": "llama-cpp",
+   "dependsOn": [
+    "msvc"
+   ]
+  }
+ ]
+}

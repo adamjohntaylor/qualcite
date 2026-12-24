@@ -50,6 +50,10 @@ def stamp():
 
 
 def vtt_of(study, src):
+    """The source's anonymised transcript: a file in the folder 'anonymised' of the project
+    folder, and nowhere else (6.4.0: model.check_sources, model.own_path)."""
+    if not (model.bare_name(src["file"]) and src["file"].lower().endswith(".vtt")):
+        model.check_sources({"sources": [src]})
     return study.p.path("anonymised", src["file"])
 
 
@@ -246,8 +250,7 @@ def bring_in(study, mode="auto", each=None):
             if old is not None:
                 bdir = study.p.path("backups", "texts")
                 os.makedirs(bdir, exist_ok=True)
-                with open(os.path.join(bdir, "%s.%s.txt" % (src["id"], when)), "w", encoding="utf-8", newline="\n") as f:
-                    f.write(old)
+                model.write_text(os.path.join(bdir, "%s.%s.txt" % (src["id"], when)), old)
                 moved, lost = carry_codings(study, src, old, new, when)
                 counts["codings carried"] += moved
                 counts["codings lost"] += lost
@@ -260,8 +263,7 @@ def bring_in(study, mode="auto", each=None):
             src["text"] = "work/text/%s.txt" % src["id"]
             tpath = study.text_path(src)
             os.makedirs(os.path.dirname(tpath), exist_ok=True)
-            with open(tpath, "w", encoding="utf-8", newline="\n") as f:
-                f.write(new)
+            model.write_text(tpath, new)
             study._texts.clear()               # the text has changed, whatever the disk says of its time
         src["built"] = {"vtt": file_sha(path), "mode": how, "turns": len(rows), "when": model.now()}
         if how == "model":

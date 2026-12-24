@@ -360,6 +360,7 @@ def write_picture(project, pic, version="", force=False, each=None):
         rec = {"file": name, "written": when, "validated": result["state"], "n_problems": len(result["problems"]),
                "counts": counts, "fingerprint": mark, "version": version, "error": ""}
         try:
+            model.clear(tmp)                         # 6.4.0: a link put there is taken away, never written through
             with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
                 z.writestr("project.qde", qde)
                 for arc in sorted(files):

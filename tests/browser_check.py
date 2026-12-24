@@ -31,7 +31,7 @@ import unattended                       # noqa: E402
 import wording                          # noqa: E402
 from fake_model import Fake             # noqa: E402
 from fake_provider import Provider      # noqa: E402
-from test_app import Server, Site, leaks_in       # noqa: E402
+from test_app import Server, Site, leaks_in, lets_in       # noqa: E402
 
 RESULTS = []
 W = wording.text            # an entry of app/ui/wording.txt as it reads on the page (3.6.0): the words the checks expect
@@ -83,6 +83,7 @@ def main():
                 browser = pw.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
             except Exception:
                 browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+            lets_in(browser, lambda: [server, site])     # 6.4.0: each page carries the pass a ticket gave
             page = browser.new_page(viewport={"width": 1380, "height": 900})
             # a refusal (status 400) is an answer the page shows, not a fault; Chrome logs it all the same
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "status of 400" not in m.text else None)
@@ -122,7 +123,7 @@ def main():
                 page.goto(url)
                 if reload:
                     page.reload()
-                page.wait_for_function("document.querySelector('#st-1') && !document.querySelector('#st-1').dataset.old "
+                page.wait_for_function("() => document.querySelector('#st-1') && !document.querySelector('#st-1').dataset.old "
                                        "&& document.querySelector('#now')", timeout=120000)
                 unfold()
 
@@ -130,7 +131,7 @@ def main():
             page.goto(base + "#/p/" + pid)
             page.wait_for_selector("#now")
             page.wait_for_selector("#si-built", state="attached")
-            page.wait_for_function("document.querySelectorAll('#main .card.wf:not(.folded), #wf-store:not(.folded)').length === 1")
+            page.wait_for_function("() => document.querySelectorAll('#main .card.wf:not(.folded), #wf-store:not(.folded)').length === 1")
             open_now = page.evaluate("document.querySelector('#main .card.wf:not(.folded), #wf-store:not(.folded)').id")
             check("the page opens as a list of steps, with only the step to do next open",
                   open_now == "st-1" and "step 2" in text("#now") and page.locator("#st-2 .body").is_hidden()
@@ -282,7 +283,7 @@ def main():
                 with open(os.path.join(p["inbox"], name), "w", encoding="utf-8") as f:
                     f.write("x")
             page.click("[data-reload]")
-            page.wait_for_function("document.querySelector('#n-inbox').textContent === '3'", timeout=60000)
+            page.wait_for_function("() => document.querySelector('#n-inbox').textContent === '3'", timeout=60000)
             check("new downloads in the inbox come first", "3 new files are in the inbox" in text("#now") and "Go to step 1" in text("#now"), text("#now"))
             page.click('[data-act="sort"]')
             said = done(0)
@@ -292,7 +293,7 @@ def main():
             os.remove(os.path.join(p["video"], "zz-GMT20270101-010101_Recording.mp4"))
             # ---- 3.1.0: Zoom files copied into the inbox from the page ---------------------
             page.click("[data-reload]")
-            page.wait_for_function("document.querySelector('#n-inbox').textContent === '0'", timeout=60000)
+            page.wait_for_function("() => document.querySelector('#n-inbox').textContent === '0'", timeout=60000)
             up = tempfile.mkdtemp(prefix="qualcite-upload-")
             ups = [os.path.join(up, n) for n in ("zy-GMT20270202-020202_Recording.mp4", "zy-notes.docx", "zz-GMT20270101-010101_RecordingnewChat.vtt")]
             for i, path in enumerate(ups):
@@ -302,7 +303,7 @@ def main():
                   and page.locator("#up-files").is_hidden(), text("#b0")[:80])
             page.set_input_files("#up-files", ups)
             page.wait_for_selector("#up-next", timeout=60000)
-            page.wait_for_function("document.querySelector('#n-inbox').textContent === '1'", timeout=60000)
+            page.wait_for_function("() => document.querySelector('#n-inbox').textContent === '1'", timeout=60000)
             check("a file chosen on the page is copied into the inbox, whole", os.listdir(p["inbox"]) == ["zy-GMT20270202-020202_Recording.mp4"]
                   and os.path.getsize(os.path.join(p["inbox"], "zy-GMT20270202-020202_Recording.mp4")) == 300000, str(os.listdir(p["inbox"])))
             bad = text("#up-bad")
@@ -317,7 +318,7 @@ def main():
             os.remove(os.path.join(p["inbox"], "zy-GMT20270202-020202_Recording.mp4"))
             shutil.rmtree(up, ignore_errors=True)
             page.click("[data-reload]")
-            page.wait_for_function("document.querySelector('#n-inbox').textContent === '0'", timeout=60000)
+            page.wait_for_function("() => document.querySelector('#n-inbox').textContent === '0'", timeout=60000)
 
             # ---- 1 Scan, 2 Build, 3 Apply -------------------------------------------
             page.click("#now button.go")
@@ -360,7 +361,7 @@ def main():
                 check("no row was put into the table unasked", page.locator("#madewrap").is_hidden())
                 for k in (1, 0):
                     page.locator('#pg tr[data-row] [data-sug="reject"]').first.click()
-                    page.wait_for_function("document.querySelectorAll('#pg tr[data-row]').length === %d" % k, timeout=60000)
+                    page.wait_for_function("() => document.querySelectorAll('#pg tr[data-row]').length === %d" % k, timeout=60000)
                 check("a row of the model's is rejected like any other", True)
                 # a mishearing of a name the table holds: put there by the model, waiting for review
                 prep = model.Prepare(model.Project(p["root"]), model.Machine(p["machine"]))
@@ -387,7 +388,7 @@ def main():
                 # since the page drew its list
                 prep.remove_row("Organisations", "Kessel Rich")
                 page.click('#pm [data-made="review"]')
-                page.wait_for_function("document.querySelector('#toast') && !document.querySelector('#toast').hidden && /out of date/.test(document.querySelector('#toast').textContent)", timeout=60000)
+                page.wait_for_function("() => document.querySelector('#toast') && !document.querySelector('#toast').hidden && /out of date/.test(document.querySelector('#toast').textContent)", timeout=60000)
                 said = text("#toast")
                 check("a Reviewed that could not be done says why and what to do, and the row is back on the list",
                       "back on the list" in said and "Reload the page" in said and "Kessel Rich" in text("#pm"), said)
@@ -403,7 +404,7 @@ def main():
             os.remove(os.path.join(p["locked"], "draft", "record.json"))
             os.remove(os.path.join(os.path.dirname(p["machine"]), "model.json"))
             page.click("[data-reload]")
-            page.wait_for_function("document.querySelectorAll('#pg tr[data-row]').length === 0", timeout=60000)
+            page.wait_for_function("() => document.querySelectorAll('#pg tr[data-row]').length === 0", timeout=60000)
             for sheet, term, sub in syn.REPLACE:
                 server.post(P + "prep/add", {"sheet": sheet, "term": term, "substitution": sub})
             for term in syn.KEEP:
@@ -412,7 +413,7 @@ def main():
             page.fill("#pa-term", "post office")
             page.fill("#pa-sub", "[former workplace]")
             page.click("#pa-add")
-            page.wait_for_function("document.querySelector('#pa-term').value === ''", timeout=60000)
+            page.wait_for_function("() => document.querySelector('#pa-term').value === ''", timeout=60000)
             check("a row of your own goes into the table from step 2", "rows added: 1" in text("#sc-2"), text("#sc-2"))
             check("the line now asks for the run, in step 4", "start the run" in text("#now") and "step 4" in text("#now"), text("#now"))
             page.click('[data-act="apply"]')
@@ -428,7 +429,7 @@ def main():
             check("every button of the workflow is there once", all(x.endswith(":1") for x in once.split()), once)
             check("the report says there has been no run", page.locator("#rp-none").count() == 1)
             page.check('input[data-route="code"][value="none"]')
-            page.wait_for_function("document.querySelector('#ss-4d').textContent === 'by hand'", timeout=60000)
+            page.wait_for_function("() => document.querySelector('#ss-4d').textContent === 'by hand'", timeout=60000)
             page.click('[data-act="finish"]')
             check("the project's text is built by itself", "new: 4" in done("4c"), text("#sc-4c"))
             check("and says so", state("4c") == "4 of 4 in the project", state("4c"))
@@ -451,11 +452,11 @@ def main():
             check("Claude's codings are imported in the same place", "1 codings added" in text("#ai-done").replace("\n", " "), text("#ai-done"))
             check("the side line counts the interviews still uncoded", state("4d") == "3 waiting", state("4d"))
             page.check('input[data-route="code"][value="none"]')        # the rest will be coded by hand, on the site
-            page.wait_for_function("document.querySelector('#ss-4d').textContent === 'by hand'", timeout=60000)
+            page.wait_for_function("() => document.querySelector('#ss-4d').textContent === 'by hand'", timeout=60000)
             shot(page, "02-workflow-step4")
 
             # ---- 6 the .qdpx file -----------------------------------------------------
-            page.wait_for_function("(document.querySelector('#qx-written') || {textContent: ''}).textContent.indexOf('Last written') === 0 && !document.querySelector('#qx-written .pill')", timeout=60000)
+            page.wait_for_function("() => (document.querySelector('#qx-written') || {textContent: ''}).textContent.indexOf('Last written') === 0 && !document.querySelector('#qx-written .pill')", timeout=60000)
             check("6: the .qdpx file keeps itself up to date, and says so under the qdpx segment",
                   page.locator("#part-6 #qx-written").count() == 1 and (not have_lxml or "valid" in text("#qx-valid")), text("#qx-status"))
             check("and is counted", "4 interviews, 1 codes, 1 codings, 2 Sets" in text("#qx-status"), text("#qx-status"))
@@ -528,7 +529,7 @@ def main():
             mfake = Fake("faithful", key=lm.Config(lm.config_path(server.machine)).key)
             lm.Config(lm.config_path(server.machine)).setup(mfake.url)
             page.click("#sm-check")
-            page.wait_for_function("document.querySelector('#sm-start') && document.querySelector('#sm-start').textContent.indexOf('Running now') === 0 && !document.querySelector('#sm-why')")
+            page.wait_for_function("() => document.querySelector('#sm-start') && document.querySelector('#sm-start').textContent.indexOf('Running now') === 0 && !document.querySelector('#sm-why')")
             check("with a server that wants the key the card says yes three times", text("#sm-table").count("yes") == 3, text("#sm-table"))
             check("the card asks where the server's program and the model file are, and says Qualcite cannot start it yet",
                   page.locator("#sm-server").count() == 1 and page.locator("#sm-model").count() == 1 and "cannot start" in text("#sm-start"), text("#sm-start"))
@@ -547,7 +548,7 @@ def main():
             check("with a server running and the files said, the card says Running now and the test can be made",
                   "Running now" in text("#sm-start") and page.is_enabled("#sm-test"), text("#sm-start"))
             page.click("#sm-test")
-            page.wait_for_function("document.querySelector('#sm-last') && document.querySelector('#sm-last').textContent.indexOf('Last tested') === 0", timeout=120000)
+            page.wait_for_function("() => document.querySelector('#sm-last') && document.querySelector('#sm-last').textContent.indexOf('Last tested') === 0", timeout=120000)
             check("Test the model now asks the server what it is and keeps what it found: here, not the model Qualcite was measured with",
                   "It did not pass" in text("#sm-last") and "not the model Qualcite was measured with" in text("#sm-last")
                   and "not the model" in text("#sm-name") and page.locator("#sm-why").count() == 0
@@ -555,7 +556,7 @@ def main():
             mfake.stop()
             page.evaluate("document.querySelector('#sm-more').open = true")
             page.click("#sm-check")
-            page.wait_for_function("document.querySelector('#sm-start') && document.querySelector('#sm-start').textContent.indexOf('Ready') === 0")
+            page.wait_for_function("() => document.querySelector('#sm-start') && document.querySelector('#sm-start').textContent.indexOf('Ready') === 0")
             check("with the server stopped again the card says Ready, and still what the last test found",
                   "can start the server itself" in text("#sm-start") and text("#sm-last").startswith("Last tested") and "NO" not in text("#sm"), text("#sm-start"))
             mfake = Fake("faithful")
@@ -587,12 +588,12 @@ def main():
                   "https://" in text("#sgh-err"), text("#sgh-err"))
             page.fill("#sgh-address", pfake.url)                   # the stand-in for the provider, on this computer
             page.click("#sgh-save")
-            page.wait_for_function("!document.querySelector('#toast').hidden && document.querySelector('#toast').textContent === \"Gatehouse's settings saved\"")
+            page.wait_for_function("() => !document.querySelector('#toast').hidden && document.querySelector('#toast').textContent === \"Gatehouse's settings saved\"")
             check("an address on this computer is kept, for the checks' stand-in", page.input_value("#sgh-address") == pfake.url
                   and page.locator("#sgh-err").is_hidden(), page.input_value("#sgh-address"))
             page.fill("#sgh-key", pfake.key)
             page.click("#sgh-keygo")
-            page.wait_for_function("document.querySelector('#sgh-state').textContent.includes('A key is kept')")
+            page.wait_for_function("() => document.querySelector('#sgh-state').textContent.includes('A key is kept')")
             check("a key typed on the card is kept on this computer and is not shown again",
                   pfake.key not in page.content() and page.input_value("#sgh-key") == "" and not page.locator("#sgh-check").is_disabled()
                   and os.path.isfile(os.path.join(gplace, "key.txt")))
@@ -603,11 +604,11 @@ def main():
                   and "is on the list" in text("#sgh-said") and len(pfake.asked) == 1
                   and pfake.asked[0]["body"] == "" and pfake.asked[0]["path"].startswith("/v1/models"), text("#sgh-said"))
             page.click("#sgh-forget")
-            page.wait_for_function("document.querySelector('#sgh-state').textContent.includes('No key is kept yet')")
+            page.wait_for_function("() => document.querySelector('#sgh-state').textContent.includes('No key is kept yet')")
             check("Forget the key takes it off this computer", not os.path.exists(os.path.join(gplace, "key.txt")))
             page.fill("#sgh-key", pfake.key)
             page.click("#sgh-keygo")
-            page.wait_for_function("document.querySelector('#sgh-state').textContent.includes('A key is kept')")
+            page.wait_for_function("() => document.querySelector('#sgh-state').textContent.includes('A key is kept')")
             # ---- where its settings and key are kept on this computer (4.2.0) ---------
             galt = os.path.join(tmp, "this-computer", "Gatehouse elsewhere")
             check("the card says the usual folder is in use, and offers another in a closed part",
@@ -621,7 +622,7 @@ def main():
                   "whole path" in text("#sgh-foldererr") and gplace in text("#sgh-place"), text("#sgh-foldererr"))
             page.fill("#sgh-folder", galt)
             page.click("#sgh-foldergo")
-            page.wait_for_function("document.querySelector('#sgh-place').textContent.includes('Gatehouse elsewhere')")
+            page.wait_for_function("() => document.querySelector('#sgh-place').textContent.includes('Gatehouse elsewhere')")
             check("another folder is chosen: Gatehouse uses it, no key is kept there yet, and the key in the usual folder is left where it was",
                   "chosen for this computer" in text("#sgh-which") and "no key is kept yet" in text("#sgh-state").lower()
                   and os.path.isdir(galt) and os.listdir(galt) == [] and os.path.isfile(os.path.join(gplace, "key.txt"))
@@ -629,7 +630,7 @@ def main():
             shot(page, "00a2-settings-gatehouse-folder")
             page.evaluate("document.querySelector('#sgh-move').open = true")
             page.click("#sgh-folderusual")
-            page.wait_for_function("document.querySelector('#sgh-which').textContent.includes('usual folder')")
+            page.wait_for_function("() => document.querySelector('#sgh-which').textContent.includes('usual folder')")
             check("Go back to the usual folder: the key kept there is in use again",
                   gplace in text("#sgh-place") and "a key is kept" in text("#sgh-state").lower() and page.input_value("#sgh-address") == pfake.url,
                   text("#sgh-state"))
@@ -656,7 +657,8 @@ def main():
             wp.on("requestfailed", lambda r: errors3.append("request failed: %s %s" % (r.url, r.failure)))
             wp.on("response", lambda r: errors3.append("%d %s" % (r.status, r.url)) if r.status >= 500 else None)
             try:
-                wp.goto(href)
+                # 6.4.0: Gatehouse's page opens at an address with a ticket, which Qualcite asks Gatehouse for
+                wp.goto(server.post(P + "gatehouse/window")["url"])
                 wp.wait_for_selector("#c-set")
                 wp.wait_for_selector("#d-none")
                 check("The outside AI starts closed",
@@ -684,12 +686,12 @@ def main():
                     "Invented sentence %d about how the councils meet, decide and report to their members." % i for i in range(1, 15))
                 wp.fill("#f-study", study)
                 wp.click("#b-study")
-                wp.wait_for_function("document.querySelector('#toast').textContent === 'Description saved'")
+                wp.wait_for_function("() => document.querySelector('#toast').textContent === 'Description saved'")
                 no_bar = "(() => { const t = document.querySelector('#f-study'); return t.scrollHeight <= t.clientHeight + 1 && t.clientHeight > 100 && getComputedStyle(t).overflowY === 'hidden'; })()"
                 check("the study's box grows as it is typed in to show all its text, and its scroll bar remains hidden", wp.evaluate(no_bar))
                 wp.reload()
                 wp.wait_for_selector("#d-none")
-                wp.wait_for_function("document.querySelector('#f-study').value.length > 500")
+                wp.wait_for_function("() => document.querySelector('#f-study').value.length > 500")
                 check("opened again, the study's box shows all of its text, and its scroll bar remains hidden",
                       wp.evaluate(no_bar) and wp.input_value("#f-study") == study,
                       repr(wp.evaluate("[document.querySelector('#f-study').scrollHeight, document.querySelector('#f-study').clientHeight]")))
@@ -740,7 +742,7 @@ def main():
                       and "themes-1" not in wp.input_value("#f-prompt") and wp.locator("#b-copy").is_visible())
                 wp.fill("#f-prompt", "My edited prompt.")
                 wp.click("#b-psave")
-                wp.wait_for_function("document.querySelector('#toast').textContent === 'Your edits are kept'")
+                wp.wait_for_function("() => document.querySelector('#toast').textContent === 'Your edits are kept'")
                 kept = [os.path.join(d, n) for d, _x, ns in os.walk(os.path.join(p["root"], "gatehouse")) for n in ns if n.endswith(".md") and n.startswith("prompt-")]
                 check("the edited prompt is kept in the project with the return form still at its end",
                       len(kept) == 1 and open(kept[0], encoding="utf-8").read().startswith("My edited prompt.\n\n## How to give your answer")
@@ -770,7 +772,7 @@ def main():
             page.evaluate("() => { const d = document.querySelector('#opt-ans'); d.open = false; }")
             page.wait_for_timeout(300)
             page.click("#opt-ans > summary")
-            page.wait_for_function("document.querySelectorAll('#ans-prompt option').length >= 1 && document.querySelector('#ans-prompt').value !== ''")
+            page.wait_for_function("() => document.querySelectorAll('#ans-prompt option').length >= 1 && document.querySelector('#ans-prompt').value !== ''")
             check("the paste box lists the prompt kept in Gatehouse when it is opened, and says no codebook copy is kept yet",
                   page.locator("#ans-prompt option").count() == 1 and "Theme development" in text("#ans-prompt")
                   and "1 prompt kept" in text("#ss-ans") and page.locator("#rb-none").count() == 1, text("#ans-prompt"))
@@ -785,7 +787,7 @@ def main():
             entry["passages"][0]["participant"] = "VOL1"
             page.fill("#ans-text", "Here is the answer.\n```json\n" + json.dumps({"qualcite": "themes-1", "entries": [entry]}) + "\n```")
             page.click("#ans-read")
-            page.wait_for_function("document.querySelector('#ans-said').textContent.startsWith('Kept')")
+            page.wait_for_function("() => document.querySelector('#ans-said').textContent.startsWith('Kept')")
             check("an answer that fits is kept beside its prompt, and the box is emptied",
                   "1 theme" in text("#ans-said") and page.input_value("#ans-text") == ""
                   and "1 answer kept" in text("#ans-prompt")
@@ -805,7 +807,8 @@ def main():
             sp.on("console", lambda m: errors2.append(m.text) if m.type == "error" else None)
             sp.on("pageerror", lambda e: errors2.append(str(e)))
             sp.on("request", lambda r: outside2.append(r.url) if not r.url.startswith(sbase) else None)
-            sp.goto(sbase + "_qualcite/enter?k=%s&to=sources/VOL-Julian.html" % site.desk.key)
+            # let in as the site's program lets in the window it opens: an address with a ticket, good once (6.4.0)
+            sp.goto(sbase + "_qualcite/enter?t=%s&to=sources/VOL-Julian.html" % site.desk.tickets.mint())
             sp.wait_for_selector("#coding:not([hidden])")
             sp.wait_for_selector("#player audio, #player video", timeout=60000)
             check("the site's program plays the recording", sp.locator("#player audio, #player video").count() == 1)
@@ -849,7 +852,7 @@ def main():
             check("and back to medium", abs(width() - 460) < 2, str(width()))
             vp.close()
             sp.locator("#tx a.ts").nth(1).click()
-            sp.wait_for_function("document.querySelector('#player audio, #player video').currentTime > 0", timeout=60000)
+            sp.wait_for_function("() => document.querySelector('#player audio, #player video').currentTime > 0", timeout=60000)
             check("a clicked timestamp plays from there", True)
             sp.evaluate("document.querySelector('#player audio, #player video').pause()")
             check("the code Claude's import made is offered for coding", "Being asked" in sp.locator("#coding .cd-codes").inner_text())
@@ -866,7 +869,7 @@ def main():
             sp.fill("#cd-new", "Belonging")
             sp.fill("#cd-note", "made by hand")
             sp.click("#cd-add")
-            sp.wait_for_function("document.querySelectorAll('#tx mark').length > %d" % before, timeout=60000)
+            sp.wait_for_function("() => document.querySelectorAll('#tx mark').length > %d" % before, timeout=60000)
             marked = [m.inner_text() for m in sp.locator("#tx mark").all()]
             check("a new code is added and applied, and the passage is highlighted", picked in marked, str(marked[-2:]))
             sp.locator("#tx mark", has_text=picked).first.click()
@@ -888,14 +891,14 @@ def main():
             check("the site says the work is saved and only the pages in its folder are behind", "saved in the project" in note.inner_text() and "behind" in note.inner_text())
             shot(sp, "04-site-coding")
             sp.click("#qc-note button")
-            sp.wait_for_function("document.querySelector('#qc-note').hidden", timeout=120000)
+            sp.wait_for_function("() => document.querySelector('#qc-note').hidden", timeout=120000)
             with open(os.path.join(web, "sources", "VOL-Julian.html"), encoding="utf-8") as f:
                 check("the pages are written to the folder from the site", picked.split()[0] in f.read() and "<mark" in open(os.path.join(web, "sources", "VOL-Julian.html"), encoding="utf-8").read())
             sp.locator(".cd-picked, #tx mark").first.wait_for()
             sp.locator("#tx mark", has_text=picked).first.click()
             sp.wait_for_selector(".cd-picked button.danger")
             sp.click(".cd-picked button.danger")
-            sp.wait_for_function("document.querySelectorAll('#tx mark').length === %d" % before, timeout=60000)
+            sp.wait_for_function("() => document.querySelectorAll('#tx mark').length === %d" % before, timeout=60000)
             check("a coding is removed from the same place", True)
             # the search page: a turn's time in the pane plays the recording there (3.2.0)
             word = sp.evaluate("(document.querySelector('#tx .turn .body').textContent.match(/[A-Za-z]{6,}/) || [''])[0]")
@@ -903,7 +906,7 @@ def main():
             sp.wait_for_selector("#pane-body .pt.focus .pt-play", timeout=60000)
             check("on the search page a turn's time in the pane is a button", sp.locator("#pane-body .pt-play").count() >= 1)
             sp.locator("#pane-body .pt.focus .pt-play").click()
-            sp.wait_for_function("(() => { const m = document.querySelector('#pane-player audio, #pane-player video'); "
+            sp.wait_for_function("() => (() => { const m = document.querySelector('#pane-player audio, #pane-player video'); "
                                  "return !!m && m.currentTime > 0 && !m.paused; })()", timeout=60000)
             check("and a click on it plays the recording from there, in the pane", True)
             shot(sp, "04b-search-playing")
@@ -942,7 +945,7 @@ def main():
             sp.fill("#cb-name", "Belonging here")
             sp.fill("#cb-desc", "feeling part of the place")
             sp.click("#cb-save")
-            sp.wait_for_function("document.querySelector('ul.tree').textContent.indexOf('Belonging here') >= 0", timeout=60000)
+            sp.wait_for_function("() => document.querySelector('ul.tree').textContent.indexOf('Belonging here') >= 0", timeout=60000)
             check("a code is renamed and described on the site's Codebook page", "feeling part of the place" in sp.locator("ul.tree").inner_text())
             sp.wait_for_selector("#codebook-edit:not([hidden])")
             value = sp.evaluate("[...document.querySelectorAll('#cb-pick option')].find(o => o.textContent.trim() === 'Belonging here').value")
@@ -950,7 +953,7 @@ def main():
             sp.click("#cb-del")
             still = "Belonging here" in sp.locator("ul.tree").inner_text()
             sp.click("#cb-del")
-            sp.wait_for_function("document.querySelector('ul.tree').textContent.indexOf('Belonging here') < 0", timeout=60000)
+            sp.wait_for_function("() => document.querySelector('ul.tree').textContent.indexOf('Belonging here') < 0", timeout=60000)
             check("deleting a code takes two clicks", still)
             # ---- a turn corrected on its page, beside the recording (stage 4 of version 2) ----
             sp.goto(sbase + "sources/COORD-Helena.html")
@@ -991,7 +994,7 @@ def main():
             turn.locator(".editor textarea").wait_for()
             turn.locator(".editor textarea").fill(typed + " We met at Brunswick Hall.")
             turn.locator(".ed-save").click()
-            sp.wait_for_function("document.querySelector('#ts-00-00-22-940 .edtag').textContent === 'corrected: held'", timeout=60000)
+            sp.wait_for_function("() => document.querySelector('#ts-00-00-22-940 .edtag').textContent === 'corrected: held'", timeout=60000)
             check("a new capitalised word holds the correction, and the page says so",
                   "Brunswick Hall" in turn.locator(".ednote").inner_text() and "step 3" in turn.locator(".ednote").inner_text()
                   and "Brunswick Hall" in turn.locator(".body").inner_text(), turn.locator(".ednote").inner_text())
@@ -1006,7 +1009,7 @@ def main():
             row.locator("select").select_option("Places")
             row.locator("input[data-heldsub]").fill("[hall A]")
             row.locator('button[data-held="replace"]').click()
-            page.wait_for_function("document.querySelector('#heldwrap').hidden && !document.querySelector('#sc-2').hidden", timeout=60000)
+            page.wait_for_function("() => document.querySelector('#heldwrap').hidden && !document.querySelector('#sc-2').hidden", timeout=60000)
             check("replaced: a row goes into the table and the correction crosses", "now in the anonymised project" in text("#sc-2"), text("#sc-2"))
             with open(os.path.join(p["root"], "work", "text", sp.locator("#coding").get_attribute("data-source") + ".txt"), encoding="utf-8") as f:
                 anon = f.read()
@@ -1126,9 +1129,9 @@ def main():
             bdir = os.path.join(out_dir, written[0], "site")
             bp.goto("file://" + os.path.join(bdir, "sources", "VOL-Julian.html"))
             bp.wait_for_selector("#player audio, #player video", timeout=15000)
-            bp.wait_for_function("document.querySelector('#player audio, #player video').readyState >= 1", timeout=15000)
+            bp.wait_for_function("() => document.querySelector('#player audio, #player video').readyState >= 1", timeout=15000)
             bp.locator("#tx a.ts").nth(2).click()
-            bp.wait_for_function("document.querySelector('#player audio, #player video').currentTime > 0", timeout=15000)
+            bp.wait_for_function("() => document.querySelector('#player audio, #player video').currentTime > 0", timeout=15000)
             check("a bundle's interview, opened from its own folder, plays its recording from a clicked time",
                   "media/" in bp.evaluate("document.querySelector('#player audio, #player video').getAttribute('src')")
                   and berr == [], str(berr))
@@ -1205,7 +1208,7 @@ def main():
                       and text("#run-count") == "Interviews in this part: 2 of 5 finished. The one in hand: 30% tidied.",
                       text("#run-count"))
                 told[0] = 1                     # 3.1.0: every part has its own second bar while it is done
-                page.wait_for_function("document.querySelector('#run-count') && document.querySelector('#run-count').textContent.indexOf('Steps') === 0", timeout=20000)
+                page.wait_for_function("() => document.querySelector('#run-count') && document.querySelector('#run-count').textContent.indexOf('Steps') === 0", timeout=20000)
                 check("the site shows its four steps in the second bar, and how far the step in hand is",
                       page.locator("#run-items li").count() == 4 and page.locator("#run-items li.done").count() == 1
                       and text("#run-count") == "Steps in this part: 1 of 4 finished. Now: making the pages, 25% done."
@@ -1213,14 +1216,14 @@ def main():
                       and page.locator("#run-parts li.doing .lab").inner_text() == "site", text("#run-count"))
                 shot(page, "11b-the-site-part-way")
                 told[0] = 2
-                page.wait_for_function("document.querySelector('#run-count') && document.querySelector('#run-count').textContent.indexOf('Transcripts') === 0", timeout=20000)
+                page.wait_for_function("() => document.querySelector('#run-count') && document.querySelector('#run-count').textContent.indexOf('Transcripts') === 0", timeout=20000)
                 check("anonymising shows a segment for each transcript",
                       page.locator("#run-items li").count() == 7 and text("#run-count") == "Transcripts in this part: 2 of 7 finished."
                       and page.locator("#run-parts li.doing .lab").inner_text() == "apply", text("#run-count"))
                 told[0] = 3
                 page.unroute("**/prep/run")
                 page.wait_for_selector("#rp-table", timeout=300000)
-                page.wait_for_function("document.querySelector('#run-go').dataset.run === 'start'", timeout=300000)
+                page.wait_for_function("() => document.querySelector('#run-go').dataset.run === 'start'", timeout=300000)
                 check("it ends by itself, and step 3 says finished", state(3).startswith("finished"), state(3) + " | " + text("#run-out"))
                 rp = text("#rp-table")
                 check("the report counts what was kept, what was reverted and the twins",
@@ -1246,7 +1249,7 @@ def main():
                       text("#look-state").startswith("0 of %d anonymised copies" % n_twins) and not page.locator("#look-go").is_disabled()
                       and "does not wait" in text("#blook"), text("#look-state"))
                 page.click("#look-go")
-                page.wait_for_function("document.querySelector('#look-state').textContent.indexOf('%d of %d anonymised cop') === 0" % (n_twins, n_twins), timeout=300000)
+                page.wait_for_function("() => document.querySelector('#look-state').textContent.indexOf('%d of %d anonymised cop') === 0" % (n_twins, n_twins), timeout=300000)
                 check("the model on this computer reads every twin, and the page counts it", page.locator("#look-counts").count() == 1
                       and "twins read" in page.locator("#look-counts").inner_html(), text("#look-out"))
                 check("what Qualcite itself wrote into a twin is not offered as a find",
@@ -1257,7 +1260,7 @@ def main():
                       page.locator("#jb-d #look-go").count() == 0 and page.locator("#opt-look #look-go").count() == 1
                       and text("#ss-look") == "all %d checked" % n_twins and "second look" not in text("#jb-d"), text("#ss-look"))
                 page.click('[data-act="ai-export"]')
-                page.wait_for_function("document.querySelector('#ex-why') || !document.querySelector('#sc-4d').hidden", timeout=120000)
+                page.wait_for_function("() => document.querySelector('#ex-why') || !document.querySelector('#sc-4d').hidden", timeout=120000)
                 waiting = page.locator("#pg tr[data-row]").count() + page.locator("#pm tr[data-maderow]").count()
                 why = text("#ex-why") if page.locator("#ex-why").count() else ""
                 check("the export is written when nothing waits for a decision, and otherwise says what holds it up",
@@ -1280,7 +1283,7 @@ def main():
                 page.goto(base + "#/p/" + pid)
                 page.reload()
                 page.wait_for_selector("#now")
-                page.wait_for_function("document.querySelectorAll('#main .card.wf:not(.folded), #wf-store:not(.folded)').length === 1")
+                page.wait_for_function("() => document.querySelectorAll('#main .card.wf:not(.folded), #wf-store:not(.folded)').length === 1")
                 open_after = page.evaluate("document.querySelector('#main .card.wf:not(.folded), #wf-store:not(.folded)').id")
                 check("after a run the page opens with one card open, and no step 5 to 7 anywhere",
                       open_after in ("st-2", "st-3", "st-side")

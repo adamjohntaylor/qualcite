@@ -8,6 +8,8 @@ runs, Python itself refuses:
   FILES     reading a file or listing a folder anywhere but Gatehouse's own
             program folder, the project's AI export folder, Gatehouse's own
             folder in the project, its settings folder, and Python's own files;
+            reading or writing, in the folders it was given, a file that is also
+            a file somewhere else under another name (a hard link; since 6.4.0);
             writing, making, renaming or removing anything anywhere but the
             gatehouse's own folder in the project and its settings folder.
   ADDRESSES looking up or connecting to any address but the one in the
@@ -38,7 +40,7 @@ class Refused(PermissionError):
     """The wall said no. The message is plain language and names no path."""
 
 
-_S = {"up": False, "read": (), "write": (), "host": "", "port": 0, "ips": frozenset(), "refused": 0}
+_S = {"up": False, "read": (), "write": (), "given": (), "host": "", "port": 0, "ips": frozenset(), "refused": 0}
 _BUSY = threading.local()
 _LOCK = threading.Lock()
 
@@ -92,7 +94,18 @@ def _path_ok(path, writing):
     if p == norm(os.devnull):
         return True
     roots = _S["write"] if writing else _S["read"] + _S["write"]
-    return any(inside(p, r) for r in roots)
+    if not any(inside(p, r) for r in roots):
+        return False
+    if any(inside(p, r) for r in _S["given"]):
+        # 6.4.0: a file in a folder Gatehouse was given that is also a file somewhere else under
+        # another name (a hard link) has no other path to tell it by. No file of Qualcite's or of
+        # Gatehouse's own is one, so it is refused. (Python's own files are not looked at so.)
+        try:
+            if os.stat(p).st_nlink > 1 and os.path.isfile(p):
+                return False
+        except OSError:
+            pass                                     # not there yet: it is being made
+    return True
 
 
 def _hook(event, args):
@@ -144,6 +157,7 @@ def raise_wall(read=(), write=()):
     with _LOCK:
         _S["read"] = tuple(norm(p) for p in read) + _own_python()
         _S["write"] = tuple(norm(p) for p in write)
+        _S["given"] = tuple(norm(p) for p in read) + _S["write"]
         first = not _S["up"]
         _S["up"] = True
     if first:

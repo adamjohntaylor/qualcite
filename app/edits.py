@@ -193,6 +193,68 @@ def ready(study, locked):
     return ""
 
 
+def through_table(study, locked, typed):
+    """Words typed on the site that are kept in the project file, and so in the folder an AI
+    may be given: a code's name or description, a coding's note (6.4.0). They go through the
+    table as a corrected turn does, by the same function step 3 uses, and what the table
+    writes is what is kept. Returns (the words to keep, how many replacements were made).
+    ModelError where the table cannot be read: nothing typed is kept unanonymised.
+    Only what the table holds is replaced. A name it does not hold passes, and a word with a
+    capital is not held back here: the names of codes are full of them."""
+    typed = str(typed or "")
+    if not typed.strip():
+        return typed, 0
+    got = table_of(study, locked).turn((), "", "", "", typed)
+    if got is None:                                  # no speaker was given, so no label can be uncovered
+        raise ModelError("Those words could not be put through your table. Nothing has been changed.")
+    return got["text"], len(got["subs"])
+
+
+def sweep(study, locked):
+    """Before an export for an outside AI: every code's name and description and every coding's
+    note, through the table (6.4.0). What was typed before 6.4.0 was kept as typed; and a name
+    added to the table since is replaced here too. Where anything changes, the codebook and
+    the notes as they were are kept first, in the locked store (they hold what was replaced).
+    Returns how many were changed. ValueError where two codes in one place would be left
+    with one name: the researcher merges or renames them."""
+    seen, changes = {}, []
+
+    def through(v):
+        if v not in seen:
+            seen[v] = through_table(study, locked, v)
+        return seen[v]
+    for items, keys in ((study.codes, ("name", "description")), (study.codings, ("note", ))):
+        for c in items:
+            for k in keys:
+                v = c.get(k)
+                if isinstance(v, str) and v.strip():
+                    new, n = through(v)
+                    if n and new != v and (k != "name" or new.strip()):
+                        changes.append((c, k, new))
+    if not changes:
+        return 0
+    renamed = {id(c): new for c, k, new in changes if k == "name"}
+    names = {}
+    for c in study.codes:
+        key = (c.get("parent") or None, renamed.get(id(c), c.get("name") or "").strip().lower())
+        other = names.get(key)
+        if other is not None and (id(c) in renamed or id(other) in renamed):
+            raise ValueError("Not written. With the names your table holds replaced, two codes in the same place "
+                             "would both be called \"%s\". On the site's Codebook page, merge one into the other "
+                             "or rename one, then try again." % renamed.get(id(c), renamed.get(id(other), "")).strip())
+        names[key] = c
+    model.write_json(os.path.join(locked, "backups", "codebook-before-names-replaced-%s.json" % sources.stamp()),
+                     {"_about": "IDENTIFIABLE: may hold real names. The codebook and the codings' notes as they were "
+                                "before the names your table holds were replaced in them for an AI export. Keep in "
+                                "the locked store; never share; never open with an AI.",
+                      "made": model.now(), "codebook": study.codes,
+                      "notes": [{"id": c.get("id"), "note": c.get("note")} for c in study.codings if c.get("note")]})
+    for c, k, new in changes:
+        c[k] = new
+    study.save()
+    return len(changes)
+
+
 class Place:
     """One turn of one interview, as the project has it now and as it was spoken."""
 
@@ -381,8 +443,7 @@ def put(study, src, text, t, new_body):
             kept += 1
     study.d["codings"] = keep
     new = text[:b0] + new_body + text[b1:]
-    with open(study.text_path(src), "w", encoding="utf-8", newline="\n") as f:
-        f.write(new)
+    model.write_text(study.text_path(src), new)
     study._texts.clear()
     if lost:
         model.write_json(study.p.path("backups", "lost-codings-%s-%s.json" % (sources.stamp(), src["id"][:8])),

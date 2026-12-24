@@ -24,11 +24,16 @@ where the project folder and the locked store are is read from this computer's
 own file (config/projects.json), never from the site. The workflow program
 (qualcite.py) does not have to be running, and does not show these pages.
 
-Who may ask. Requests must be addressed to this computer at this port. A
-browser is let in by a pass (a cookie made at each start): given when this
-program opens the browser, and to a page the reader has opened themselves.
-Recordings, the state of the project and every change need the pass; a change
-also needs a header a form on another website cannot send.
+Who may ask (since 6.4.0; app/entry.py; docs/DESIGN.md section 24). Requests must
+be addressed to this computer at this port, and nothing is shown without the pass:
+no page, script, style, recording or state. The pass is a cookie made at each
+start, given only to the browser this program itself opens, by a ticket in the
+address it opens it at that is good once. A change also needs a header a form on
+another website cannot send. (Until 6.4.0 the pages were given to anything on this
+computer that asked, and the pass to any request that said it came from a reader:
+a choice made when a site's pages were anonymised, which they have not been since
+version 2.) What this does not stop: a program running under the researcher's own
+Windows account can read the locked store itself.
 
 Standard library only; Python 3.8+.
 """
@@ -37,7 +42,6 @@ import json
 import mimetypes
 import os
 import re
-import secrets
 import sys
 import threading
 import time
@@ -52,6 +56,7 @@ if APP_DIR not in sys.path:
 
 import answers                                    # noqa: E402
 import edits                                      # noqa: E402
+import entry                                      # noqa: E402
 import media                                      # noqa: E402
 import model                                      # noqa: E402
 import qdpx                                       # noqa: E402
@@ -69,7 +74,15 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
          ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
          ".oga": "audio/ogg", ".aac": "audio/aac", ".flac": "audio/flac"}
-NOT_LET_IN = "Start this site with Open-site in its folder, and use the browser tab it opens."
+NOT_LET_IN = "Start this site with Open-site in its folder, and use the window it opens."
+NOT_LET_IN_PAGE = ("Qualcite site", "This site is not open in this window",
+                   ("The site shows interviews with real names, so it opens only in the window its own program "
+                    "opens for it.",
+                    "To open it, double-click Open-site in the site's folder, or click Open the site in Qualcite "
+                    "(Workflow page, step 4, the site segment). If the site is already running, that opens it "
+                    "again here.",
+                    "An address typed in, kept as a bookmark or copied from another window does not open it."))
+INLINE = re.compile(r"<script>(\nwindow\.SEARCH_SITE = .*?;\n)</script>", re.S)   # the one script written in a page
 
 
 class Desk:
@@ -79,8 +92,9 @@ class Desk:
     def __init__(self, site_dir, machine_file=None):
         self.site_dir = os.path.abspath(site_dir)
         self.machine_file = machine_file
-        self.key = secrets.token_urlsafe(24)        # made afresh at every start
-        self.passkey = secrets.token_urlsafe(24)    # the cookie's value; never in a page or an address
+        self.tickets = entry.Tickets()              # each lets one browser in, once (6.4.0)
+        self.passkey = entry.new_pass()             # the cookie's value, made afresh at every start;
+                                                    # never in a page or an address
         pid = model.site_owner(self.site_dir)
         if pid is None:
             raise ModelError("This folder is not a site built by Qualcite.")
@@ -196,10 +210,37 @@ class Desk:
                                  "user": c["user"], "note": c["note"]} for c in site.by_source.get(sid, [])]}
 
     # -- changes ---------------------------------------------------------
+    def typed(self, d, keys):
+        """6.4.0: words typed on a page that are kept in the project file (a code's name or
+        description, a coding's note) go through the table first, as a corrected turn does
+        (edits.through_table): the project folder is the one an AI may be given. Returns how
+        many replacements were made. Where the table cannot be read the change is refused."""
+        n = 0
+        for k in keys:
+            if d.get(k) is None:
+                continue
+            if not isinstance(d[k], str):
+                raise ValueError("That is not something Qualcite can keep as words.")
+            if len(d[k]) > edits.LIMIT:
+                raise ValueError("That is too long (the limit is %d characters)." % edits.LIMIT)
+            d[k], m = edits.through_table(self.study, self.locked(), d[k])
+            n += m
+        return n
+
     def change(self, what, d):
         with self.lock:
             self.site()                              # the project and the maps as they are now
             st = self.study
+            replaced = 0
+            if what in ("coding", "coding/update"):
+                replaced = self.typed(d, ("note", ))
+            elif what in ("code", "code/update"):
+                replaced = self.typed(d, ("name", "description"))
+                parent = d.get("parent") if what == "code" or "parent" in d \
+                    else (st.code(d.get("id")) or {}).get("parent")
+                if replaced and d.get("name") and st.name_taken(d["name"], parent, but=d.get("id")):
+                    raise ValueError("Not saved. With the name your table holds replaced, this code would be called "
+                                     "\"%s\", and there is already a code called that there." % d["name"].strip())
             if what == "coding":
                 # The page counts in the restored wording; the project keeps anonymised
                 # positions. Only the two numbers cross, never the words between them.
@@ -250,6 +291,8 @@ class Desk:
             else:
                 raise KeyError(what)
             self.touch()
+            if replaced:
+                out["replaced"] = replaced           # the page says so, in one line
             return out
 
     def touch(self):
@@ -275,7 +318,7 @@ class Desk:
 # app mode, as Qualcite's, with a profile of the sites' own, so that this program can tell when
 # its last window is closed. All sites open on this computer share that profile and its Edge.
 WINDOW = window.Window("window-site")
-OWN = {"on": False, "url": ""}                    # in a window of its own, and the address it was opened at
+OWN = {"on": False, "shown": 0.0}                 # in a window of its own; when a second start last had it shown
 IN_HAND = {"n": 0}                                # changes a page has asked for and not yet had its answer to
 IN_HAND_GUARD = threading.Lock()
 QUIET = {"on": False}                             # started with no console (pythonw)
@@ -305,15 +348,38 @@ class Handler(BaseHTTPRequestHandler):
         return "qualcite_site_%d" % self.server.server_port
 
     def passed(self):
-        want = self.server.desk.passkey.encode("ascii")
-        for part in (self.headers.get("Cookie") or "").split(";"):
-            k, _eq, v = part.strip().partition("=")
-            if k == self.cookie_name() and secrets.compare_digest(v.encode("utf-8", "replace"), want):
-                return True
-        return False
+        return entry.has_pass(self.headers.get("Cookie"), self.cookie_name(), self.server.desk.passkey)
 
     def pass_header(self):
-        return ("Set-Cookie", "%s=%s; Path=/; HttpOnly; SameSite=Strict" % (self.cookie_name(), self.server.desk.passkey))
+        return entry.cookie(self.cookie_name(), self.server.desk.passkey)
+
+    def end_headers(self):
+        """Every answer carries the headers that keep it to this site's own pages (6.4.0)."""
+        for k, v in entry.headers(getattr(self, "inline", ())):
+            self.send_header(k, v)
+        BaseHTTPRequestHandler.end_headers(self)
+
+    def not_let_in(self, rel):
+        """No pass: a plain page for a page, a plain reason for anything else. Nothing of the site."""
+        if rel.endswith(".html") or "." not in os.path.basename(rel):
+            return self.send_bytes(entry.not_let_in(*NOT_LET_IN_PAGE), TYPES[".html"], 403)
+        return self.fail(403, NOT_LET_IN)
+
+    def show_again(self):
+        """A second start (Open-site clicked while the site is running) asks this program to
+        show the site: its window is opened again if it has gone, or the browser is opened,
+        each at an address with a ticket of its own. The one asking is told only whether it
+        was done, never the ticket. Not more often than every two seconds."""
+        if OWN["on"] and WINDOW.pid():
+            return True, WINDOW.pid()                # the window is there: the second start brings it forward
+        if time.time() - OWN["shown"] < 2:
+            return True, 0
+        OWN["shown"] = time.time()
+        url = enter_url(self.server.server_port, self.server.desk)
+        if OWN["on"]:
+            return bool(WINDOW.open(url)), WINDOW.pid()
+        import webbrowser
+        return bool(webbrowser.open(url)), 0
 
     def send_bytes(self, data, ctype, status=200, headers=()):
         self.send_response(status)
@@ -390,6 +456,7 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self):
+        self.inline = ()
         if not self.local_only():
             return self.fail(403, "This site answers on this computer only.")
         url = urlparse(self.path)
@@ -402,23 +469,22 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             if rel == "_qualcite/ping":              # lets a second start recognise a site already open
-                shown = False                        # a second start asks for the window to be shown; a page
-                if OWN["on"] and self.headers.get("X-Qualcite-Show") == "1":    # of another site cannot send this
-                    shown = bool(WINDOW.pid()) or WINDOW.open(OWN["url"])
+                shown, pid = False, 0                # a second start asks for the site to be shown; a page
+                if self.headers.get("X-Qualcite-Show") == "1":           # of another website cannot send this
+                    shown, pid = self.show_again()
                 return self.send_json({"app": "Qualcite site", "version": VERSION,
-                                       "project": self.server.desk.study.p.id, "window": bool(shown),
-                                       "pid": WINDOW.pid() if shown else 0})
-            if rel == "_qualcite/enter":             # how this program lets the browser it opens in
-                given = (qs.get("k") or "").encode("utf-8")
-                to = qs.get("to") or "index.html"
+                                       "project": self.server.desk.study.p.id, "shown": bool(shown),
+                                       "window": bool(shown and OWN["on"]), "pid": pid})
+            if rel == "_qualcite/enter":             # how this program lets in the browser it opens: by a
+                to = qs.get("to") or "index.html"    # ticket in the address, good once (6.4.0)
                 if not re.match(r"^[\w./-]+$", to) or ".." in to or to.startswith("/"):
                     to = "index.html"
-                if secrets.compare_digest(given, self.server.desk.key.encode("utf-8")):
+                if self.server.desk.tickets.spend(qs.get("t")):
                     return self.redirect("/" + quote(to, safe="/"), [self.pass_header()])
-                return self.redirect("/" + quote(to, safe="/"))
+                return self.redirect("/" + quote(to, safe="/"))      # no pass: the page says how the site is opened
+            if not self.passed():                    # 6.4.0: nothing of the site without the pass
+                return self.not_let_in(rel)
             if rel.startswith("_qualcite/"):
-                if not self.passed():
-                    return self.fail(403, NOT_LET_IN)
                 what = rel[len("_qualcite/"):]
                 if what == "state":
                     return self.send_json(self.server.desk.state())
@@ -438,12 +504,9 @@ class Handler(BaseHTTPRequestHandler):
             # a page of the project as it is now; then the site's own scripts and styles
             page = self.server.desk.page(rel)
             if page is not None:
-                headers = []
-                if rel.endswith(".html") and not self.passed() and \
-                        (self.headers.get("Sec-Fetch-Site") or "").lower() in ("none", "same-origin"):
-                    headers.append(self.pass_header())  # a page the reader opened themselves
-                return self.send_bytes(page.encode("utf-8"), TYPES[os.path.splitext(rel)[1].lower()],
-                                       headers=headers)
+                if rel.endswith(".html"):            # the search page's one written-in script, named by its hash
+                    self.inline = tuple(INLINE.findall(page)[:1])
+                return self.send_bytes(page.encode("utf-8"), TYPES[os.path.splitext(rel)[1].lower()])
             with self.server.desk.lock:
                 kit = sitebuild.kit_files(self.server.desk.site().groups)
             path = kit.get(rel) or sitebuild.resolve(self.server.desk.site_dir, rel)
@@ -482,6 +545,7 @@ class Handler(BaseHTTPRequestHandler):
         return {"opened": bool(WINDOW.open("http://localhost:%d/%s" % (self.server.server_port, to)))}
 
     def post(self):
+        self.inline = ()
         try:                                         # the body is read before anything is refused
             n = int(self.headers.get("Content-Length") or 0)
             sent = self.rfile.read(n) if n else b""
@@ -521,9 +585,15 @@ class LocalServer(ThreadingHTTPServer):
     desk = None                                      # the one site this server shows
 
 
+def enter_url(port, desk, lasting=False):
+    """An address that lets one browser in, once: it carries a ticket made for it (6.4.0)."""
+    return "http://localhost:%d/_qualcite/enter?t=%s" % (port, desk.tickets.mint(lasting))
+
+
 def same_site_on(port, pid, show=False):
     """What the program already listening on this port says of itself, if it is this project's
-    site; else None. With show, it is asked to show its own window if it has one."""
+    site; else None. With show, it is asked to show the site itself: its window, or the
+    browser. (This start cannot: only the running program can let a browser in.)"""
     import http.client
     try:
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
@@ -550,7 +620,8 @@ def serve(site_dir, port=DEFAULT_PORT, machine_file=None, show=False):
             last = err
             there = same_site_on(p, desk.study.p.id, show)
             if there is not None:
-                raise ModelError("already:%d:%d:%d" % (p, 1 if there.get("window") else 0, int(there.get("pid") or 0)))
+                raise ModelError("already:%d:%d:%d:%d" % (p, 1 if there.get("window") else 0,
+                                                             int(there.get("pid") or 0), 1 if there.get("shown") else 0))
     raise ModelError("The site could not start: ports %d to %d are all in use (%s)." % (port, port + PORT_TRIES - 1, last))
 
 
@@ -618,17 +689,14 @@ def main(argv=None):
     except OSError:
         pass
     try:
-        httpd, desk = serve(a.site, a.port, a.machine, show=a.window)
+        httpd, desk = serve(a.site, a.port, a.machine, show=a.window or a.open)
     except ModelError as err:
-        m = re.match(r"already:(\d+):(\d):(\d+)$", str(err))
-        if m:
-            url = "http://localhost:%s/" % m.group(1)
-            print("This site is open already. Opening %s" % url)
-            if a.window and m.group(2) == "1":       # it has its own window: that one comes forward
+        m = re.match(r"already:(\d+):(\d):(\d+):(\d)$", str(err))
+        if m:                                        # the program already running shows it: only it can
+            if m.group(2) == "1" and int(m.group(3)):    # let a browser in (6.4.0). Its window comes forward.
                 window.to_front(int(m.group(3)), None)
-            elif a.open or a.window:
-                import webbrowser
-                webbrowser.open(url)
+            print("This site is open already%s." % (": it has been shown again" if m.group(4) == "1" else
+                                                    ". Start it with Open-site in its folder to see it"))
             return 0
         tell("The site was not opened. %s" % err, warn=True)
         return 1
@@ -638,23 +706,24 @@ def main(argv=None):
         tell("The site was not opened. %s: %s" % (type(err).__name__, err), warn=True)
         return 1
     port = httpd.server_port
-    url = "http://localhost:%d/" % port
-    enter = "%s_qualcite/enter?k=%s" % (url, desk.key)
     print("Qualcite site %s: %s (this computer only).\n" % (VERSION, desk.study.p.name))
     sys.stdout.flush()
-    if a.window and WINDOW.open(enter) and WINDOW.wait_until_there():
-        OWN["on"], OWN["url"] = True, enter
+    if a.window and WINDOW.open(enter_url(port, desk)) and WINDOW.wait_until_there():
+        OWN["on"] = True
         print("It is in a window of its own. Close that window to stop.")
         sys.stdout.flush()
         threading.Thread(target=watch_window, args=(httpd, ), daemon=True).start()
     else:
-        print("  Open it at  %s\n" % url)
+        if a.open or a.window:
+            import webbrowser
+            threading.Timer(0.6, webbrowser.open, [enter_url(port, desk)]).start()
+            print("It is opening in your browser. To see it again later, start it again (Open-site in its folder).")
+        elif not QUIET["on"]:                        # an address that lets one browser in, once
+            print("  Open it at  %s\n" % enter_url(port, desk, lasting=True))
+            print("That address works once. To open the site again, start it again (Open-site in its folder).")
         print("The pages show the project as it is now, play the recordings, and take coding and corrections.")
         print("Close this window to stop.")
         sys.stdout.flush()
-        if a.open or a.window:
-            import webbrowser
-            threading.Timer(0.6, webbrowser.open, [enter]).start()
         if QUIET["on"]:                              # nothing to close: a box that stops it
             threading.Thread(target=stop_box, args=(httpd, ), daemon=True).start()
     try:

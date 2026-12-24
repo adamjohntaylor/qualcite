@@ -40,6 +40,7 @@ import model                               # noqa: E402
 
 PROGRAM_FILE = os.path.join(model.PROGRAM, "gatehouse", "gatehouse.py")
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"
+TICKET_WAIT = 10                           # seconds for it to give a ticket for its page (6.4.0)
 START_WAIT = 20                            # seconds for Gatehouse to say it is listening
 SETTINGS_WAIT = 90                         # seconds for one thing asked of its settings (a check reaches out)
 SETTINGS_DO = ("state", "save", "key", "forget", "check")
@@ -142,6 +143,32 @@ class Door:
             if line.startswith("not started: "):
                 raise ValueError("Gatehouse did not start. " + line[13:])
             raise ValueError("Gatehouse did not start within %d seconds." % START_WAIT)
+
+    def enter_url(self, st):
+        """An address that lets one browser in to this project's Gatehouse, once (6.4.0). The
+        ticket in it is made by Gatehouse, asked for down the pipe this program started it
+        with: no connection is made. '' where it is not running or does not answer."""
+        with self.lock:
+            w = self._alive(st.p.id)
+            if not w:
+                return ""
+            said = []
+
+            def ask():
+                try:
+                    w["proc"].stdin.write(b"ticket\n")
+                    w["proc"].stdin.flush()
+                    said.append(w["proc"].stdout.readline())
+                except (OSError, ValueError):
+                    pass
+            t = threading.Thread(target=ask, daemon=True)
+            t.start()
+            t.join(TICKET_WAIT)
+            line = (said[0] if said else b"").decode("ascii", "replace").strip()
+            ticket = line[7:] if line.startswith("ticket ") else ""
+            if not 20 <= len(ticket) <= 80 or not ticket.replace("-", "").replace("_", "").isalnum():
+                return ""
+            return "http://localhost:%d/enter?t=%s" % (w["port"], line[7:])
 
     @staticmethod
     def _shut(proc):
