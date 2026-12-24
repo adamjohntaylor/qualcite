@@ -174,9 +174,15 @@ class HelpFile(unittest.TestCase):
                 self.assertEqual(shown.count("<%s>" % t) + shown.count("<%s " % t), shown.count("</%s>" % t), "%s: <%s>" % (name, t))
             self.assertEqual(re.findall(r"\{[^}]*\}", bare), [], name)            # every {#id} became an address
 
-    def test_4_no_address_outside_this_computer_no_script_and_nothing_of_another_study(self):
+    # 6.5.1 (Adam, 2026-12-25): Help links to the ethics pack and gives Qualcite's citation with its DOI.
+    # These two addresses and no other; the researcher's own browser opens them, Qualcite connects to neither.
+    OUTSIDE = ("https://github.com/adamjohntaylor/qualcite/blob/main/docs/ethics/ETHICS-PACK.md",
+               "https://doi.org/10.26188/35471080")
+
+    def test_4_no_address_outside_this_computer_but_the_two_named_no_script_and_nothing_of_another_study(self):
         text = read("app", "ui", "help.txt")
-        self.assertEqual(re.findall(r'href="(?!#/)', text), [])
+        out = [h for h in re.findall(r'href="([^"]*)"', text) if not h.startswith("#/")]
+        self.assertEqual(sorted(set(out)), sorted(self.OUTSIDE))
         self.assertNotIn("<script", text.lower())
         self.assertNotIn("javascript:", text.lower())
 

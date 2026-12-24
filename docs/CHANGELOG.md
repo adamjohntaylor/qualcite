@@ -13,6 +13,7 @@ How to read it:
 - 6.5.1 (2026-12-24): **An ethics pack for researchers, and how to cite Qualcite.** Nothing in how Qualcite works has changed.
   - **`docs/ethics/ETHICS-PACK.md`** is new. It is for a researcher who has to describe Qualcite to a Human Research Ethics Committee: paragraphs to adapt for the application, the data management plan and the participant information statement; answers to the eight questions of NHMRC's guide for research involving AI; what to call the anonymised copies (coded, not de-identified); the evidence on how well the anonymisation works, measured on an invented study, and what it misses; a way to check a sample of your own study and report it; and a plain list of what Qualcite does not do.
   - **How to cite Qualcite** is in `README.md`, in the pack, and in a new file, `CITATION.cff`: Taylor, A. J. (2026). *Qualcite: A research tool for qualitative researchers* [Software]. The University of Melbourne. https://doi.org/10.26188/35471080
+  - **Help** has a new section, *Ethics applications, and citing Qualcite*: where the ethics pack is, a link to it on GitHub, and the citation. The two links open in your browser.
   - **What you need to do:** nothing. A copy at 6.5.0 takes this version from its Settings page: *Check latest version*, then *Update available*.
 
 - 6.5.0 (2026-12-24): **Qualcite can check for a newer version and install it, from the Settings page.** The first thing on the Settings page, above the cards, is the link *Check latest version*.

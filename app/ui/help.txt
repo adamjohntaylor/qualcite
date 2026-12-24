@@ -653,6 +653,28 @@ A package puts real wording and recordings on another person's computer, and it 
 
 # ============================================================================
 
+[help.ethics.heading]
+Ethics applications, and citing Qualcite
+
+[help.ethics.text]
+## The ethics pack {#ethics-pack}
+
+Qualcite comes with an ethics pack: a document for a researcher who is writing an ethics application, a data management plan or a participant information statement for a study that uses Qualcite. It has paragraphs to adapt, answers to the questions committees ask about AI in research, what to call the anonymised copies, the evidence on how well the anonymisation works, and a plain list of what Qualcite does not do.
+
+On this computer | `docs\ethics\ETHICS-PACK.md` in the Qualcite folder. It opens in Notepad.
+On the web | <a href="https://github.com/adamjohntaylor/qualcite/blob/main/docs/ethics/ETHICS-PACK.md" target="_blank" rel="noopener noreferrer">The ethics pack on GitHub</a>, set out with its headings and tables. This is the latest copy, which may be newer than the one on this computer. The link opens in your browser.
+
+> The pack is a guide to adapt, not approval. Your own committee and your institution's rules decide, and the pack marks what you must confirm locally.
+
+## How to cite Qualcite {#cite}
+
+Taylor, A. J. (2026). *Qualcite: A research tool for qualitative researchers* [Software]. The University of Melbourne. <a href="https://doi.org/10.26188/35471080" target="_blank" rel="noopener noreferrer">https://doi.org/10.26188/35471080</a>
+
+~ The same citation is in the file `CITATION.cff` in the Qualcite folder, in a form that reference managers and GitHub read.
+
+
+# ============================================================================
+
 [help.settings.heading]
 Settings
 
