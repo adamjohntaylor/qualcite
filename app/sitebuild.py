@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """sitebuild.py - the site: pages of the coded project, with the words as they
-were spoken (docs/DESIGN.md section 15; the pages themselves are section 11).
+were spoken (docs/DESIGN-history.md section 15; the pages themselves are section 11).
 
 "Build the site" writes static pages into the folder 'web' in the project's
 LOCKED STORE: Overview, Corpus, Codebook, one page for each interview with its

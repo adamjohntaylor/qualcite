@@ -268,7 +268,7 @@ def normal_terms(table):
 
 def normalise_cues(cues, code, table, kept, shared, regex, name="", regex_n=None):
     """The cues of one raw transcript with each wording of the table set to its normal form
-    (Qualcite 2.9.8; docs/DESIGN.md section 16, step 3). IDENTIFIABLE in and out: nothing is
+    (Qualcite 2.9.8; docs/DESIGN-history.md section 16, step 3). IDENTIFIABLE in and out: nothing is
     anonymised here. `regex` is the pattern of the table's terms, as anonymise_cues takes it.
 
     A wording is found and its row chosen exactly as anonymise_cues does it (the same

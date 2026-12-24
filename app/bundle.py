@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """bundle.py - a read-only copy of the site, with its recordings, to give a
-co-researcher (3.4.0; docs/DESIGN.md section 19; Adam, 2026-12-17).
+co-researcher (3.4.0; docs/DESIGN-history.md section 19; Adam, 2026-12-17).
 
 A bundle is a folder, and a zip of it, that a co-researcher unzips and opens on
 their own computer. It holds the site's pages, with the words as they were

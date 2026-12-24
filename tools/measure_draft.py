@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""measure_draft.py - build step 2 of version 3 (docs/DESIGN.md section 16), measured: what the
+"""measure_draft.py - build step 2 of version 3 (docs/DESIGN-history.md section 16), measured: what the
 language model on this computer adds when it drafts the table, on the synthetic study with
 its two harder interviews (every name in it is invented).
 

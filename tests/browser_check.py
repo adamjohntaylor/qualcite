@@ -196,7 +196,7 @@ def main():
                 return [Math.round((base(n) - base(w)) * 100) / 100, Math.round(((r.top + r.bottom) / 2 - (c.top + c.bottom) / 2) * 100) / 100]; })""")
             check("in each card's heading the name and the words after it stand on the same line of writing, the name still level with its circle",
                   len(lines) == 6 and all(abs(d) < 0.01 and abs(m) <= 1 for d, m in lines), str(lines))
-            check("the bundle's card is headed Export project as single package",
+            check("the package's card is headed as wording.txt has it",
                   W("package.heading") in page.locator("#st-bundle > h2").inner_text().split("\n")[:2], page.locator("#st-bundle > h2").inner_text())
             check("the steps are named for the main line", all(w in page.locator("#st-%d h2" % n).inner_text() for n, w in
                   ((1, W("step2.heading")), (2, W("step3.heading")), (3, W("step4.heading")))), str(names))

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """gatehouse.py - Gatehouse: a program of its own, walled off from the rest of
-Qualcite (docs/DESIGN.md section 18; Adam, 2026-12-16).
+Qualcite (docs/DESIGN-history.md section 18; Adam, 2026-12-16).
 
 The main program never calls an AI. This program is the one part of Qualcite that
 may, and it is kept apart:
@@ -59,7 +59,7 @@ import outside                             # noqa: E402
 import settings as settings_file           # noqa: E402
 import wall                                # noqa: E402
 
-VERSION = "6.4.1"                         # kept in step with app/model.py by tests/test_gatehouse.py
+VERSION = "6.4.2"                         # kept in step with app/model.py by tests/test_gatehouse.py
 DEFAULT_PORT = 8795                        # Qualcite itself is 8791; a site's own program takes the next ones
 PORT_TRIES = 10
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"

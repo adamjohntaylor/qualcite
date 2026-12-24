@@ -1,122 +1,166 @@
-# Pseudonym Conventions
+# How replacements are written
 
-This document specifies how new pseudonyms and generalised descriptors are constructed. Consistency across transcripts depends on these rules being applied identically every run; deviations should be made deliberately and recorded in the audit log.
+This note says what stands in an anonymised transcript in place of each kind of identifier: the
+forms Qualcite writes itself, and the forms to follow when you type a substitution of your own in
+the review workbook or the Anonymisation Table. Consistency across transcripts depends on the same
+forms being used every time. It is reading matter: no part of the program reads this file.
 
-## 1. Persons
+The file keeps its older name. Qualcite does not give participants pseudonyms: a participant is
+known by a code (section 1.2).
+
+The examples are invented.
+
+## 1. People
 
 ### 1.1 Researchers
-Format: `[Researcher N]`, where N is assigned in the order researchers appear across the project, lowest first. The mapping is recorded on the Researchers sheet of the anonymisation table. A researcher who appears in multiple transcripts retains their number.
+
+`[Researcher N]`. The number is given at the build, in order, and is recorded on the Researchers
+sheet of the table. A researcher who appears in many transcripts keeps the same number. A code you
+type on the Speakers sheet of the review workbook is used in its place.
 
 ### 1.2 Participants
-Format: a realistic single given name. The pseudonym is recorded on the Participants sheet of the anonymisation table, keyed by the participant code derived from the filename (e.g., `AR`, `JY`, `KS`, `BE`, `LH`, `TW`, `WM`).
 
-The given name is selected to:
+A code: the code of the participant's group and a number, written bare, with no brackets: `P3`,
+`SL2`. In a project with no groups it is `P` and a number.
 
-- Match the apparent demographic register (gender, broad cultural background) of the participant's real given name where determinable;
-- Avoid alliteration or near-collision with the real name (do not pseudonymise "Julie" as "Judy");
-- Avoid names already used elsewhere in the anonymisation table;
-- Use names that are common enough not to be themselves identifying, but not so generic that the transcript reads as institutional prose.
+- Qualcite gives the code when the table is built, to each participant whose *Pseudonym or code*
+  cell on the Speakers sheet is blank. Leave it blank.
+- Numbers run in the order of the interviews within each group. A number once given is never given
+  again and never changed by a build.
+- The code is recorded on the Participants sheet, in the column that keeps its older heading,
+  *Pseudonym (first name)*.
+- The code names the interview: `SL2`, then `SL2_2` for a second interview with the same person.
+- A value typed in *Pseudonym or code* is used exactly as it stands. To bring such a value, or a
+  code that no longer matches its group, into line, see `docs/HOWTO-participant-codes.md`.
 
-The researcher chooses the pseudonym in step 1 (the Speakers sheet of the review workbook); once in the table it is locked.
+A code is used, and not a realistic pseudonym, because a code cannot be mistaken for a real name,
+cannot collide with a name in the data, and says which group is speaking.
 
 ### 1.3 Third parties
-Same convention as participants (single given name, demographic-register matched, recorded on the Third parties sheet of the anonymisation table). When a third party's surname appears (e.g., "Dr. Smith"), retain the title and use a single-name pseudonym for the surname: "Dr. Hayes". When only a first name appears, use a single-name pseudonym.
 
-### 1.4 Multiple persons sharing a name
-If two real-world third parties share a first name in the transcript ("Mark from Geelong" vs "Mark my deputy"), assign two distinct pseudonyms and disambiguate them in the table rows (Form column). Do not collapse them.
+`[third party N]`: one number for one person across every interview, and a number in use is never
+given again. The local model writes these in its suggestions. Only the name is replaced; a title or
+role beside it stays ("Dr [third party 7]", "my manager [third party 2]").
 
-### 1.5 Diminutives, nicknames, alternative spellings
-Treat as the same entity if context confirms ("Jack" used as diminutive of "Jonathan", "Liz" for "Elizabeth"). Apply the same pseudonym; record both source forms as table rows.
+If you type a substitution of your own for a third party, use a bracketed marker of the same kind.
+A realistic name may be typed, and the table check reports one name that stands for two people, but
+a marker cannot be taken for a real person.
 
-## 2. Organisations
+### 1.4 Two people with the same name
 
-Format: `[descriptor]` or, when disambiguation is required, `[descriptor A]`, `[descriptor B]`.
+Two different people who share a first name ("Mark from the regional office" and "Mark my deputy")
+have two different markers. Tell them apart in their rows (the Form column), and do not make them
+one. Where a wording is one person in some places and another elsewhere, a row can be limited to the
+cues where it applies (the *Only at* column).
 
-The descriptor is constructed from these elements (use what is analytically relevant; omit what is not):
+### 1.5 Short forms, nicknames and other spellings
+
+Treat them as the same person where the context confirms it ("Liz" for "Elizabeth"). Each form is a
+row of the table with the same substitution and the same *Normal form*. A mishearing by Zoom is
+recorded the same way.
+
+## 2. Organisations and programmes
+
+`[descriptor L]`: a plain descriptor and a capital letter. One letter stands for one organisation
+across every interview: `[school A]`, `[school B]`, `[council A]`, `[programme A]`. After `Z` come
+`AA`, `AB`.
+
+In the local model's suggestions the descriptor is one plain word: a word from the name itself where
+it has one (*school*, *college*, *university*, *council*, *department*, *service*, *centre*,
+*association* and the like), otherwise *organisation*, or *programme* for a programme.
+
+Where you type your own, build the descriptor from what the analysis needs and leave out the rest:
 
 | Element | Examples |
 |---|---|
-| Sector / type | secondary school, primary school, flexi school, university, community education provider, government agency, religious organisation |
-| Governance | independent, government, Catholic, sector-affiliated, community-based |
-| Scale / role | regional, metropolitan, national, peak body |
-| Geographic context (when needed) | in regional Victoria, in metropolitan Sydney, in northern Tasmania |
+| Governance | independent, government, community-based |
+| Sector or type | secondary school, university, community education provider, government agency |
+| Scale or region, where needed | regional, metropolitan, national |
 
-Construction order: `governance` + `sector` + `scale/geography`. Examples:
-
-- `[independent secondary school]`
-- `[Catholic flexi school in regional Victoria]`
-- `[national educational research peak body]`
-- `[metropolitan community-based education provider]`
-
-When the same organisation appears repeatedly, the descriptor is preserved (do not vary the wording mid-document). When two organisations of the same type appear in the project, suffix with a single capital letter assigned in order of first appearance:
-
-- First independent school encountered → `[independent secondary school A]`
-- Second → `[independent secondary school B]`
+Order: governance, then sector, then scale or region: `[independent secondary school A]`,
+`[national research body B]`. Keep the letter, so that two organisations of one type stay apart.
+Once a descriptor is in the table, do not vary its wording.
 
 ## 3. Places
 
-Format: `[generalisation]`.
+`[descriptor L]`, as for organisations: `[place A]`, `[street B]`, `[park A]`. In the local model's
+suggestions the descriptor is a word from the name where it has one, otherwise *place*.
 
-Generalisation levels, from most to least specific:
+Where you type your own, choose the level that fits:
 
 | Level | Use when | Example |
 |---|---|---|
-| Suburb of major city | Participant has no distinctive suburban marker | `[inner-Melbourne suburb]` |
-| Sector within metro | Suburb-level generalisation still risky | `[outer-suburban Melbourne]` |
-| Capital city | Standard urban context, no distinctive identifier | `Melbourne` (retained) |
-| Regional town | Town is small and identifiable from role | `[regional town in Victoria]` |
-| Region within state | Multiple linked towns | `[regional Victoria]` |
-| State or larger | Cross-state risk | `[Australia]` or `[south-eastern Australia]` |
+| A suburb of a large city | Nothing distinctive ties the participant to it | `[inner-city suburb A]` |
+| A part of a city | A suburb would still be a risk | `[outer suburbs A]` |
+| A large city | Nothing depends on it | the city's name, kept |
+| A regional town | The town is small and the role would identify | `[regional town A]` |
+| A region | Several linked towns | `[region A]` |
 
-The principle is: generalise to the smallest unit at which the participant is no longer the only X in Y.
+The principle: generalise to the smallest unit in which the participant is no longer the only X
+in Y.
 
 ## 4. Dates
 
-Format options:
-
-- `Month YYYY` — when month-level granularity is analytically useful
-- `YYYY` — when only year matters
-- `[Year redacted]` — when even the year combined with role would identify
-- `[date redacted]` — for birth dates and similarly sensitive specifics
-
-## 5. Contacts
-
-| Type | Replacement |
+| Form | Use when |
 |---|---|
-| Email address | `[email redacted]` |
-| Phone number | `[phone redacted]` |
-| Postal address | `[address redacted]` |
-| URL (personal) | `[URL redacted]` |
-| Social media handle | `[handle redacted]` |
-| Account identifier | `[account ID redacted]` |
+| `[date redacted]` | A date of birth or another date particular to a person. This is what the local model suggests. |
+| The month and year | The month matters to the analysis. |
+| The year | Only the year matters. |
+| Kept as said | A public event, or a year that gives only the general order of a career. |
 
-URLs to public organisations or scholarly resources may be retained; the test is whether the URL identifies the participant.
+## 5. Contact details
 
-## 6. Role descriptors (distinctive)
+| Kind | Replacement |
+|---|---|
+| E-mail address | `[email address redacted]` |
+| Web address | `[web address redacted]` |
+| Phone number | `[phone number redacted]` |
+| Anything else (a postal address, a handle, an account name) | `[contact detail redacted]` |
 
-No formulaic substitution. Rephrase the passage to remove the singular qualifier:
+The scan finds e-mail addresses, web addresses and phone numbers by rule and suggests these. Its
+rule for phone numbers knows Australian forms; a number in another form is for the local model or
+the researcher to find. A web address of a public body can be kept where it does not identify the
+participant.
 
-- "the only X in Y" → "a X in [region]"
-- "the longest-serving Z" → "a long-serving Z"
-- "the inaugural director" → "an early director"
+## 6. A role or description that identifies
 
-These are flagged in the audit log for the researcher's review before being committed.
+There is no fixed form, and Qualcite suggests none. Reword the passage to drop the singular part:
 
-## 7. Speaker column substitutions
+- "the only X in Y" becomes "an X in [place A]"
+- "the longest-serving Z" becomes "a long-serving Z"
+- "the first director" becomes "an early director"
 
-The speaker column of the NVivo table is treated identically to in-content references. The speaker label is replaced with the same pseudonym used in content. Where the original speaker label combines a name and an organisation (e.g., `Warren McLeod - Cire`), both elements are substituted: `Warren McLeod - Cire` → `Mark - [community-based education provider]`.
+Enter the whole wording as a row of the table, with the rewording as its substitution.
 
-## 8. Case preservation
+## 7. Speaker labels
 
-When substituting in content, preserve the case of the original where it carries grammatical meaning (start of sentence, mid-sentence). Substitution is performed on whole-word matches, case-insensitive in matching, case-aware in output.
+A speaker's label is anonymised as the text is. A participant's turns are labelled with their code,
+a researcher's with `[Researcher N]`. Where a label holds a name and something more (a name and an
+organisation, a name and pronouns), each part the table holds is replaced.
 
-## 9. Punctuation and possessives
+A label the table does not cover stops that transcript being written, because it is probably a real
+name: set the speaker's row in the review workbook. A label that identifies nobody, such as
+`Speaker 1`, passes through as it is.
 
-Replacements must handle the possessive form correctly:
+## 8. Capitals
 
-- "Sarah's classroom" → "Mark's classroom" (possessive preserved)
-- "the Smiths' approach" → "the [Hayes]' approach"
+- A wording in the table that starts with a capital matches only where the text has that capital:
+  `Cross` does not catch `cross`. The rest of the wording is matched in any case.
+- A wording entered in lower case, and a first name Qualcite derives from a full name, match in any
+  case.
+- A leading *The* in a wording is optional in the text.
+- A wording with no capital at all (a name Zoom wrote in lower case) needs a row of its own.
 
-## 10. The "do not anonymise" override
+The replacement is written as the table has it.
 
-The researcher may instruct the skill, at any point, to retain a specific entity verbatim. This override is recorded on the Retained verbatim sheet of the anonymisation table with a brief reason ("public figure cited as theorist", "organisation already in public record per consent form", etc.). The override applies project-wide.
+## 9. Whole words and possessives
+
+Only whole words are matched. A possessive is matched and kept: "Dana's classroom" becomes "P3's
+classroom", or "[third party 4]'s classroom".
+
+## 10. A name that is to be kept
+
+To keep a name as it is, set its Decision to *keep* in the review workbook. It goes on the *Retained
+verbatim* sheet of the table with a short reason ("public figure cited as a theorist", "organisation
+named in the consent form as public"). A name on that sheet is protected across the whole project:
+no other row replaces it.

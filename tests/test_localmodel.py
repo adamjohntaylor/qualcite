@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Step 1 of version 3 (docs/DESIGN.md section 16): the app's own client for the language
+"""Step 1 of version 3 (docs/DESIGN-history.md section 16): the app's own client for the language
 model on this computer (app/localmodel.py), its settings and key, and the checks every
 answer is put to (app/tidy.py), run against a scripted fake (tests/fake_model.py).
 

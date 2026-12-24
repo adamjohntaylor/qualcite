@@ -231,7 +231,7 @@ class Study:
 
     def merge_code(self, src, dst, save=True):
         """Make two codes one: the codings of `src` go to `dst`, and `src` is taken out of
-        the codebook. No coding is removed (Adam, 2026-12-16, decision 14 of docs/DESIGN.md
+        the codebook. No coding is removed (Adam, 2026-12-16, decision 14 of docs/DESIGN-history.md
         section 18: "Keep one, join notes"): where both codes are on exactly the same
         passage, the passage keeps one coding under `dst`, and what the other said (its coder
         and its note) is joined to that coding's note. Returns how many were joined."""

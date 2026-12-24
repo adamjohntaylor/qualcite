@@ -3,7 +3,7 @@
 project, its .qdpx file, and a research site with synced recordings.
 
 Qualcite is the tool that makes these things; it does not present them. Its one
-working page is the steps of the workflow (four since 3.1.0; docs/DESIGN.md
+working page is the steps of the workflow (four since 3.1.0; docs/DESIGN-history.md
 sections 13 and 16). The
 site it builds is kept in a folder of its own and has a program of its own
 (siteserve.py), which shows the interviews, plays the recordings and takes
@@ -39,7 +39,7 @@ anonymising are done by the scripts in app/pipeline, which need openpyxl.
 
 Every command also takes --machine FILE (default config/projects.json).
 
-A project is two places (docs/DESIGN.md): the project folder, which holds
+A project is two places (docs/DESIGN-history.md): the project folder, which holds
 anonymised material only, and its locked store on OneDrive, which holds the
 raw transcripts, the recordings, the Anonymisation Table and, since 1.9.0, the
 site. Some steps of the Workflow page show real names (the suggestions and the
@@ -146,7 +146,7 @@ def approval_of(st):
     return bundle.clean(ref, "the ethics approval reference")
 
 
-NO_STORE = ("Qualcite does not know where this project's locked store is on this computer. Coding by an outside AI and the .qdpx file work on "
+NO_STORE = ("Qualcite does not know where this project's locked store is on this computer. AI Coding and the .qdpx file work on "
             "the anonymised material in the project folder, so they are still available. The four steps of the Workflow page, deciding "
             "a second-look suggestion, and the site, which holds real names and is kept in the locked "
             "store, need it: use 'Confirm the locked store' on the Settings page.")
@@ -217,7 +217,7 @@ DESK = Desk()
 
 
 # Gatehouse: a program of its own, started and stopped from the Workflow page and
-# never spoken to (app/gatehousedoor.py; docs/DESIGN.md section 18).
+# never spoken to (app/gatehousedoor.py; docs/DESIGN-history.md section 18).
 DOOR = gatehousedoor.Door()
 
 
@@ -248,7 +248,7 @@ def gate_place_set(folder):
 
 
 # ==========================================================================
-# The language model on this computer (docs/DESIGN.md section 16)
+# The language model on this computer (docs/DESIGN-history.md section 16)
 # ==========================================================================
 def model_config():
     return localmodel.Config(localmodel.config_path(DESK.machine_file))
@@ -680,7 +680,7 @@ LOOKING = Looking()
 
 
 class Keeper:
-    """Keeps each open project's .qdpx file current (docs/DESIGN.md section 10).
+    """Keeps each open project's .qdpx file current (docs/DESIGN-history.md section 10).
 
     Every change made through the app touches the project; a moment after the last
     touch the file is written in the background, under another name, and moved into
@@ -783,7 +783,7 @@ def site_dir(st):
 
 
 def site_build(st, each=None):
-    """Build the site into the locked store. It holds real names (docs/DESIGN.md
+    """Build the site into the locked store. It holds real names (docs/DESIGN-history.md
     section 15), so it is written there and nowhere else. What comes back is counts."""
     m = DESK.machine()
     locked = m.locked_for(st.p)
@@ -1353,7 +1353,7 @@ def export_gate(st):
 
 def note_holds(st, unreviewed=None, suggested=None):
     """Tell Gatehouse, by a file in the AI export, whether transcript text may be sent
-    (exchange.note_holds; docs/DESIGN.md section 18, decision 5). The two numbers are worked
+    (exchange.note_holds; docs/DESIGN-history.md section 18, decision 5). The two numbers are worked
     out here as the export's own gate works them out. Where this computer does not have the
     locked store the numbers cannot be known, and nothing is written: the file stays as it was,
     or is not there, and a missing file holds."""
@@ -1503,7 +1503,7 @@ def held_do(st, d):
     """One word of a correction made on the site and held back, decided in step 2:
     replace it (a row goes into the table, and the correction crosses with the word
     replaced), keep it (an ordinary word: it may cross as it is), or ignore the
-    correction (it stays on the site only). docs/DESIGN.md section 15."""
+    correction (it stays on the site only). docs/DESIGN-history.md section 15."""
     locked = DESK.locked(st)
     if not locked:
         raise ModelError(NEEDS_STORE)

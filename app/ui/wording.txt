@@ -216,7 +216,7 @@ About the name
 Name of the project
 
 [new-project.name.pop-up]
-A short name for the study, such as `Governance`.
+A short name for the study, such as `MyStudy`.
 
 It is shown at the top of every page, and the locked store takes the same name. Use letters, numbers, spaces and hyphens.
 
@@ -587,8 +587,8 @@ What it does | 1. Starts the local model if it is not running.<br>
     5. Makes the anonymised copy (the twin) of each interview.<br>
     6. Builds the project, the anonymised `.qdpx` file and the site.
 When it ends | The site is ready: click the green *site* segment to open it. The bar stays in this step: click a segment to see what its part did, *qdpx* for the NVivo files, or the last one, *report*, for the report.
-How long | About 25 minutes for each hour of interview on this laptop. A whole study can take a day.
-While it runs | Keep the laptop plugged in with the lid open, and keep Excel closed. You can use other pages. Do not close Qualcite.
+How long | About 25 minutes for each hour of interview on a recent laptop. How long depends on the computer. A whole study can take a day.
+While it runs | Keep the computer plugged in (a laptop with its lid open), and keep Excel closed. You can use other pages. Do not close Qualcite.
 Stop and start again | Stopping loses nothing. Starting again carries on from where it stopped and redoes only what has changed.
 If the model stops | Qualcite restarts a model that it started itself. If you started the model yourself, the run stops and says so.
 
@@ -843,7 +843,7 @@ It uses the local model and can take hours for a whole study.
 
 It redoes only what has changed, and you can stop it.
 
-Keep Excel closed and the laptop plugged in.
+Keep Excel closed and the computer plugged in.
 
 [step4.part-alone.button]
 Start
@@ -856,7 +856,7 @@ It anonymises and tidies every transcript and builds the project, the `.qdpx` fi
 
 A whole study can take a day. You can stop it and start it again without losing anything.
 
-**Before you start:** close Excel, plug the laptop in, and leave its lid open.
+**Before you start:** close Excel, plug the computer in, and leave a laptop's lid open.
 
 Misheard names the local model finds are added to the table and applied straight away. You check them afterwards in step 3.
 
@@ -1082,7 +1082,7 @@ What it needs from here | *Write the AI export* first. The export holds what Gat
 What it can read | Two folders of this project: the AI export, and a folder of its own, `gatehouse`. It cannot read the locked store, the table of names or the site.
 Where it can reach | One address: the one set on the Settings page, card *Gatehouse: the outside AI*. The program refuses every other.
 Your API key | You type it on the Settings page, card *Gatehouse: the outside AI*. It is kept in `O:\Qualcite-gatehouse`, outside Qualcite's folder and outside the project.
-Start and stop | *Start Gatehouse* starts it for this project. *Open Gatehouse* shows its page in a new tab. *Stop Gatehouse* stops it. It also stops when Qualcite is closed.
+Start and stop | *Start Gatehouse* starts it for this project. *Open Gatehouse* shows its page in a window of its own. Its page opens only this way: an address typed into a browser shows only how to open it. *Stop Gatehouse* stops it. It also stops when Qualcite is closed.
 
 [gatehouse.not-running.label]
 Gatehouse is not running. Start it again.
@@ -1097,7 +1097,7 @@ Stop Gatehouse
 Start Gatehouse
 
 
-# ---- Export project as single package --------------------------------------
+# ---- Export the project --------------------------------------
 
 [package.heading]
 Export the project
@@ -1106,17 +1106,17 @@ Export the project
 Read-only copy of the site
 
 [package.pop-up-hint]
-About exporting the project as a single package
+About exporting the project
 
 [package.pop-up-title]
-Export project as single package
+Export the project
 
 [package.pop-up]
 A read-only copy of the site, with its recordings, that a co-researcher opens on their own computer. It needs no Qualcite and installs nothing. Qualcite calls this copy a package.
 
 What is in it | The site as it stands now: every interview with real names, the codebook, every coded passage, Groups, Themes and Search, and the recording of each interview, video or audio only, at full size.
 What is not | Anything that could change something: no coding, no correcting, no Archive or Restore. And nothing else of the study: not the project folder, the raw transcripts, the table, the review workbook, the local model or Gatehouse.
-How it is opened | The co-researcher unzips it and double-clicks **LAUNCH**. The site opens in their browser. The first time, LAUNCH also makes a shortcut beside itself with Qualcite's icon. The README in the package says all of this.
+How it is opened | The co-researcher unzips it and double-clicks **LAUNCH**. The site opens in a window of its own, or in their browser where Microsoft Edge is not found. The first time, LAUNCH also makes a shortcut beside itself with Qualcite's icon. The README in the package says all of this.
 It is the study as it stands today | A package is never changed afterwards. After new coding or new interviews, write a new one: each has its own dated folder.
 Real names leave your hands | A package puts real wording and recordings on another person's computer, and it cannot be called back. Only give it to people your ethics approval allows, on storage it allows.
 
@@ -1129,7 +1129,7 @@ The ethics approval reference
 [package.approval.pop-up]
 The reference of the approval that allows a copy of the site to be given to the people a package names.
 
-It is typed once, on the Settings page under *This project*, and kept with the project. The card *Export project as single package* shows it and cannot change it. A package is not written until it is entered.
+It is typed once, on the Settings page under *This project*, and kept with the project. The card *Export the project* shows it and cannot change it. A package is not written until it is entered.
 
 It is written on every page of a package, in its README and in its `bundle.json`, and in the record of packages kept in the locked store. Who may hold a copy is asked for each package.
 
@@ -1194,16 +1194,16 @@ About Gatehouse's settings
 Gatehouse: the outside AI
 
 [settings.gatehouse.pop-up]
-Gatehouse is the only part of Qualcite that can reach an outside AI. This card says which one, and keeps the API key it uses. The same settings serve every project, on both computers.
+Gatehouse is the only part of Qualcite that can reach an outside AI. This card says which one, and keeps the API key it uses. The same settings serve every project, on every computer that shares their folder.
 
 Who does the work | Qualcite itself still reaches no outside AI and never reads the key file. Each button on this card runs Gatehouse for a moment, behind its wall, and Gatehouse reads or writes its settings and answers. Gatehouse need not be running for a project.
 Provider | whose AI Gatehouse speaks to. Anthropic (Claude) is the only one built so far.
 Address | the one address Gatehouse may reach. It must begin `https://`. Leave it as it is unless the provider gives you a different one.
 Model | which of the provider's models answers. Type the name the provider gives it, or choose one from the list. A larger model costs more for the same words; Gatehouse's page shows the cost of each answer. Claude Fable 5.2 is refused unless 30-day data retention is turned on in your console.
-Your API key | how the provider knows whose account to charge. You make it in the provider's console. It is kept in one file in `O:\Qualcite-gatehouse`, at the root of OneDrive beside `Qualcite-locked`, so that both computers use the same key; outside Qualcite's folder and every project folder. OneDrive synchronises it like any other file. It is sent only to the address above. If the provider or the address is changed and saved, the key is forgotten and must be typed again, so that it is never sent to an address it was not typed for. It is never shown again, never written into a record and never printed. To change it, save a new one over it.
+Your API key | how the provider knows whose account to charge. You make it in the provider's console. It is kept in one file in `O:\Qualcite-gatehouse`, at the root of OneDrive beside `Qualcite-locked`, so that every computer you use shares the same key; outside Qualcite's folder and every project folder. OneDrive synchronises it like any other file. It is sent only to the address above. If the provider or the address is changed and saved, the key is forgotten and must be typed again, so that it is never sent to an address it was not typed for. It is never shown again, never written into a record and never printed. To change it, save a new one over it.
 Where they are kept | the usual folder is `O:\Qualcite-gatehouse`. On a computer where drive O: is not OneDrive, or to keep them somewhere else, open *Keep them in another folder on this computer* at the foot of the card and choose a folder: any folder outside Qualcite's own folder, every project folder and every locked store. It is a setting of this computer alone. Nothing is moved or copied: Gatehouse uses the settings and key already in the folder you choose, or you save them again there; what was in the earlier folder stays where it was. A Gatehouse that is running is stopped, so start it again from the Workflow page.
 Check the key | asks the provider for its list of models. The key is sent; nothing from any project is. It says whether the provider accepted the key, and whether the model named above is on its list.
-Forget the key | deletes the key from that folder, so from both computers once OneDrive has synchronised. Gatehouse can then call nothing until you save a key again. The key still works at the provider: to end it, delete it in the provider's console too.
+Forget the key | deletes the key from that folder, so from every computer that shares the folder, once OneDrive has synchronised. Gatehouse can then call nothing until you save a key again. The key still works at the provider: to end it, delete it in the provider's console too.
 Changes | are used from Gatehouse's next call, even if it is running. Reload Gatehouse's page (F5) to see them there.
 
 API use is billed apart from a Claude plan, from credits in the provider's console. A plan that includes API credits has them claimed once, on claude.ai under Settings, Billing. Help (Gatehouse) has what Anthropic says about charges and about how long what is sent is kept.

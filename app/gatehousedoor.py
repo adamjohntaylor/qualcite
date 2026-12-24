@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """gatehousedoor.py - the main program's side of the wall round Gatehouse
-(docs/DESIGN.md section 18; Adam, 2026-12-16).
+(docs/DESIGN-history.md section 18; Adam, 2026-12-16).
 
 Gatehouse (the folder `gatehouse` beside `app`) is a program of its own and the
 only part of Qualcite that may reach an outside AI. This module is all the main program

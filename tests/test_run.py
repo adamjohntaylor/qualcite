@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests on step 6 of the build of version 3 (docs/DESIGN.md section 16, "Step 6 as built"):
+"""Tests on step 6 of the build of version 3 (docs/DESIGN-history.md section 16, "Step 6 as built"):
 Qualcite starting and stopping the model server itself, the mishearing pass that writes its
 rows into the table, and the unattended run from a settled table to a built site.
 

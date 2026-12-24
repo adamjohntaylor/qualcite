@@ -18,7 +18,7 @@ Written on 20 December 2026 at the end of the session that built 5.0.0 to 5.0.3,
    - `tools/setup.ps1` step 7 (the Desktop shortcut and its icon) and `docs/HOWTO-setup.md`;
    - `tools/make_release.py` and `docs/RELEASING.md` (what a co-researcher is given: a zip, then `Setup.cmd`);
    - `app/ui/index.html`, and how `app/ui/app.js` uses the address bar (`#/p/<id>/settings`, `#/help/...`), opens links in new tabs or windows, and uses its own file picker.
-4. Read `docs/DESIGN.md` section 22 and the last rows of `CLAUDE-log.md`, to know what was done to the look on 20 December and how Adam likes to work (below).
+4. Read `docs/DESIGN-history.md` section 22 and the last rows of `CLAUDE-log.md`, to know what was done to the look on 20 December and how Adam likes to work (below).
 
 ## What Adam is asking
 

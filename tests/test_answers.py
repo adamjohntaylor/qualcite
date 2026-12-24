@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gatehouse, steps 3 and 4 of five: what comes back, and the Themes page (docs/DESIGN.md
+"""Gatehouse, steps 3 and 4 of five: what comes back, and the Themes page (docs/DESIGN-history.md
 section 18; app/answers.py, the Themes pages in app/sitebuild.py, archive in app/siteserve.py).
 
 The paste box, the three return forms, the codebook changes with their dated copy, Roll back,

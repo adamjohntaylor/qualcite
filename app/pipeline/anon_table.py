@@ -38,7 +38,7 @@ tables carry over:
                      Real-name variants in transcripts (';'-separated) |
                      Pseudonym (first name) | Interview date [| Group]
   any other sheet    Name in transcripts | Form | Substitution (or Descriptor)
-                     and, since 2.7.0 (Qualcite 2.9.1, docs/DESIGN.md section 16), where a
+                     and, since 2.7.0 (Qualcite 2.9.1, docs/DESIGN-history.md section 16), where a
                      row has them:  Normal form | Source | Reviewed | Only at
                        Normal form  the correct form of the name or term this row's wording
                                     stands for (rows that share one are one person or thing).
@@ -82,7 +82,7 @@ name (Zoom: GMT20261117-..., a date in GMT), when every file listed for the
 speaker carries the same date. A date already in the table is never changed.
 
 Group is optional. Participant groups belong to the project: none is built
-in, and a project may have none (docs/DESIGN.md section 8). When --groups
+in, and a project may have none (docs/DESIGN-history.md section 8). When --groups
 gives the project's group codes, scan adds a Group column to the Speakers
 sheet with a drop-down of those codes, and build keeps a Group column in the
 Participants sheet. Each participant has at most one group. A blank cell

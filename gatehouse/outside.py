@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""outside.py - Gatehouse's one connection out (docs/DESIGN.md section 18).
+"""outside.py - Gatehouse's one connection out (docs/DESIGN-history.md section 18).
 
 This is the only file of Gatehouse that speaks to anything beyond this
 computer, and it speaks to one place: the address in Gatehouse's settings.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """answers.py - what comes back from an outside AI by paste, for a prompt Gatehouse wrote
-(docs/DESIGN.md section 18, step 3; Adam's decisions 9, 10, 11 and 14).
+(docs/DESIGN-history.md section 18, step 3; Adam's decisions 9, 10, 11 and 14).
 
 This is the main program's, not Gatehouse's. It never calls an AI and connects to nothing.
 It reads and writes in the project root only, which holds anonymised material only.

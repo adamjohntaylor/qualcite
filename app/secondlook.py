@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """secondlook.py - the second look at the anonymised twins, by the language model on this
-computer (docs/DESIGN.md section 16, build step 7).
+computer (docs/DESIGN-history.md section 16, build step 7).
 
 Before a twin is written out for an outside AI to code, the model on this computer reads
 the twin itself and lists anything in it that could still identify someone. It takes the

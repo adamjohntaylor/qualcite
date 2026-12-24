@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Version 2 (docs/DESIGN.md section 15): step 3 keeps a record of what it replaced,
+"""Version 2 (docs/DESIGN-history.md section 15): step 3 keeps a record of what it replaced,
 in the locked store, and the spoken wording is put back from it for the site.
 
     python -B -m unittest tests.test_restore

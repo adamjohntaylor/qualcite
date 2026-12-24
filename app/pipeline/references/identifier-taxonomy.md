@@ -1,119 +1,173 @@
-# Identifier Taxonomy
+# Kinds of identifier
 
-This document defines the entity categories the skill detects, classifies, and treats. Use it as the working checklist when scanning a transcript. The categories are designed to be exhaustive for typical research-interview content; novel categories should be added through the skill-creator workflow rather than improvised.
+This note lists the kinds of thing in an interview transcript that can identify a person, and says
+how Qualcite treats each and what is left to the researcher. Use it as a checklist when you go
+through the review workbook (step 2) and the lists of step 3, and when you read an anonymised
+transcript afterwards. It is reading matter: no part of the program reads this file.
 
-## How to use this document
+The examples are invented.
 
-For every span of text the skill considers, ask in order:
+## How to use it
 
-1. **Is this an identifier at all?** Common nouns, generic descriptions, and theoretical concepts are not identifiers and require no action.
-2. **Which category does it belong to?** Use the definitions below. When two categories apply, choose the more specific.
-3. **What treatment does that category receive?** Each category specifies a default treatment and the conditions under which a different treatment applies.
+For each wording you consider, ask in order:
 
-## Category 1 — PERSON
+1. **Is it an identifier at all?** An ordinary word, a general description ("the coordinator") or a
+   theoretical term is not, and needs nothing.
+2. **Which kind is it?** Use the kinds below. Where two apply, choose the more specific.
+3. **What is done with that kind?** Each kind has a usual treatment, and conditions under which
+   another applies.
 
-A named human being. Subdivided by role in the discourse:
+## How things are found
 
-### 1a. Researcher / Interviewer
-The person conducting the interview. Identifiable from the speaker column (often appears across multiple transcripts in the project), the consent and recruitment context, and conversational markers ("so the purpose of this study is…").
+| Who | What it finds |
+|---|---|
+| The scan (step 2, **Find the names**) | By rule, with no AI: every speaker label; capitalised names; e-mail addresses, web addresses and phone numbers; dates; user-name forms; near-misspellings of names already in the table. |
+| The local model (step 2, optional; and the run) | On your computer: people, organisations, programmes, places, contact details, dates and roles the scan missed; which forms are one person or thing; mishearings of names already known. |
+| The researcher | Everything else, and the decision on every row. |
 
-**Treatment:** Replace with `[Researcher 1]`, `[Researcher 2]`, etc., assigned in order of appearance across the project. Bracketed labels are used (rather than realistic pseudonyms) because the researcher's role is functional, not narrative — the reader needs to know *who is asking*, not *who they are*.
+Nothing either of the first two finds replaces anything until the researcher has built it into the
+Anonymisation Table.
 
-### 1b. Participant
-The interviewee. Identifiable from the speaker column (typically the non-researcher speaker), the filename code, and self-introduction in the opening exchange.
+## 1. People
 
-**Treatment:** Replace with a realistic single-name pseudonym matched to the apparent demographic register where determinable (gender, broad cultural background as inferable from given name). The pseudonym is recorded on the Participants sheet of the anonymisation table against the participant code from the filename. Realistic pseudonyms are preferred over bracketed labels because the participant is the narrative subject of the data; constant bracketing impedes interpretive reading.
+### 1a. A researcher or interviewer
 
-### 1c. Third party (named in content)
-A person mentioned by the participant or researcher who is neither the researcher nor the participant. Examples: colleagues, family members, students, supervisors, community members, predecessors in a role.
+The person conducting the interview. Usually the same across many transcripts.
 
-**Treatment:** Replace with a realistic single-name pseudonym, demographic register matched where determinable. If the third party's institutional role is part of the meaning (e.g., "my deputy principal Sue"), retain the role in generalised form ("my deputy principal [Sue]") so the reader can still parse the relational structure.
+**Treatment:** `[Researcher 1]`, `[Researcher 2]` and so on. On the Speakers sheet of the review
+workbook, set the speaker's Role to *researcher*; the code is filled in unless you type one. A
+bracketed label is used because the reader needs to know who is asking, not who they are.
 
-### 1d. Public figure / scholar / theorist
-A person named as a published author, theorist, public intellectual, historical figure, or politician — referenced not as a participant in the studied social world but as an intellectual or public reference point. Detection cue: cited verbs ("as X writes", "X argues that", "drawing on X's work", "X's theory of"), or canonical proper nouns in the field of inquiry.
+### 1b. A participant
 
-**Treatment:** **Retain verbatim.** Consult `public-figures-allowlist.md` and apply the cited-vs-encountered heuristic to anything not listed. When in doubt, flag for researcher review rather than anonymising.
+The interviewee.
 
-### 1e. Ambiguous person reference
-A name where the role is unclear from context — e.g., "I was talking with Mark about it" with no prior introduction.
+**Treatment:** a **code**: the code of the participant's group and a number, such as `P3` or `SL2`,
+or `P` and a number in a project with no groups. On the Speakers sheet, set the Role to
+*participant*, give the Group, and leave *Pseudonym or code* blank: Qualcite gives the code when the
+table is built, in the order of the interviews, and never changes it afterwards. The code replaces
+the participant's name wherever it is said, labels their turns, and names the interview. A code
+cannot be mistaken for a real name, and it says which group is speaking.
 
-**Treatment:** Default to 1c (third party); flag in the audit log for the researcher to confirm.
+Qualcite does not give participants pseudonyms. If you want pseudonyms for a paper, keep your own
+list of codes and pseudonyms outside Qualcite.
 
-## Category 2 — ORGANISATION
+### 1c. A third party
 
-A named entity: school, university, company, government agency, NGO, religious organisation, club, network, association.
+A person named in the interview who is neither a researcher nor the participant: a colleague, a
+family member, a student, a manager.
 
-**Treatment:** Replace with a bracketed descriptor that preserves analytically relevant attributes: sector, scale, geography (at the appropriate level of generality), governance type. Examples:
+**Treatment:** a numbered marker, `[third party 1]`, `[third party 2]`, one number for one person
+across every interview. The local model writes these in its suggestions. Where the person's role is
+part of the meaning ("my deputy principal Dana"), the role stays in the text and only the name is
+replaced: "my deputy principal [third party 4]". You may give a substitution of your own instead, in
+the review workbook or in step 3 under *Add a row of your own*.
 
-- "Juniper College" → `[independent secondary school]` or, where regional context matters, `[independent secondary school in metropolitan Victoria]`
-- "Cire" → `[community-based education provider]`
-- "University of Melbourne" → `[Australian Group of Eight university]` (when the speaker's institutional position matters) or `[Australian university]` (when it does not)
-- "ACER" → `[national educational research organisation]`
+### 1d. A public figure, scholar or theorist
 
-The descriptor's specificity is calibrated to the motivated-intruder risk: more generic when the organisation is small or distinctive, slightly more specific when the organisation is one of many similar bodies.
+A person named as a published author, a theorist, a public intellectual, a historical figure or a
+politician: someone cited, not someone met. The signs are verbs of citation ("as X writes", "X
+argues that", "drawing on X's work") and names that are canonical in the field.
 
-When the same organisation recurs and disambiguation is needed, suffix with a letter: `[independent secondary school A]`, `[independent secondary school B]`.
+**Treatment:** **kept as it is.** In the review workbook set the Decision to *keep*; the name goes on
+the *Retained verbatim* sheet and is protected. The local model marks a name it judges to be public
+and only mentioned, and suggests keeping it. See `public-figures-allowlist.md`, and apply the test
+there to any name not on the list.
 
-## Category 3 — PLACE
+### 1e. A person whose role is unclear
 
-A named geographic entity: suburb, town, city, region, state, country, named landmark, named campus.
+A name with no introduction: "I was talking with Mark about it."
 
-**Treatment:** Generalise to the lowest level that preserves analytic meaning without enabling identification. Examples:
+**Treatment:** treat as a third party (1c) unless the context shows otherwise.
 
-- A small town with one school → `[regional town in Victoria]`
-- A specific Melbourne suburb → `[inner-Melbourne suburb]` or `[outer-suburban Melbourne]`
-- "Melbourne" in a context where city-level identification is unproblematic → retain as `Melbourne`
-- "Hobart" where the participant runs the only programme of its type in the city → `[regional capital]`
+## 2. Organisations and programmes
 
-The generalisation level is not formulaic; it is calibrated to the participant's distinctiveness within the place.
+A named school, university, company, government body, charity, religious body, club, network or
+association; or a named programme or initiative.
 
-## Category 4 — DATE
+**Treatment:** a bracketed descriptor and a letter: `[school A]`, `[council B]`, `[programme A]`. One
+letter stands for one organisation across every interview. In the local model's suggestions the
+descriptor is a plain word taken from the name where it has one (*school*, *council*, *university*),
+otherwise *organisation* or *programme*.
 
-A specific date that, in combination with role and place, could narrow identification.
+You may give a fuller descriptor of your own where the analysis needs it and the risk allows:
+`[independent secondary school A]`, `[community education provider B]`. Make it more general when
+the organisation is small or distinctive, and a little more specific when it is one of many alike.
 
-**Treatment:**
+## 3. Places
 
-- Calendar dates of events specific to the participant (e.g., "I started at the school on 14 March 2019") → generalise to month and year, or year alone
-- Years that establish only general career chronology → retain
-- Dates of public events (e.g., Victorian school holidays, federal elections) → retain
-- Birth dates → redact entirely; replace with `[date redacted]`
+A named suburb, town, city, region, state, country, landmark or campus.
 
-## Category 5 — CONTACT
+**Treatment:** a bracketed descriptor and a letter, `[place A]`, `[street B]`, in the local model's
+suggestions. You may give a generalisation of your own, at the lowest level that keeps the meaning
+without identifying anyone: `[regional town A]`, `[inner-city suburb B]`. A large city named where
+nothing depends on it can be kept (Decision *keep*). The level is a matter of judgement: it depends
+on how distinctive the participant is within the place.
 
-Email addresses, phone numbers, postal addresses, URLs of personal sites, social-media handles, account identifiers.
+## 4. Dates
 
-**Treatment:** Redact entirely. Replace with `[email redacted]`, `[phone redacted]`, etc. There is no analytic value in retaining contact information in qualitative data.
+A specific date which, with a role and a place, could narrow down who is speaking.
 
-## Category 6 — ROLE_DESCRIPTOR (distinctive)
+**Treatment:** the scan lists a specific date and leaves the decision to you. The local model
+suggests `[date redacted]`.
 
-A non-name descriptor that, by virtue of singularity, identifies the participant. Example: "the only Steiner school principal in southern Tasmania", "the longest-serving counsellor in our network", "the inaugural director of the [Programme] initiative".
+- A calendar date of something particular to the participant: replace it, or type a generalisation
+  (the month and year, or the year alone).
+- A year that gives only the general order of a career: keep.
+- The date of a public event: keep.
+- A date of birth: replace with `[date redacted]`.
 
-**Treatment:** Rephrase to remove the singular qualifier while preserving the substantive role. "the only Steiner school principal in southern Tasmania" → "a Steiner school principal in [region]". Flag for researcher confirmation; this category is the most context-sensitive and warrants human judgement.
+## 5. Contact details
 
-## Category 7 — DEMOGRAPHIC
+E-mail addresses, phone numbers, postal addresses, personal web addresses, social-media handles and
+account names.
 
-References to age, gender, ethnicity, religion, sexuality, disability status, family composition, immigration history.
+**Treatment:** replaced, with no detail kept: `[email address redacted]`, `[web address redacted]`,
+`[phone number redacted]`, or `[contact detail redacted]` for anything else. The scan finds the
+first three by rule and suggests these replacements. Its rule for phone numbers knows Australian
+forms; a number in another form is for the local model or the researcher to find.
 
-**Treatment:** Default to **retain**; demographic context is often analytically central in qualitative research and HREC consent typically anticipates discussion of these dimensions. Generalise (e.g., specific age → age band) only when combined with other identifiers in a way that enables re-identification, or when the participant's consent specifically restricts this category. Flag for researcher confirmation.
+## 6. A role or description that identifies
 
-## Category 8 — DISTINCTIVE QUOTE / EVENT
+A description, not a name, that points to one person because it is singular: "the only Steiner school
+principal in the region", "the longest-serving counsellor in our network", "the first director of
+the programme".
 
-Verbatim language, anecdotes, or events that have been published or publicly recounted by the participant elsewhere (op-ed, conference talk, podcast, social-media post). These are re-identifiable through search even after all named entities are replaced.
+**Treatment:** no rule can write this replacement. The local model may list such a wording, on the
+sheet *Roles and descriptions*, with no substitution. The researcher words one that drops the
+singular part and keeps the role: "a Steiner school principal". A row in the table can hold a phrase
+of several words. This is the kind that most needs human judgement.
 
-**Treatment:** **Cannot be detected from text alone.** Flag any passage that reads like a polished public statement (rather than the disfluencies of natural speech) for researcher review. The researcher determines whether to paraphrase or retain.
+## 7. Demographic details
 
-## Treatment summary table
+Age, gender, ethnicity, religion, sexuality, disability, family, migration history.
 
-| Category | Default treatment | Format |
-|---|---|---|
-| Researcher | Bracketed role label | `[Researcher 1]` |
-| Participant | Realistic pseudonym | `Sarah` (on the Participants sheet, against the participant code) |
-| Third party | Realistic pseudonym | `Mark` |
-| Public figure | Retain | `Paolo Freire` |
-| Organisation | Bracketed descriptor | `[independent secondary school A]` |
-| Place | Bracketed generalisation | `[regional town in Victoria]` |
-| Date (specific personal) | Generalise to month/year | `March 2019` |
-| Contact | Redact | `[email redacted]` |
-| Role descriptor (distinctive) | Rephrase + flag | `a Steiner school principal in [region]` |
-| Demographic | Retain (default); generalise when combined-risk | `mid-career female teacher` |
-| Distinctive quote/event | Flag for human review | (no automated treatment) |
+**Treatment:** usually **kept**. Demographic context is often central to qualitative analysis.
+Generalise (an age to an age band) only where a detail combines with others to identify, or where
+the participant's consent restricts it. Qualcite does not look for these. They are the researcher's
+to judge when reading.
+
+## 8. Distinctive words or events
+
+Words, anecdotes or events that the participant has published or told in public elsewhere. They can
+be found by a search even after every name is replaced.
+
+**Treatment:** **cannot be found from the text alone**, by a rule or by the local model. When you
+read, watch for a passage that sounds like a polished public statement and not like speech, and
+decide whether to keep it.
+
+## Summary
+
+| Kind | Usual treatment | Written as | Who writes it |
+|---|---|---|---|
+| Researcher | Bracketed label | `[Researcher 1]` | Qualcite, at the build |
+| Participant | Code of the group and a number | `P3`, `SL2` | Qualcite, at the build |
+| Third party | Numbered marker | `[third party 4]` | The local model suggests; or the researcher |
+| Public figure | Kept | the name itself, on *Retained verbatim* | The researcher (*keep*) |
+| Organisation, programme | Descriptor and a letter | `[school A]`, `[programme A]` | The local model suggests; or the researcher |
+| Place | Descriptor and a letter | `[place A]` | The local model suggests; or the researcher |
+| Date particular to a person | Replaced or generalised | `[date redacted]`, or a year | The researcher decides |
+| Contact detail | Replaced | `[email address redacted]` | The scan suggests |
+| Role that identifies | Reworded | "a Steiner school principal" | The researcher |
+| Demographic detail | Kept, unless it combines to identify | | The researcher |
+| Distinctive words or events | Judged on reading | | The researcher |

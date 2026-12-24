@@ -1,46 +1,48 @@
-# How to read the progress bars of the run (step 4)
+# How to read the progress bars of the run
 
-For Qualcite 3.1.0. First written 2026-12-13 (2.9.36), because the run on the first real study
-takes many hours and the page said only which part it was in. Rewritten 2026-12-14, when Adam
-asked for every part of the run to have its own second bar while it is done, as misheard names
-and tidying had.
+The run (step 4 of the Workflow page, *Build the project*) can take many hours on a whole study. Two bars on the page say where it is: which of its eight parts is being done, and how far that part has got. This note says how to read them. You need it while a run is under way, or when a bar does not show what you expected.
 
-## Where they are
+## Before you start
 
-On the Workflow page, in step 4 (*Build the project*), under the *Stop the run* button.
-With *Factory picture* chosen on the Settings page the two bars are not shown: the line of the second
-bar stands under the picture's heading. With *Both, side by side* they are on the left, as here.
+- A project whose table has been built (steps 1 to 3 of the Workflow page).
+- Step 4 open: click its heading. The bars are under the **Stop the run** button.
+- The Workflow page showing *Words and bars* or *Both, side by side*. With *Factory picture* chosen alone on the Settings page, the two bars are not shown: the picture shows the same thing, and the line of the second bar stands under its heading (`docs/HOWTO-factory-picture.md`).
 
-- The **top bar** is always there. It has nine segments: the eight parts of the run and
-  *report*. It is coloured from the last run, and each segment is a button
-  (`docs/HOWTO-workflow-page.md`).
-- The **second bar** is there only while a part is being done, in a run or by itself. It
-  goes when the part ends.
+## Reading the bars
 
-The page asks Qualcite how far it has got once a second and draws the bars again.
+1. Click **Start the run**, or click a segment of the top bar and then the button under it to do one part by itself.
+2. Read the **top bar** for where the run is. The amber segment is the part being done now.
+3. Read the **second bar**, under it, for how far that part has got. The line above it says the same in words.
+4. Rest the pointer on any segment for what it stands for.
 
-## The top bar: the eight parts of the run
+The page asks Qualcite how far it has got once a second and draws the bars again. You do not need to reload it.
 
-One segment for each part, in the order the run does them: the model, mishearings, apply,
-tidy, twins, project, qdpx, site. Then *report*.
+## What you should see
 
-- **Green and full:** that part is finished.
-- **Amber:** the part being done now. Its segment fills as the part goes on.
-- **Red:** the run stopped there.
-- **Grey:** not started.
+### The top bar: the parts of the run
 
-The segments are the same width, but the parts do not take the same time. Mishearings and
-tidy take nearly all of it; the others take seconds or minutes. So the bar says where the
-run is, not how much time is left.
+The top bar is always there. It has nine segments: the eight parts of the run, in the order the run does them, and *report*.
 
-## The second bar: inside the part being done
+`the model · mishearings · apply · tidy · twins · project · qdpx · site · report`
 
-A thinner bar under the first, with a line above it. What its segments stand for depends on
-the part.
+| Colour | Meaning |
+|---|---|
+| Green and full | That part is finished |
+| Amber | The part being done now. Its segment fills as the part goes on |
+| Red | The run stopped there |
+| Grey | Not reached, or no run yet |
+
+After the run the bar stays, coloured from the last run, and each segment is a button that opens what its part made (`docs/HOWTO-workflow-page.md`). *report* is grey until a run has ended, then green.
+
+The segments are the same width, but the parts do not take the same time. *mishearings* and *tidy* take nearly all of it; the others take seconds or minutes. So the bar says where the run is, not how much time is left.
+
+### The second bar: inside the part being done
+
+The second bar is thinner, with a line of words above it. It is there only while a part is being done, in a run or by itself, and goes when the part ends. What its segments stand for depends on the part.
 
 | Part | One segment for each | The line above it, for example |
 |---|---|---|
-| the model | step, of three: looking for a model server that is already going; starting one and waiting for it to answer; checking that it is the chosen model | *Steps in this part: 1 of 3 finished. Now: starting the model server and waiting for it to answer.* |
+| the model | step, of three: looking for a model server that is already going; starting the model server and waiting for it to answer; checking that it is the chosen model | *Steps in this part: 1 of 3 finished. Now: starting the model server and waiting for it to answer.* |
 | mishearings | interview | *Interviews in this part: 12 of 36 finished.* |
 | apply | transcript | *Transcripts in this part: 20 of 36 finished.* |
 | tidy | interview | *Interviews in this part: 12 of 36 finished. The one in hand: 30% tidied.* |
@@ -50,33 +52,26 @@ the part.
 | site | step, of four: putting the real wording back; making the pages; writing the pages; putting the site in place | *Steps in this part: 1 of 4 finished. Now: making the pages, 40% done.* |
 
 - **Green:** finished in this part.
-- **Amber:** the one in hand. In tidying it fills as the interview is tidied, a short passage
-  at a time. In the site's two middle steps it fills page by page.
-- Rest the pointer on a segment and it says which interview, transcript or step it is, by
-  number (*Interview 13 of 36*; *Step 2 of 4: making the pages*). No name is shown.
+- **Amber:** the one in hand. In *tidy* it fills as the interview is tidied, a short passage at a time. In the two middle steps of *site* it fills page by page.
+- **Rest the pointer on a segment** and it says which interview, transcript or step it is, by number: *Interview 13 of 36*; *Step 2 of 4: making the pages*.
 
-## Short parts
+No name is ever shown in the bars: an interview is a number.
 
-The model (when a server is already going), the anonymised copies, the project and the `.qdpx`
-file can each be over in a second or two on a small study. Their second bar is then on the
-page for a moment only, or not at all between two looks. On a study of 36 interviews they
-last long enough to be seen.
+## When it does not look right
 
-## After a stop
+| What you see | Why, and what to do |
+|---|---|
+| No second bar, though the run is going | A short part. *the model* (when a server is already going), *twins*, *project* and *qdpx* can each be over in a second or two on a small study, so their second bar is on the page for a moment only, or not at all |
+| After a stop, the bars begin from the left again | As it should be. Interviews already done are not done again, so their segments fill in seconds |
+| The amber segment of the top bar has not moved for a long time | Usual in *mishearings* and *tidy*, which take hours. Look at the second bar and its line: if the count of interviews or the percentage rises, the run is working |
+| Nothing has changed in either bar for a long time | The computer may have gone to sleep, or the page may have lost touch with Qualcite. Press F5. If the run has stopped, click **Start the run again**: it carries on where it stopped |
+| A red segment | The run stopped in that part. Read the message in step 4, put it right, and click **Start the run again** |
+| No bars at all | *Factory picture* is chosen on the Settings page, in the card *Workflow Page User Interface*. Choose *Words and bars* or *Both, side by side* to have the bars |
+| You closed Qualcite's window during a run | The run goes on with no window. Start Qualcite again to see the bars |
 
-A run that was stopped and started again begins the bars from the left again. Interviews
-already done are not done again, so their segments fill in seconds.
+## Where to read more
 
-## What Qualcite sends the page for this
-
-Four numbers: the one in hand, how many there are, how far through the one in hand, out of
-how many. No wording and no file name. The names of the steps are the page's own words.
-
-## For whoever changes the program
-
-Each part is told how far it has got through one function, `tick(i, of, j=0, n=0)` in
-`app/unattended.py`, given as `each=` to `modelserver.Running.start`, `Prepare.apply`
-(which reads the `[i/n]` lines `anonymise_vtt.py` prints as it finishes each transcript),
-`twin.make`, `sources.bring_in`, `qdpx.write` and `sitebuild.build`. The names of the steps
-shown on the page are in `drawRun()` in `app/ui/app.js` and must stay in step with `STEPS`
-in `modelserver.py`, `qdpx.py` and `sitebuild.py`.
+- `docs/HOWTO-workflow-page.md`: what is under each segment of the top bar.
+- `docs/HOWTO-factory-picture.md`: the same shown as a picture.
+- Help inside Qualcite, *The run (step 4)* and *The bar of the run*.
+- `docs/DESIGN.md`: how the run is put together.

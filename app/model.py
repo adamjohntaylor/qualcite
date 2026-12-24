@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""model.py - the Qualcite project model (docs/DESIGN.md sections 1 to 5 and 8).
+"""model.py - the Qualcite project model (docs/DESIGN-history.md sections 1 to 5 and 8).
 
 A project has two places, and neither is inside the other:
 
@@ -37,7 +37,7 @@ PROGRAM = os.path.dirname(APP_DIR)
 PIPE = os.path.join(APP_DIR, "pipeline")
 MACHINE_FILE = os.path.join(PROGRAM, "config", "projects.json")
 
-VERSION = "6.4.1"           # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
+VERSION = "6.4.2"           # of Qualcite: the workflow program (qualcite.py) and a site's own program (siteserve.py)
 FORMAT = 1
 PROJECT_FILE = "qualcite-project.json"
 OLD_PROJECT_FILE = "project.json"            # Qualcite 0.6.2 and earlier
@@ -153,7 +153,7 @@ def locked_path(onedrive_root, name):
 
 def check_places(root, locked, onedrive_root):
     """Refuse any arrangement in which identifiable material could end up inside
-    the research folder (docs/DESIGN.md sections 2.1 and 3)."""
+    the research folder (docs/DESIGN-history.md sections 2.1 and 3)."""
     if not onedrive_root or not os.path.isdir(onedrive_root):
         raise ModelError("Qualcite keeps identifiable material on OneDrive, and no OneDrive folder was found "
                          "on this computer. Sign in to OneDrive, or tell Qualcite where the OneDrive folder is.")
@@ -402,7 +402,7 @@ def site_place(locked):
 
 def check_site_place(project, folder, locked="", onedrive_root=""):
     """Since 2.0.0 a site shows the words as they were spoken, with real names
-    (docs/DESIGN.md section 15). So it is written in one place only: the folder
+    (docs/DESIGN-history.md section 15). So it is written in one place only: the folder
     'web' in the project's locked store. Never the project folder, and never a
     folder of the researcher's choosing."""
     if not locked:
@@ -559,7 +559,7 @@ class Machine:
         od = self.onedrive_root()
         return locked_path(od, project.name) if od else ""
 
-    # -- the site's folder (docs/DESIGN.md section 15) ---------------------
+    # -- the site's folder (docs/DESIGN-history.md section 15) ---------------------
     def site_for(self, project):
         """Where this project's site is written on this computer: 'web' in its locked
         store. '' where the locked store is not known here."""
@@ -828,7 +828,7 @@ def thin_backups(locked, today=None):
 
 # --------------------------------------------------------------------------
 # A study brought forward: a new project from an older project's locked store
-# (docs/DESIGN.md sections 6 and 16, "Governance built again")
+# (docs/DESIGN-history.md sections 6 and 16, "Governance built again")
 # --------------------------------------------------------------------------
 CARRY_COPY_DIRS = ("raw", "chat", "draft")         # draft: what the model read, and the rows rejected or removed
 CARRY_COPY_FILES = (TABLE_NAME, REVIEW_NAME, os.path.join("audit", DECISIONS_NAME),
@@ -946,7 +946,7 @@ class Prepare:
         return len([f for f in os.listdir(self.raw) if f.lower().endswith(".vtt")
                     and not f.lower().endswith("_anon.vtt") and not is_chat(f)]) if os.path.isdir(self.raw) else 0
 
-    # -- the inbox: new downloads, filed by kind (docs/DESIGN.md section 14) ----
+    # -- the inbox: new downloads, filed by kind (docs/DESIGN-history.md section 14) ----
     def _files(self, sub):
         d = os.path.join(self.locked, sub)
         return sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f))) if os.path.isdir(d) else []
@@ -1153,7 +1153,7 @@ class Prepare:
             out, code = "This step took more than 30 minutes and was stopped.", -1
         counts = counts_from(out) if code in (0, 2) else {}
         result = {"step": step, "ok": code == 0, "counts": counts}
-        # what crosses back into the root: numbers only (docs/DESIGN.md section 2.3)
+        # what crosses back into the root: numbers only (docs/DESIGN-history.md section 2.3)
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         write_json(self.p.path("records", "%s_%s.json" % (stamp, step)), dict(result, when=now()))
         return dict(result, out=out)          # `out` is for the researcher's screen; it names the locked store
@@ -1253,7 +1253,7 @@ class Prepare:
             except OSError:
                 pass
 
-    # -- rows the local model made (docs/DESIGN.md section 16). What is read here is for
+    # -- rows the local model made (docs/DESIGN-history.md section 16). What is read here is for
     #    the researcher's own screen; only numbers go to the project folder.
     def table_object(self):
         return self._pipeline().Table(self.table, self.p.group_codes()) if os.path.isfile(self.table) else None

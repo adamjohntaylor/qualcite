@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""siteserve.py - a built site's own program (docs/DESIGN.md sections 13 and 15).
+"""siteserve.py - a built site's own program (docs/DESIGN-history.md sections 13 and 15).
 
 A Qualcite site is kept in the folder 'web' of its project's locked store,
 because since 2.0.0 its pages show the words as they were spoken, with real
@@ -24,7 +24,7 @@ where the project folder and the locked store are is read from this computer's
 own file (config/projects.json), never from the site. The workflow program
 (qualcite.py) does not have to be running, and does not show these pages.
 
-Who may ask (since 6.4.0; app/entry.py; docs/DESIGN.md section 24). Requests must
+Who may ask (since 6.4.0; app/entry.py; docs/DESIGN-history.md section 24). Requests must
 be addressed to this computer at this port, and nothing is shown outside the site's
 place: a long random word, made at each start, that is the first part of the path
 of every page, script, style, recording and change (/<place>/index.html). The

@@ -60,7 +60,7 @@ Each phase ends with a version bump, a CHANGELOG line, a log row, and a test on 
 
 ## After the merge: version 3 (added 2026-12-06)
 
-Phases 1 to 8 above are the merge and versions 1 and 2. They end at 1.9.2. What follows is `docs/DESIGN.md` section 16, approved by Adam on 2026-12-06.
+Phases 1 to 8 above are the merge and versions 1 and 2. They end at 1.9.2. What follows is `docs/DESIGN-history.md` section 16, approved by Adam on 2026-12-06.
 
 | Step | What | State |
 |---|---|---|

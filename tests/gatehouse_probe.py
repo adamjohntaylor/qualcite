@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """gatehouse_probe.py - tries the wall round Gatehouse from the inside
-(gatehouse/wall.py; docs/DESIGN.md section 18). Run by tests/test_gatehouse.py in a
+(gatehouse/wall.py; docs/DESIGN-history.md section 18). Run by tests/test_gatehouse.py in a
 process of its own, because a wall once up cannot be taken down in the same run.
 
 It is given, as one JSON argument, the folders a Gatehouse would be given and some places

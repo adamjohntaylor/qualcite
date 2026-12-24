@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests on step 3 of the build of version 3 (docs/DESIGN.md section 16, "Step 3 as built"):
+"""Tests on step 3 of the build of version 3 (docs/DESIGN-history.md section 16, "Step 3 as built"):
 the normal-form column put to use, normalising, and placeholders.
 
     python -B -m unittest tests.test_normal -v

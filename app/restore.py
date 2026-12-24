@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """restore.py - the spoken wording put back, for the site and the NVivo file
-(docs/DESIGN.md section 15). Run on the researcher's computer; no AI takes part.
+(docs/DESIGN-history.md section 15). Run on the researcher's computer; no AI takes part.
 
 The project folder holds anonymised text and nothing else, and that does not
 change. The site is written in the locked store and shows each interview with
@@ -172,7 +172,7 @@ def pieces_from(anon, subs):
 
 
 class Twin:
-    """One twin's map, arranged by the time of each turn (docs/DESIGN.md section 16,
+    """One twin's map, arranged by the time of each turn (docs/DESIGN-history.md section 16,
     step 5). The twin was made by anonymising the tidied wording forward, and every
     replacement was written down as it was made, so nothing here is matched or guessed:
     a turn of the project's text that is word for word the twin's is restored exactly,

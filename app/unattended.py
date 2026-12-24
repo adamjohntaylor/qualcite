@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """unattended.py - the run: from a settled table to a built site, with nobody watching
-(docs/DESIGN.md section 16, build step 6).
+(docs/DESIGN-history.md section 16, build step 6).
 
 After the researcher has checked the table, one run does the rest of the main line:
 

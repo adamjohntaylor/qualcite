@@ -74,7 +74,7 @@ def ai_export(study, version=""):
 
 
 def about_for_gatehouse(study, out):
-    """ai_export/about.json, for Gatehouse (docs/DESIGN.md section 18, step 2): what it
+    """ai_export/about.json, for Gatehouse (docs/DESIGN-history.md section 18, step 2): what it
     needs that the rest of the export does not hold, all of it anonymised and from the project
     root. Each interview's group; the project's groups; and each code with the passages
     coded to it (interview, turn, time and the words). The Gatehouse is given no other path,

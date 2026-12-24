@@ -1,83 +1,139 @@
-# Anonymisation Principles
+# Anonymisation principles
 
-This document codifies the research-integrity framework that governs every decision the skill makes. Read it in full before acting on any transcript. The framework draws on widely accepted standards in qualitative research data management — the UK Data Service's anonymisation guidance (Corti, Van den Eynden, Bishop & Woollard, 2020), the ESRC Framework for Research Ethics, ICPSR's confidentiality guidelines, the OAIC's de-identification framework (relevant to Australian research subject to the *Privacy Act 1988* (Cth)), and methodological discussions of qualitative anonymisation by Saunders, Kitzinger and Kitzinger (2015), Tilley and Woodthorpe (2011), and Kaiser (2009).
+This note sets out the reasoning behind the decisions a researcher makes when anonymising interview
+transcripts with Qualcite: in the review workbook (step 2), in the Anonymisation Table (step 3), and
+when reading the anonymised transcripts afterwards. It is reading matter. No part of the program
+reads this file, and nothing in it changes what Qualcite does.
 
-## 1. The two competing obligations
+It draws on widely used guidance for qualitative research data: the UK Data Service's guidance on
+anonymisation (Corti, Van den Eynden, Bishop & Woollard, 2020), the ESRC Framework for Research
+Ethics, ICPSR's confidentiality guidelines, the OAIC's de-identification framework (for Australian
+research under the *Privacy Act 1988* (Cth)), and the discussions of anonymising qualitative data by
+Saunders, Kitzinger and Kitzinger (2015), Tilley and Woodthorpe (2011) and Kaiser (2009). The
+references are at the end.
 
-Every anonymisation decision sits between two obligations that pull in opposite directions.
+Three companion notes are beside this one: `identifier-taxonomy.md` (what counts as an identifier),
+`pseudonym-conventions.md` (how a replacement is written) and `public-figures-allowlist.md` (names
+usually kept).
 
-**Protect the participant.** A transcript carries direct identifiers (names, emails) and indirect identifiers (role + location + employer + sector — combinations that, taken together, may uniquely point to one person). The duty of care is to make re-identification implausible under the *motivated intruder test*: a reasonably resourced person who reads the transcript should not be able to identify the participant from what remains.
+## 1. Two obligations that pull apart
 
-**Preserve analytic value.** Qualitative data are interpreted, not just counted. Stripping a transcript of all context renders it unusable. The aim is to remove identifying specifics while preserving the *register, relations, and meaning* that make the data analysable — sectoral context, organisational type, role function, demographic register where relevant.
+**Protect the participant.** A transcript carries direct identifiers (names, e-mail addresses) and
+indirect identifiers (a role, a place, an employer and a sector which, taken together, may point to
+one person). The duty is to make re-identification implausible.
 
-The skill resolves this tension by **generalising rather than deleting**. A specific school name becomes `[independent secondary school in regional Victoria]`, not `[REDACTED]`. The reader retains enough context to interpret the speaker's standpoint; the specific entity remains protected.
+**Keep the data worth analysing.** Qualitative data are interpreted, not only counted. A transcript
+stripped of all context cannot be used. The aim is to remove the identifying specifics and keep the
+register, the relations and the meaning: the sector, the kind of organisation, what a role does.
 
-## 2. The motivated intruder test (operative standard)
+The way through is to **generalise, not delete**. A named school becomes `[school A]` or, where the
+researcher judges it safe and useful, `[independent secondary school A]`. The reader keeps enough to
+understand where the speaker stands; the school itself is not named.
 
-For every entity the skill considers, ask: "If a reasonably resourced reader who knew the general field (e.g., Australian flexi schools) but did not personally know the participant tried to identify them from the transcript, could they?"
+## 2. The motivated intruder test
 
-Indicators of risk:
+For each thing you consider, ask: *if a reasonably resourced reader who knew the field, but did not
+know the participant, tried to identify them from this transcript, could they?*
 
-- Singular roles ("the only X in Y region")
-- Specific institutional combinations (named school + named programme + specific year)
-- Distinctive biographical sequences (named former employer + named current employer + a specific career transition)
-- Direct quotes that have circulated publicly (e.g., a paraphrase of the participant's published work, an op-ed, a conference talk)
+Signs of risk:
 
-When a passage carries this kind of risk, generalisation must extend beyond the named entity to the surrounding descriptors, even when the descriptors themselves are not proper nouns.
+- A singular role ("the only X in Y").
+- A specific combination (a named school, a named programme and a year).
+- A distinctive life history (a named former employer, a named present employer and a particular
+  move between them).
+- Words that have circulated in public (a paraphrase of the participant's own published work, an
+  opinion piece, a conference talk).
 
-## 3. Identifier categories and treatment
+Where a passage carries this kind of risk, replacing the name is not enough. The description round
+it must be generalised too, even where no word in it is a proper noun. Qualcite cannot do this for
+you: see section 6.
 
-The skill operates on a three-tier categorisation.
+## 3. Three kinds of identifier
 
-**Direct identifiers** — names, emails, phone numbers, postal addresses, URLs that point to the individual, social media handles, government identifiers. Treatment: replaced consistently with a pseudonym (persons) or generalised descriptor (institutions, places).
+**Direct identifiers:** names, e-mail addresses, phone numbers, postal addresses, web addresses that
+point to a person, social-media handles, government identifiers. They are replaced consistently: a
+person by a code or a marker, an organisation or place by a descriptor.
 
-**Indirect identifiers** — role title, employer, sector, geographic region, age, gender, ethnicity, professional qualifications, career history milestones. Treatment: retained where analytically necessary, generalised where they combine to enable re-identification.
+**Indirect identifiers:** a role title, an employer, a sector, a region, age, gender, ethnicity,
+qualifications, the steps of a career. They are kept where the analysis needs them and generalised
+where they combine to identify.
 
-**Contextual identifiers** — distinctive events, public quotes, unusual experiences, identifying narrative arcs. Treatment: rephrased or generalised on a case-by-case basis. The skill flags these for the researcher's review rather than acting unilaterally.
+**Contextual identifiers:** a distinctive event, a public quotation, an unusual experience, a story
+that could only be one person's. They are judged case by case, by the researcher.
 
-## 4. The principle of consistent referential integrity
+## 4. One person or thing, one replacement
 
-Anonymised transcripts must support both within-case and cross-case analysis. This requires:
+Anonymised transcripts must support analysis within one interview and across all of them. So:
 
-- The same real-world entity always maps to the same pseudonym, **within a transcript and across all transcripts in the project**.
-- Pseudonyms are never reused across distinct entities.
-- The mapping is recorded in a single project anonymisation table, stored separately from the anonymised transcripts and clearly marked as restricted-access material.
+- The same person or thing always has the same replacement, within a transcript and across every
+  transcript of the project.
+- A replacement is never used for two different people or things.
+- The mapping is recorded in one place, kept apart from the anonymised transcripts and restricted.
 
-The pipeline enforces this through the anonymisation table (`_anonymisation/Anonymisation_Table.xlsx`), which persists across runs: a term already in it always gets the same substitution, and `anon_table.py add` refuses a second, different one.
+In Qualcite that place is the Anonymisation Table (`Anonymisation_Table.xlsx`), in the project's
+locked store, outside the project folder. A wording already in the table always gets the same
+substitution, and the program refuses a second, different one. The table check (step 3, **Open the
+table check**) reports a wording with two substitutions and a replacement that stands for two
+people.
 
-## 5. The public-figure exception
+## 5. Public figures are kept
 
-Named persons who are referenced **as published authors, theorists, or historical figures** — not as participants in the social world being studied — are not human research subjects under HREC/IRB frameworks. Anonymising them obscures the theoretical lineage of the data and serves no protective purpose.
+A person named **as a published author, a theorist or a historical figure**, and not as someone in
+the social world being studied, is not a research participant. Replacing the name hides where an
+idea comes from and protects nobody.
 
-The test: is the person being talked *about* as a participant/colleague/community member in the studied setting, or being *cited* as an intellectual reference point? Examples of the latter: "as Freire writes…", "drawing on Bourdieu's notion of habitus…", "Dewey's idea of experience…". These names are retained.
+The test: is the person being talked *about* as a participant, colleague or member of the community
+in the setting studied, or being *cited* as a point of reference? "As Freire writes", "drawing on
+Bourdieu's notion of habitus" and "Dewey's idea of experience" are citations, and the names stay.
 
-The skill consults `references/public-figures-allowlist.md` for a starter list and applies the cited-vs-encountered heuristic to anything not on the list.
+In Qualcite a name that is kept goes on the *Retained verbatim* sheet of the table, which protects
+it from every other row. The local model marks a name it judges to be public and only mentioned, and
+suggests keeping it; the researcher accepts or rejects that. `public-figures-allowlist.md` is a
+starting list for the researcher's own judgement.
 
-## 6. What anonymisation does not fix
+## 6. What anonymising the text does not do
 
-The skill makes the *text* harder to re-identify. It does not anonymise the audio, the video, the speaker-diarisation metadata, the file modification timestamps, or the participant code in the filename (which is presumably linked elsewhere to the participant's real identity through the consent records). These remain the researcher's responsibility under their data management plan. The skill assumes the researcher's project-level controls handle these dimensions.
+- **Anonymised does not mean unidentifiable.** Qualcite replaces what the table holds. A name the
+  table does not hold stays in the text, and an indirect or contextual identifier is not found by
+  any rule. Read the anonymised transcripts yourself.
+- **It does not anonymise the recording.** Audio and video are identifiable. Qualcite keeps them in
+  the locked store, with the raw transcripts and the table.
+- **It does not cover Qualcite's own site or a package for a co-researcher.** Both show the
+  interviews in their real wording, with the recordings, and are to be treated as identifiable.
+- **It does not settle what your ethics approval allows.** Whether anonymised text may be given to
+  an outside AI, and to which, is for the approval to say.
 
 ## 7. The audit trail
 
-Every run produces an audit log noting:
+Each time the transcripts are anonymised, Qualcite writes for each one an audit of every
+substitution with its time, the speaker map, each decision that was ambiguous, and words that may be
+leftovers. It keeps a dated backup of the table before each change, and a record of each suggestion
+of the local model and what the researcher decided. These are identifiable and stay in the locked
+store.
 
-- Which entities were detected
-- How each was classified (researcher / participant / third party / public figure / org / place / date / contact)
-- What pseudonym or generalisation was applied
-- Whether the entity was new or already present in the anonymisation table
-- Any items flagged for human review
+The audit is what lets a researcher account for their decisions to an ethics committee, a journal
+reviewer or a data archive.
 
-The audit log is the basis on which a researcher can defend their anonymisation decisions to an HREC, a journal reviewer, a data archive, or an audit. It is not optional.
+## 8. The researcher decides
 
-## 8. The researcher remains the decision-maker
-
-The skill proposes; the researcher disposes. Before any substitution is committed to disk, the proposed mapping is presented for review. The researcher may correct categorisations, override pseudonyms, mark entities as public figures, or instruct the skill to leave specific terms untouched. The default is review-then-apply, not apply-then-report.
+Qualcite proposes and the researcher decides. The scan and the local model list candidates; nothing
+they list replaces anything until the researcher has built it into the table. The one exception is
+stated on the page: during the run, a mishearing of a name already in the table is added to the
+table at once, marked as the local model's, and listed in step 3 for the researcher to check or
+remove; no export for an outside AI is written while one is unchecked.
 
 ## References
 
-- Corti, L., Van den Eynden, V., Bishop, L., & Woollard, M. (2020). *Managing and sharing research data: A guide to good practice* (2nd ed.). SAGE.
-- Kaiser, K. (2009). Protecting respondent confidentiality in qualitative research. *Qualitative Health Research*, 19(11), 1632–1641.
-- Office of the Australian Information Commissioner. (2018). *De-identification and the Privacy Act*.
-- Saunders, B., Kitzinger, J., & Kitzinger, C. (2015). Anonymising interview data: Challenges and compromise in practice. *Qualitative Research*, 15(5), 616–632.
-- Tilley, L., & Woodthorpe, K. (2011). Is it the end for anonymity as we know it? A critical examination of the ethical principle of anonymity in the context of 21st century demands on the qualitative researcher. *Qualitative Research*, 11(2), 197–212.
-- UK Data Service. (n.d.). *Anonymisation*. https://ukdataservice.ac.uk/learning-hub/research-data-management/anonymisation/
+- Corti, L., Van den Eynden, V., Bishop, L., & Woollard, M. (2020). *Managing and sharing research
+  data: A guide to good practice* (2nd ed.). SAGE.
+- Kaiser, K. (2009). Protecting respondent confidentiality in qualitative research. *Qualitative
+  Health Research*, 19(11), 1632-1641.
+- Office of the Australian Information Commissioner. (2018). *De-identification and the Privacy
+  Act*.
+- Saunders, B., Kitzinger, J., & Kitzinger, C. (2015). Anonymising interview data: Challenges and
+  compromise in practice. *Qualitative Research*, 15(5), 616-632.
+- Tilley, L., & Woodthorpe, K. (2011). Is it the end for anonymity as we know it? A critical
+  examination of the ethical principle of anonymity in the context of 21st century demands on the
+  qualitative researcher. *Qualitative Research*, 11(2), 197-212.
+- UK Data Service. (n.d.). *Anonymisation*.
+  https://ukdataservice.ac.uk/learning-hub/research-data-management/anonymisation/

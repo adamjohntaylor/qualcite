@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tidy.py - the checks on tidied wording (docs/DESIGN.md section 16).
+"""tidy.py - the checks on tidied wording (docs/DESIGN-history.md section 16).
 
 A language model on this computer tidies the wording. Nothing it returns is kept
 on trust: every answer is put to the checks here, and an answer that fails any of
@@ -60,7 +60,7 @@ seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninet
 dozen double twice""".split())
 CODE_RX = re.compile(r"@@M\d+@@")
 SHRINK, ALIGN, LONG_ENOUGH = 0.6, 0.6, 8     # the bounds measured in Phase 0; a passage under 8 words is too short for a share
-# Added in step 4 (2.9.13), settled on the answers the real models gave in Phase 0 (docs/DESIGN.md section 16,
+# Added in step 4 (2.9.13), settled on the answers the real models gave in Phase 0 (docs/DESIGN-history.md section 16,
 # "Step 4 as built"): in 269 faithful answers the longest run of new words was 1; the one answered question had 27.
 RUN, SHORT_NEW = 3, 1
 NEW_RUN, SHORT = "no run of new words", "a short passage kept as said"

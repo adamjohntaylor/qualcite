@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""settings.py - Gatehouse's own settings and the API key (docs/DESIGN.md section 18).
+"""settings.py - Gatehouse's own settings and the API key (docs/DESIGN-history.md section 18).
 
 TWO FILES, in a folder that is neither in Qualcite's program folder nor in any project
 folder:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests on step 4 of the build of version 3 (docs/DESIGN.md section 16, "Step 4 as built"):
+"""Tests on step 4 of the build of version 3 (docs/DESIGN-history.md section 16, "Step 4 as built"):
 the wording tidied by the model on this computer, a piece at a time, with its checks.
 
     python -B -m unittest tests.test_tidying -v

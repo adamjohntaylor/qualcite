@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""measure_run.py - build steps 6 and 7 of version 3 (docs/DESIGN.md section 16), tried with
+"""measure_run.py - build steps 6 and 7 of version 3 (docs/DESIGN-history.md section 16), tried with
 the real model: the unattended run from a settled table to a built site, and then the second
 look at the twins, on the synthetic study with its two harder interviews and the one with
 long turns (every name is invented).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dialogue.py - Gatehouse's dialogue and *Write the prompt* (docs/DESIGN.md section 18,
+"""dialogue.py - Gatehouse's dialogue and *Write the prompt* (docs/DESIGN-history.md section 18,
 step 2; Adam's decisions 1 to 8).
 
 The dialogue's only product is a prompt. The researcher and the outside AI work one out
@@ -321,7 +321,7 @@ Write one file, ai_export/codings.json, and nothing else, in exactly this form:
 - A passage is found by its turn ("t", the turn's time, or "n", its number) and its words: "from" and "to"
   are its first and last few words, copied exactly from that turn; or "quote" is the whole passage when it is
   short; or "whole": true takes the whole turn. Code participants' turns only.
-- The researcher then imports the file in Qualcite (Workflow page, Coding by an outside AI).""",
+- The researcher then imports the file in Qualcite (Workflow page, AI Coding).""",
 }
 
 

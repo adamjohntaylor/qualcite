@@ -7,7 +7,7 @@ start from them. Open either file in a browser; each is a single page with no ot
 fetched from anywhere.
 
 **Built into Qualcite in 3.6.3 to 3.6.15 (2026-12-18 and 19):** `app/ui/app.js`,
-`docs/HOWTO-factory-picture.md`, `docs/DESIGN.md` section 21. The faults listed below were put right in
+`docs/HOWTO-factory-picture.md`, `docs/DESIGN-history.md` section 21. The faults listed below were put right in
 the build. These pages are kept as they were drawn.
 
 ## The two files

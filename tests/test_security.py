@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of four things put right in 6.4.0 (docs/DESIGN.md section 24; docs/security).
+"""Tests of four things put right in 6.4.0 (docs/DESIGN-history.md section 24; docs/security).
 
     1  A site shows nothing without the pass.
     2  The workflow gives its key only to its own window.

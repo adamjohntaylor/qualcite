@@ -9,7 +9,7 @@ study is read, copied or resembled. It exists so that Qualcite can be
 developed and tested without touching research data.
 
 What is written, under --out (default: scratch/synthetic in the Qualcite
-folder, which git ignores), laid out as docs/DESIGN.md sections 1 to 5:
+folder, which git ignores), laid out as docs/DESIGN-history.md sections 1 to 5:
 
     <out>/SYNTHETIC.txt                      marker: this folder may be rebuilt
     <out>/SYNTHETIC_KEY.json                 the answer key (invented names)
@@ -17,7 +17,7 @@ folder, which git ignores), laid out as docs/DESIGN.md sections 1 to 5:
     <out>/research/Shared-Ground/            PROJECT ROOT - anonymised only
         qualcite-project.json                two groups: COORD and VOL
         anonymised/<Group>_<Pseudonym>_anon.vtt   (stage: anonymised)
-        work/, records/, ...                 as docs/DESIGN.md section 5
+        work/, records/, ...                 as docs/DESIGN-history.md section 5
     <out>/OneDrive/Qualcite-locked/Shared-Ground/     LOCKED STORE
         raw/*.vtt                            Zoom transcripts as downloaded
         audio/*.m4a or *.wav                 one per interview (a tone, with a
@@ -43,7 +43,7 @@ Recordings are .m4a when ffmpeg is on the PATH and .wav otherwise.
 
 --harder (build(..., hard=True)) adds two more interviews, kept beside the four so that
 the checks written on the four are undisturbed. They hold what a scan cannot see and what
-a language model on this computer is there to find (docs/DESIGN.md section 16, build
+a language model on this computer is there to find (docs/DESIGN-history.md section 16, build
 step 2): names Zoom wrote without a capital, a nickname, a phone number spoken as words, a
 role that fits one person (the harder interview of Phase 0, moved here from
 tools/phase0_model_test.py); and mishearings: an organisation named rightly and then
@@ -79,7 +79,7 @@ STAGES = ("raw", "table", "anonymised")
 
 R1, R2 = "Miriam Halloran", "Tobias Ng"
 
-# Participant groups are the project's own (docs/DESIGN.md section 8).
+# Participant groups are the project's own (docs/DESIGN-history.md section 8).
 GROUPS = [
     {"code": "COORD", "label": "Garden coordinators", "set": "Coordinators"},
     {"code": "VOL", "label": "Garden volunteers", "set": "Volunteers"},
@@ -263,7 +263,7 @@ HARD_LEAKS = ["Leopold", "Marchetti", "Heather", "Tarragon", "ottoline", "Ottie"
 # The four interviews average fourteen words a turn; a real one averages over a hundred
 # (docs/PHASE-0.md section 7). This one has turns of a hundred to three hundred words, in
 # cues as Zoom breaks them, so that tidying in pieces shorter than a turn can be tested and
-# measured (docs/DESIGN.md section 16, build step 4). Everything in it is invented.
+# measured (docs/DESIGN-history.md section 16, build step 4). Everything in it is invented.
 LP = "Cornelius Thistlewood"
 LONG_INTERVIEWS = [
     {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """fake_provider.py - a stand-in for an outside AI's provider, for the checks of the prompt
-gatehouse (gatehouse/; docs/DESIGN.md section 18). No check may make a paid call, so the
+gatehouse (gatehouse/; docs/DESIGN-history.md section 18). No check may make a paid call, so the
 gatehouse is pointed at this, on 127.0.0.1, in place of the provider.
 
 It answers GET /v1/models as Anthropic's API was documented on 2026-12-16 (a key as

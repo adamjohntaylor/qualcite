@@ -1,61 +1,70 @@
 # How the Corpus page shows each participant's real name
 
-For Qualcite 3.5.2. Written 2026-12-18.
+On the **Corpus** page of a project's site, each interview has a card. The card shows the
+interview's name, which is the participant's code (`P5`, or `SL10_2` for a second interview with
+`SL10`), and, beside the code, the participant's real name. This page says where that name comes
+from, how to put it right, and why a card may show no name. You need it when a name on the Corpus
+page is wrong or missing.
 
-## What you see
+## What you need before you start
 
-On the **Corpus** page of a site, each interview has a card. The card shows the interview's
-name, which is the participant's code (`P5`, or `SL10_2` for a second interview with `SL10`),
-and, **beside the code, the participant's real name**. Under them, as before, are the number of
-coded passages and of turns. Rest the pointer on the name and it says where it comes from.
-
-The name is shown on the Corpus page only. The other pages are as they were: an interview's own
-page shows each speaker's label as the transcript has it, and the Themes page keeps participants
-by code.
+- A project that has been through step 4, *Build the project*, with its site built.
+- The project's locked store on this computer. The name is read from the Anonymisation Table there.
+- Microsoft Excel, to correct the table.
 
 ## Where the name comes from
 
-From the **Participants** sheet of your Anonymisation Table, in the locked store: the cell
-**Canonical real name** on the row whose **Pseudonym (first name)** cell holds the interview's
-code. It is read on your computer when the pages are made. It is not the speaker's label in the
-transcript, so a label Zoom gave (a device's name, say) never appears here.
+From the **Participants** sheet of the Anonymisation Table: the cell **Canonical real name** on the
+row whose **Pseudonym (first name)** cell holds the interview's code. (That column keeps its older
+heading. It is where Qualcite keeps each participant's code.) The name is read on your computer when
+the pages are made.
 
-- A participant with **several rows** that give different real names: each name is shown, with a
-  comma between.
-- An interview Qualcite could not tie to a participant (it is named `Interview`), or a row with
-  an **empty** *Canonical real name* cell: the card shows no name.
-- No table in the locked store, or a table that cannot be read: the pages are made as before,
-  without names. Nothing stops.
+It is not the speaker's label in the transcript, so a label Zoom gave (a device's name, say) never
+appears here.
 
-## To put a name right
+The name is shown on the Corpus page only. An interview's own page shows each speaker's label as the
+transcript has it, and the Themes page keeps participants by code. Rest the pointer on the name and
+it says where it comes from.
 
-1. In Qualcite, on the Workflow page, open **step 3** and click **Open the table**.
-2. On the **Participants** sheet, correct the **Canonical real name** cell. Save and close Excel.
-3. The site opened with **Open the site** shows the new name the next time a page is opened.
-   The pages kept in the site's folder show it once the site is built again (step 4, the
-   **site** segment, **Build the site again**).
+## Put a name right
 
-## After updating Qualcite to 3.5.2
+1. In Qualcite, on the Workflow page, open step 3, **Check the table**, and click **Open the
+   table**.
+2. On the **Participants** sheet, correct the **Canonical real name** cell on the participant's row.
+   If the participant has several rows, correct each.
+3. Save, and close Excel.
+4. Open the site with **Open the site** (step 4, the *site* part), or reload its Corpus page.
 
-- **Open the site** shows the names at once.
-- The pages in the site's folder were written by the earlier version. Build the site again to
-  put the names in them: step 4, the **site** segment, **Build the site again**.
-- A bundle for a co-researcher written from now on has the names. A bundle already written does
-  not change.
+## What you should see
+
+- The site opened with **Open the site** shows the new name the next time a page is opened.
+- The pages kept in the site's folder show it once the site is built again: step 4, the *site*
+  part, **Build the site again**.
+- A package for a co-researcher written from now on has the new name. A package already written
+  does not change.
+
+## If something goes wrong
+
+| What you see | Why, and what to do |
+|---|---|
+| A card shows no name | The row's *Canonical real name* cell is empty, or no row of the Participants sheet holds this interview's code. Fill in the cell. |
+| An interview is named `Interview` and shows no name | Qualcite could not tie the interview to a participant. Set the speaker's row in the review workbook (step 2, **Open the review workbook**), build the table (step 3) and start the run again (step 4). |
+| A card shows two names with a comma between | The participant has several rows that give different real names. Make them the same if they are one person. |
+| No card shows a name | There is no table in the locked store, or the table cannot be read (it may be open in Excel, or the locked store may not be on this computer). The pages are made without names and nothing stops. Close Excel, check the locked store on the Settings page, and open the site again. |
+| The name is right on the open site but wrong in `index.html` opened from the site's folder | The pages in the folder are older. Build the site again. |
+| A site built by a version before 3.5.2 shows no names in its folder's pages | Build the site again. |
 
 ## What this does not change
 
-- The names are real names. They are on pages in the locked store and in a bundle, which
-  already hold real names and say so on every page. Nothing is added to the project folder:
-  it still holds codes only, and that is all an AI is given.
+- The names are real names. They appear on pages in the locked store and in a package, which already
+  hold real names and say so on every page.
+- Nothing is added to the project folder. It still holds codes only, and that is all an AI is given.
 - Never paste or show the Corpus page to an AI.
 
-## For a session working on Qualcite
+## Where to read more
 
-Code: `sitebuild.real_names(study, locked)` reads the table by `app/pipeline/anon_table.Table`
-(once for each time the table changes) and pairs each source's `pseudonym` with the rows of that
-code, preferring a row of the source's own group; `sitebuild.restored` puts the list on each
-source as `real`; `Site.source_item` writes `span.source-real` (`app/sitekit/style.css`). The
-site's own program (`siteserve.Desk.site`) makes its pages again when a name has changed. The
-mark that says a site is out of date does not include the names, which spares the Workflow page
-a further reading of the table each time it asks. Check: `tests/test_twin.py`, `test_04a`.
+- `docs/HOWTO-participant-codes.md`: what a participant's code is, and how to change one.
+- `docs/HOWTO-bundle.md`: a package for a co-researcher.
+- `docs/HOWTO-workflow-page.md`: the steps of the Workflow page.
+- `docs/DESIGN.md`: what is kept in the locked store and what in the project folder.
+- Help inside Qualcite, under the site.

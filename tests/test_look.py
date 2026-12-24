@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests on step 7 of the build of version 3 (docs/DESIGN.md section 16, "Step 7 as built"):
+"""Tests on step 7 of the build of version 3 (docs/DESIGN-history.md section 16, "Step 7 as built"):
 the second look at the anonymised twins by the model on this computer, which takes the
 place of the outside second look before an export.
 

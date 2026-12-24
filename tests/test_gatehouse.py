@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gatehouse, step 1 of five: the wall (docs/DESIGN.md section 18; Adam, 2026-12-16).
+"""Gatehouse, step 1 of five: the wall (docs/DESIGN-history.md section 18; Adam, 2026-12-16).
 
 Gatehouse (the folder `gatehouse`) is a program of its own and the one part of Qualcite
 that may reach an outside AI. These checks hold what keeps it apart:

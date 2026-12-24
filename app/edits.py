@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """edits.py - a turn corrected on the site, beside its recording
-(docs/DESIGN.md section 15, "Editing a turn"). Run on the researcher's
+(docs/DESIGN-history.md section 15, "Editing a turn"). Run on the researcher's
 computer; no AI takes part.
 
 On an interview's page the researcher corrects a turn from what is seen and

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""phase0_model_test.py - Phase 0 of version 3 (docs/DESIGN.md section 16): measure a
+"""phase0_model_test.py - Phase 0 of version 3 (docs/DESIGN-history.md section 16): measure a
 language model that runs on this computer, before anything is built on it.
 
     python -B tools/phase0_model_test.py --label NAME [--url http://127.0.0.1:9931]

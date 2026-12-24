@@ -48,7 +48,7 @@ class OneCopy(unittest.TestCase):
             self.assertEqual(found, [os.path.join(PIPE, name)])
 
     def test_no_built_in_participant_groups(self):
-        # docs/DESIGN.md section 8: GenIFER's four cohorts are not built in
+        # docs/DESIGN-history.md section 8: GenIFER's four cohorts are not built in
         for name in ("anon_table.py", "anonymise_vtt.py"):
             with open(os.path.join(PIPE, name), encoding="utf-8") as f:
                 src = f.read()

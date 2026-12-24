@@ -1,14 +1,32 @@
-# Public Figures Allowlist
+# Public figures usually kept
 
-This is a starter list of named persons commonly referenced in education, social-science, and adjacent qualitative interviews as **published authors, theorists, or public intellectuals** rather than as participants in the studied social world. Names on this list are retained verbatim by default. The list is non-exhaustive and is intended as a working aid, not a definitive register.
+This is a starting list of people often named in interviews in education, the social sciences and
+neighbouring fields as **published authors, theorists or public intellectuals**, and not as people
+in the social world being studied. Such a name is usually kept as it is. The list is a working aid
+for the researcher. It is not complete, and it reflects the fields Qualcite was first used in: add
+to it for your own.
 
-For any named person not on this list, apply the **cited-vs-encountered heuristic** (see `identifier-taxonomy.md` §1d): is the person being talked *about* as someone the participant interacts with, or being *cited* as an intellectual reference point? Cited → retain. Encountered → anonymise.
+**No part of the program reads this file.** A name is kept only when the researcher sets its
+Decision to *keep* in the review workbook, or accepts a suggestion to keep it. It then goes on the
+*Retained verbatim* sheet of the Anonymisation Table, which protects it from every other row.
 
-When the same name could refer to either a public figure or a personal acquaintance ("I was talking to Mark Williams" — could be a colleague, could be the philosopher), the skill flags the reference for researcher review rather than acting unilaterally.
+## The test
+
+For any named person, on this list or not: is the person being talked *about* as someone the
+participant deals with, or being *cited* as a point of reference?
+
+- Cited ("as Freire writes", "Bourdieu's notion of habitus"): keep.
+- Met ("I had coffee with Pasi last week"): replace, as for any third party.
+
+Being on the list does not settle it. The test does.
+
+Where one name could be either a public figure or an acquaintance, read the passage and decide. If
+the same wording is a public figure in one place and a colleague in another, a row of the table can
+be limited to the places where it applies (the *Only at* column).
 
 ## Critical pedagogy and progressive education
 
-- Paulo Freire (also seen as Paolo Freire, Palo Freira — common transcription variants)
+- Paulo Freire
 - Henry Giroux
 - Peter McLaren
 - bell hooks
@@ -48,10 +66,10 @@ When the same name could refer to either a public figure or a personal acquainta
 - Carol Dweck
 - John Hattie
 
-## Australian education context
+## Often cited in Australian education research
 
 - Stephen Dinham
-- Pasi Sahlberg (Finnish, frequently cited in AU)
+- Pasi Sahlberg
 - Yong Zhao
 - Robert Marzano
 - Glenn Savage
@@ -68,7 +86,7 @@ When the same name could refer to either a public figure or a personal acquainta
 - Aileen Moreton-Robinson
 - Eve Tuck
 
-## Care, ethics, and feminist thought
+## Care, ethics and feminist thought
 
 - Joan Tronto
 - Virginia Held
@@ -77,16 +95,25 @@ When the same name could refer to either a public figure or a personal acquainta
 - Donna Haraway
 - Judith Butler
 
-## Classical / historical figures
+## Classical and historical figures
 
-Generally retained without consideration: Plato, Aristotle, Socrates, Confucius, Rousseau, Locke, Kant, Hegel, Marx, Nietzsche, Wittgenstein, Heidegger, Arendt, Weber, Durkheim.
+Usually kept without question: Plato, Aristotle, Socrates, Confucius, Rousseau, Locke, Kant, Hegel,
+Marx, Nietzsche, Wittgenstein, Heidegger, Arendt, Weber, Durkheim.
 
-## Notes on use
+## Notes
 
-1. **The list does not authorise retention; the cited-vs-encountered test does.** A person on this list mentioned in a way that suggests personal acquaintance ("I had coffee with Pasi last week") should still be flagged for researcher review.
-
-2. **Spelling and transcription variants** of theorists' names (especially non-Anglo names that get phoneticised in transcription) should be normalised to the canonical spelling at the substitution step. The skill records the variant forms encountered in the audit log.
-
-3. **The list will grow with use.** When the researcher confirms that a previously unknown name is a public figure, the skill should suggest adding it to this file (the suggestion is made but the addition is not automatic — file edits are the researcher's decision).
-
-4. **Politicians, public administrators, and named officials** holding the position relevant to the discussion (e.g., a state education minister referenced by name) are a separate category. They are public figures with respect to their public roles but may have private interactions with participants. Default: retain when referenced in their public role; flag when the reference appears to describe a private interaction.
+1. **Mishearings and other spellings.** Zoom often mishears a theorist's name, above all a name
+   that is not English ("Paolo Freire", "Palo Freira" for Paulo Freire). Each form the transcripts
+   hold needs a decision of its own, or the scan may list it again. A row can record the
+   correct form in its *Normal form* column, with no substitution: the misheard wording is then set
+   to the correct form in the wording that is tidied and shown on the site, and nothing replaces it.
+2. **The local model.** When it reads the raw transcripts it marks a name it judges to be public and
+   only mentioned, and suggests keeping it. Check each such suggestion against the test above: the
+   model can be wrong in both directions.
+3. **Politicians, public administrators and named officials** in the post under discussion (a
+   minister for education named as minister) are public figures in their public role, but may also
+   deal with a participant in private. Keep the name where the reference is to the public role;
+   replace it where the passage describes a private dealing.
+4. **A name on this list can still identify a participant.** "I was her doctoral student" narrows
+   the field whoever she is. That is an indirect identifier: see `identifier-taxonomy.md` and
+   `anonymisation-principles.md`.

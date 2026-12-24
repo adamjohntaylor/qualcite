@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""localmodel.py - the language model on this computer (docs/DESIGN.md section 16).
+"""localmodel.py - the language model on this computer (docs/DESIGN-history.md section 16).
 
 Version 3 drafts the table and tidies the wording with a language model that runs
 on the researcher's own computer. This module is the only part of Qualcite that

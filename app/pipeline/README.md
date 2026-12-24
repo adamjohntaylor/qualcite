@@ -1,125 +1,240 @@
-# app/pipeline: the one pipeline
+# app/pipeline: the anonymisation pipeline
 
-These are the scripts that take raw Zoom `.vtt` transcripts to anonymised text, and (since 0.11.0) the check of a `.qdpx` against the REFI-QDA schema. Qualcite runs them from the Workflow page and from the command line (`qualcite.py scan`, `build`, `check`, `codes`, `codes-undo`, `add`, `apply`, `run`). Since 4.2.1 nothing in Qualcite runs `nvivo_build.py prepare` or `check` (tidying by an outside AI left the page at 2.9.16); the script still reads rows a project holds from then. **This folder holds the only copy Qualcite uses.** The copies in the skills and in AnonTranscripts are frozen in `upstream/` for reference and are not run.
+This folder holds the scripts that take raw Zoom `.vtt` transcripts to anonymised text by way of the
+Anonymisation Table, and the check of a `.qdpx` file against the REFI-QDA schema. It is written for
+a technical reader. A researcher does not run these scripts directly: Qualcite runs them from the
+Workflow page and from its own command line (`app\qualcite.py scan`, `build`, `check`, `codes`,
+`codes-undo`, `add`, `apply`, `run`).
 
-| Script | Version | Does | Began as | Changed here |
-|---|---|---|---|---|
-| `anon_table.py` | 2.9.5 | `scan` lists speakers and candidate identifiers in the review workbook; `build` copies the researcher's decisions into the Anonymisation Table; `check`; `add` and `add-many`; `codes` (participants known by a code; `--undo`); `review` and `remove` for a row the local model made | 2.0.0, `anonymise-transcripts` skill | 2.2.0: fills the Interview date column from the date in the file name (taken from AnonTranscripts 2.1.1). 2.3.0: `--groups` gives the project's group codes; a Group column and drop-down only then; a blank stays blank and is reported. 2.4.0: the number only, for the change to `nvivo_build.py`. 2.5.0: `read_vtt` also reads a transcript whose speaker is on a line of its own below the timing, and a timing line that gives the start time alone. 2.6.0 (Qualcite 0.16.0): `add --note` keeps a note beside the row, in a Notes column added to the sheet if it has none; reading the table is unchanged. 2.6.1 (Qualcite 0.17.2): `add` no longer takes a pseudonym already in use for a real name merely because an earlier row lists that pseudonym as a term. 2.7.0 (Qualcite 2.9.1, version 3 step 2): four more columns on the other sheets, read where a row has them and added when first needed (Normal form, Source, Reviewed, Only at); a row with a normal form and no substitution is kept apart (`Table.normals`) and replaces nothing; a row limited to certain cues (`Only at`, `Table.limited`) stands beside any other row for the same wording and is no clash; `add --normal --source --only --reviewed`, with the cues of a limited row met again added to the row that is there; `review` marks a model-made row as reviewed and `remove` takes one out; `review_terms` gives what the scan listed, for counting |
-| `anonymise_vtt.py` | 2.9.5 (takes its number from `anon_table.py`) | Applies the table: writes `*_anon.vtt`, the audit and the review candidates | 2.0 line, `anonymise-transcripts` skill | 2.2.0: says plainly when a transcript was not anonymised, and exits with code 2 when none was written (taken from AnonTranscripts). 2.3.0: `--name-by-pseudonym` names outputs `<Group>_<Pseudonym>_anon.vtt` and not after the raw file; `--sources-out` records each output's group and pseudonym for the project; `--candidates`; `--groups`. Qualcite 0.15.1: the interviewee is also found from a speaker label that holds one participant's name with something added; a renamed output records the name it had (`was`) in `--sources-out`; prints how many transcripts have no identified interviewee. Qualcite 2.9.1: a row limited to certain cues is applied at those cues of that raw transcript, before any other row for the same wording, and nowhere else (it is not applied to a turn corrected on the site, which has no cue); prints how many rows made by the local model are not yet reviewed |
-| `nvivo_build.py` | 2.1.0 | Builds speaker turns from the cues of an anonymised transcript: `prepare` cuts pieces for Claude to tidy, `check` checks the rows Claude wrote. `app/sources.py` calls its functions to build each source's text | 2.0.0, `nvivo-transcript` skill | 2.1.0 (Phase 4): the `twin` command, which rebuilt each transcript from its raw file, is gone, and with it the only place this script read a raw transcript. Word tables (`python-docx`) and corpus text are gone too, so `build` is now `check`. The record of the cut pieces holds the transcript's file name, not its full path. Standard library only |
-| `references/` | | Guidance on what to replace and how to name replacements | `anonymise-transcripts` skill | Nothing |
-| `qdpx_validate.py` | (Qualcite 0.11.0) | Checks a `project.qde` against `schema/Project.xsd`; `app/qdpx.py` calls it on every file written. The only file that uses `lxml` | `validate_qdpx.py`, `qdpx-augment` skill 1.4.0 (scripts 1.3.2) | Works on bytes in memory, not a file unpacked to a temporary folder; answers `not validated` when `lxml` is missing instead of stopping; entities and network access off; reports at most 20 problems, each cut short |
-| `schema/Project.xsd` | QDA-XML 1.0, 18 March 2019 (MIT licence) | The REFI-QDA project schema | `assets/Project.xsd`, `qdpx-augment` skill | Nothing: byte for byte the same |
+No script here uses an AI or makes a network connection. The language model on the researcher's own
+computer is used elsewhere (`app/draft.py`, `app/tidying.py`, `app/secondlook.py`), and what it
+finds reaches the table through `anon_table.py add` and `add-many`.
 
-The sections that follow, down to *Rules*, record what was taken and what was left at versions 0.8.0 to 0.13.0, and are kept as written. Since then the site has its own program and shows the real wording (1.9.0), an identifiable NVivo file is written (`app/nvivo.py`, 2.9.19), and the pages they name (Prepare, Hand-over, Site) are one Workflow page (1.0.0).
+This folder is also the only place in Qualcite that needs Python packages. Everything else in the
+program uses the standard library.
 
-## Deliberately not taken from AnonTranscripts 2.1.1
+## What is here
 
-The cohort work: the fixed list `PST`, `BT`, `MT`, `ITE`, the default of `PST` for a blank cell, the Excel drop-down built from that list, the question asked at build, and the `_cohorts.json` file written beside the anonymised transcripts. Participant groups belong to each project (`docs/DESIGN.md` section 8): since 2.3.0 the scripts take the project's codes with `--groups` and have none of their own. A table brought from elsewhere with a Cohort column is read as if the column were Group, and a code in it counts only if the project defines it. `tests/test_pipeline.py` fails if any of it appears here.
+| File | Version | What it does | Packages |
+|---|---|---|---|
+| `anon_table.py` | 2.9.5 | Builds and keeps the Anonymisation Table (`Anonymisation_Table.xlsx`) and the review workbook (`Anonymisation_Review.xlsx`) from the raw transcripts | `openpyxl`; `spaCy` optional and not used by Qualcite |
+| `anonymise_vtt.py` | takes its number from `anon_table.py` | Applies the table to the raw transcripts: writes the anonymised `.vtt` files, the audit, and the records the later steps read | `openpyxl`, through `anon_table.py` |
+| `nvivo_build.py` | 2.1.0 | Reads an anonymised `.vtt` into numbered cues and checks speaker turns built from them | none |
+| `qdpx_validate.py` | | Checks the `project.qde` inside a `.qdpx` against `schema/Project.xsd` | `lxml` |
+| `schema/Project.xsd` | QDA-XML 1.0, 18 March 2019 | The REFI-QDA project schema, unchanged, under its MIT licence | |
+| `references/` | | Four notes on what to replace in a transcript and how replacements are written. Reading matter for the researcher; no script reads them | |
 
-## The `.qdpx` writer is not in this folder
+## Packages
 
-`app/qdpx.py` writes the file, because it is part of the app proper and uses the standard library only. It was written for Qualcite, not copied, but what NVivo needs was taken from `build_qdpx.py` of the `qdpx-augment` skill 1.4.0 (scripts 1.3.2), which built the GenIFER files that NVivo opened:
+Two: `openpyxl` (the table and the review workbook) and `lxml` (`qdpx_validate.py` only).
+`Setup.cmd` installs both. `tools\Install-pipeline-requirements.cmd` installs them by themselves:
 
-| Taken from `build_qdpx.py` | Where in `app/qdpx.py` |
+    py -3 -m pip install openpyxl lxml
+
+Without `openpyxl`, steps 2 to 4 of the Workflow page cannot run. Without `lxml` nothing fails: a
+`.qdpx` is still written, and it is reported as *not validated*.
+
+## Where the files are in a Qualcite project
+
+The scripts take every path as an argument. Qualcite passes these (`app/model.py`, `Prepare`):
+
+| What | Where | Identifiable |
+|---|---|---|
+| Raw Zoom transcripts | `<locked store>\raw\*.vtt` | yes |
+| The Anonymisation Table | `<locked store>\Anonymisation_Table.xlsx` | yes |
+| The review workbook | `<locked store>\Anonymisation_Review.xlsx` | yes |
+| Backups of the table | `<locked store>\backups\` | yes |
+| The audit and the manifest | `<locked store>\audit\` | yes |
+| The record of every substitution | `<locked store>\restore\` | yes |
+| The normalised transcripts | `<locked store>\normalised\` | yes |
+| The anonymised transcripts | `<project>\anonymised\*_anon.vtt` | no |
+| The record of each anonymised transcript | `<project>\records\sources.json` | no |
+| The candidates for a second look | `<project>\work\review\candidates.md` | no |
+
+The locked store is outside the project folder. The project folder holds anonymised material only.
+
+## `anon_table.py`
+
+    anon_table.py scan  <vtt_folder> [--table T] [--review R] [--ner] [--groups A,B]
+    anon_table.py build [--table T] [--review R] [--groups A,B]
+    anon_table.py check [--table T]
+    anon_table.py add   --sheet S --term X --substitution Y [--form F] [--table T]
+                        [--normal N] [--source S] [--only "file#cue; ..."] [--note TEXT] [--reviewed]
+    anon_table.py add-many --table T --rows FILE
+    anon_table.py codes --table T [--groups A,B] [--undo]
+    anon_table.py review --sheet S --term X [--table T]     (or --all)
+    anon_table.py remove --sheet S --term X [--table T]
+
+| Command | Reads | Writes | Notes |
+|---|---|---|---|
+| `scan` | every `.vtt` in the folder; the table, if there is one; an earlier review workbook | the review workbook | Lists every speaker label, and every candidate identifier not already in the table: capitalised names, e-mail addresses, web addresses, phone numbers, dates, user-name forms, and near-misspellings of names already in the table. Decisions made in an earlier review workbook are kept, so a second scan adds only what is new. `--ner` adds named entities found by spaCy where it is installed; Qualcite does not pass it. |
+| `build` | the review workbook | the table (made if it is not there) | Copies the researcher's decisions into the table. A row already in the table is never changed. Gives each participant with no code the code of their group and the next number. Fills in the interview date from the date in the transcript's file name. |
+| `check` | the table | `audit\table_check.md` | Reports a wording with two substitutions, a shared first name, one pseudonym or code that stands for two people, a substitution that is itself a real name in the table, and a normal form whose own row has a different substitution. |
+| `add` | the table | the table | Adds one row. Refuses a second, different substitution for a wording the table already holds. |
+| `add-many` | the table; a JSON file of rows | the table | Adds each row exactly as `add` does, with one backup for the whole list. |
+| `codes` | the table | the table | Brings the Participants sheet into line with participant codes; `--undo` puts back the newest backup made before any code was given. See `docs/HOWTO-participant-codes.md`. |
+| `review` | the table | the table | Marks a row the local model made as reviewed by the researcher. |
+| `remove` | the table | the table | Takes a row the local model made out of the table. |
+
+Every command that changes the table keeps a dated copy first, in `backups` beside the table. After
+`build`, `add`, `add-many` and `codes`, every sheet is sorted alphabetically (Participants by real
+name). The sorted table replaces the table only if it reads exactly as before: the same entries, the
+same winner of every conflict.
+
+### The table's sheets
+
+| Sheet | Columns |
 |---|---|
-| The root's attributes (`name`, `origin`, creating and modifying user and time, `basePath=""`) and the `xsd` and `xsi` name spaces declared on it | `build` |
-| `TextSource` with `plainTextPath="internal://<guid>.txt"`, the text in `Sources/<guid>.txt`, creating and modifying user and time, and an empty `Description` first | `build` |
-| `PlainTextSelection` with its attributes, a `Description`, then `Coding` holding a `CodeRef` | `build` |
-| `Sets` of `Set` with a `Description` and `MemberSource` | `build` |
-| The fixed order of the top-level elements (Users, CodeBook, Sources, Sets) | `build` |
-| No `CodeBook` at all when there are no codes (an empty `Codes` is not valid) | `build` |
-| Stripping the characters XML 1.0 forbids from every text, which NVivo otherwise rejects | `clean`, `BAD_XML` |
-| Deflate compression | `write_picture` |
+| Researchers | Name in transcripts, Form, Canonical name, Anonymised code |
+| Participants | Participant code, Canonical real name, Real-name variants in transcripts (separated by `;`), Pseudonym (first name), Interview date, and Group where the project has groups |
+| Any other sheet (Third parties, Organisations, Places, Dates, Contacts, Other identifiers, or one the researcher adds) | Name in transcripts, Form, Substitution; and, where a row has them, Normal form, Source, Reviewed, Only at, Notes |
+| Retained verbatim | Name, Rationale. A sheet with no substitution column protects its terms: they are never changed |
+| Summary | Ignored |
 
-Not taken: pre-coding by phrase, proximity or lemma (and spaCy); case classifications from spreadsheets (and `openpyxl` there); reading a folder of `.txt` files; re-iteration from an earlier `.qdpx` with `preserve_user_codings` and its name marker; new GUIDs at every build (Qualcite's are the same every time); `output_guard.py`. Qualcite's file is written from the project file and needs none of them.
+The header row is found automatically; title rows above it are ignored.
 
-## AI coding: `auto_code.py` is not taken
+- **Participant codes.** The Participants sheet keeps its older heading, *Pseudonym (first name)*,
+  but what stands there is the participant's code: the code of their group and a number (`P1`,
+  `SL2`), or `P` and a number in a project with no groups. A value the researcher typed is used as
+  it stands. A number once given is never given again or changed.
+- **Groups.** No participant group is built in. The project's group codes are passed with
+  `--groups`. Only then does the review workbook have a Group column with a drop-down of those
+  codes, and the Participants sheet a Group column. A blank cell stays blank and is counted. A table
+  from elsewhere that has a Cohort column is read as if the column were Group, and a code in it
+  counts only if the project defines it.
+- **Normal form.** The correct form of the name or term that a row's wording stands for. Rows that
+  share one are one person or thing. A normal form is itself a wording of its row. A row with a
+  normal form and no substitution replaces nothing: it records a mishearing of a term that is kept.
+- **Source.** Where the row came from: `scan`, `local model` or `researcher`.
+- **Reviewed.** For a row the local model made: `yes` once the researcher has looked at it.
+- **Only at.** `file#cue; file#cue`: the row is applied at those cues of those raw transcripts and
+  nowhere else. It is for a wording that is also an ordinary word or name.
 
-Compared in Phase 5: `auto_code.py` 1.0.0 (AnonTranscripts kit; the same text is embedded in the `qdpx-auto-code` skill) with the app's `ai-export` and `ai-import` (`app/exchange.py`). The app's route is kept and is the only one.
+## `anonymise_vtt.py`
 
-- `export` and `apply` do on a `.qdpx` what the app does on the project file, with the same file layout, the same way of finding a passage (`locate`) and the same rule that researchers' turns are not coded. In Qualcite the project file is the working store and the `.qdpx` is written from it, so a second route that edits a `.qdpx` would be a second store.
-- `transfer` carries codings from the anonymised project to an identifiable one. Qualcite has no identifiable project, and the tests fail if its `TurnMap` appears in `app/`.
-- Two safeguards of `apply` were missing from the app and were taken into `exchange.ai_import` in 0.11.0: a coding whose code is neither in the codebook nor declared in the AI's file is reported as not placed, where before it quietly made a new code; and codes the file declares but no coding uses are listed.
+    anonymise_vtt.py <vtt_folder> [--table T] [--out DIR] [--audit DIR] [--pattern GLOB]
+                     [--groups A,B] [--name-by-pseudonym] [--sources-out FILE] [--candidates FILE]
+                     [--restore DIR] [--normalised DIR]
 
-## The site builder is not in this folder either
+For every `.vtt` in the folder (not in folders inside it; `*_anon.vtt` skipped) it writes
+`<out>/<name>_anon.vtt`: the same cues with the same times, with the speaker labels and the text
+anonymised from the table. It exits with code 2 when no transcript was written.
 
-`app/sitebuild.py` builds the site (0.12.0; `docs/DESIGN.md` section 11), with what every site carries in `app/sitekit/`. It is beside the app, not here, because it needs no package: it builds from the same picture of the project that `app/qdpx.py` writes the `.qdpx` from, so it reads no `.qdpx` and parses no XML. It was written for Qualcite, drawing on two things in `upstream/`: the group-aware fork of `build_site.py` in the AnonTranscripts kit (`scripts/web/kit/qdpx-to-website/`, the fork of the `qdpx-to-website` skill 1.8.0 that adds cohorts), and `media_sync.py` 1.0.1 (the same text as in the `qdpx-media-sync` skill).
+### How a wording is matched
 
-| Taken | From | Where now |
-|---|---|---|
-| The pages and their layout: Overview with the top-level codes, the list of sources by Set, the codebook tree with counts, a source page with a legend, marked passages (the first code's colour, every code in the tooltip) and a list of the codes used, a code page of extracts with context and links back | `build_site.py` (fork): `render_index`, `render_corpus`, `render_codebook`, `render_source_page`, `_render_source_segments`, `segment_codings`, `render_code_page`, `_render_extract_context` | `sitebuild.Site.page_*`, `body_html`, `extract` |
-| Page file names from names, kept apart where two would be one file on Windows | `slugify`, `assign_unique_slugs` | `slugify`, `unique_slugs` |
-| The filter that shows one cohort at a time, extracts grouped by cohort, and the code-by-cohort matrix with its two measures and "across the cohorts" | `cohort_filter_bar`, `render_cohorts_page`, `assets/cohort.js` | `filter_bar`, `page_groups`, `sitekit/group.js`; every cohort is a group, and the groups are the project's own |
-| The search: PDFSearch's query language run in the browser, the page, its help, example queries picked from the texts, and the text shipped as one script so it works from disk | `emit_search_payload` (local form), `search_profile`, `_example_terms`, `render_search_page`, `assets/search/` | `search_data`, `example_terms`, `page_search`, `sitekit/search/` |
-| The styles | `assets/style.css`, `assets/search/search.css` | `sitekit/style.css`, `sitekit/search/search.css` |
-| The player: timestamps that play from there, the turn being spoken marked and followed, speed, the clock, arriving at `#t=` or at a coded passage | `media_sync.py`: `SYNC_JS`, `SYNC_CSS` | `sitekit/site.js`, `sitekit/style.css` |
-| Serving a recording in ranges, so it can be played from any point | `media_sync.py`: `Handler.send_media` | already in `app/qualcite.py` since 0.10.0 (`send_file`) |
+- One pass, longest wording first. A replacement is never replaced again.
+- Whole words only. A possessive matches: `Dana's` becomes `P3's`.
+- A wording that starts with a capital must match that capital (`Cross` does not catch `cross`); the
+  rest is matched in any case. A wording in lower case, and a first name derived from a canonical
+  name, match in any case.
+- A leading *The* in a wording is optional in the text.
+- The interviewee is found from a code in the file name, or from the speaker labels. Their own name
+  forms take precedence.
+- A first name shared by a researcher and the interviewee is decided by who says it. Each such
+  decision is marked as ambiguous in the audit.
+- A speaker label the table does not cover stops that file being written, since it is probably a
+  real name. Labels such as `Speaker 1` pass through.
+- A row with cues in *Only at* is applied at those cues and nowhere else.
 
-**Left behind**, and why:
+**Limit:** matching works within one cue. A name Zoom split across two cues is matched word by word
+only if the table holds the single words. The script lists capitalised words that are not
+replacements, for the researcher to look at, because of this.
 
-- The password gate, `.htaccess`, the Settings page for passwords, bcrypt, the reserve administrator, proxies and deployment (`emit_auth_bundle` and all it needs; `gate.php`; the server target): every Qualcite site is a local edition.
-- Reading a `.qdpx` (`load_qdpx`, `parse_project_qde`, and `lxml` with them): the site is built from the project.
-- `site.json` and `cohorts.json`: the project file holds the groups and the site's words. With them went intro blocks and call-outs, source labels, a palette of its own (the codes' colours are the app's), custom CSS, the "paper" kind of search (sources are always interviews), and `schedule_specific` (codes only some cohorts were asked about), for which Qualcite has no setting.
-- From `media_sync.py`: finding recordings by file name beside the site, `media.json` and `sync-data.js` (which record the recordings' folder and file names in the site), patching pages after the build, the copy of the script inside the site, `Start-local-site.cmd` and the `serve` command. Qualcite finds recordings in the locked store (`app/media.py`), serves them by source id, and is the only server.
-- From `update_web.py`, steps 4 and 5: the separate Ethics step that rewrote every page's menu after the build (Ethics is now a page like any other), and the media step.
-- `build_nvivo.py` (the NVivo file with recordings): dropped by Adam's decision of 2026-11-28 (roadmap question 5).
-- Every GenIFER word and code. `tests/test_site.py` fails if "cohort" or a GenIFER cohort code appears in `sitebuild.py` or `sitekit/`.
+### What it writes
 
-**Changed on the way in:** positions in the search data are counted as a browser counts them (in the fork a character outside the Basic Multilingual Plane shifted every later interview); the search's rule for a researcher's turn is the app's; a search hit links to its turn by the turn's id.
+| Output | Option | Identifiable | Holds |
+|---|---|---|---|
+| `<out>/<name>_anon.vtt` | `--out` | no | The anonymised transcript. Whatever already has that name is removed first, so a link placed there is replaced and never written through. |
+| `<audit>/<name>_audit.md` | `--audit` | yes | Every substitution with its time, the speaker map, ambiguous decisions, possible leftovers. |
+| `<audit>/manifest.json` | `--audit` | yes | Which raw file made which output. |
+| the candidates file | `--candidates` | no | Capitalised words in the anonymised text that are not replacements. |
+| the sources record | `--sources-out` | no | For each output: its participant's group and code, the number of cues, and the name it had before if it was renamed. No real name and no raw file name. |
+| `<restore>/<output name>.json` | `--restore` | yes | Every substitution, cue by cue: the cue's start, its speaker label as Zoom gave it, where each substitution sits, what was found and what was written. `app/restore.py` reads it to put the spoken wording back for the site. |
+| `<normalised>/<name>_norm.vtt` | `--normalised` | yes | The raw transcript with each wording of the table set to its normal form and nothing else changed. It is the wording the local model tidies. |
 
-## Handing over to an AI is not in this folder either
+`--name-by-pseudonym` names each output from the table and not from the raw file: the participant's
+code (`P3_anon.vtt`), or `<Group>_<name>_anon.vtt` where the value is not a code of that group, or
+`Interview_anon.vtt` where the interviewee is not identified; `_2`, `_3` are added for a
+participant's later interviews. A raw file name carries the date and time of the interview, so it
+does not belong on the anonymised side. A transcript keeps its name from run to run. If its
+participant's group or code changes, the output is renamed and the old file removed.
 
-Phase 7 (0.13.0) was to bring `handover.py`, `spark.py` and `rows_tool.py` here. None of them needs a package, so, by the rule that this folder holds only what cannot be done with the standard library beside the app, what was wanted from them was written into two modules beside the app: `app/handover.py` and `app/paste.py` (`docs/DESIGN.md` section 12). Nothing more is to come into this folder.
+`--restore` and `--normalised` change nothing in the anonymised output. Each refuses a folder that
+is the folder of anonymised transcripts or inside it.
 
-| Taken | From | Where now |
-|---|---|---|
-| The survey of what is waiting for an AI, worked out from the anonymised side alone | `handover.py` 1.2.0: `survey` | `handover.report`, on the project file and `work/`, with more stages (second look, ready, part tidied, anonymised again, built, coded) |
-| The count of raw transcripts with no anonymised transcript, by way of the anonymiser's manifest | `handover.py`: `not_anonymised` | `model.Prepare.n_not_anonymised`: the same reckoning, but a number only, never a file name |
-| A sentence to give Claude, with a way to copy it | `handover.py`: `SAY_NEW`, `sentence`, `--prompt-only`; `ui/index.html`: `drawHandover` | `handover.say` and the Hand-over page; the sentences are Qualcite's own, and name an instruction file in the project folder |
-| Finding the answer inside a pasted reply | `spark.py` 1.2.0: `find_json`, `tidy_notes` | `paste.find_json`, `paste.notes_of` |
-| Checking tidied rows piece by piece (in range, in order, starting at the piece's first cue), then with the whole-transcript check, keeping only the messages that concern this piece | `spark.py`: `chunk_range`, `hard_check`, `in_chunk`, `collect_rows` | `paste.hard_check`, `paste._in_piece`, `paste.tidy_reply` |
-| The correction request to paste back to the AI, for rows and for codings | `spark.py`: `collect_rows`, `collect_codings` | `paste.tidy_reply`, `paste.code_reply` |
-| Cutting an interview into sections of about 2,500 words for coding, as numbered turns marked P or R | `spark.py`: `make_sections` | `paste._sections`, `paste.code_piece` |
-| Placing each coding on its passage before it is kept; a code must be known or proposed; drop what cannot be placed; choose which proposed codes to keep | `spark.py`: `check_codings`, `collect_codings`, `cmd_code` | `paste.check_codings` (which calls `exchange.locate`, the import's own rule), `paste.code_reply`, `paste.code_import` |
-| Carrying on from the next piece after stopping; the AI's notes kept beside each piece | `spark.py`: `collect_rows`, `cmd_naturalise` | `paste.tidy_piece`, `paste.code_piece`; `work/tidy/<name>/notes-NN.txt` |
+### Functions other modules call
 
-**Left behind**, and why:
+- `anonymise_cues` takes cues already read and anonymises them. `anonymise_file` reads a file and
+  calls it. `app/twin.py` and `app/edits.py` call the same function, so a tidied interview and a
+  turn corrected on the site are anonymised by exactly the rules above, not by a second
+  implementation.
+- `normalise_cues` finds a wording and chooses its row as `anonymise_cues` does, and writes the
+  normal form. `app/tidying.py` calls it.
 
-- Every cohort: `DEFAULT_COHORTS`, `COHORT_WORD`, `cohorts.json`, `_cohorts.json`, "changed cohort", and the whole of `cohorts.py` (`sets`, `place`, `add`, `retext`, `sync`). Groups are in the project file, a source keeps its id when its group changes, and the `.qdpx` is written from the project. `tests/test_handover.py` fails if a cohort or a GenIFER word appears in `handover.py`, `paste.py` or the interface.
-- "GenIFER coded examples", `cmd_examples`, `refresh_examples`, `dataset_behind`, `cmd_dataset` and `dataset_uploaded.json`: the Spark dataset of coded examples and its upkeep (Adam, 2026-11-28: not taken). The codebook travels with each section instead.
-- `spark.json` and its settings (the Spark addresses, the two project names "Qualcite 1 Naturalise" and "Qualcite 2 Code", the coder's name, the file names of the `.qdpx` projects): Qualcite needs no project set up in the AI, because every paste carries its own instructions; the one setting kept is the AI's name, in the project file.
-- The clipboard driven through PowerShell, the prompts in a console window, and `SPARK_FAKE_CLIPBOARD`: the page copies with the browser, and the reply is pasted into a box.
-- Everything that edited a `.qdpx` or filed a text by cohort: `add_to_projects`, `finish_rows` (`rows.final.json`, the corpus text, the Word copy, `rows_tool.py source`, `cohorts.py place`), `auto_code.py apply`, the master codings file, backups to `~archive`. Tidied rows go where Claude's go and step 6 builds from them; codings go through `exchange.ai_import`.
-- `rows_tool.py`: `json` turned "cue|content" lines into JSON, and `source` wrote a source text. Replies are read as JSON, and `sources.py` builds the text.
-- `last_run.json`, `history.jsonl`, `README_AI.md`, `last_update.json` and "is the site behind": the Site page says when the site is out of date.
-- Codings recorded under the researcher's own name: in Qualcite an AI's codings are always under a name of their own.
-- From `4_Handover.bat`, `AnonTranscripts.ps1` and `ui/server.py`: nothing but the idea of two routes side by side.
+## `nvivo_build.py`
 
-## Rules
+    nvivo_build.py prepare <anon.vtt|folder> [--work DIR] [--chunk-words 2000]
+    nvivo_build.py check   <anon.vtt|folder> [--work DIR] [--mechanical]
 
-- What these scripts print holds counts, file paths and anonymised file names only: never transcript text or a name from a transcript.
-- Pure ASCII. Two packages: `openpyxl` (the table) and `lxml` (`qdpx_validate.py` only). `tools\Install-pipeline-requirements.cmd` installs both.
-- After any change: bump `VERSION` in `anon_table.py`, note it in the table above and in `docs/CHANGELOG.md`, and run `python -B -m unittest discover -s tests`.
+Qualcite loads this script as a module and calls four of its functions (`app/sources.py`,
+`app/tidy.py`): `read_vtt` (an anonymised `.vtt` as numbered cues), `mechanical_rows` (Zoom's own
+speaker turns, split near 150 words, doubled words removed), `load_rows` and `validate` (every cue
+covered, one speaker to a row, times ascending and unique, bracketed markers all kept, nothing large
+dropped or added, no new capitalised words).
 
-## Since 1.9.0: the record step 3 keeps (version 2, `docs/DESIGN.md` section 15)
+The two commands cut an anonymised transcript into pieces for tidying and check the rows written for
+them. Nothing in Qualcite runs them now: the wording is tidied by the local model
+(`app/tidying.py`). They remain for a project that still holds rows made that way.
 
-`anonymise_vtt.py --restore DIR` writes, for each anonymised transcript, `<DIR>/<name>_anon.vtt.json`: every cue's start, its speaker label as Zoom gave it, and each substitution made in it (where it sits in the anonymised cue, what was found, what was written). `model.Prepare.apply` passes the locked store's `restore` folder. The record is identifiable. It is what `app/restore.py` reads to put the spoken wording back for the site. The anonymised output is byte for byte what it was without the option (`tests/test_restore.py`), and the option refuses a folder that is, or is inside, the folder of anonymised transcripts.
+The script reads anonymised transcripts only, writes nothing outside `--work`, and uses the standard
+library only. Its name is historical: it writes no NVivo file.
 
-**Since 1.9.1** the body of `anonymise_file` is `anonymise_cues`, which takes cues already read; `anonymise_file` reads the file and calls it, so step 3 does exactly what it did (the same byte-for-byte check passes). `Turns` holds the table ready and gives one turn to `anonymise_cues` as one more cue of its own transcript (the transcript's speaker labels, and the participant code from its raw file's name, come with it). This is how a turn corrected on the site is anonymised (`app/edits.py`): by step 3's function, not by a second one. A name Zoom split across two cues, which step 3 replaced a cue at a time, is one name in a turn and is replaced once (`tests/test_edits.py`, 01).
+## `qdpx_validate.py`
 
-The site builder now takes the names of its pages from upstream as well (Corpus, `corpus.html`), and the player is upstream's floating panel.
+    qdpx_validate.py <file.qdpx>
 
-`anonymise_vtt.py --normalised DIR` (2.8.0, Qualcite 2.9.8) writes, for each anonymised transcript, `<DIR>/<name>_norm.vtt`: the raw transcript with each wording of the table set to its normal form (`normalise_cues`, which finds a wording and chooses its row exactly as `anonymise_cues` does, and writes `anon_table.normal_of`). IDENTIFIABLE. `model.Prepare.apply` passes the locked store's `normalised` folder. The anonymised output is the same with and without it. 2.8.0 of `anon_table.py` also: reads a normal form as a wording of its row where no row lists it (`implied`); `case_fits` (the rule on capitals, stated once); `Table.normal_clashes` and its count in `check`; `add` accepts a row that differs from one already there only in the capital that row must match.
+Validates `project.qde` against `schema/Project.xsd`. `app/qdpx.py` calls its `check()` on every
+`.qdpx` Qualcite writes. It works on bytes in memory, with XML entities and network access turned
+off, and reports at most 20 problems. What it prints names elements and attributes of the file's
+structure, never a source's text. Without `lxml` it answers *not validated* and says why.
 
-`anon_table.py` 2.9.0 (Qualcite 2.9.11): a participant is known by a code. `build` gives each participant whose *Pseudonym or code* cell is blank the code of their group and the next number, in the order of the interviews (`next_participant_code`; a number once given is fixed); `codes --table T [--groups ...]` changes a table made with pseudonyms over, once, with a backup, and prints counts only. `anonymise_vtt.source_base` names a transcript by the code alone where the code begins with the group.
+## What is not in this folder
 
-`anon_table.py` 2.9.5 (Qualcite 2.9.24): after `build`, `add`, `add-many` (once, at its end) and `codes` have saved the table, `sort_table` sorts every sheet by its wording (Participants by canonical real name; capitals and a leading *the* aside; equal wordings keep their order; quite empty rows dropped), writes the result beside the table, reads it with `Table` and replaces the table only if `_reading` is unchanged: the same entries, the same winner of every conflict, the same order of rows limited to cues. Otherwise each sheet is tried by itself and a sheet that changes the reading is left, counted on the output.
+Only what needs a package, or applies the table, is here. The rest of the program is beside it in
+`app/`, on the standard library:
 
-`anon_table.py` 2.9.4 (Qualcite 2.9.23): in `build`, a candidate marked *replace* whose Sheet cell is Participants and whose substitution is a participant's pseudonym or code is added to that participant's *Real-name variants* (the scan itself offers that sheet and substitution for a wording like a participant's name). Where the substitution is a pseudonym the table no longer has (a workbook filled in before the change-over to codes), the participant is found from the scan's note *similar to ... (Participants)*, if exactly one participant has that name. Counted as *participant name forms added*; already anywhere in the table, as already there; no such participant, skipped as in 2.9.3.
+| Job | Module |
+|---|---|
+| Writing the `.qdpx` | `app/qdpx.py` |
+| Building the site | `app/sitebuild.py`, with `app/sitekit/` |
+| The NVivo file with recordings | `app/nvivo.py` |
+| The export for an outside AI, and the import of its codings | `app/exchange.py`, `app/paste.py` |
+| The local model: drafting the table, tidying, the optional check | `app/draft.py`, `app/tidying.py`, `app/secondlook.py`, through `app/localmodel.py` |
 
-`anon_table.py` 2.9.3 (Qualcite 2.9.22): `build` no longer writes a row for a candidate marked *replace* whose Sheet cell names a sheet with no column for a wording and what replaces it (Participants, Retained verbatim, Summary). It counts it as *replacements on a sheet that cannot hold one (skipped)*. Until then an empty row was appended to that sheet at every build and counted under *replacements*, and nothing replaced the wording.
+## Rules these scripts keep
 
-`anon_table.py` 2.9.2 (Qualcite 2.9.16): `add-many --table T --rows FILE` adds the rows listed in a JSON file, each exactly as `add` adds one (the same refusals), with one backup of the table for the whole list, and prints counts only. The unattended run uses it for the rows the model makes for mishearings (`model.Prepare.add_many`); the file is written to the locked store and taken away afterwards.
+- What a script prints holds counts, file paths and anonymised file names only: never transcript
+  text or a name from a transcript. (`add` also prints the wording it was given.) Details that
+  identify go to files in the locked store.
+- No participant group is built in.
+- Pure ASCII source.
+- `tests/test_pipeline.py` checks these, with the invented study that
+  `tools/make_synthetic_study.py` builds. After a change to a script here, raise `VERSION` in
+  `anon_table.py`, record the change in `docs/CHANGELOG.md`, and run the whole suite:
+  `python -B -m unittest discover -s tests`.
 
-`anonymise_vtt.py` (Qualcite 6.4.0; its number unchanged): before it writes an anonymised transcript it takes away whatever already has that name, so that a link put there is replaced and never written through (`docs/DESIGN.md` section 24). Nothing it writes is different.
+## What these scripts do not do
+
+- They replace what the table holds and nothing else. A name the table does not hold stays in the
+  text. The researcher's review of the table, and of the anonymised transcripts, is what catches it.
+- They do not judge indirect identifiers: a role, a place and a date that together point to one
+  person. See `references/anonymisation-principles.md`.
+- They do not anonymise recordings. A recording is identifiable and stays in the locked store.
+
+## Where to read more
+
+- `references/`: what counts as an identifier, and how a replacement is written.
+- `docs/DESIGN.md`: the design as a whole, the locked store and the project folder.
+- `docs/HOWTO-participant-codes.md`, `docs/HOWTO-mishearings-rerun.md`: two jobs that touch the
+  table.
+- `app/prompts/README.md`: the prompts given to the local model.

@@ -59,7 +59,10 @@
 #
 # AFTER YOU HAVE CHANGED THIS FILE
 #
-#   Run Qualcite-PUSH.cmd, as after any change in Qualcite's folder.
+#   Where Qualcite's folder has Qualcite-PUSH.cmd (a copy kept with git), run
+#   it, as after any change in Qualcite's folder. A copy unzipped from a
+#   release has no such file: keep a copy of this file, because a newer
+#   release brings its own.
 #   More: docs\HOWTO-wording.md in Qualcite's folder.
 
 
@@ -94,14 +97,15 @@ Qualcite turns the transcripts Zoom gives you into an anonymised, coded research
 Starting and stopping
 
 [help.start.text]
+- **On a new computer:** double-click `Setup.cmd` in the Qualcite folder once, before the first start. It installs what Qualcite needs and puts the shortcut on the Desktop. The steps are in `docs\HOWTO-setup.md` in the Qualcite folder.
 - **Start:** double-click the *Qualcite* shortcut on the Desktop, or `Qualcite.cmd` in the Qualcite folder. Qualcite opens in a window of its own.
 - **Stop:** close the window.
 - If you close the window while Qualcite is working (a draft, the run, a package being written), the work goes on with no window, and Qualcite stops by itself when the work is done. To see how far it has got, start Qualcite again.
 - Starting Qualcite while it is running brings its window to the front, or opens it again if it was closed while Qualcite worked.
-- **Qualcite opens only in the window it opens for itself** (since version 6.4.0). Its address typed into a browser, kept as a bookmark or copied from another window shows a page that says to start Qualcite again. This is so that another program on this computer, or a page of another website, cannot ask Qualcite for its pages. It does not protect against a program that runs under your own Windows account and reads your files itself: nothing in Qualcite can.
+- **Qualcite opens only in the window it opens for itself.** Its address typed into a browser, kept as a bookmark or copied from another window shows a page headed *Qualcite is not open in this window*, which says to start Qualcite again. This is so that another program on this computer, or a page of another website, cannot ask Qualcite for its pages. It does not protect against a program that runs under your own Windows account and reads your files itself: nothing in Qualcite can. The site and Gatehouse open in the same way, each only in the window opened for it.
 - The **-** and **+** buttons at the top of every page, to the left of *runs on this computer*, make everything on the page smaller or larger, by the same steps as zoom in a browser (50% to 200%). The size is kept on this computer. Rest the pointer on either button to see the size now.
 - The window is Microsoft Edge's, without its tabs and address bar. Find (Ctrl+F), zoom (Ctrl with + or -), print (Ctrl+P) and back (Alt+Left) work as in a browser. Where Edge is not on the computer, Qualcite opens in your browser, and a small box stays open: click OK in it to stop Qualcite. If you close the browser's tab, start Qualcite again to open it again.
-- `Qualcite.cmd console` starts Qualcite as it was before version 5.1: a blue window stays open, your browser shows Qualcite, and closing the blue window stops it. The address it prints works once; press Enter in the blue window to open Qualcite again.
+- `Qualcite.cmd console` starts Qualcite another way: a blue window stays open, your browser shows Qualcite, and closing the blue window stops it. The address the blue window prints works once, within ten minutes. To open Qualcite another time, press Enter in the blue window, or start Qualcite again.
 - Your work is saved as you go. There is no Save button.
 - If a page says it is out of date, reload it (F5).
 
@@ -311,9 +315,9 @@ Start the run when the table is correct. It needs no attention.
 5. Makes the anonymised copy (the twin) of each interview.
 6. Builds the project, the anonymised `.qdpx` file and the site. The NVivo file with recordings is not written by the run: see <a href="#/help/nvivo">A second file for NVivo</a>.
 
-- **How long:** about 25 minutes for each hour of interview on the laptop it was measured on. A whole study can take a day.
+- **How long:** about 25 minutes for each hour of interview on the computer it was measured on, a recent laptop. How long depends on the computer. A whole study can take a day.
 - **How far it has got:** two bars under the **Stop the run** button (the top one is always there; see <a href="#/help/parts">The bar of the run</a>). The top bar has one segment for each of the eight parts of the run, and a ninth for the report. A segment turns green when its part is finished; the amber one is the part being done now. While any part is being done, a second bar appears under the first and goes when the part ends. Its segments are what that part counts: interviews (misheard names, tidying, the anonymised copies, the project), transcripts (anonymising), or the steps of the part (the model, the `.qdpx` file, the site). See <a href="#/help/parts">The bar of the run</a>. The segments are the same width but the parts are not the same length: nearly all the time goes on misheard names and tidying.
-- **While it runs:** keep the laptop plugged in with the lid open, and keep Excel closed. Do not close Qualcite.
+- **While it runs:** keep the computer plugged in (a laptop with its lid open), and keep Excel closed. Do not close Qualcite.
 - **Stopping loses nothing.** *Start the run again* carries on from where it stopped and redoes only what has changed.
 - **If the model stops,** Qualcite restarts a model that it started itself.
 - **An interview with no group, or not matched to a participant:** the note in step 4 says how to fix it in the table.
@@ -380,9 +384,9 @@ Faded most | Not reached.
 
 The belts, the lifts, the parcels and the working station move only while something is being done: the parcels run along the belt through the station at work, each fading away at the end of the stretch as a new one appears at its start, and the lifts' trays go down. Nothing moves when a step waits for you, after a run, while the tab is hidden, or where Windows is set to show fewer animations. The parcels are interviews, by number only; at a station that does not take the interviews one at a time they carry no number.
 
-The picture takes the place of the cards, and is sized to fit the window: make the window bigger or smaller and it grows or shrinks with it. Click a station to show its card under the picture, alone; click it again to close it. A machine of the run shows step 4's card with that part open, as its segment of the bar would. Click *4 Build the project* for step 4's card itself, with *Start the run*. The **Go to** button of the Now line shows the card it names. Notices, such as a locked store not yet confirmed, are shown above the picture as before. **Expand all** and **Collapse all** are not shown with the picture alone.
+The picture takes the place of the cards, and is sized to fit the window: make the window bigger or smaller and it grows or shrinks with it. Click a station to show its card under the picture, alone; click it again to close it. A machine of the run shows step 4's card with that part open, as its segment of the bar would. Click *4 Build the project* for step 4's card itself, with *Start the run*. The **Go to** button of the Now line shows the card it names. Notices, such as a locked store not yet confirmed, are shown above the picture. **Expand all** and **Collapse all** are not shown with the picture alone.
 
-A third choice, **Both, side by side**, shows the page as it came on the left of the window and the picture on the right, the page as wide as the window. The picture's column is as wide as the picture, so nothing is empty beside it, and the picture stays in view while the left scrolls. With the cards closed, the foot of the last card is level with the foot of the picture. The station of the card you are on is drawn darker, with thicker lines: for step 4 that is the nine machines of the run, or the one machine of the part under the pointer, the part you pressed, or the part being done. A click on a station does what its counterpart on the left does: a machine opens its part's panel in step 4, and a workbench or one of the optional cards goes to its card.
+A third choice, **Both, side by side**, shows the words and bars on the left of the window and the picture on the right, the page as wide as the window. It is what a computer shows until one of the three is chosen. The picture's column is as wide as the picture, so nothing is empty beside it, and the picture stays in view while the left scrolls. With the cards closed, the foot of the last card is level with the foot of the picture. The station of the card you are on is drawn darker, with thicker lines: for step 4 that is the nine machines of the run, or the one machine of the part under the pointer, the part you pressed, or the part being done. A click on a station does what its counterpart on the left does: a machine opens its part's panel in step 4, and a workbench or one of the optional cards goes to its card.
 
 
 # ============================================================================
@@ -411,7 +415,7 @@ Whether or not you take it, read the anonymised transcripts yourself.
 Gatehouse is a separate program that comes with Qualcite. It is for working out a prompt in a dialogue with an outside AI. You then copy the prompt into your own AI subscription, which does the work on the anonymised copies. The API is charged by use, so Gatehouse is used only to write the prompt; your subscription does the heavy reading.
 
 Start it | On the Workflow page, open the card *AI Gatehouse*, under *AI Coding*, and click *Start Gatehouse*.
-Open it | Click *Open Gatehouse*. Its page opens in a new tab, at an address of its own on this computer.
+Open it | Click *Open Gatehouse*. Its page opens in a window of its own, as Qualcite's does, at an address of its own on this computer. Where Qualcite itself is in your browser, it opens in a new tab. Gatehouse opens only this way: its address typed in, kept as a bookmark or copied from another window shows a page headed *Gatehouse is not open in this window*.
 Stop it | Click *Stop Gatehouse*. It also stops when Qualcite is closed.
 
 How it is kept apart from the rest of Qualcite:
@@ -421,12 +425,15 @@ Where it can reach | One address: the one set on the Settings page, card *Gateho
 Qualcite itself | Still never contacts an AI. Qualcite starts Gatehouse and stops it, and runs it for a moment for each button of its card on the Settings page; the two exchange nothing else.
 The limit of this | The two programs run under the same Windows account. The separation is made by how Gatehouse is written and checked, not by Windows.
 
-Gatehouse's settings, on Qualcite's Settings page (card *Gatehouse: the outside AI*; since 3.3.2). One set serves every project. Each button runs Gatehouse for a moment, which reads or writes its settings and answers; Gatehouse need not be running. A change is used from its next call, even if it is running.
+Gatehouse's settings are on Qualcite's Settings page, in the card *Gatehouse: the outside AI*. One set serves every project. Each button runs Gatehouse for a moment, which reads or writes its settings and answers; Gatehouse need not be running. A change is used from its next call, even if it is running.
 
 Provider, address, model | Which outside AI answers. Anthropic (Claude) is the only provider built. Leave the address as it is unless the provider gives you another.
-Your API key | You make it in the provider's console and type or paste it on the card. It is kept in one file, `key.txt`, in `O:\Qualcite-gatehouse`: at the root of OneDrive, beside `Qualcite-locked`, so both computers use the same key; outside Qualcite's folder and every project folder. OneDrive synchronises it like any other file. The card shows where. On a computer where O: is not your OneDrive folder, or to keep the settings and key somewhere else, open *Keep them in another folder on this computer* at the foot of the card and choose a folder: anywhere outside Qualcite's folder, every project folder and every locked store. That is a setting of the computer you are at. Nothing is moved or copied: save the key again in the folder you choose, unless one is already kept there. It is sent only to the address on the card, and it is never shown again. A key kept on this computer before 3.3.2 is moved there the first time.
+Your API key | You make it in the provider's console and type or paste it on the card, then click *Save the key*. It is sent only to the address on the card, and it is never shown again.
+Where the key is kept | In one file, `key.txt`, in `O:\Qualcite-gatehouse`: at the root of OneDrive (drive O: stands for your OneDrive folder where `Setup.cmd` set it so), beside `Qualcite-locked`, and outside Qualcite's folder and every project folder. OneDrive synchronises it like any other file, so every computer of yours uses the same key. The card shows where. A key kept on this computer by a version before 3.3.2 is moved there the first time.
+Another folder | On a computer where O: is not your OneDrive folder, or to keep the settings and key somewhere else, open *Keep them in another folder on this computer* at the foot of the card and choose a folder: anywhere outside Qualcite's folder, every project folder and every locked store. That is a setting of the computer you are at. Nothing is moved or copied: save the key again in the folder you choose, unless one is already kept there. A Gatehouse that is running is stopped: start it again from the Workflow page.
+If you change the provider or the address | The key is kept for the provider and the address the card showed when you saved it. If you change either and click *Save the settings*, the key is forgotten, and the card says so. Type the key again. This is so that the key is never sent to an address it was not typed for.
 Check the key | Asks the provider for its list of models. The key is sent; nothing from a project is. It says whether the key was accepted and whether the provider lists the model you named.
-Forget the key | Deletes the key from the folder it is kept in: from `O:\Qualcite-gatehouse`, so from both computers once OneDrive has synchronised. To end the key altogether, delete it in the provider's console as well.
+Forget the key | Deletes the key from the folder it is kept in: from `O:\Qualcite-gatehouse`, so from every computer that shares it once OneDrive has synchronised. To end the key altogether, delete it in the provider's console as well.
 
 Never paste your API key into a conversation with an AI, and never connect the folder it is kept in to one.
 
@@ -441,9 +448,9 @@ How it is paid for | API use is billed apart from a Claude plan, from credits in
 Your plan's credits | The Ultra plan includes US$200 of API credits a month. Claim them once: on claude.ai, *Settings*, *Billing*, *API credits*, choose the Console organisation. They appear under *Promotional credits* in the Console and do not roll over. When they run out, calls stop until the next month unless you buy credits; nothing is charged to the plan. (`platform.claude.com/docs/en/about-claude/api-credits-for-subscribers`)
 Prices, US dollars per million tokens | Opus 5.5: 4 in, 20 out, 5 kept for the next turn, 0.20 read back. Sonnet 5.5: 2, 10, 2.50, 0.10. Haiku 5.5: 0.10, 0.50, 0.125, 0.01 (over 100,000 tokens: 0.50, 2.50, 0.625, 0.05). Fable 5.2: 8, 40, 10, 0.20. Each takes up to 1,000,000 tokens in and writes up to 128,000. (`platform.claude.com/docs/en/about-claude/pricing`, `.../models/overview`)
 What a dialogue costs | Measured on a study of 36 interviews (about 327,000 words): six turns and *Write the prompt* on Opus 5.5 cost about US$0.09 with no interview text, US$0.25 with two interviews added, US$0.10 with the passages of one code, when each turn follows the last within five minutes (otherwise about US$0.13, US$0.86 and US$0.21). The page shows the cost of each answer.
-When a call is refused | Gatehouse says why in plain words, followed by the provider's own: a spending limit, no credit left or a model that needs data retention (400); the key (401); billing (402); permission (403); a model's name (404); a clash with something already under way (409); too large (413); a rate limit or monthly cap (429); the provider's own fault or overload (500, 504, 529). Nothing is kept of a refused send. If your very first call is refused for the key, tell the session that built Gatehouse: the way the key is sent is the first thing to check.
+When a call is refused | Gatehouse says why in plain words, followed by the provider's own: a spending limit, no credit left or a model that needs data retention (400); the key (401); billing (402); permission (403); a model's name (404); a clash with something already under way (409); too large (413); a rate limit or monthly cap (429); the provider's own fault or overload (500, 504, 529). Nothing is kept of a refused send. If a call is refused for the key, click *Check the key* on the Settings page.
 
-The dialogue, on Gatehouse's page. The page is as wide as Qualcite's pages. It shows *The outside AI* that is set and *What Gatehouse can see*, each as a closed section: click a heading to open it. A kept dialogue opens beneath its own row of *Kept dialogues*; the row's *Open* becomes *Close*, which folds it back into the row. The *Close* at the dialogue's foot does the same.
+The dialogue, on Gatehouse's page. The page shows *The outside AI* that is set and *What Gatehouse can see*, each as a closed section: click a heading to open it. A kept dialogue opens beneath its own row of *Kept dialogues*; the row's *Open* becomes *Close*, which folds it back into the row. The *Close* at the dialogue's foot does the same.
 
 First | In Qualcite, click *Write the AI export*. Gatehouse reads only the export: the anonymised interviews, the codebook, each interview's group and the passages coded to each code. Write it again after coding changes.
 The study, in a few sentences | Its aim, its questions, who was interviewed. The box is as tall as its text, so all of it shows. Sent with every turn of every dialogue. What you type is sent as typed: it is not checked for real names.
@@ -462,8 +469,8 @@ Read the answer | Paste the whole answer and click it. Qualcite takes the one bl
 Themes, memos and notes | Kept, for the Themes page of the site. Each cited passage names a participant by code (such as P3) and a time. **The words quoted are not checked**: check them yourself.
 Codebook changes | Applied at once, all or none, after Qualcite keeps a dated copy of the codebook and its codings. No change removes a coding: where two codes made one were on the same passage, it keeps one coding, with both notes. The same is true of a merge on the site.
 Codings | Imported as *Import codings* imports them.
-The Themes page | On the site, *Themes* in the menu: each theme, memo and note pasted back, with its summary; a page for each, with its body, its cited passages and the prompt it answers. Each passage links to its turn by participant code (or the interview's name) and time; opened with Open-site, the recording plays from there. Where the time is not in the interview, the link opens the interview. Nothing in a theme is changed to real names: it is shown as pasted.
-Archive and Restore | On the Themes page, *Archive* takes an entry off the list and keeps it under *Archive*, with *Restore*. Nothing is deleted, and the mark stays when the site is built again. They work when the site is opened with Open-site; from `index.html` on disk nothing can be saved.
+The Themes page | On the site, *Themes* in the menu: each theme, memo and note pasted back, with its summary; a page for each, with its body, its cited passages and the prompt it answers. Each passage links to its turn by participant code (or the interview's name) and time; where the site was opened with **Open the site** or `Open-site.cmd`, the recording plays from there. Where the time is not in the interview, the link opens the interview. Nothing in a theme is changed to real names: it is shown as pasted.
+Archive and Restore | On the Themes page, *Archive* takes an entry off the list and keeps it under *Archive*, with *Restore*. Nothing is deleted, and the mark stays when the site is built again. They work when the site is opened with **Open the site** or `Open-site.cmd`; from `index.html` on disk nothing can be saved.
 Roll back the codebook | Lists the copies, newest first, never deleted. *Restore* first keeps a copy of the present, then puts back the chosen copy, carrying over coding done since where its code is in the copy, and says how many could not be carried.
 
 ## With Claude
@@ -475,7 +482,7 @@ Roll back the codebook | Lists the copies, newest first, never deleted. *Restore
 
 ## By copy and paste
 
-For an AI that cannot be given a folder, such as the University's Spark.
+For an AI that cannot be given a folder, such as a university's own AI service. The page calls it by the name set on the Settings page, which starts as *Spark*.
 
 1. Choose *by copy and paste*. Then pick an interview.
 2. Click **Copy**, paste into the AI, and send. Keep one conversation for one interview.
@@ -547,8 +554,9 @@ Where Qualcite cannot be sure which name a marker stood for, the marker is left 
 
 ## Opening it
 
-**Open the site** (Workflow page, step 4: click the green *site* segment), or `Open-site.cmd` in its folder | Opens the site in a window of its own, as Qualcite's: maximised, with no tabs and no address bar. You can read, play, code and correct. Close the window to stop the site. A site built before version 6.1.0 opens in your browser beside a green window until it is built again.
-The site opens only this way (since 6.4.0) | The site shows real names, so its program shows nothing to a browser it did not open itself: no page, no search, no recording. Its address typed in, kept as a bookmark or copied from another window shows a page that says how to open it. If the site is running and you have lost its window or tab, open it again in the same way: the running site shows itself.
+**Open the site** (Workflow page, step 4: click the green *site* segment), or `Open-site.cmd` in its folder | Opens the site in a window of its own, as Qualcite's: maximised, with no tabs and no address bar. You can read, play, code and correct. Close the window to stop the site. Where Microsoft Edge is not on the computer, the site opens in your browser and a small box stays open: click OK in it to stop the site. A site built before version 6.1.0 opens in your browser beside a green window until it is built again.
+The site opens only this way | The site shows real names, so its program shows nothing to a browser it did not open itself: no page, no search, no recording. Its address typed in, kept as a bookmark or copied from another window shows a page headed *This site is not open in this window*, which says how to open it. If the site is running and you have lost its window or tab, open it again in the same way: the running site shows itself.
+`Open-site.cmd console` | Starts the site with a green window that stays open, and the site in your browser. Closing the green window stops the site. To see the site again after closing its tab, start it again.
 `index.html` in its folder | Opens the pages as last built. They can be read and searched, but not played or coded.
 
 ## What is on it
@@ -572,6 +580,8 @@ No recording for this interview | No file in `recordings` or `audio` has a name 
 
 Click a highlighted passage to see its codes, change its note, or remove a code. Each change is saved at once under your name as coder.
 
+A new code's name and a note go through your Anonymisation Table before they are kept. See <a href="#/help/codebook">The codebook</a>.
+
 ## Correcting a turn against its recording {#correcting}
 
 1. Click **Correct** under the speaker of the turn.
@@ -586,9 +596,9 @@ Click a highlighted passage to see its codes, change its note, or remove a code.
 
 ## The codebook {#codebook}
 
-On the site's Codebook page, **Edit the codebook** adds a code or changes its name, description, parent and colour. **Merge** and **Delete** cannot be undone, so each is clicked twice.
+On the site's Codebook page, **Edit the codebook** adds a code or changes its name, description, parent and colour. **Merge** and **Delete this code** cannot be undone, so each is clicked twice. Deleting a code also deletes its sub-codes and their codings.
 
-**Names in a code or a note (since 6.4.0).** The site shows real names, but the codebook and the notes on codings are kept in the project folder, which is anonymised and may be given to an AI. So a code's name, its description and a note go through your Anonymisation Table before they are kept: a name the table holds is replaced by what the table gives for it, as in the interviews, and the page says so in one line. *Write the AI export* does the same for codes and notes typed earlier, and says how many it changed; the codebook as it was is kept in the locked store, folder `backups`. <span class="small">Only what the table holds is replaced. A name the table does not hold stays as you typed it, and Qualcite does not stop a word because it has a capital, since the names of codes are full of them. Do not type a real name into a code or a note. Copies of the project file made before 6.4.0, in the project folder's `backups`, still hold whatever was typed then.</span>
+**Names in a code or a note.** The site shows real names, but the codebook and the notes on codings are kept in the project folder, which is anonymised and may be given to an AI. So a code's name, its description and a note go through your Anonymisation Table before they are kept: a name the table holds is replaced by what the table gives for it, as in the interviews, and the page says so in one line: *A name in your table was replaced, as it is in the anonymised interviews.* *Write the AI export* does the same for codes and notes typed earlier, and says how many it changed; the codebook as it was is kept in the locked store, folder `backups`. <span class="small">Only what the table holds is replaced. A name the table does not hold stays as you typed it, and Qualcite does not stop a word because it has a capital, since the names of codes are full of them. Do not type a real name into a code or a note. Copies of the project file made before 6.4.0, in the project folder's `backups`, still hold whatever was typed then.</span>
 
 ## Building the site again {#rebuild}
 
@@ -606,14 +616,14 @@ The Ethics and About pages are yours to write there: replace the two paragraphs 
 # ============================================================================
 
 [help.package.heading]
-Export project as single package: a package for a co-researcher
+Export the project: a package for a co-researcher
 
 [help.package.text]
-A read-only copy of the site, with its recordings, that a co-researcher opens on their own Windows computer. Qualcite calls this copy a package. It needs no Qualcite and installs nothing. The card for it is the last on the Workflow page, *Export project as single package*.
+A read-only copy of the site, with its recordings, that a co-researcher opens on their own Windows computer. Qualcite calls this copy a package. It needs no Qualcite and installs nothing. The card for it is the last on the Workflow page, *Export the project*.
 
 ## Writing one
 
-1. On the Workflow page, open **Write a package** in the card *Export project as single package*.
+1. On the Workflow page, open **Write a package** in the card *Export the project*.
 2. Type **who may hold this copy**. The **ethics approval reference** is shown above it: it is typed once on the Settings page, under *This project*, and the box says so while it is empty. Both are required. They are written on every page of the package and in its README.
 3. Choose the folder to write it into. Not the project folder, the site's folder or Qualcite's folder.
 4. Leave *Also make a zip of it, to send* ticked unless you will send the folder another way.
@@ -630,7 +640,7 @@ Not in it | Anything that would change something: no coding, no *Correct*, no Ar
 
 1. Right-click the zip, choose *Properties*, tick *Unblock* if it is there, and click OK.
 2. Right-click the zip and choose *Extract All*.
-3. Double-click **LAUNCH** in the extracted folder. The site opens in the browser. The first time, LAUNCH also makes a shortcut with Qualcite's icon beside itself.
+3. Double-click **LAUNCH** in the extracted folder. The site opens in a window of its own (Microsoft Edge), or in the browser where Edge is not found. LAUNCH also makes a shortcut with Qualcite's icon beside itself: use that from then on.
 4. In an interview, click the time beside a turn to play the recording from there.
 
 The README in the package says the same.
@@ -646,26 +656,32 @@ A package puts real wording and recordings on another person's computer, and it 
 Settings
 
 [help.settings.text]
-Project name | Shown at the top of every page.
-Your name as coder | Recorded on every passage you code.
-Researcher speaker labels | Extra labels that mark a speaker as a researcher.
-Names for AI codings | The names that codings from Claude, or from an AI used by copy and paste, are recorded under. Keep them different from your own name.
+The Settings page has six cards: *This project*, *Participant groups*, *The locked store on this computer*, *Workflow Page User Interface*, *The local model* and *Gatehouse: the outside AI*.
+
+Project name | In the card *This project*. Shown at the top of every page. Changing it renames no folder.
+Ethics approval reference | In *This project*. Written on every page of a package for a co-researcher. No package is written until it is entered. See <a href="#/help/package">Export the project</a>.
+Your name as coder | In *This project*. Recorded on every passage you code.
+Researcher speaker labels | In *This project*. Extra labels that mark a speaker as a researcher.
+Names for AI codings | In *This project*. The names that codings from Claude, or from an AI used by copy and paste, are recorded under. Keep them different from your own name.
 Participant groups | Add, rename or remove groups. A group that still has interviews cannot be removed.
 The locked store on this computer | Shows where it is, or offers **Confirm the locked store**.
+Workflow Page User Interface | How the Workflow page shows where things stand: *Words and bars*, *Factory picture* or *Both, side by side*. A computer shows *Both, side by side* until one is chosen. See <a href="#/help/factory">The factory picture</a>.
+The local model | See below.
 Gatehouse: the outside AI | The provider, address, model and API key Gatehouse uses. See <a href="#/help/gatehouse">Gatehouse</a>.
-Workflow Page User Interface | How the Workflow page shows where things stand: *Words and bars* (as Qualcite came), *Factory picture* or *Both, side by side*, which a computer shows until one is chosen (see <a href="#/help/factory">The factory picture</a>). A setting of this computer, for every project.
 
 ## The local model {#model}
 
 The card on the Settings page sets up the connection to the local model and shows whether it is working.
 
 - **This computer only.** Qualcite connects to a model server on this computer and refuses any other address.
+- **Ready, Running now or Not ready.** The card says first whether the model can be used, and how its last use went. The model server runs only while a step needs it, so it is usual for it not to be running when you look.
+- **Test the model now** starts the server, makes four checks and stops it again. Nothing from a study is sent to it. With the real model it takes a minute or two.
 - **Set up** makes a settings file and a key in the `config` folder of the Qualcite folder. They stay on this computer.
 - **The key** stops other programs on the computer from using the model server. It is never typed or shown.
 - **Where the model's files are, and how the server is started** is closed once Qualcite can start the model itself. Click it to see or change the two places.
 - **So that Qualcite can start the model itself**, give the place of the server program (`llama-server.exe`) and of the model file (`.gguf`), and click **Save the two places**. Neither may be in a OneDrive folder.
 - **If you start the model server yourself**, add the words the card shows to its command. Step 2's *Add what the local model finds* needs a server that is already running.
-- The line *It refuses a request without the key* must say yes. If it does not, stop the server and start it again with the key.
+- The line *It refuses a request without the key* must say yes. It can be told only while the server runs. If it says NO, stop the server and start it again with the key.
 
 
 # ============================================================================
@@ -684,7 +700,7 @@ A name in square brackets on the page | For example `[step1.heading]` where a he
 To change Help | Open `help.txt` in the same folder. Each section of Help is two entries, such as `[help.places.heading]` and `[help.places.text]`. In a section, a line beginning `- ` is a list, `> ` a note, `~ ` small print, and `## ` a small heading; the notes at the top of the file explain the rest. Save, and reload Help (F5).
 What is in neither file | Sentences that Qualcite puts together from numbers or from how the project stands, such as the **Now** line and the small print under the buttons; the names of the boxes you type in; the names of the eight parts of the run; Gatehouse's own page; and the site.
 If you rename a heading or a button | Other pop-ups, and this Help, may still use the old name. Search `wording.txt` and `help.txt` for the old words and change them there too.
-Afterwards | Run `Qualcite-PUSH.cmd`, as after any change in the Qualcite folder. Until you do, `Qualcite-UPDATE.cmd` stops and says that there are changes not yet sent.
+Afterwards | Where the Qualcite folder has `Qualcite-PUSH.cmd` (a copy kept with git), run it, as after any change in the Qualcite folder. Until you do, `Qualcite-UPDATE.cmd` stops and says that there are changes not yet sent. A copy unzipped from a release has neither file: keep a copy of the two files you changed, because a newer release brings its own.
 
 The steps in full are in `docs\HOWTO-wording.md` in the Qualcite folder.
 
@@ -711,22 +727,24 @@ Reviewed, Remove, Accept or Build does nothing, or a row comes back onto the lis
 A person appears on the Researchers sheet who is a participant | On the Speakers sheet of the review workbook, one of that person's labels has Role *researcher*. Change it to *participant*, delete their row from the Researchers sheet of the table, save both, close Excel, and build.
 An interview is named `Interview`, or is "not matched to a participant" | No speaker label in it matches a participant. Follow the note in step 4.
 The build counts "replacements on a sheet that cannot hold one (skipped)" | In the review workbook, a candidate marked *replace* names a sheet that cannot take it. Give it another sheet, such as Third parties, and build again.
-The run stopped | Click **Start the run again**. If the laptop went to sleep, plug it in and leave the lid open.
+The run stopped | Click **Start the run again**. If the computer went to sleep, plug it in and, on a laptop, leave the lid open.
 "The language model is not set up", or the model server "is not answering" | See the local model card on the Settings page. It says whether the model is ready and how its last use went; the server runs only while a step needs it, so it is usual for it not to be running. *Test the model now* starts it, checks it and stops it.
 "Not written" when exporting for an outside AI | The message says what is still needed: rows to check in step 3, or suggestions to accept or reject in step 3.
-You are looking for *The report*, *Site*, *NVivo file* or *Results* | They are no longer steps or cards. All three are under the bar in step 4: click **report** (the last segment), **site** or **qdpx**.
-You are looking for *Do one part by itself* | Click the part's segment in the bar in step 4. Its button is underneath.
+You cannot find the report, the site or the NVivo files | They have no card of their own. All three are under the bar in step 4: click **report** (the last segment), **site** or **qdpx**.
+You want to do one part of the run by itself | Click the part's segment in the bar in step 4. Its button is underneath.
 The buttons of the steps are greyed out | This computer has not been told where the locked store is. Confirm it on the Settings page.
 The recording will not play | See <a href="#/help/site">The site</a>, under Playing a recording.
 A page of the site is silent and cannot be coded | It was opened from `index.html`. Use **Open the site** instead (step 4: click the green *site* segment).
 "The site folder could not be replaced" | Close the site's window, wait a moment, and build again.
 An import from NVivo leaves an interview out because its "text differs" | Export a fresh `.qdpx` from Qualcite, open that in NVivo, and code there.
 "This page is out of date" | Press F5.
-"Qualcite is not open in this window", or "This site is not open in this window" | The address was typed, bookmarked or copied. Start Qualcite, or open the site, in the usual way: each opens only in the window it opens for itself.
+"Qualcite is not open in this window", "This site is not open in this window" or "Gatehouse is not open in this window" | The address was typed, bookmarked or copied. Start Qualcite, open the site, or click *Open Gatehouse*, in the usual way: each opens only in the window opened for it.
+"Something else on this computer used the way in before this window did" | Each window is let in once, and another program used that way in first. It has been shut out, and this window was not let in either. Close the window and start again. If you see this more than once, stop, and have the computer looked at before you open a site again.
+The Settings page says the saved API key was forgotten | The provider or the address of Gatehouse was changed and saved. The key is kept only for the provider and address it was typed for. Type the key again and click *Save the key*.
 "The project file has been changed by something other than Qualcite", or a file or folder "is a link to another place" | Qualcite found something in the project folder that could lead it outside that folder, and has read and written nothing. If you did not do it yourself, look at what has had access to the project folder. The message says what to put back or take away.
 A code is refused because "there is already a code called that there" | With a name from your table replaced, the code would have the same name as another in the same place. Give it another name, or merge the two.
-The browser says the page cannot be reached | The blue window was closed. Start Qualcite again.
-`Qualcite.cmd` shows an error about Python | Install Python 3 from python.org and tick "Add Python to PATH".
+The browser says the page cannot be reached | Qualcite, or the site, is no longer running. Start it again.
+`Qualcite.cmd` shows an error about Python | Python is not on this computer. Double-click `Setup.cmd` in the Qualcite folder, which installs it with the rest of what Qualcite needs. Or install Python 3 from python.org yourself and tick "Add Python to PATH".
 More recordings than transcripts, or the other way round | This need not be a fault. Zoom often saves more than one video of a meeting, and a video may have no transcript. To see which recordings go with no transcript, which transcripts have several, and which have none, open PowerShell in the Qualcite folder and run:<br>`py -3 -B tools\recordings_check.py "the project folder"`<br>It changes nothing. It shows file names, so read it on your own screen.
 An interview is named in two parts, such as `O_P14`, or a name appears among the codes | The participant's code does not fit their group, or a name was typed where a code belongs. See <a href="#/help/codes">Changing a participant's code</a>.
 An interview is missing, or a recording never plays | It may have no Zoom transcript: a video with no transcript, or a transcript that is a Word file. Qualcite does not use either. See <a href="#/help/word">An interview with no Zoom transcript</a>.

@@ -1,112 +1,188 @@
 # Qualcite
 
-A local qualitative research app. It takes the files Zoom gives you for a set of interviews to a research site on your own computer: every interview tidied, in step with its recording, searchable and coded by hand; and, when you want a first pass at coding from an outside AI, an anonymised twin of each interview to send, with the codings brought back onto the site. It runs on this computer only. The one connection it makes is to a language model running on this same computer, which drafts the table of names and tidies the wording; no transcript text leaves the machine. (Gatehouse, a separate program started only if you choose, is the one part that reaches an outside AI, and it is given anonymised text only.)
+Qualcite is a program for qualitative research with interviews recorded in Zoom. It runs on your own Windows computer. It takes the files Zoom gives you (transcripts and recordings) to:
 
-Version 6.1.0 (2026-12-20, when a built site was given a window of its own too; 6.0.0 the same day, when Qualcite was given one; 5.0.0 the same day, when the look of the pages was gone through as one piece; 4.0.0 on 2026-12-19, when the licence was added; 3.0.0 on 2026-12-14: version 3 as designed in `docs/DESIGN.md` section 16, all ten steps built, and the first real study run end to end on it by Adam). Needs Python 3.8 or later. Two add-ons are installed once with `tools\Install-pipeline-requirements.cmd`: `openpyxl`, for the table, and `lxml`, which checks each `.qdpx` file against the REFI-QDA standard (without it the file is still written, and reported as not validated). The language model is llama.cpp's server with a model file, both kept outside OneDrive and named on the Settings page (`docs/PHASE-0.md`).
+- a **research site** on your computer, where every interview is read in tidied wording, played in step with its recording, searched, corrected and coded by hand;
+- an **anonymised project**: an anonymised copy of every interview, your codebook and your coding, kept apart from everything that identifies people;
+- a **REFI-QDA project file** (`.qdpx`) for NVivo and other programs;
+- when you choose, an **export of the anonymised copies** for an outside AI to code, and a way to bring its codings back.
 
-## Start
+This file says what Qualcite does and does not do, what it needs, how to install and start it, and where to read more. Help inside Qualcite covers every page in plain language.
 
-Double-click `Qualcite.cmd`, or the *Qualcite* shortcut `Setup.cmd` puts on the Desktop. Since 6.0.0 Qualcite opens in a window of its own, maximised, with no tabs and no address bar (it is Microsoft Edge in its "app mode", with a profile of Qualcite's own that signs in to nothing), and no console window is left open. Close the window to stop; while Qualcite is working it goes on with no window and stops when the work is done, and starting it again brings the window back. Where Edge is not found Qualcite opens in your browser, with a small box to stop it. `Qualcite.cmd console` starts it as before 6.0.0: a blue window stays open and your browser opens at http://localhost:8791. If another program is already using that port, Qualcite takes the next free one. The Help page inside the app covers every page in plain language.
+## What it does, and what it does not
 
-Since 6.4.0 Qualcite, a built site and Gatehouse each open only in the window they open for themselves: an address typed into a browser, kept as a bookmark or copied from another window shows a page that says how to open it. A site holds real names, and before 6.4.0 any program on the computer could ask an open site for its pages. What was tested, on an invented study, and what was not, is in `docs/security/`. Nothing there says Qualcite is secure: a program running under your own Windows account can read your files whatever Qualcite does.
+**It works on this computer.** Qualcite answers only to the computer it runs on and makes no connection to the internet. The names are found, the wording is tidied and misheard names are looked for by a language model that runs on this same computer (the local model). No transcript text leaves the computer in any of this.
+
+**An outside AI is optional, and is given anonymised text only.** There are two ways, and both are your choice:
+
+- *AI Coding*: Qualcite writes an export of the anonymised copies and the codebook. You give it to your own AI and bring the codings back. Qualcite itself does not contact the AI.
+- *AI Gatehouse*: Gatehouse is a separate program, started only if you start it. It is the one part of Qualcite that connects to an outside AI, at the one address in its settings, with your own API key. It is given the anonymised export and a folder of its own, and nothing else.
+
+**What it does not do:**
+
+- It does not make interviews unidentifiable. Names and other identifiers in the Anonymisation Table are replaced; jobs, circumstances and stories remain, and in a small group a participant may still be recognised. Read the anonymised copies yourself before anything goes to an outside AI, and treat them as research data.
+- It does not check what you connect to an AI. See *What must never be connected to an AI* below.
+- It does not protect against a program that runs under your own Windows account and reads your files. Nothing in Qualcite can. What Qualcite was tested against, and what it was not, is in `docs/security/`.
+- It reads Zoom `.vtt` transcripts only. An interview with a Word transcript, or with no transcript, is brought in by a tool beside the program (`docs/HOWTO-word-transcript.md`).
+- It does not publish or share anything. The site shows real names and stays on the researcher's computer. The one way a copy leaves is a package for a co-researcher, which you write yourself (`docs/HOWTO-bundle.md`).
+
+## What it needs
+
+| | |
+|---|---|
+| Windows | 64-bit Windows 11. Setup also runs on Windows 10 from 2018 on, but Qualcite has been checked on Windows 11 only |
+| Microsoft Edge | Qualcite opens in a window of Edge's, without tabs or an address bar. Where Edge is not found it opens in your usual browser |
+| OneDrive, signed in | The locked store, which holds everything identifiable, is kept in your OneDrive folder. A local disk is not accepted |
+| Memory | 16 GB or more, for the local model |
+| Disk | About 8 GB free on the drive that holds your user folder (the model file alone is 5.7 GB), and room for your recordings |
+| Internet | For setting up only |
+| Excel | To fill in the review workbook and read the Anonymisation Table, which are `.xlsx` files |
+
+`Setup.cmd` installs the rest for your Windows user, with no administrator rights: Python 3.13 and two add-ons (`openpyxl`, `lxml`), the model server (llama.cpp), the language model, and ffmpeg.
+
+## Installing
+
+1. Sign in to OneDrive.
+2. Download `Qualcite-<version>.zip` from the Releases page of https://github.com/adamjohntaylor/qualcite.
+3. Unzip it **outside OneDrive**, for example to `C:\Users\<you>\Qualcite`.
+4. In that folder, double-click `Setup.cmd` and leave it to run. The model is a 5.7 GB download.
+5. Start Qualcite from the *Qualcite* shortcut that Setup puts on the Desktop.
+
+The whole of it, with what Setup installs and where, and what to do when it stops, is in `docs/HOWTO-setup.md`.
+
+## Starting and stopping
+
+- **Start:** double-click the *Qualcite* shortcut on the Desktop, or `Qualcite.cmd` in the Qualcite folder. Qualcite opens in a window of its own, maximised.
+- **Stop:** close the window. Your work is saved as you go.
+- **While Qualcite is working** (a run can take a day), closing the window does not stop the work. It goes on with no window, and Qualcite stops by itself when the work is done. Start Qualcite again to see how far it has got.
+- **Starting Qualcite while it is running** brings its window forward, or opens it again.
+
+**Qualcite, a built site and Gatehouse each open only in the window they open for themselves.** Start Qualcite from its shortcut or `Qualcite.cmd`; open a site with *Open the site* or `Open-site.cmd` in the site's folder; open Gatehouse with *Open Gatehouse*. An address typed into a browser, kept as a bookmark or copied from another window shows only a page that says how to open it. This is so that another program on the computer, or a page of another website, cannot ask Qualcite or a site for its pages.
+
+`Qualcite.cmd console` starts Qualcite the other way: a blue window stays open and Qualcite opens in your browser. The address the blue window prints works once, within ten minutes; press Enter in the blue window to open Qualcite another time. Close the blue window to stop.
+
+Qualcite uses port 8791 on this computer, and a site 8792. If another program has the port, the next free one is taken.
+
+## The workflow in brief
+
+A project is one study. It has one working page, **Workflow**, with four numbered steps. The **Now** line at the top of the page says what to do next.
+
+| Step | What you do | What Qualcite does |
+|---|---|---|
+| **1 Zoom files** | *Add Zoom files from this computer*, then *Sort the inbox* | Copies the files into the locked store and files each by its kind |
+| **2 Draft the table** | *Find the names*, then fill in the review workbook in Excel. Optionally, *Add what the local model finds* | Lists every speaker and every likely name. The local model's finds are suggestions only |
+| **3 Check the table** | *Build the table from my decisions*; accept or reject each suggestion; read the table through | Builds the Anonymisation Table. Each participant is known by a code, such as `P3` |
+| **4 Build the project** | *Start the run* | The run, which needs no attention: looks for misheard names, anonymises every transcript, tidies the wording, makes an anonymised copy of each interview, and builds the project, the `.qdpx` file and the site |
+
+Step 3 is the one that waits for your judgement. The run is safe to stop and start again: it carries on where it stopped and redoes only what has changed.
+
+Everything the run makes is reached from the bar of nine segments in step 4, which stays on the page: click *site* to open the site, *qdpx* for the NVivo files, and *report* for the report of the last run, with the model and settings used, for a methods section.
+
+Under the four steps are three optional cards:
+
+| Card | What it is for |
+|---|---|
+| *AI Coding* | Export the anonymised copies for an outside AI to code, and import the codings. Also *Answers from your AI* |
+| *AI Gatehouse* | Start Gatehouse, to work out a prompt with an outside AI in a dialogue |
+| *Export the project* | Write a package for a co-researcher: a read-only copy of the site, with its recordings |
+
+The page can also show where things stand as a picture of a factory line, alone or beside the steps. Choose on the Settings page.
+
+## The site
+
+The site is where the interviews are read, played, searched, corrected and coded by hand. Qualcite builds it at the end of every run; it then runs as a program of its own, and Qualcite need not be running.
+
+- It shows the tidied wording **with real names**, and plays the recordings. It is for the research team on the researcher's computer. It is not to be shared or published, and nothing from it is to be pasted into, or shown to, an AI.
+- It is kept in the locked store, in the folder `web`.
+- Open it with *Open the site* (Workflow page, step 4, the *site* segment) or `Open-site.cmd` in its folder. It opens in a window of its own; close the window to stop it.
+- Coding made on the site is kept in the project folder as positions in the anonymised text. A code's name and description and a coding's note go through the Anonymisation Table before they are kept. Only what the table holds is replaced, so do not type a real name into a code or a note.
+- A turn can be corrected against its recording. The correction reaches the anonymised project with its names replaced, or is held for your decision in step 3 where it brings in a name the table does not hold.
 
 ## Where things are kept
 
 Every project has two places, and neither is inside the other.
 
-- **The project folder** holds anonymised material only: the anonymised transcripts (`anonymised/`), the anonymised twins and the text that is coded (`work/`), the project's `.qdpx` file (`qdpx/`), the export for an outside AI (`ai_export/`), numbers-only records of each step (`records/`), backups (`backups/`), and one project file, `qualcite-project.json`, with the groups, sources, codebook and codings. Keep it with the study, not in this program folder.
-- **The locked store** holds everything identifiable. What you give it: new Zoom downloads waiting to be sorted (`inbox/`), the raw Zoom `.vtt` transcripts (`raw/`), the video recordings (`recordings/`), Zoom's audio-only files (`audio/`) and chat files (`chat/`). What Qualcite makes there: `Anonymisation_Table.xlsx` (the audit key) and the review workbook, with their backups (`backups/`, thinned into `backups/archive/`, never deleted); the audit records (`audit/`, with the record of each bundle written); what the model read and suggested (`draft/`); each transcript normalised (`normalised/`) and tidied (`tidied/`); the record anonymising keeps of what it replaced (`restore/`); the exact list of what each twin replaced (`twin/`); corrections made on the site (`edits/`); the record of each run (`run/`); the site (`web/`); and the NVivo file with recordings (`nvivo/`). Qualcite makes the store in the OneDrive folder at `Qualcite-locked\<project>`. A local disk is not accepted.
+| Place | What it holds | Where it is |
+|---|---|---|
+| **The project folder** | Anonymised material only: the anonymised transcripts and copies, the codebook and codings (`qualcite-project.json`), the `.qdpx` file, the export for an outside AI, numbers-only records, backups, and Gatehouse's own folder | Where you choose. Keep it with the study, not in the Qualcite folder |
+| **The locked store** | Everything identifiable: the Zoom transcripts, recordings, audio and chat files; the Anonymisation Table and the review workbook; the audit records; what the local model read and wrote; corrections; the site; the NVivo file with recordings | In your OneDrive folder, at `Qualcite-locked\<project>`. Qualcite makes it |
+
 - Qualcite refuses any arrangement in which one place is inside the other, and stops if a raw transcript, a recording or an anonymisation workbook is found in the project folder.
-- Where a project's locked store is on this computer is recorded in `config/projects.json` here, never in the project. On a second computer the store is confirmed once on the Settings page.
+- Each computer remembers for itself where a project's locked store is, in `config\projects.json` in the Qualcite folder. Nothing in the project folder says where it is. On a second computer the store is confirmed once on the Settings page.
+- The programs and the model file that Setup installs are in `%LOCALAPPDATA%\Qualcite`, outside OneDrive.
+- Gatehouse's settings and your API key are in neither place. They are kept in `O:\Qualcite-gatehouse`, where `O:` stands for your OneDrive folder, or in another folder you choose on the Settings page.
 
-- **Gatehouse's settings and your API key** (since 3.2.2) are in neither place: since 3.3.2 they are set on the Settings page (card *Gatehouse: the outside AI*) and kept in `O:\Qualcite-gatehouse`, at the root of OneDrive beside `Qualcite-locked`, so both computers share them (until 3.3.2, `%LOCALAPPDATA%\Qualcite-gatehouse`, moved across once). Since 4.2.0 another folder can be chosen for the computer you are at, on the same card (*Keep them in another folder on this computer*): a computer with no drive O: could not use Gatehouse otherwise. Nothing is moved or copied when it is changed. In the project folder Gatehouse has a folder of its own, `gatehouse/`, for what it makes (anonymised material only).
+### What never leaves the computer
 
-**What must never be connected to an AI:** the OneDrive folder, a drive letter that stands for it (such as `O:`), or `Qualcite-locked`. An outside AI is given the project folder and nothing else.
+Raw transcripts, recordings, the Anonymisation Table, the review workbook, the audit records, the tidied wording and the site are read and written on this computer only. Qualcite sends them nowhere. (OneDrive, where the locked store is kept, synchronises them to your OneDrive account as it does any other file.)
 
-Projects made by Qualcite 0.6.2 or earlier are not opened and are left untouched. A study is brought forward by starting a new project from its raw Zoom transcripts; an existing Anonymisation Table is kept. `qualcite.py carry` brings the raw files, the table and the decisions already made from an older locked store into a new one (Help, "Building a study again as a new project").
+What can leave, and only when you do it yourself:
 
-## The workflow
+- the anonymised export, which you give to an outside AI yourself, and the anonymised text you add to a dialogue in Gatehouse, which Gatehouse sends to the one address in its settings;
+- a package for a co-researcher, which holds real names and recordings.
 
-A project has one working page, **Workflow**: four numbered steps (white cards since 5.0.0; shaded light green from 3.5.4 until then), then three optional cards, each with its own colour as a stripe down its side with what it is at the right of its heading (since 3.5.3: *AI Coding*, which is coding by an outside AI, and *AI Gatehouse*, anonymised copies only; *Export project as single package*, real names) (four since 3.1.0, when *Zoom files* became step 1). Everything the run makes is reached from the run's bar in step 4 (since 2.9.41; `docs/HOWTO-workflow-page.md`). The line at the top of the page says what most needs doing now. Since 3.6.11 one card is open at a time: the page opens with only the next step's card open, *Expand all* opens every card and *Collapse all* closes them.
+### What must never be connected to an AI
 
-Since 3.6.5 the page can show where things stand as a **factory picture**: a belt that winds down the page through a station for each step and each part of the run, the current one in colour, moving only while something is being done. Since 3.6.7 the picture takes the place of the cards and fits the window: a click on a station shows its card alone under the picture. Since 3.6.8 a third choice, *Both, side by side*, shows the words and bars on the left half of the window and the picture on the right. Choose on the Settings page (the card *Workflow Page User Interface*); it is a setting of this computer. `docs/HOWTO-factory-picture.md`.
+- **Connect the project folder, and only that.**
+- **Never connect** your OneDrive folder, a drive letter that stands for it (such as `O:`), or `Qualcite-locked`.
+- **Never paste from the site,** or from step 3 of the Workflow page, into an AI, and never show an AI a picture of them. They show real names.
 
-*The main workflow: this computer, real names, no outside AI*
+Qualcite cannot check this. The rule is yours to keep.
 
-1. **Zoom files.** *Add Zoom files from this computer* copies the files you choose into the locked store's inbox (since 3.1.0; or put them there yourself); *Sort the inbox* files each by its kind.
-2. **Draft the table.** *Find the names* writes a review workbook of every speaker and likely identifier. *Add what the local model finds* has the language model read the raw transcripts for what a scan cannot see and for mishearings of names. Its finds are suggestions; nothing goes into the table by itself here.
-3. **Check the table.** The one thing that waits for you. Your decisions in the workbook, the model's suggestions (each shown in its sentence, accepted or rejected), rows of your own, and words from corrections made on the site, all in one list. A participant is known by a code (`P3`, `SL2`), which Qualcite gives.
-4. **Build the project** (the run). One click, unattended, safe to stop and start again: the model server started if none is running; mishearings of the names in the table (rows go into the table at once, marked for your review; since 3.5.6, after a change to the names, the model is asked about the new names alone: `docs/HOWTO-mishearings-rerun.md`); every transcript anonymised and normalised; the wording tidied a piece of a turn at a time, each piece kept only where every check passes; an anonymised twin made of each interview with an exact list of what was replaced; the project and its `.qdpx` built; the site built.
+## The documents
 
-*What the run made: under the run's bar in step 4 (no step to do)*
+Help, at the top of every page of Qualcite, is the first place to look. The notes below are in the `docs` folder.
 
-- **The bar of the run stays in step 4 and is the control.** While a part is being done, a second bar under it shows how far that part has got (every part since 3.1.0; `docs/HOWTO-run-progress.md`). It has nine segments (the eight parts and *report*), each coloured by how its part ended in the last run; a click opens the part under the bar, with what it counted and a button to do it by itself (`qualcite.py run "project" --only PART`). The last segment, *report*, green once a run has ended, gives the totals and the record of what made it (model file and digest, prompts, bounds) for a methods section.
-- **The site** is under the green *site* segment of the run's bar (since 2.9.41): *Open the site* to read, play, search, correct a turn against its recording, and code by hand; *Build the site again*; where it is kept and what it holds; its words. The run builds it; it is built by itself from the **site** segment of the run's bar and nowhere else (2.9.40); the words of the site are in a closed part.
-- **NVivo files,** under the *qdpx* segment of the run's bar. The anonymised `.qdpx`, written by the run and kept up to date by itself, with the narrow way back for codes and codings made in NVivo; and, by a button only (the run does not write it), an identifiable NVivo file with synchronised recordings, written in the locked store and never read back.
+| For | Read |
+|---|---|
+| Setting a computer up | `docs/HOWTO-setup.md` |
+| The Workflow page, card by card | `docs/HOWTO-workflow-page.md` |
+| The progress bars of the run | `docs/HOWTO-run-progress.md` |
+| The factory picture | `docs/HOWTO-factory-picture.md` |
+| An interview with no Zoom transcript | `docs/HOWTO-word-transcript.md` |
+| Participant codes, and changing one | `docs/HOWTO-participant-codes.md` |
+| Misheard names after the table changes | `docs/HOWTO-mishearings-rerun.md` |
+| Real names on the site's Corpus page | `docs/HOWTO-corpus-names.md` |
+| Gatehouse | `docs/HOWTO-gatehouse.md` |
+| A package for a co-researcher | `docs/HOWTO-bundle.md` |
+| Changing the words on the pages, and Help | `docs/HOWTO-wording.md` |
+| How Qualcite is designed, and why | `docs/DESIGN.md` |
+| What changed in each version | `docs/CHANGELOG.md` |
+| What was tested for security and privacy, and what was not | `docs/security/`: `SECURITY-TEST-REPORT-6.4.0.md`, `ASVS-CHECKLIST-6.4.0.md`, `SBOM-6.4.0.md`, `PRIVACY-IMPACT-ASSESSMENT-6.4.0.md` |
 
-*AI Coding: coding by an outside AI; optional, anonymised text only*
+## What is in the Qualcite folder
 
-- **An optional check of the twins,** by the local model, before an export: the researcher's choice since 2.9.38, in a closed part of the card (until then the export waited for it). What it finds comes to step 3's list. The export waits for your review of the model's rows and for a decision on every suggestion, and notes in numbers how many twins had been checked.
-- **The export, and the codings back.** With Claude (given the project folder and one sentence) or by copy and paste (for an AI such as Spark). The only job of an outside AI is coding. Qualcite itself never contacts one. (Since 3.2.2 a separate program, Gatehouse, started from a card of its own under this one (since 3.3.7), works out prompts with an outside AI by API: a dialogue that ends in a prompt you copy into your own AI, whose answer comes back in *Answers from your AI* on this card: themes for the site's Themes page, codebook changes, or codings. `docs/HOWTO-gatehouse.md`.) The codings appear on the site through each twin's list.
+| | |
+|---|---|
+| `Qualcite.cmd` | Starts Qualcite. The only file you need to double-click once Setup has run |
+| `Setup.cmd` | Sets a computer up. Safe to run again |
+| `README.md`, `LICENSE` | This file, and the licence's full legal code |
+| `app` | The program, its pages (`app\ui`), and what every built site carries |
+| `gatehouse` | Gatehouse, a program of its own |
+| `docs` | The documents listed above |
+| `tools` | `setup.ps1` (run by `Setup.cmd`), `Install-pipeline-requirements.cmd` and `Create-desktop-shortcut.cmd` (each also done by Setup), and three tools you run yourself in PowerShell: `word_to_vtt.py`, `recordings_check.py` and `table_added.py` |
+| `config` | Made on your computer: the list of your projects and where each locked store is, and the local model's settings and key. Not shared; leave it where it is |
+| `images` | The icon |
 
-## The site
+The repository on GitHub also holds the checks Qualcite is tested with and the developer's own tools and notes. They are not in a release and are not needed to use Qualcite.
 
-The site is separate from Qualcite, with a program of its own. It shows the interviews in their tidied wording with real names, in the look of the site AnonTranscripts built, and is written in one place only: the folder `web` in the project's locked store. The real wording is put back on the researcher's computer from the list kept with each twin; the project folder still holds anonymised text only.
+## The command line
 
-- **Built when asked,** from the project as it is at that moment, and replaced whole. Everything in its folder is Qualcite's to replace.
-- **Opened with `Open-site.cmd`** in its folder (or *Open the site* under the *site* segment in step 4 of the Workflow page, which does the same), the site's own program starts and, since 6.1.0, the site opens in a window of its own as Qualcite does: maximised, with no tabs and no address bar, and no console window. Close that window to stop the site; `Open-site.cmd console` starts it as before, a green window and your browser at `localhost:8792`. Qualcite need not be running. The pages then show the project as it is now, each interview plays against its recording, and passages are coded by hand: select words, click a code. On the Search page a hit is read in context in a pane, and the time beside a turn there plays the recording from that turn, in the pane (since 3.2.0). The codebook is kept on its Codebook page. Each change is written into the project file, and the `.qdpx` follows.
-- **A turn can be corrected against its recording** (1.9.1; since 2.9.18 the correction is written into the interview's twin and stays through every later run): *Correct* under a turn's speaker opens its words in a box. What is typed is kept in the locked store (`edits`) and shown at once; the anonymised project receives the turn only as the anonymising routine of the run anonymises it. A capitalised word the table does not hold, and the interview does not already have, holds the correction back, and step 3 lists the word for a decision: replace, keep, or ignore the correction. Codings in the turn are placed again by their words; one that cannot be placed is named on the page and listed in `backups`. *Back to the wording before any correction* undoes it. The *project* part of the run keeps corrections (`work/edits`, anonymised), and sets one aside, counted, where the transcript has changed under it.
-- **Opened from `index.html`,** the pages are as last built: readable and searchable, silent, and not codable.
-- **The Corpus page names each participant** (since 3.5.2): on an interview's card, beside its code, the participant's real name, from the *Canonical real name* cell of the Participants sheet of the table, read when the pages are made. `docs/HOWTO-corpus-names.md`.
-- **No path in the site.** An interview's page holds the interview's id: no recording, no file name, no folder, no key. The folder says which project it was built for, by id; where the project folder and the locked store are is read from this computer's `config/projects.json`.
-- **Coding is kept anonymised.** A passage is selected in the real wording and stored in the project as positions in the anonymised text (`app/restore.py`, `Map`); only the positions and the code cross to the project folder.
-- **Real names, in the text and in the recordings.** The site is for the research team on the researcher's computer. It is not to be published or shared, and nothing from it is to be pasted into, or shown to, an AI.
-- The words of the Ethics and About pages are the researcher's, edited under the *site* segment in step 4 of the Workflow page (*The words on the site, and its folder*) from a neutral template and kept in the project file.
+Everything a researcher needs is on the pages. The same work can be done from PowerShell in the Qualcite folder:
 
-## The words on the pages
+```
+py -3 -B app\qualcite.py --help
+```
 
-Since 3.6.0 the headings, the sub-headings, the words on the buttons and the text of the pop-ups of Qualcite's own pages (Projects, Workflow, Settings) are not in the code. They are in one plain text file, `app/ui/wording.txt`, which the researcher can change in Notepad: a name in square brackets (`[step1.heading]`), then its words. Save, reload the page (F5); Qualcite is not started again. A name missing from the file shows on the page as that name in square brackets. Since 3.6.1 Help is kept the same way, in `app/ui/help.txt`: two entries for each section, with marks for lists, notes and small print. Sentences put together from counts, the names of boxes, Gatehouse's own page and the site are in neither file. `docs/HOWTO-wording.md` says how.
+lists the commands, and `py -3 -B app\qualcite.py run --help` (for example) says what one takes. What a command prints about a project is counts only, never wording. The commands a researcher is most likely to need are each described in Help or a how-to note: `run`, `codes` and `codes-undo`, `carry`, and `bundle` (which writes what the page calls a package).
 
-## A bundle for a co-researcher
+## Older projects, sites and packages
 
-Since 3.4.0 the last card on the Workflow page (headed *Export project as single package* since 3.5.3) writes a read-only copy of the site, with the recording of every interview, that a co-researcher unzips on their own Windows computer and opens with `LAUNCH.cmd`. It needs no Qualcite and no Python. Nothing in it can be changed and nothing that would change something is shown. The ethics approval reference and who may hold the copy are required, and are on every page. `docs/HOWTO-bundle.md` says how; `docs/DESIGN.md` section 19 says why.
-
-## Command line
-
-One entry point: `python app\qualcite.py --help`. Commands: `serve`, `new`, `open`, `confirm-locked`, `carry` (since 2.9.20: brings a study forward into a new project from an older locked store), `backups` (thins the backups of the table into `backups/archive`), `status`, `scan`, `build`, `check`, `codes`, `codes-undo`, `add`, `apply`, `run`, `look`, `nvivo`, `sources`, `handover`, `ai-export`, `ai-import`, `export-qdpx`, `import-qdpx`, `build-site`, `bundle` (since 3.4.0: a read-only copy of the site, with its recordings, for a co-researcher), `model` (the local model: `--setup`, and how things stand), `draft` (that model reads the raw transcripts and adds to the scan), `tidy` (that model tidies the wording of every raw transcript, a piece at a time, into the locked store; since 2.9.13), `twin` (since 2.9.14: makes each interview's anonymised twin from its tidied wording and builds the project's text from the twins). A built site is opened with `python app\siteserve.py <site folder> --open`. What they print about a project is counts only.
-
-## Files
-
-- `Qualcite.cmd`: the launcher. The only thing here you need to double-click.
-- `Qualcite-UPDATE.cmd`: fetches the latest Qualcite from GitHub. `Qualcite-PUSH.cmd`: commits and pushes what has changed in this folder (the developer's).
-- `LICENSE`: the licence's full legal code (since 4.0.0).
-- `.github/workflows/release.yml`: builds and publishes a release when a version tag is pushed (since 4.0.2; `docs/RELEASING.md`).
-- `app/qualcite.py`: the workflow's entry point, its web server and the command line.
-- `app/bundle.py`: a bundle for a co-researcher: a read-only copy of the site, with its recordings, opened by `LAUNCH.cmd` with no program.
-- `app/siteserve.py`: a built site's own program: shows the project as it is now in its real wording, plays the recordings, takes coding. Started by `Open-site.cmd` in a site's folder.
-- `app/restore.py`: puts the real wording back from each twin's own list of replacements (for an interview with no twin yet, from the record anonymising keeps), and maps positions between the anonymised and the restored wording. `app/edits.py`: a turn corrected on the site: kept as typed in the locked store, taken to the project through the table by the anonymising function itself, held where it brings in a word the table does not know.
-- `app/model.py`: the two places and the checks that keep them apart, the project file, the machine file, and the steps of the workflow run between the two places. Since 2.9.20 also `carry` (a study brought forward from an older locked store) and `thin_backups`. Also where a project's site is written on this computer.
-- `app/unattended.py`: the run, from a settled table to a built site (mishearings, anonymising, tidying, twins, the project, the `.qdpx`, the site), its report and its record in the locked store (`run`). `app/modelserver.py`: starts llama.cpp's server for a run with the words that keep it shut in, starts it again if it falls over, and stops only what it started.
-- `app/secondlook.py`: the second look at the anonymised twins by the local model, before an export for outside coding: Qualcite's own replacements taken off, the rest to step 3's list; since 2.9.38 a choice, not a gate (`qualcite.export_do` writes the export and records how many twins had been checked).
-- `app/nvivo.py`: the identifiable NVivo file with synchronised recordings, written into the locked store (step 4, the *qdpx* segment; not written by the run).
-- `gatehouse/`: **Gatehouse, a program of its own** (since 3.2.2; `docs/DESIGN.md` section 18): the one part of Qualcite that may reach an outside AI, and only at the one address in its settings. `gatehouse.py` (its entry point and its own page, at its own port), `wall.py` (the program refuses any file outside the two folders it is given and any other address), `outside.py` (the one connection), `settings.py` (its settings and your API key, kept in `O:\Qualcite-gatehouse` since 3.3.2, or since 4.2.0 in the folder chosen on the Settings page and named to it with `--kept-in`; never in this folder or a project). It shares no code with `app/`. `dialogue.py` (since 3.2.5: the dialogue and *Write the prompt*, kept in the project's `gatehouse/dialogues`). `app/answers.py` (since 3.2.6, the main program's): *Answers from your AI* on the Workflow page, the paste box that reads an answer in its return form, applies codebook changes after a dated copy in `backups/codebook`, and *Roll back the codebook*. The Themes page (since 3.2.7) is made by `app/sitebuild.py` on every built site, with Archive and Restore by the site's own program. `app/gatehousedoor.py`: all the main program has to do with it: starts it for a project from the Workflow page, and stops it.
-- `app/localmodel.py`: the local model: the only module that makes an outgoing connection, and only to a model server on this same computer, with a key. `app/tidy.py`: the named checks every answer of that model is put to before any of it is kept, and the placeholders that hide the table's wordings from it (`hide`, `show`). `app/tidying.py` (since 2.9.13): the wording tidied by that model, a piece at a time, each answer kept only where every check passes, into the locked store (`tidied`). `app/twin.py` (since 2.9.14): the anonymised twin of each interview, made from its tidied wording by the anonymising function itself, with the exact list of what was replaced kept in the locked store (`twin`); `app/restore.py` puts the real wording back from that list. `app/draft.py`: the table drafted by that model (what it finds in the raw transcripts, tied together and given replacements by code; mishearings of names the table holds). `app/prompts/`: the model's working prompts, a text file for each version.
-- `app/text.py` (turns; carrying positions to a newer wording), `app/archive/` (since 4.2.1: `search.py`, the query language of the pages Qualcite had before 1.0.0, set aside; the site has its own search), `app/study.py` (codebook, codings and the views the pages show), `app/sources.py` (each source's text; tidying; carrying codings across), `app/media.py` (recordings by source id), `app/exchange.py` (AI coding: export and import), `app/handover.py` (what is waiting for an AI; the instructions an AI is given; the second look as a file), `app/paste.py` (the copy-and-paste route: tidying and coding), `app/qdpx.py` (the `.qdpx` file: the one writer, and the narrow reading back), `app/sitebuild.py` (the site: its pages, built from the same picture of the project the `.qdpx` is written from).
-- `app/sitekit/`: what every built site carries: its styles (`style.css`), its own script with the player (`site.js`), coding (`code.js`), the group filter (`group.js`) and the search (`search/`).
-- `app/ui/`: the interface (`index.html`, `app.js`, `app.css`, `icon.svg`, `icon.ico`), the words of its pages (`wording.txt`, since 3.6.0) and the text of Help (`help.txt`, since 3.6.1), both the researcher's to edit; `archive/` holds the earlier `help.html`.
-- `app/wording.py`: reads `wording.txt` and gives the page each entry as HTML; the checks take the words they expect from it.
-- `app/pipeline/`: the scripts that find names, build the table, anonymise and build turns (`anon_table.py`, `anonymise_vtt.py`, `nvivo_build.py`), the check of a `.qdpx` against the standard (`qdpx_validate.py`, with `schema/Project.xsd`), their reference notes and `README.md`.
-- `config/`: `projects.json`, the projects opened on this computer and where each locked store is; `model.json` and `model-key.txt`, where the model server is and the key Qualcite sends it; `model-last.json` (5.0.0), how the last use of the model server went, for the Settings page. Not shared and not version-controlled. `config/archive/` holds a list left by an earlier version, if there was one.
-- `images/`: the icon.
-- `tools/`: `Install-pipeline-requirements.cmd` (one-off install of `openpyxl` and `lxml`), `Create-desktop-shortcut.cmd`, `Check-on-Windows.cmd` with `check_on_windows.py` (runs the checks on this computer and prints five facts), `measure_run.py` (tries the unattended run and the second look with the real model on the invented study), `recordings_check.py` (since 2.9.30: which recordings go with no transcript, which transcripts have several recordings or none; counts first, then file names for the researcher's own screen), `word_to_vtt.py` (since 2.9.29, for an interview with no Zoom transcript, run by the researcher in PowerShell, called by nothing in the program; `--help` lists its three commands; two jobs: with `--audio "project"` it offers an `.mp3` in the store's `audio` folder for each video that has no transcript, by the program ffmpeg, small enough for Word's Transcribe; with a Word file and `--speaker` names it writes a `.vtt` in Zoom's shape beside a Word transcript in the layout of Word's Transcribe; where the speakers were renamed in Word, `--keep-names` takes the labels as the names, and `--all "project"` (since 2.9.32) converts every Word transcript in `raw` that has no `.vtt` yet; how to use it: `docs/HOWTO-word-transcript.md`), `table_added.py` (since 2.9.21: what a change added to the Anonymisation Table, compared with its newest backup, in numbers and yes or no, with no wording printed), `make_synthetic_study.py` (builds the invented study Qualcite is tested on, in `scratch/synthetic`; since 3.6.6 `copy_of()` builds each kind of invented study once a run and gives each check a copy), `measure_tidy.py` (version 3, build step 4: tries sizes of piece for tidying with the real model on the invented study), `make_release.py` (since 4.0.2: builds the production copy, `dist/Qualcite-<version>.zip`; `docs/RELEASING.md`), `pull.ps1` and `push.ps1` (run by `Qualcite-UPDATE.cmd` and `Qualcite-PUSH.cmd`), `phase0_model_test.py` (version 3, Phase 0: measures a language model running on this computer, on the invented study; `docs/PHASE-0.md`), and `measure_draft.py` (version 3, build step 2: measures that model's drafting of the table on the invented study with its two harder interviews).
-- `tests/`: `python -B -m unittest discover -s tests` runs the checks on the invented study; `python -B tests/browser_check.py` drives the interface and a built site in a headless browser (needs Playwright and Chrome); `python -B tests/browser_factory.py` checks the factory picture the same way (since 3.6.3).
-- `docs/`: `CHANGELOG.md`, `DESIGN.md`, `ROADMAP.md`, `RELEASING.md`, `PHASE-0.md`, a how-to note for each thing a researcher may need to look up (`HOWTO-*.md`), and `archive/`.
-- `docs/prototypes/workflow-factory/`: two prototype pages (2026-12-18) of the Workflow page drawn as a factory line, with a `README.md`; not part of the program, and read by nothing in it. The picture as built is in `app/ui/app.js` (since 3.6.4; `docs/HOWTO-factory-picture.md`).
-
-## Setting up a new computer
-
-From a release zip: unzip it outside OneDrive and double-click `Setup.cmd`. It installs, for your Windows user only, whatever is missing (Python 3.13 and two add-ons, the model server, the language model, ffmpeg), tells Qualcite where they are, and puts a shortcut on the Desktop. Sign in to OneDrive first. See `docs/HOWTO-setup.md`.
+- A project made by Qualcite 0.6.2 or earlier is not opened, and is left untouched. Start a new project from the study's raw Zoom transcripts.
+- A study is built again as a new project, keeping its table and decisions, with the command `carry` (Help, *Building a study again as a new project*).
+- A site built before version 6.1.0 opens in your browser beside a green window until it is built again.
+- An address or bookmark that opened Qualcite or a site before version 6.4.0 no longer does. Open each as described under *Starting and stopping*.
 
 ## Licence
 
-© Adam J. Taylor. Qualcite and Gatehouse are licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence](https://creativecommons.org/licenses/by-nc-sa/4.0/) (CC BY-NC-SA 4.0). The full legal code is in `LICENSE`. The sites Qualcite builds, and packages made from them, carry no licence (since 6.3.1).
+© Adam J. Taylor. Qualcite and Gatehouse are licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence](https://creativecommons.org/licenses/by-nc-sa/4.0/) (CC BY-NC-SA 4.0). The full legal code is in `LICENSE`. The sites Qualcite builds, and packages made from them, carry no licence.

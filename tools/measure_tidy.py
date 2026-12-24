@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""measure_tidy.py - build step 4 of version 3 (docs/DESIGN.md section 16), measured: the
+"""measure_tidy.py - build step 4 of version 3 (docs/DESIGN-history.md section 16), measured: the
 language model on this computer tidying the wording a piece at a time, on the synthetic
 study with its two harder interviews and the one with long turns (every name is invented).
 

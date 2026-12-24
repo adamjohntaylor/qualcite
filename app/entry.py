@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """entry.py - how a browser is let in to Qualcite and to a built site (6.4.0;
-docs/DESIGN.md section 24).
+docs/DESIGN-history.md section 24).
 
 Both programs answer on this computer only (127.0.0.1). That keeps other computers
 out; it does not keep out another program on this computer, or a page of another

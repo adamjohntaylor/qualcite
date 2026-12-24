@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests on step 8 of the build of version 3 (docs/DESIGN.md section 16, "Step 8 as built"):
+"""Tests on step 8 of the build of version 3 (docs/DESIGN-history.md section 16, "Step 8 as built"):
 a turn corrected on the site takes the place of its tidied wording in the twin, and is still
 there when the twin is made again after the table has changed.
 

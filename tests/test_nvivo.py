@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests on step 9 of the build of version 3 (docs/DESIGN.md section 16, "Step 9 as built"):
+"""Tests on step 9 of the build of version 3 (docs/DESIGN-history.md section 16, "Step 9 as built"):
 the identifiable NVivo file with synchronised recordings, written in the locked store.
 
     python -B -m unittest tests.test_nvivo -v

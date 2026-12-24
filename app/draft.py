@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""draft.py - the table drafted by the language model on this computer (docs/DESIGN.md
+"""draft.py - the table drafted by the language model on this computer (docs/DESIGN-history.md
 section 16, build step 2).
 
 The scan (step 1) lists what a rule can see. Here the model on this computer reads the
@@ -961,7 +961,7 @@ def run(prep, config=None, say=None, stop=None, first_third=1, budget=PIECE_WORD
 
 
 def mishear_pass(prep, config=None, say=None, stop=None, budget=PIECE_WORDS, pause=10):
-    """The second pass alone, for the unattended run (docs/DESIGN.md section 16, "Step 6 as
+    """The second pass alone, for the unattended run (docs/DESIGN-history.md section 16, "Step 6 as
     built"): every raw transcript is read once more for mishearings of the names the table
     holds, as the researcher settled it, and each one found is written into the table as a
     row marked as the model's and not reviewed, within the three limits. The table is then

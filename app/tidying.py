@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tidying.py - the wording tidied by the language model on this computer (docs/DESIGN.md
+"""tidying.py - the wording tidied by the language model on this computer (docs/DESIGN-history.md
 section 16, build step 4).
 
 For each raw transcript in the locked store:

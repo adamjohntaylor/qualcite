@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 0 of version 3 (docs/DESIGN.md section 16): the program that measures a model
+"""Phase 0 of version 3 (docs/DESIGN-history.md section 16): the program that measures a model
 on this computer, run here against a scripted fake (tests/fake_model.py).
 
     python -B -m unittest tests.test_phase0

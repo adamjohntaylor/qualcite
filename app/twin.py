@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """twin.py - the anonymised twin of each interview, made from its tidied wording
-(docs/DESIGN.md section 16, build step 5).
+(docs/DESIGN-history.md section 16, build step 5).
 
 Until version 3 the order was: anonymise Zoom's wording, tidy the anonymised text, and
 put the real wording back at the site by matching. Now the real wording is tidied first
@@ -104,7 +104,7 @@ def set_row(study, locked, src, time, real=None, anon=None, subs=None):
     wording it replaced under 'tidied'. With `real` None the tidied wording is put back.
     The project's copy of the twin gets the anonymised wording only. A correction made by
     the researcher from the recording does not send the twin back for its second look
-    (docs/DESIGN.md section 15, choice d), so that mark is carried to the twin's new digest.
+    (docs/DESIGN-history.md section 15, choice d), so that mark is carried to the twin's new digest.
     Returns False where the twin has no such row."""
     path = restore.twin_path(locked, src["file"])
     d = draft._json(path, {})
@@ -206,7 +206,7 @@ def make(prep, each=None):
     """Make the twin of every raw transcript that has tidied wording. Returns counts only.
     A turn the researcher corrected on the site takes the place of its tidied wording here,
     and goes through the table with the rest, so a correction outlives every making of
-    the twin (docs/DESIGN.md section 16, "Step 8 as built")."""
+    the twin (docs/DESIGN-history.md section 16, "Step 8 as built")."""
     a = tidying.av()
     nb = tidying.tidy.nb()
     if not os.path.isfile(prep.table):

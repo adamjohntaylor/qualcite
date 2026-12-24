@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """nvivo.py - the identifiable NVivo file, with synchronised recordings
-(docs/DESIGN.md section 15, "Step 6", and section 16, "Step 9 as built").
+(docs/DESIGN-history.md section 15, "Step 6", and section 16, "Step 9 as built").
 Run on the researcher's computer; no AI takes part.
 
 Step 6 of the Workflow keeps one .qdpx in the project folder: anonymised text, the

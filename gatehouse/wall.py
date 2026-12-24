@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""wall.py - the wall round Gatehouse (docs/DESIGN.md section 18).
+"""wall.py - the wall round Gatehouse (docs/DESIGN-history.md section 18).
 
 Gatehouse is the one part of Qualcite that may reach an outside AI. This file
 keeps it to what it was given. Once the wall is up, for as long as Gatehouse

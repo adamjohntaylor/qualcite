@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Version 2, stage 4 (docs/DESIGN.md section 15): a turn corrected on the site,
+"""Version 2, stage 4 (docs/DESIGN-history.md section 15): a turn corrected on the site,
 beside its recording. What was typed stays in the locked store; the project is
 given only what step 3's own function makes of it.
 

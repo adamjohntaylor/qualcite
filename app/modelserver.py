@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """modelserver.py - Qualcite starts and stops the model server itself for an unattended
-run (docs/DESIGN.md section 16, build step 6; Adam, 2026-12-07).
+run (docs/DESIGN-history.md section 16, build step 6; Adam, 2026-12-07).
 
 A server already running at the address in config/model.json, that takes Qualcite's key
 and refuses a request without it, is used as it is found and is never stopped here.

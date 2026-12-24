@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests on step 5 of the build of version 3 (docs/DESIGN.md section 16, "Step 5 as built"):
+"""Tests on step 5 of the build of version 3 (docs/DESIGN-history.md section 16, "Step 5 as built"):
 the anonymised twin made from the tidied wording, its exact map, and the project built
 from twins.
 

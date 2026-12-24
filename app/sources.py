@@ -104,7 +104,7 @@ def rows_for(study, src, mode):
 
 
 # --------------------------------------------------------------------------
-# Turns corrected on the site (docs/DESIGN.md section 15). The corrected wording
+# Turns corrected on the site (docs/DESIGN-history.md section 15). The corrected wording
 # reaches the project already anonymised (edits.py, on the researcher's computer).
 # It is kept here as well, because "build into the project" makes each text again
 # from its rows and would otherwise undo it.

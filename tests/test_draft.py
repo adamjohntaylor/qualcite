@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_draft.py - build step 2 of version 3 (docs/DESIGN.md section 16): the table drafted by
+"""test_draft.py - build step 2 of version 3 (docs/DESIGN-history.md section 16): the table drafted by
 the language model on this computer.
 
 The model is the scripted fake (tests/fake_model.py), so what is tested here is everything that

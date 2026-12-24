@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests on step 10 of the build of version 3 (docs/DESIGN.md section 16, "Step 10 as built"):
+"""Tests on step 10 of the build of version 3 (docs/DESIGN-history.md section 16, "Step 10 as built"):
 a study built again as a NEW project from an older project's locked store, with its table
 kept, and the thinning of the table's backups.
 
