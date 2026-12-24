@@ -128,10 +128,3 @@ Replacing names does not make people unidentifiable. This matters most in a smal
 
 The test of 24 December 2026 and its retest are in `SECURITY-TEST-REPORT-6.4.0.md`. They were run on an invented study only. Nothing in this document, or that one, says Qualcite is secure or validated; they say what was tried, on what, and what happened.
 
-## 9. For Adam to complete
-
-1. The four items of section 1.
-2. The University's position on OneDrive for identifiable research data, and on the laptop's own protection.
-3. Whether the consent and approval cover: a language model on the researcher's computer reading raw transcripts; anonymised text sent to an outside AI provider; a package given to named co-researchers.
-4. The re-identification review of section 6 for each small group.
-5. What happens to the locked store, the project folder, packages already given out and the browser profiles when the study ends.
