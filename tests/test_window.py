@@ -229,7 +229,7 @@ class TheSite(unittest.TestCase):
             for to in ("../x.html", "/etc", "https://example.org/", "a.html?k=1", "a b.html", ""):
                 self.assertEqual(self.s.post("window", {"to": to}), {"opened": False}, to)
         self.assertEqual(opened, ["https://creativecommons.org/"])
-        self.assertEqual(shown, ["http://localhost:%d/sources/a.html#t-3" % self.s.port])
+        self.assertEqual(shown, ["http://localhost:%d/%s/sources/a.html#t-3" % (self.s.port, self.s.desk.place)])
 
     def test_a_closed_window_stops_the_site_but_not_in_the_middle_of_a_change(self):
         class Httpd:

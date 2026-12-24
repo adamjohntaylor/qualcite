@@ -428,7 +428,7 @@ class NoPathInTheSite(unittest.TestCase):
         never = recordings + raws + [os.path.splitext(r)[0] for r in recordings] + [
             self.p["locked"], self.p["onedrive"], self.p["root"], self.tmp, model.LOCKED_PARENT, "_Recording", "GMT2026",
             ".m4a", ".wav", ".mp4", ".vtt", ".xlsx", self.s.key, self.s.key[:12], "?k=", "&k=", "X-Qualcite", "file://"]
-        never += [self.w.cookie.split("=")[1], self.w.desk.passkey, "qualcite_site_"]
+        never += [self.w.cookie.split("=")[1], self.w.desk.place, "qualcite_site_"]
         for name, text in pages(self.site).items():
             for word in never:
                 if name == sitebuild.LAUNCHER and word == self.tmp:
@@ -484,18 +484,15 @@ class NoPathInTheSite(unittest.TestCase):
         self.assertEqual(w.raw("GET", "/_qualcite/state")[0], 403)
         self.assertEqual(w.raw("GET", "/_qualcite/state", headers={"Cookie": "qualcite_site_%d=wrong" % w.port})[0], 403)
         self.assertEqual(w.raw("GET", "/index.html", host="example.com:%d" % w.port)[0], 403)
-        for wrong in ("", "?t=", "?t=wrong", "?k=wrong", "?t=" + w.desk.passkey):
+        for wrong in ("", "?t=", "?t=wrong", "?k=wrong", "?t=" + w.desk.place):
             status, head, _b = w.raw("GET", "/_qualcite/enter" + wrong)
-            self.assertEqual(status, 302)
-            self.assertNotIn("Set-Cookie", head, wrong)
-        # the pass is given for a ticket this program made, once (6.4.0)
+            self.assertEqual((status, head["Location"]), (302, "/index.html"), wrong)      # sent nowhere it is let in
+        # a ticket this program made sends a browser into the site's place, once (6.4.0)
         ticket = w.desk.tickets.mint()
         status, head, _b = w.raw("GET", "/_qualcite/enter?t=" + ticket + "&to=corpus.html")
-        self.assertEqual((status, head["Location"]), (302, "/corpus.html"))
-        self.assertIn("HttpOnly", head["Set-Cookie"])
-        self.assertIn("SameSite=Strict", head["Set-Cookie"])
-        self.assertNotIn(ticket, head["Set-Cookie"])                          # the pass is not the ticket
-        self.assertNotIn("Set-Cookie", w.raw("GET", "/_qualcite/enter?t=" + ticket)[1])      # and a ticket is good once
+        self.assertEqual((status, head["Location"]), (302, "/%s/corpus.html" % w.desk.place))
+        self.assertNotIn("Set-Cookie", head)                                  # no cookie: every port would be sent it
+        self.assertNotIn(ticket, head["Location"])
         self.assertNotEqual(w.desk.tickets.mint(), w.desk.tickets.mint())
         jar = {"Cookie": w.cookie}
         for rel, kind in (("index.html", "text/html"), ("", "text/html"), ("sources/COORD-Helena.html", "text/html"),
@@ -504,6 +501,21 @@ class NoPathInTheSite(unittest.TestCase):
             status, head, body = w.raw("GET", "/" + rel, headers=jar)
             self.assertEqual(status, 200, rel)
             self.assertTrue(head["Content-Type"].startswith(kind), rel)
+            self.assertNotIn(w.desk.place.encode("ascii"), body, rel)         # no page says where the site's place is
+
+    def test_z_a_ticket_used_twice_moves_the_site_to_a_new_place(self):
+        """Another program can read a ticket from the address a browser is started with and use it
+        first. It is found out when the browser arrives: the place it was sent to is no longer the
+        site's. (Last, by its name: it moves the site these checks share.)"""
+        w = self.w
+        ticket, was = w.desk.tickets.mint(), w.desk.place
+        self.assertEqual(w.raw("GET", "/_qualcite/enter?t=" + ticket)[0], 302)
+        status, _h, body = w.raw("GET", "/_qualcite/enter?t=" + ticket)
+        self.assertEqual(status, 403)
+        self.assertIn(b"used the way in before this window did", body)
+        self.assertNotEqual(w.desk.place, was)
+        self.assertEqual(w.raw("GET", "/%s/index.html" % was)[0], 403)
+        self.assertEqual(w.raw("GET", "/index.html", headers={"Cookie": w.cookie})[0], 200)
 
     def test_the_site_shows_nothing_without_the_pass(self):
         """6.4.0. Until then every page, and search/corpus.js with every interview in it, was
@@ -517,7 +529,10 @@ class NoPathInTheSite(unittest.TestCase):
             for headers in ({}, {"Sec-Fetch-Site": "none"}, {"Sec-Fetch-Site": "same-origin"},
                             {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Dest": "script", "Referer": "https://example.com/"},
                             {"Cookie": "qualcite_site_%d=wrong" % w.port}, {"X-Qualcite-Show": "1"}):
-                status, head, body = w.raw("GET", "/" + rel, headers=headers)
+              for at in ("/", "/wrong/", "/%s/" % w.desk.place[:-1], "/%s" % w.desk.place):
+                if at == "/%s" % w.desk.place and rel:
+                    continue
+                status, head, body = w.raw("GET", at + rel, headers=headers)
                 self.assertEqual(status, 403, (rel, headers))
                 self.assertNotIn("Set-Cookie", head, (rel, headers))          # and the pass is not given for a header
                 text = body.decode("utf-8")
@@ -532,6 +547,10 @@ class NoPathInTheSite(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(sorted(json.loads(body.decode("utf-8"))), ["app", "pid", "project", "shown", "version", "window"])
         self.assertEqual(w.raw("GET", "/favicon.ico")[0], 204)
+        for headers in ({"X-Qualcite-Show": "1"}, {"X-Qualcite-Show": "wrong"}):      # not this run's word: not shown
+            self.assertFalse(json.loads(w.raw("GET", "/_qualcite/ping", headers=headers)[2].decode("utf-8"))["shown"])
+        # a change is refused outside the place too
+        self.assertEqual(w.raw("POST", "/_qualcite/code", {"name": "x"}, {"X-From-Site": "1"})[0], 403)
 
     def test_every_answer_carries_the_headers_that_keep_it_to_the_sites_own_pages(self):
         w, jar = self.w, {"Cookie": self.w.cookie}
@@ -586,7 +605,7 @@ class NoPathInTheSite(unittest.TestCase):
         slug = state["sources"][self.helena]["slug"]           # 3.2.0: the name of the interview's page, for the search page
         self.assertEqual(self.w.raw("GET", "/sources/%s.html" % slug, headers=jar)[0], 200)
         self.assertEqual(state["sources"][self.helena]["state"], "ok")
-        for word in [i["recording"] for i in self.key["interviews"]] + [self.p["locked"], "recordings", self.w.desk.passkey,
+        for word in [i["recording"] for i in self.key["interviews"]] + [self.p["locked"], "recordings", self.w.desk.place,
                                                                          self.p["root"]]:
             self.assertNotIn(word, body.decode("utf-8"))
         media = "/" + state["media"] + self.helena

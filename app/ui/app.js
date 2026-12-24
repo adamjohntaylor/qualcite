@@ -5,7 +5,20 @@
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   var main = $('#main');
   var S = { pid: null, sum: null, display: 'both' };
+  /* 6.4.0: the page is given this run's key only at the address Qualcite itself opens, which carries a ticket good
+     once. It is kept in this window's own session storage, which the browser keeps apart for each port (a cookie
+     it would send to every port of this computer), and the ticket is taken out of the address, so that a reload
+     finds the key. With no key this is not a window Qualcite opened: the page says so and does nothing more. */
   var KEY = (document.querySelector('meta[name="qualcite-key"]') || {}).content || '';
+  try {
+    if (KEY) sessionStorage.setItem('qualcite-key', KEY); else KEY = sessionStorage.getItem('qualcite-key') || '';
+  } catch (e) {}
+  if (location.pathname !== '/') history.replaceState(null, '', '/' + location.hash);
+  if (!KEY) {
+    document.getElementById('not-let-in').hidden = false;
+    main.hidden = true;
+    return;
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -61,6 +74,12 @@
     };
     return fetch(path, opt).then(function (r) {
       return r.json().then(function (j) {
+        if (r.status === 403 && /out of date/.test(j.error || '')) {
+          /* the key this window holds is not this run's (Qualcite was started again, or changed its key):
+             it is forgotten, and the page then says how Qualcite is opened */
+          try { sessionStorage.removeItem('qualcite-key'); } catch (e) {}
+          location.reload();
+        }
         if (!r.ok) throw new Error(j.error || r.statusText);
         return j;
       });
@@ -2295,6 +2314,7 @@
         '<div class="error" id="sgh-err" hidden></div>' +
         '<h3>' + W('settings.gatehouse.key.heading') + ' <span class="pill ' + (g.has_key ? 'ok' : 'warn') + '" id="sgh-state">' + (g.has_key ? 'A key is kept' : 'No key is kept yet') + '</span></h3>' +
         '<p class="small" id="sgh-keynote">' + W('settings.gatehouse.key-change.label') + '</p>' +
+        (g.changed ? '<div class="error" id="sgh-changed">On ' + esc(g.changed.when) + ' the address was changed from ' + esc(g.changed.was) + ' to ' + esc(g.address) + ', and the saved key was forgotten. If you did not change it, do not type your key: put the address right and save first.</div>' : '') +
         '<div class="row"><input type="password" id="sgh-key" autocomplete="off" spellcheck="false" placeholder="' + (g.has_key ? 'Type or paste a new key to replace the one kept' : 'Type or paste your API key') + '">' +
         '<button type="button" class="primary" id="sgh-keygo">' + W('settings.gatehouse.save-key.button') + '</button></div>' +
         '<p><button type="button" id="sgh-check"' + (g.has_key ? '' : ' disabled') + '>' + W('settings.gatehouse.check-key.button') + '</button> &nbsp; ' +
@@ -2316,7 +2336,10 @@
       $('#sgh-keygo').onclick = function () {
         var typed = $('#sgh-key').value;
         $('#sgh-key').value = '';
-        ask({ do: 'key', key: typed }).then(function (r) { drawGate(r); toast('Key saved'); }, function (e) { out('error', e.message); });
+        ask({ do: 'key', key: typed, provider: g.provider, address: g.address }).then(function (r) { drawGate(r); toast('Key saved'); }, function (e) {
+          /* refused because the address is not the one this card showed: draw what is kept now, then say why */
+          api('/api/gatehouse/settings', null, true).then(function (now) { drawGate(now); $('#sgh-out').innerHTML = '<div class="error" id="sgh-said">' + esc(e.message) + '</div>'; }, function () { out('error', e.message); });
+        });
       };
       $('#sgh-key').onkeydown = function (e) { if (e.key === 'Enter') $('#sgh-keygo').click(); };
       $('#sgh-forget').onclick = function () {

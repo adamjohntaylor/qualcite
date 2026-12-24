@@ -73,7 +73,7 @@ def settings(request, place=""):
     if do not in SETTINGS_DO:
         raise ValueError("Not understood.")
     line = {"do": do}
-    for name in {"save": ("provider", "address", "model"), "key": ("key", )}.get(do, ()):
+    for name in {"save": ("provider", "address", "model"), "key": ("key", "provider", "address")}.get(do, ()):
         line[name] = str(request.get(name) or "")
     if not os.path.isfile(PROGRAM_FILE):
         raise ValueError("Gatehouse's program is not in Qualcite's folder. Run Qualcite-UPDATE.cmd.")

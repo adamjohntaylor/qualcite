@@ -83,7 +83,7 @@ def main():
                 browser = pw.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
             except Exception:
                 browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
-            lets_in(browser, lambda: [server, site])     # 6.4.0: each page carries the pass a ticket gave
+            lets_in(browser, server)                     # 6.4.0: each page holds the key a ticket gave
             page = browser.new_page(viewport={"width": 1380, "height": 900})
             # a refusal (status 400) is an answer the page shows, not a fault; Chrome logs it all the same
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "status of 400" not in m.text else None)
@@ -832,7 +832,7 @@ def main():
                         v["kind"] = "video"
                 route.fulfill(response=resp, json=st)
             vp.route("**/_qualcite/state*", as_video)
-            vp.goto(sbase + "sources/VOL-Julian.html")
+            vp.goto(site.base() + "sources/VOL-Julian.html")
             vp.wait_for_selector("#player video", timeout=60000)
             width = lambda: vp.evaluate("document.getElementById('player').getBoundingClientRect().width")
             check("a video has a size button, medium at first", vp.locator("#player .size").count() == 1
@@ -902,7 +902,7 @@ def main():
             check("a coding is removed from the same place", True)
             # the search page: a turn's time in the pane plays the recording there (3.2.0)
             word = sp.evaluate("(document.querySelector('#tx .turn .body').textContent.match(/[A-Za-z]{6,}/) || [''])[0]")
-            sp.goto(sbase + "search.html?doc=VOL-Julian&q=" + word)
+            sp.goto(site.base() + "search.html?doc=VOL-Julian&q=" + word)
             sp.wait_for_selector("#pane-body .pt.focus .pt-play", timeout=60000)
             check("on the search page a turn's time in the pane is a button", sp.locator("#pane-body .pt-play").count() >= 1)
             sp.locator("#pane-body .pt.focus .pt-play").click()
@@ -915,7 +915,7 @@ def main():
                   sp.evaluate("document.querySelector('#pane-player audio, #pane-player video').paused") is True
                   and sp.evaluate("document.getElementById('pane-player').hidden") is True)
             # the Themes page (Gatehouse, step 4): what was pasted back above, archived and restored on the site
-            sp.goto(sbase + "themes.html")
+            sp.goto(site.base() + "themes.html")
             sp.wait_for_selector(".theme-item .th-act:not([hidden])")
             check("the Themes page lists what was pasted back, with Archive offered by the site's program",
                   "an invented theme" in sp.inner_text("#themes").lower() and sp.locator(".th-disk").is_hidden()
@@ -938,7 +938,7 @@ def main():
                   and sp.locator(".th-prompt").count() == 1, sp.inner_text("main")[:300])
             shot(sp, "04c-themes")
             # the codebook
-            sp.goto(sbase + "codebook.html")
+            sp.goto(site.base() + "codebook.html")
             sp.wait_for_selector("#codebook-edit:not([hidden])")
             value = sp.evaluate("[...document.querySelectorAll('#cb-pick option')].find(o => o.textContent.trim() === 'Belonging').value")
             sp.select_option("#cb-pick", value)
@@ -956,7 +956,7 @@ def main():
             sp.wait_for_function("() => document.querySelector('ul.tree').textContent.indexOf('Belonging here') < 0", timeout=60000)
             check("deleting a code takes two clicks", still)
             # ---- a turn corrected on its page, beside the recording (stage 4 of version 2) ----
-            sp.goto(sbase + "sources/COORD-Helena.html")
+            sp.goto(site.base() + "sources/COORD-Helena.html")
             sp.wait_for_selector("#coding:not([hidden])")
             turn = sp.locator("#ts-00-00-22-940")
             was = turn.locator(".body").inner_text()

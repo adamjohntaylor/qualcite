@@ -695,3 +695,7 @@ input[type=password]:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0
 .fp-dock-icon{pointer-events:none}
 /* side by side the page is the window's width, and so is the line at its foot */
 body:has(main.fp-both) #credit{max-width:none}
+
+/* 6.4.0: what a window Qualcite did not open is shown */
+#not-let-in { max-width: 34em; margin: 12vh auto 0; background: #fff; border: 1px solid #d5d9df; border-radius: 8px; padding: 22px 28px 14px; }
+#not-let-in h1 { font-size: 20px; margin: 0 0 10px; }

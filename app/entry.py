@@ -10,27 +10,44 @@ workflow's front page gave its key to anything that asked. Since 6.4.0:
 
     a TICKET    a long random word the program makes each time IT opens a browser or
                 a window, or prints its address. It is in the address the browser is
-                started with, so it is used once: the first request that carries it is
-                given the pass and the ticket is thrown away. (Windows shows the address
-                a browser was started with to other programs of the same account; a
-                ticket read from there has already been used.)
-    the PASS    a cookie, made afresh at every start, HttpOnly and SameSite=Strict:
-                a script cannot read it and another website cannot send it.
+                started with, and is good once. The first request that carries it is
+                let in; the ticket is then spent.
+    WHAT IT IS  Qualcite: the page with this run's key in it. The page keeps the key
+    GIVEN       in the window's own session storage, which the browser keeps apart
+                for each address AND PORT, and takes the ticket out of its address.
+                A site: its place, a long random word that is the first part of the
+                path of every page (/<place>/index.html). Nothing is served outside
+                it. The pages' links are relative, so they carry it.
 
-Nothing is shown without the pass, and the pass is given for a ticket and for
-nothing else. This module holds the tickets, the headers every answer carries, and
-the plain page shown to a browser that has no pass.
+NO COOKIE. A cookie for `localhost` is sent by the browser to every port of this
+computer, so any other program listening here would be handed it as soon as the
+browser was pointed at that program. (6.4.0 was first built with one; a review of
+the same day found this, and it was replaced before any release.)
+
+A TICKET USED TWICE. Windows shows the address a browser was started with to other
+programs of the same account, so another program can read a ticket and use it
+before the browser does. That cannot be prevented from here. It is noticed: when a
+spent ticket is presented again, something else used it first. The program then
+changes its key (a site: its place), which shuts out whoever holds the old one,
+and says so plainly; the researcher starts it again.
+
+SHOWING ITSELF AGAIN. A second start cannot let a browser in; it asks the program
+already running to show itself. So that only Qualcite's own start can ask, the
+running program keeps a random word in a file of this computer
+(the folder Qualcite\\run under %LOCALAPPDATA%), and the request must carry it.
 
 WHAT THIS DOES NOT DO. A program running under the researcher's own Windows account
-can read the researcher's files directly, the locked store included, whatever Qualcite
-does. The pass stops reading by accident, by another website, and by a tool that
-merely fetches an address. It does not stop malware.
+that reads the researcher's files, or other programs' memory, can read the locked
+store directly, whatever Qualcite does. This stops reading by accident, by another
+website, and by a program that asks addresses and starts browsers. It does not stop
+malware.
 
 It makes no connection of any kind. Standard library only.
 """
 import base64
 import hashlib
 import html
+import os
 import secrets
 import sys
 import threading
@@ -38,7 +55,9 @@ import time
 
 sys.dont_write_bytecode = True
 
-KEPT_FOR = 300             # seconds a ticket given to a browser stays good if it is never used
+KEPT_FOR = 90              # seconds a ticket given to a browser stays good if it is never used
+PRINTED_FOR = 600          # seconds for one printed for the researcher to open by hand
+REMEMBERED = 900           # seconds a spent ticket is remembered, so that a second use is noticed
 MOST = 40                  # tickets kept at once: the oldest go first
 
 
@@ -47,17 +66,18 @@ class Tickets:
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.live = {}                               # ticket -> when it stops being good (None: until used)
+        self.live = {}                               # ticket -> when it stops being good
+        self.spent = {}                              # ticket -> when it was used
 
     def mint(self, lasting=False):
         """A new ticket. `lasting`: for an address that is printed for the researcher to open
-        when they choose, so it does not run out; it is still good only once."""
+        by hand, which is given ten minutes; it is still good only once."""
         ticket = secrets.token_urlsafe(24)
         with self.lock:
             self._tidy()
             while len(self.live) >= MOST:
                 del self.live[next(iter(self.live))]
-            self.live[ticket] = None if lasting else time.time() + KEPT_FOR
+            self.live[ticket] = time.time() + (PRINTED_FOR if lasting else KEPT_FOR)
         return ticket
 
     def _tidy(self):
@@ -79,28 +99,70 @@ class Tickets:
             if hit is None:
                 return False
             del self.live[hit]
+            self.spent[hit] = time.time()
             return True
 
+    def used_before(self, given):
+        """True where this is a ticket that has already let something in: whoever presents
+        it now came second, and the first may not have been the researcher's browser."""
+        given = str(given or "").encode("utf-8", "replace")
+        with self.lock:
+            now = time.time()
+            for t in [t for t, when in self.spent.items() if now - when > REMEMBERED]:
+                del self.spent[t]
+            return any(secrets.compare_digest(t.encode("ascii"), given) for t in self.spent)
 
-def new_pass():
-    """The value of the cookie for one run. Never in a page and never in an address."""
+    def void(self):
+        """Every ticket not yet used is thrown away."""
+        with self.lock:
+            self.live.clear()
+
+
+def secret():
+    """A long random word: a run's key, or a site's place."""
     return secrets.token_urlsafe(24)
 
 
-def cookie(name, value):
-    """The Set-Cookie header that gives the pass: for this browser session, not readable by
-    a script, and never sent with a request another website caused."""
-    return ("Set-Cookie", "%s=%s; Path=/; HttpOnly; SameSite=Strict" % (name, value))
+def same(given, want):
+    """Compared in full, whatever was given."""
+    return secrets.compare_digest(str(given or "").encode("utf-8", "replace"), str(want).encode("utf-8"))
 
 
-def has_pass(cookie_header, name, value):
-    """True where the request's Cookie header carries the pass."""
-    want = value.encode("ascii")
-    for part in (cookie_header or "").split(";"):
-        k, _eq, v = part.strip().partition("=")
-        if k == name and secrets.compare_digest(v.encode("utf-8", "replace"), want):
-            return True
-    return False
+# -- the word a second start must carry to have the running program show itself ----------
+def _word_file(kind, port):
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "Qualcite", "run", "%s-%d.txt" % (kind, int(port)))
+
+
+def keep_word(kind, port):
+    """Make this run's word and keep it where only this computer's own account reads it.
+    '' where it cannot be kept: then no second start can ask, and none is answered."""
+    word = secrets.token_urlsafe(24)
+    path = _word_file(kind, port)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.lexists(path):
+            os.remove(path)
+        with open(path, "w", encoding="ascii") as f:
+            f.write(word)
+        return word
+    except OSError:
+        return ""
+
+
+def read_word(kind, port):
+    try:
+        with open(_word_file(kind, port), encoding="ascii") as f:
+            return f.read(200).strip()
+    except (OSError, ValueError):
+        return ""
+
+
+def drop_word(kind, port):
+    try:
+        os.remove(_word_file(kind, port))
+    except OSError:
+        pass
 
 
 def script_hash(body):
@@ -148,6 +210,15 @@ p { margin: 0 0 12px; }
 </body>
 </html>
 """
+
+
+TAKEN = ("Something else on this computer used the way in before this window did",
+         ("Each time it opens, this is let in once, by a ticket in its address. The ticket had already been used "
+          "when this window presented it, so another program on this computer used it first.",
+          "Whatever that was has been shut out: the key it was given no longer opens anything. This window "
+          "was not let in either.",
+          "Close this window and start again. If you see this more than once, something on this computer is "
+          "reading what you open: stop, and have the computer looked at before you open a site again."))
 
 
 def not_let_in(title, heading, lines):

@@ -105,12 +105,11 @@ class Gate:
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
         self.line = self.proc.stdout.readline().decode("utf-8").strip()
         self.port = int(self.line.split()[1]) if self.line.startswith("listening ") else 0
-        self.key = self.cookie = ""
+        self.key = ""
         if self.port:
             # 6.4.0: let in as the main program lets its window in, by a ticket asked for down the pipe
-            self.cookie = self.enter()
-            status, body = self.raw("GET", "/", headers={"Cookie": self.cookie})
-            self.key = re.search(r'name="qualcite-key" content="([^"]+)"', body).group(1)
+            m = re.search(r'name="qualcite-key" content="([^"]+)"', self.enter()[1])
+            self.key = m.group(1) if m else ""
 
     def ticket(self):
         self.proc.stdin.write(b"ticket\n")
@@ -120,15 +119,8 @@ class Gate:
         return line[7:]
 
     def enter(self, ticket=None):
-        """The cookie a browser is given for a ticket, or '' where it is given none."""
-        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
-        c.request("GET", "/enter?t=" + (self.ticket() if ticket is None else ticket),
-                  headers={"Host": "127.0.0.1:%d" % self.port})
-        r = c.getresponse()
-        r.read()
-        got = r.getheader("Set-Cookie") or ""
-        c.close()
-        return got.split(";")[0]
+        """(status, the page) a browser is given at the address with a ticket."""
+        return self.raw("GET", "/enter?t=" + (self.ticket() if ticket is None else ticket))
 
     def raw(self, method, path, body=None, headers=None, host=None):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
@@ -476,7 +468,7 @@ class TheProgram(unittest.TestCase):
         self.assertEqual(d["seen"]["interviews"], 2)
         self.assertTrue(d["seen"]["codebook"])
         self.assertEqual(d["seen"]["kept"], 0)
-        page = s.raw("GET", "/", headers={"Cookie": s.cookie})[1] + s.raw("GET", "/ui/gate.js")[1] + s.raw("GET", "/ui/gate.css")[1]
+        page = s.raw("GET", "/")[1] + s.raw("GET", "/ui/gate.js")[1] + s.raw("GET", "/ui/gate.css")[1]
         page = page.replace('href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en"', "")   # the footer's licence, a link only
         self.assertEqual(re.findall(r"""(?:src|href)=["'](?:https?:)?//""", page), [])   # nothing fetched from elsewhere
         self.assertNotIn("@import", page)
@@ -566,24 +558,26 @@ class TheProgram(unittest.TestCase):
         """6.4.0. Until then Gatehouse's front page gave its key to anything on this computer that
         asked, and with the key a dialogue could be sent: the researcher's API credit spent."""
         s = self.gate()
-        for headers in ({}, {"Cookie": "qualcite_gate_%d=wrong" % s.port}, {"Sec-Fetch-Site": "none"}):
-            status, body = s.raw("GET", "/", headers=headers)
-            self.assertEqual(status, 403)
-            self.assertNotIn(s.key, body)
-            self.assertNotIn("qualcite-key", body)
-            self.assertIn("Open Gatehouse", body)                    # a plain page says how it is opened
+        for path in ("/", "/index.html", "/enter", "/enter?t=wrong", "/enter?t=" + s.key):
+            for headers in ({}, {"Cookie": "qualcite_gate_%d=x" % s.port}, {"Sec-Fetch-Site": "none"}):
+                status, body = s.raw("GET", path, headers=headers)
+                self.assertEqual(status, 200)
+                self.assertNotIn(s.key, body)
+                self.assertIn('name="qualcite-key" content=""', body)
+                self.assertIn("click Open Gatehouse", body)              # the page says how it is opened
         self.assertEqual(s.raw("GET", "/api/state")[0], 403)
-        for wrong in ("", "wrong", s.key):
-            self.assertEqual(s.enter(wrong), "", wrong)
         ticket = s.ticket()
-        cookie = s.enter(ticket)
-        self.assertTrue(cookie.startswith("qualcite_gate_%d=" % s.port))
-        self.assertNotIn(ticket, cookie)
-        self.assertEqual(s.enter(ticket), "")                        # a ticket is good once
-        status, body = s.raw("GET", "/", headers={"Cookie": cookie})
+        status, body = s.enter(ticket)
         self.assertEqual(status, 200)
         self.assertIn(s.key, body)
-        self.assertEqual(s.raw("GET", "/api/state", headers={"Cookie": cookie})[0], 403)      # the key is still asked for
+        self.assertNotIn(ticket, body)
+        self.assertEqual(s.get("/api/state")[0], 200)
+        # used a second time: whoever came first is shut out, and the second is told
+        status, body = s.enter(ticket)
+        self.assertEqual(status, 403)
+        self.assertIn("used the way in before this window did", body)
+        self.assertNotIn(s.key, body)
+        self.assertEqual(s.get("/api/state")[0], 403)                    # the key given for that ticket opens nothing
 
     def test_4_it_starts_only_for_a_projects_two_folders_with_its_settings_outside(self):
         other = os.path.join(self.tmp, "research", "Other")
@@ -1096,7 +1090,10 @@ class FromTheWorkflowPage(unittest.TestCase):
             d = s.get("/api/gatehouse/settings")
             self.assertEqual((d["provider"], d["model"], d["has_key"], d["kept_in"]),
                              ("anthropic", "claude-opus-5-5", False, self.place))
-            d = s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY})
+            shown = {"provider": d["provider"], "address": d["address"]}             # what the card shows
+            self.assertEqual(s.raw("POST", "/api/gatehouse/settings", {"do": "key", "key": A_KEY},
+                                   {"X-Qualcite": "1", "X-Qualcite-Key": s.key})[0], 400)       # 6.4.0: for what address?
+            d = s.post("/api/gatehouse/settings", dict(shown, do="key", key=A_KEY))
             self.assertTrue(d["has_key"])
             self.assertNotIn(A_KEY, json.dumps(d))
             d = s.post("/api/gatehouse/settings", {"do": "save", "provider": "anthropic",
@@ -1106,7 +1103,17 @@ class FromTheWorkflowPage(unittest.TestCase):
             d = s.post("/api/gatehouse/settings", {"do": "save", "provider": "anthropic",
                                                    "address": "https://example.org", "model": "claude-sonnet-5-5"})
             self.assertEqual((d["has_key"], d["key_forgotten"]), (False, True))
-            d = s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY})
+            self.assertEqual(d["changed"]["was"], "https://api.anthropic.com")       # and the card says so from now on
+            self.assertEqual(s.get("/api/gatehouse/settings")["changed"]["was"], "https://api.anthropic.com")
+            # a key typed on a card that still showed the old address is not saved for the new one
+            status, _h, body = s.raw("POST", "/api/gatehouse/settings", dict(shown, do="key", key=A_KEY),
+                                     {"X-Qualcite": "1", "X-Qualcite-Key": s.key})
+            self.assertEqual(status, 400)
+            self.assertIn("changed since this card was drawn", json.loads(body.decode("utf-8"))["error"])
+            self.assertFalse(s.get("/api/gatehouse/settings")["has_key"])
+            d = s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY, "provider": "anthropic",
+                                                   "address": "https://example.org"})
+            self.assertEqual((d["has_key"], d["changed"]), (True, None))             # typed for it knowingly: the note goes
             self.assertEqual(s.get("/api/gatehouse/settings")["model"], "claude-sonnet-5-5")
             self.assertFalse(s.post("/api/gatehouse/settings", {"do": "forget"})["has_key"])
             self.assertEqual(leaks_in(self.p["root"], [A_KEY]), [])
@@ -1135,7 +1142,9 @@ class FromTheWorkflowPage(unittest.TestCase):
                 self.assertIn(why, s.post("/api/gatehouse/place", {"folder": bad}, ok=400)["error"], bad)
             self.assertEqual(s.get("/api/gatehouse/place"), {"folder": ""})          # a refused folder is not kept
             self.assertFalse(os.path.exists(os.path.join(self.tmp, "elsewhere", "Qualcite-locked")))
-            s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY})           # a key in the usual folder
+            card = s.get("/api/gatehouse/settings")                                  # the key is saved for what the card shows
+            s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY, "provider": card["provider"],
+                                               "address": card["address"]})          # a key in the usual folder
             w = s.post(self.P + "gatehouse/start")
             self.assertTrue(w["running"])
             d = s.post("/api/gatehouse/place", {"folder": '"%s"' % new})             # as copied from Explorer, in quotes
@@ -1147,7 +1156,8 @@ class FromTheWorkflowPage(unittest.TestCase):
             self.assertEqual(os.listdir(new), [])
             with open(self.p["machine"], encoding="utf-8") as f:
                 self.assertEqual(json.load(f)["gatehouse_settings"], new)
-            self.assertTrue(s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY + "2"})["chosen"])
+            self.assertTrue(s.post("/api/gatehouse/settings", {"do": "key", "key": A_KEY + "2", "provider": d["provider"],
+                                                               "address": d["address"]})["chosen"])   # as the card now shows
             self.assertEqual(os.listdir(new), ["key.txt"])                           # every button works in the folder chosen
             w = s.post(self.P + "gatehouse/start")                                   # and so does a Gatehouse started now
             self.assertEqual(self.ping(w["port"])["app"], "Qualcite Gatehouse")

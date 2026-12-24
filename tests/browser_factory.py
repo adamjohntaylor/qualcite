@@ -58,7 +58,7 @@ def main():
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            lets_in(browser, lambda: [server])
+            lets_in(browser, server)
             page = browser.new_page(viewport={"width": 1280, "height": 900})
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "status of 400" not in m.text else None)
             page.on("pageerror", lambda e: errors.append(str(e)))

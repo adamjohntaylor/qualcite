@@ -6,9 +6,21 @@
   var main = $('#main');
   /* Drawn once: the cards that are drawn again sit in #top-cards; the dialogue has its own card,
      drawn once, whose parts are filled in place, so that nothing being typed is ever swept away. */
+  /* 6.4.0: the page is given this run's key only at an address with a ticket, good once. It is kept in this
+     window's own session storage (kept apart for each port, as a cookie is not) and the ticket is taken out
+     of the address, so that a reload finds the key. With no key the page says how Gatehouse is opened. */
+  var KEY = (document.querySelector('meta[name="qualcite-key"]') || {}).content || '';
+  try {
+    if (KEY) sessionStorage.setItem('qualcite-gate-key', KEY); else KEY = sessionStorage.getItem('qualcite-gate-key') || '';
+  } catch (e) {}
+  if (location.pathname !== '/') history.replaceState(null, '', '/' + location.hash);
+  if (!KEY) {
+    document.getElementById('not-let-in').hidden = false;
+    main.hidden = true;
+    return;
+  }
   main.innerHTML = '<div id="top-cards"></div><div id="talk-card"></div>';
   var top = $('#top-cards');
-  var KEY = (document.querySelector('meta[name="qualcite-key"]') || {}).content || '';
   var S = null;
 
   function esc(s) {

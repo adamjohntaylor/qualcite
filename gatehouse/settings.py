@@ -37,6 +37,7 @@ import os
 import re
 import shutil
 import sys
+import time
 
 sys.dont_write_bytecode = True
 
@@ -127,6 +128,8 @@ class Settings:
             if isinstance(d, dict):
                 self.set(d.get("provider", self.d["provider"]), d.get("address", self.d["address"]),
                          d.get("model", self.d["model"]), keep=False)
+                if isinstance(d.get("changed"), dict):       # 6.4.0: a change that forgot the key, until a key is saved
+                    self.d["changed"] = {k: str(d["changed"].get(k) or "")[:300] for k in ("was", "when")}
         except (OSError, ValueError, NotKept):
             pass
 
@@ -176,6 +179,9 @@ class Settings:
         moved = keep and self.has_key() and (provider, address) != (self.d.get("provider"), self.d.get("address"))
         if moved:
             self.forget_key()
+            # and the card says so until a key is next saved, whoever made the change: the researcher is
+            # not to type the key for an address they did not choose without being told it was changed
+            self.d["changed"] = {"was": str(self.d.get("address") or ""), "when": time.strftime("%Y-%m-%d %H:%M")}
         self.forgot = bool(moved)
         self.d.update(provider=provider, address=address, model=model)
         wall.set_address(host, port)
@@ -206,6 +212,10 @@ class Settings:
             raise NotKept("That does not look like an API key: it should be one unbroken run of letters, numbers "
                           "and signs, with no spaces. Nothing was kept.")
         self._write(self.key_file, key + "\n")
+        if self.d.pop("changed", None) is not None:      # the researcher has seen the note and typed the key
+            about = ("This computer's own. Gatehouse's provider, address and model. The API key is in "
+                     "key.txt beside this file. Never share either file.")
+            self._write(self.file, json.dumps(dict(self.d, _about=about), indent=1) + "\n")
 
     def forget_key(self):
         try:

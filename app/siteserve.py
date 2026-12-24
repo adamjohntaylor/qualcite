@@ -25,15 +25,17 @@ own file (config/projects.json), never from the site. The workflow program
 (qualcite.py) does not have to be running, and does not show these pages.
 
 Who may ask (since 6.4.0; app/entry.py; docs/DESIGN.md section 24). Requests must
-be addressed to this computer at this port, and nothing is shown without the pass:
-no page, script, style, recording or state. The pass is a cookie made at each
-start, given only to the browser this program itself opens, by a ticket in the
-address it opens it at that is good once. A change also needs a header a form on
-another website cannot send. (Until 6.4.0 the pages were given to anything on this
-computer that asked, and the pass to any request that said it came from a reader:
-a choice made when a site's pages were anonymised, which they have not been since
-version 2.) What this does not stop: a program running under the researcher's own
-Windows account can read the locked store itself.
+be addressed to this computer at this port, and nothing is shown outside the site's
+place: a long random word, made at each start, that is the first part of the path
+of every page, script, style, recording and change (/<place>/index.html). The
+browser this program itself opens is sent there, once, by a ticket in the address
+it is opened at. No cookie is used: the browser would send one to every port of
+this computer. A change also needs a header a form on another website cannot send.
+(Until 6.4.0 the pages were given to anything on this computer that asked, and a
+pass to any request that said it came from a reader: a choice made when a site's
+pages were anonymised, which they have not been since version 2.) What this does
+not stop: a program running under the researcher's own Windows account that reads
+the locked store itself.
 
 Standard library only; Python 3.8+.
 """
@@ -93,8 +95,8 @@ class Desk:
         self.site_dir = os.path.abspath(site_dir)
         self.machine_file = machine_file
         self.tickets = entry.Tickets()              # each lets one browser in, once (6.4.0)
-        self.passkey = entry.new_pass()             # the cookie's value, made afresh at every start;
-                                                    # never in a page or an address
+        self.place = entry.secret()                 # the first part of every path, made afresh at every
+        self.word = ""                              # start; and the word a second start must carry (serve)
         pid = model.site_owner(self.site_dir)
         if pid is None:
             raise ModelError("This folder is not a site built by Qualcite.")
@@ -344,14 +346,10 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_port
         return host in ("localhost:%d" % port, "127.0.0.1:%d" % port, "[::1]:%d" % port)
 
-    def cookie_name(self):
-        return "qualcite_site_%d" % self.server.server_port
-
-    def passed(self):
-        return entry.has_pass(self.headers.get("Cookie"), self.cookie_name(), self.server.desk.passkey)
-
-    def pass_header(self):
-        return entry.cookie(self.cookie_name(), self.server.desk.passkey)
+    def inside(self, rel):
+        """The rest of a path that is in the site's place, or None: nothing is served outside it."""
+        first, slash, rest = rel.partition("/")
+        return rest if slash and entry.same(first, self.server.desk.place) else None
 
     def end_headers(self):
         """Every answer carries the headers that keep it to this site's own pages (6.4.0)."""
@@ -370,6 +368,9 @@ class Handler(BaseHTTPRequestHandler):
         show the site: its window is opened again if it has gone, or the browser is opened,
         each at an address with a ticket of its own. The one asking is told only whether it
         was done, never the ticket. Not more often than every two seconds."""
+        desk = self.server.desk
+        if not desk.word or not entry.same(self.headers.get("X-Qualcite-Show"), desk.word):
+            return False, 0                          # not asked by Qualcite's own start on this computer
         if OWN["on"] and WINDOW.pid():
             return True, WINDOW.pid()                # the window is there: the second start brings it forward
         if time.time() - OWN["shown"] < 2:
@@ -470,8 +471,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if rel == "_qualcite/ping":              # lets a second start recognise a site already open
                 shown, pid = False, 0                # a second start asks for the site to be shown; a page
-                if self.headers.get("X-Qualcite-Show") == "1":           # of another website cannot send this
-                    shown, pid = self.show_again()
+                if self.headers.get("X-Qualcite-Show"):                  # of another website cannot send this,
+                    shown, pid = self.show_again()                       # and it must be this run's word
                 return self.send_json({"app": "Qualcite site", "version": VERSION,
                                        "project": self.server.desk.study.p.id, "shown": bool(shown),
                                        "window": bool(shown and OWN["on"]), "pid": pid})
@@ -479,11 +480,20 @@ class Handler(BaseHTTPRequestHandler):
                 to = qs.get("to") or "index.html"    # ticket in the address, good once (6.4.0)
                 if not re.match(r"^[\w./-]+$", to) or ".." in to or to.startswith("/"):
                     to = "index.html"
-                if self.server.desk.tickets.spend(qs.get("t")):
-                    return self.redirect("/" + quote(to, safe="/"), [self.pass_header()])
-                return self.redirect("/" + quote(to, safe="/"))      # no pass: the page says how the site is opened
-            if not self.passed():                    # 6.4.0: nothing of the site without the pass
-                return self.not_let_in(rel)
+                desk = self.server.desk
+                if desk.tickets.spend(qs.get("t")):  # sent into the site's place: every link from there is relative
+                    return self.redirect("/%s/%s" % (desk.place, quote(to, safe="/")))
+                if desk.tickets.used_before(qs.get("t")):
+                    # Something else used this ticket first. Whoever holds the place it was sent to is
+                    # shut out: the site moves to a new place, and this browser is told plainly.
+                    desk.place = entry.secret()
+                    desk.tickets.void()
+                    return self.send_bytes(entry.not_let_in("Qualcite site", *entry.TAKEN), TYPES[".html"], 403)
+                return self.redirect("/" + quote(to, safe="/"))      # not let in: the page says how the site is opened
+            asked, rel = rel, self.inside(rel)       # 6.4.0: nothing of the site outside its place
+            if rel is None:
+                return self.not_let_in(asked)
+            rel = rel or "index.html"
             if rel.startswith("_qualcite/"):
                 what = rel[len("_qualcite/"):]
                 if what == "state":
@@ -542,7 +552,8 @@ class Handler(BaseHTTPRequestHandler):
         to = str(data.get("to") or "")
         if not OWN["on"] or not LINK.match(to) or ".." in to or to.startswith("/") or len(to) > 500:
             return {"opened": False}
-        return {"opened": bool(WINDOW.open("http://localhost:%d/%s" % (self.server.server_port, to)))}
+        return {"opened": bool(WINDOW.open("http://localhost:%d/%s/%s" % (self.server.server_port,
+                                                                              self.server.desk.place, to)))}
 
     def post(self):
         self.inline = ()
@@ -560,9 +571,9 @@ class Handler(BaseHTTPRequestHandler):
         if origin and origin not in ("http://localhost:%d" % port, "http://127.0.0.1:%d" % port,
                                      "http://[::1]:%d" % port):
             return self.fail(403, "This site takes changes from its own pages only.")
-        if not self.passed():
+        rel = self.inside(unquote(urlparse(self.path).path).lstrip("/"))
+        if rel is None:                              # 6.4.0: a change comes from a page in the site's place
             return self.fail(403, NOT_LET_IN)
-        rel = unquote(urlparse(self.path).path).lstrip("/")
         try:
             data = json.loads(sent.decode("utf-8")) if sent else {}
             if not rel.startswith("_qualcite/"):
@@ -597,8 +608,9 @@ def same_site_on(port, pid, show=False):
     import http.client
     try:
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
+        word = entry.read_word("site", port) if show else ""        # only this computer's own start can ask
         c.request("GET", "/_qualcite/ping", headers=dict({"Host": "localhost:%d" % port},
-                                                         **({"X-Qualcite-Show": "1"} if show else {})))
+                                                         **({"X-Qualcite-Show": word} if word else {})))
         r = c.getresponse()
         d = json.loads(r.read(4096).decode("utf-8")) if r.status == 200 else {}
         c.close()
@@ -615,6 +627,7 @@ def serve(site_dir, port=DEFAULT_PORT, machine_file=None, show=False):
         try:
             httpd = LocalServer(("127.0.0.1", p), Handler)
             httpd.desk = desk
+            desk.word = entry.keep_word("site", p)   # what a second start must carry to have the site shown again
             return httpd, desk
         except OSError as err:
             last = err
@@ -720,7 +733,8 @@ def main(argv=None):
             print("It is opening in your browser. To see it again later, start it again (Open-site in its folder).")
         elif not QUIET["on"]:                        # an address that lets one browser in, once
             print("  Open it at  %s\n" % enter_url(port, desk, lasting=True))
-            print("That address works once. To open the site again, start it again (Open-site in its folder).")
+            print("That address works once, within ten minutes. To open the site again, start it again "
+                  "(Open-site in its folder).")
         print("The pages show the project as it is now, play the recordings, and take coding and corrections.")
         print("Close this window to stop.")
         sys.stdout.flush()
@@ -730,6 +744,8 @@ def main(argv=None):
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        entry.drop_word("site", port)
     return 0
 
 

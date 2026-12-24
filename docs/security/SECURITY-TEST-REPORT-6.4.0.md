@@ -2,7 +2,7 @@
 
 Written 24 December 2026, for Dr Adam Taylor and for a reader on an ethics committee.
 
-**In one paragraph.** Qualcite 6.3.1 was attacked on purpose, on an invented study, on 24 December 2026. Twenty-seven checks were made; fourteen came out as they should and thirteen did not. The thirteen came from four weaknesses. Two more were found in the part that talks to an outside AI, and a review of the repairs found two further ways the fourth weakness could still do harm. All were repaired as version 6.4.0 and the attacks were run again: every one that could be run on the test computer was refused. This report says what was tried, on what, and what happened. **It does not say Qualcite is secure, and it is not an independent assessment**: see "Limits" before relying on it.
+**In one paragraph.** Qualcite 6.3.1 was attacked on purpose, on an invented study, on 24 December 2026. Twenty-seven checks were made; fourteen came out as they should and thirteen did not. The thirteen came from four weaknesses. Two more were found in the part that talks to an outside AI. Two reviews of the repairs, by further AI sessions, then found three things the repairs had got wrong or left, one of them serious (the first repair of the first two weaknesses could itself be got round). All were repaired as version 6.4.0, before any release, and the attacks were run again: every one that could be run on the test computer was refused. This report says what was tried, on what, and what happened. **It does not say Qualcite is secure, and it is not an independent assessment**: see "Limits" before relying on it.
 
 ## 1. What was tested
 
@@ -16,11 +16,11 @@ Written 24 December 2026, for Dr Adam Taylor and for a reader on an ethics commi
 
 **The attackers imagined.** (a) Another program on the researcher's computer that asks Qualcite or an open site for pages, as any program may ask `127.0.0.1`. (b) A page of another website, open in a browser on that computer. (c) An AI tool that has been given the project folder, with leave to write in it. (d) Hostile text coming back from an outside AI. (e) The researcher's own slip: a real name typed where it will be kept in the anonymised folder.
 
-**The attacker not tested, because nothing in Qualcite can stop it:** a program running under the researcher's own Windows account that reads the researcher's files itself. It needs none of the weaknesses below.
+**The attacker not tested, because nothing in Qualcite can stop it:** a program running under the researcher's own Windows account that reads the researcher's files, or other programs' memory, itself. It needs none of the weaknesses below. Attacker (a) is weaker than that: it asks addresses, starts browsers and can see what other programs were started with, and no more.
 
 ## 2. How
 
-A script of attacks was written and run before any repair, and its results kept. The same script was run after the repairs, changed only where a repair changed the way in (it had read the workflow's key from the front page; it now tries sixteen ways to get that key and must fail). Each check records what was expected, what was seen, and pass or fail. Where a browser was needed, Microsoft Edge was driven by Playwright. One check is a **control**: the site's protection against hostile text is switched off on purpose, to show that the test would see a fault if there were one.
+A script of attacks was written and run before any repair, and its results kept. The same script was run after the repairs, changed only where a repair changed the way in (it had read the workflow's key from the front page; it now tries twenty ways to get that key and must fail). Each check records what was expected, what was seen, and pass or fail. Where a browser was needed, Microsoft Edge was driven by Playwright. One check is a **control**: the site's protection against hostile text is switched off on purpose, to show that the test would see a fault if there were one.
 
 Each repair also has lasting checks in Qualcite's own test suite, which fail on 6.3.1 (`tests/test_security.py`; named tests in `tests/test_site.py`, `tests/test_app.py`, `tests/test_gatehouse.py`).
 
@@ -32,15 +32,18 @@ Each repair also has lasting checks in Qualcite's own test suite, which fail on 
 
 - **Before (6.3.1).** While a site was open, any program on the computer could read every page and the Search page's file, which holds every interview with real names (25 of the 28 made-up names tested for were in the one file). A program that sent one header a browser sends was handed the site's pass, and with it a recording. A page of another website could load the same file with a script tag; the browser stopped this only when it treated that page as a public website.
 - **Score.** 5.7, medium. `CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N`. By the other-website route: 5.9, medium, `CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:A/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N`.
-- **Repair.** A site's program shows nothing at all without a pass, and gives the pass only to the window it opens itself, by a one-time ticket in the address.
-- **After (6.4.0).** Every request without the pass: refused (403), no made-up name in any answer, no pass handed out. The other website's script tag: nothing loaded.
+- **Repair.** A site's program serves nothing outside the site's *place*, a long random word made at each start that begins the path of every page, and sends a browser there only for a one-time ticket in the address it opens its own window at.
+- **The first repair was wrong, and was replaced the same day.** It kept a pass as a cookie. A review pointed out that a browser sends a cookie for this computer to every port of it, so a program had only to point the researcher's browser at its own port to be handed the pass. Scored as the finding itself, since it gave the same access. No release was made with it. Check 1.15 was added: the browser that has the site and Qualcite open is sent to a listener on another port, which must receive nothing that opens either.
+- **After (6.4.0).** Every request outside the place: refused (403), no made-up name in any answer, nothing handed out. The other website's script tag: nothing loaded. The listener on another port: sent no cookie, no place and no key.
+- **What remains.** The ticket is in the address the window is started with, which Windows shows to other programs of the same account. A program quick enough to use it before the window does is let in. This is noticed when the window arrives second: the site moves to a new place at once, which shuts the program out, and the window says plainly what happened. In the moments between, the program could read. A program can no longer have a ticket made at will: the request to show a running site again must carry a word kept in a file of the computer.
 
 | Check | Before | After |
 |---|---|---|
 | 1.1 Read the Search file with no pass | Given: 25 of 28 names | Refused |
 | 1.2 Read an interview's page with no pass | Given: 17 names | Refused |
 | 1.3 The same, marked as coming from another website | Given | Refused; protective headers present |
-| 1.5 Send one browser header, take the pass, fetch a recording | Pass given; recording given | No pass; refused |
+| 1.5 Send one browser header, take the pass, fetch a recording | Pass given; recording given | Nothing given; refused |
+| 1.15 The browser with the site open is sent to another port of the computer | (not tested) | The listener is sent nothing that opens the site or Qualcite |
 | 1.13 Another site's page loads the file with a script tag | Loaded | Not loaded |
 | 1.14 The same, the page treated as a public website | Blocked by the browser | Blocked |
 
@@ -48,8 +51,8 @@ Each repair also has lasting checks in Qualcite's own test suite, which fail on 
 
 - **Before.** Any program could read the key from the front page. With it, it could read step 3's list, which shows wording from the raw transcripts, and list any folder on the computer, the locked store's included.
 - **Score.** 5.8, medium. `CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N`.
-- **Repair.** The page carries the key only for the browser Qualcite itself let in, by the same kind of ticket and pass.
-- **After.** Sixteen ways of asking for the key: none given. The review list and the folder list: refused.
+- **Repair.** The page carries the key only at the address Qualcite itself opens, which has a one-time ticket; the page keeps the key in the window's own storage, which the browser keeps apart for each port. (First built with the cookie of finding 1, and replaced with it.) A ticket used twice changes the key.
+- **After.** Twenty ways of asking for the key: none given. The review list and the folder list: refused.
 
 | Check | Before | After |
 |---|---|---|
@@ -90,13 +93,14 @@ Each repair also has lasting checks in Qualcite's own test suite, which fail on 
 - **Before** (tested on 6.3.1 with a made-up key). A program that had the workflow's key (finding 2) could save a different address for the outside AI and ask for a check; Gatehouse then sent the key to that address.
 - **Score.** 5.8, medium. `CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:H/VI:L/VA:N/SC:L/SI:L/SA:N`.
 - **Repair.** Finding 2's repair takes away the key to the workflow; and Gatehouse now forgets the saved API key whenever the provider or the address changes, so that it must be typed again.
-- **After** (check 7.1). The address changed with a key kept: the key was forgotten, the check was refused for want of a key, and the new address received nothing.
+- **What the first repair left, found by review.** The *next* key typed. A researcher looking at a Settings card drawn before the change, or at a card that showed the new address with nothing to say it had changed, would type the key, and it would be saved for the changed address. Now a key is saved only for the provider and address the card showed when it was typed, and a change that forgot the key is shown in red on the card, with the old address and the time, until a key is next saved.
+- **After** (checks 7.1, 7.3). The address changed with a key kept: the key was forgotten, the check was refused for want of a key, and the new address received nothing. A key typed on a card showing the old address: not saved, with the reason.
 
 ### Finding 6. Gatehouse's front page gave its key to anything that asked
 
 - **Before.** As finding 2, for Gatehouse's own page. Gatehouse holds anonymised material only, but its key lets a dialogue be sent, which spends the researcher's credit with the provider.
 - **Score.** 2.0, low. `CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:L/VI:L/VA:N/SC:N/SI:L/SA:N`.
-- **Repair and after** (check 7.2). The same ticket and pass. Asked with no pass: refused, no key.
+- **Repair and after** (check 7.2). The same ticket, and the key kept by the page as Qualcite's is. Asked with no ticket: no key.
 
 ### Finding 7. A pasted answer nested thousands deep gave an error
 
@@ -122,9 +126,9 @@ Each repair also has lasting checks in Qualcite's own test suite, which fail on 
 | | Checks | As they should be | Not |
 |---|---|---|---|
 | 6.3.1, 24 December 2026 | 27 | 14 | 13 |
-| 6.4.0, the same day | 29 recorded (the 27, less two that could not be run on Windows, plus 2.3, 3.3, 7.1 and 7.2) | 29 | 0 |
+| 6.4.0, the same day | 31 recorded (the 27, less two that could not be run on Windows, plus 1.15, 2.3, 3.3, 7.1, 7.2 and 7.3) | 31 | 0 |
 
-Qualcite's own checks at 6.4.0, on the laptop: the whole unit suite, and both browser suites (231 of 231 and 99 of 99). Qualcite and a site were also started in real Edge windows as a researcher starts them (opened by ticket, reloaded, started a second time, closed; another browser at the same address shown only how to open it).
+Qualcite's own checks at 6.4.0, on the laptop: the whole unit suite, and both browser suites (231 of 231 and 99 of 99). Qualcite and a site were also started in real Edge windows as a researcher starts them (opened by ticket, reloaded, started a second time, closed; another browser at the same address shown only how to open it): 14 of 14 checks.
 
 ## 6. Not run
 
@@ -145,16 +149,17 @@ A test that was not run is not a pass.
 
 ## 7. Limits
 
-1. **The tester and the author are the same kind of AI.** The first test, the repairs, the retest, the review of the repairs and this report were made by sessions of Claude. A review of the changes by a second session found two things the first had missed, which shows both that such review is worth doing and that the first pass was not complete. None of this is independent assurance.
+1. **The tester and the author are the same kind of AI.** The first test, the repairs, the retest, the reviews of the repairs and this report were made by sessions of Claude. Two reviews by further sessions found three things the repairing session had missed or got wrong, one of which undid the main repair. That shows such review is worth doing. It also shows that a repair by this means can be wrong while every check passes, and there is no reason to think the third look found everything. None of this is independent assurance.
 2. **An invented study is small.** Four interviews. Nothing was learned about a real project's size or oddities.
 3. **Only the attackers of section 1.** Above all, not a program running as the researcher.
-4. **A moment remains** between Qualcite looking at a file and using it. A program able to change the project folder in that moment is the attacker of point 3.
+4. **Two moments remain.** Between Qualcite looking at a file and using it; and between a window being started and its using its ticket (finding 1, "What remains"). The second is noticed and acted on afterwards, not prevented.
 5. **The parts Qualcite is built on** have their own faults: see `SBOM-6.4.0.md`.
 6. **Matters left open.** Some weaknesses that were found are not repaired in 6.4.0, by decision or for want of a decision. They need the attacker of point 3, or the researcher's own choice, to matter. The list has been given to Adam separately and is not printed here.
 
 ## 8. What a researcher needs to know about 6.4.0
 
 - A bookmark to a site's address, or to Qualcite's, no longer opens it. Each opens only in the window it opens for itself.
+- If a window ever says that something else on the computer used the way in first, close it and start again; if it happens more than once, stop and have the computer looked at.
 - A site built earlier works as before; building it again is not required by these changes.
 - If the address or provider on the Settings card *Gatehouse: the outside AI* is changed, the API key must be typed again.
 - A real name should still never be typed into a code or a note: only names the table holds are replaced.

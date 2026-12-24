@@ -122,15 +122,10 @@ from study import Study                  # noqa: E402
 VERSION = model.VERSION
 DEFAULT_PORT = 8791        # not 8765: the AnonTranscripts UI uses that one
 PORT_TRIES = 10            # if a port is taken by another program, the next ones are tried
-KEY = secrets.token_urlsafe(24)     # made afresh at every start; the page is given it when it loads, and since
-                                    # 6.4.0 only a page in the browser Qualcite itself opened (app/entry.py):
-TICKETS = entry.Tickets()           # each lets one browser in, once, by the address Qualcite opens it at
-PASS = entry.new_pass()             # the cookie that browser is then given; never in a page or an address
-NOT_LET_IN_PAGE = ("Qualcite", "Qualcite is not open in this window",
-                   ("Qualcite opens only in the window it opens for itself.",
-                    "Start Qualcite again: double-click the Qualcite shortcut, or Qualcite.cmd in Qualcite's folder. "
-                    "If Qualcite is already running, that brings its window forward, or opens it again.",
-                    "An address typed in, kept as a bookmark or copied from another window does not open it."))
+KEY = secrets.token_urlsafe(24)     # made afresh at every start. Since 6.4.0 the page is given it only at the
+                                    # address Qualcite itself opens, which carries a ticket (app/entry.py); the
+TICKETS = entry.Tickets()           # page keeps it in the window's own session storage. No cookie is used.
+WORD = {"is": ""}                   # what a second start must carry to have this Qualcite show itself
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
          ".svg": "image/svg+xml",
@@ -1698,10 +1693,6 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_port
         return host in ("localhost:%d" % port, "127.0.0.1:%d" % port, "[::1]:%d" % port)
 
-    def passed(self):
-        """True for the browser Qualcite itself let in: it carries the pass (6.4.0)."""
-        return entry.has_pass(self.headers.get("Cookie"), "qualcite_%d" % self.server.server_port, PASS)
-
     def end_headers(self):
         """Every answer carries the headers that keep it to Qualcite's own page (6.4.0)."""
         for k, v in entry.headers():
@@ -1713,6 +1704,8 @@ class Handler(BaseHTTPRequestHandler):
         the one that asked, or opened again here if it has gone; with no window of its own,
         the browser is opened here. Each at an address with a ticket of its own, which the
         one asking is never told. Not more often than every two seconds."""
+        if not WORD["is"] or not entry.same(self.headers.get("X-Qualcite-Show"), WORD["is"]):
+            return False, 0                              # not asked by Qualcite's own start on this computer
         if OWN["on"] and WINDOW.alive():
             return True, WINDOW.pid()
         if time.time() - OWN["shown"] < 2:
@@ -1811,6 +1804,7 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self):
+        global KEY
         if not self.local_only():
             return self.fail(403, "Qualcite answers on this computer only.")
         url = urlparse(self.path)
@@ -1818,18 +1812,19 @@ class Handler(BaseHTTPRequestHandler):
         path, qs = unquote(url.path), {k: v[0] for k, v in multi.items()}
         qs["within[]"] = multi.get("within", [])
         try:
-            if path == "/enter":                       # how Qualcite lets in the browser it opens: by a ticket in
-                self.send_response(302)                # the address, good once (6.4.0)
-                self.send_header("Location", "/")
-                self.send_header("Content-Length", "0")
-                self.send_header("Cache-Control", "no-store")
-                if TICKETS.spend(qs.get("t")):
-                    self.send_header(*entry.cookie("qualcite_%d" % self.server.server_port, PASS))
-                self.end_headers()
-                return
-            if path in ("/", "/index.html"):
-                if not self.passed():                  # 6.4.0: the key is given to Qualcite's own window only
-                    data = entry.not_let_in(*NOT_LET_IN_PAGE)
+            if path in ("/", "/index.html", "/enter"):
+                # 6.4.0. The page carries the key only at the address Qualcite itself opens, whose ticket
+                # is good once. The page keeps the key in the window's own session storage (kept apart for
+                # each port by the browser, as a cookie is not) and takes the ticket out of its address, so
+                # a reload finds the key there. Asked for in any other way, the page is given with no key
+                # and says how Qualcite is opened.
+                key = ""
+                if path == "/enter" and TICKETS.spend(qs.get("t")):
+                    key = KEY
+                elif path == "/enter" and TICKETS.used_before(qs.get("t")):
+                    KEY = entry.secret()               # something else used the ticket first: it is shut out
+                    TICKETS.void()
+                    data = entry.not_let_in("Qualcite", *entry.TAKEN)
                     self.send_response(403)
                     self.send_header("Content-Type", TYPES[".html"])
                     self.send_header("Content-Length", str(len(data)))
@@ -1839,7 +1834,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.wfile.write(data)
                     return
                 with open(os.path.join(APP_DIR, "ui", "index.html"), encoding="utf-8") as f:
-                    page = f.read().replace("__KEY__", KEY).replace("__VERSION__", VERSION)
+                    page = f.read().replace("__KEY__", key).replace("__VERSION__", VERSION)
                 return self.send_text(page.encode("utf-8"), TYPES[".html"])
             if path == "/favicon.ico":
                 self.send_response(204)
@@ -1859,8 +1854,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(os.path.join(APP_DIR, "ui", name))
             if path == "/api/ping":                   # lets a second start recognise a running Qualcite
                 shown, pid = False, 0                 # and, since 6.0.0, ask it to show itself: a header a page
-                if self.headers.get("X-Qualcite-Show") == "1":                  # of another site cannot send
-                    shown, pid = self.show_again()
+                if self.headers.get("X-Qualcite-Show"):                         # of another site cannot send,
+                    shown, pid = self.show_again()                              # and it must be this run's word
                 return self.send_json({"app": "Qualcite", "version": VERSION, "shown": bool(shown),
                                        "window": bool(shown and OWN["on"]), "pid": pid})
             if not self.keyed(qs):
@@ -1933,6 +1928,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/model/test":                # start it, ask what it is, stop it (5.0.0)
                 return self.send_json(model_test())
             if path == "/api/gatehouse/settings":        # save, key, forget or check: Gatehouse does it (3.3.2)
+                if data.get("do") == "key" and not (data.get("provider") and data.get("address")):
+                    raise ValueError("Not saved. The key is saved for the provider and address the card shows; "
+                                     "reload the page (F5) and try again.")      # 6.4.0
                 r = gatehousedoor.settings(data, gate_place())
                 return self.send_json(dict(r, chosen=bool(gate_place())) if "kept_in" in r else r)
             if path == "/api/gatehouse/place":           # where its settings and key are kept on this computer (4.2.0)
@@ -2262,7 +2260,8 @@ def qualcite_on(port, show=False):
     import http.client
     try:
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=4 if show else 1.5)
-        c.request("GET", "/api/ping", headers=dict({"Host": "localhost:%d" % port}, **({"X-Qualcite-Show": "1"} if show else {})))
+        word = entry.read_word("qualcite", port) if show else ""       # only this computer's own start can ask
+        c.request("GET", "/api/ping", headers=dict({"Host": "localhost:%d" % port}, **({"X-Qualcite-Show": word} if word else {})))
         r = c.getresponse()
         said = json.loads(r.read(4096).decode("utf-8")) if r.status == 200 else {}
         c.close()
@@ -2340,6 +2339,7 @@ def cmd_serve(a):
               % (", ".join(str(t) for t in taken), port))
     print("Qualcite %s is running (this computer only).\n" % VERSION)
     sys.stdout.flush()
+    WORD["is"] = entry.keep_word("qualcite", port)
     if own and WINDOW.open(enter_url(port)) and WINDOW.wait_until_there():
         OWN["on"] = True
         print("It is in a window of its own. Close that window to stop.")
@@ -2351,7 +2351,7 @@ def cmd_serve(a):
             print("  Open it at  %s\n" % console_link(enter_url(port, lasting=True), vt))
             if console_clicks(lambda: enter_url(port), row):
                 print("Click that address, or press Enter in this window, to open Qualcite in your browser.")
-            print("The address works once. Press Enter here, or start Qualcite again, to open it another time.")
+            print("The address works once, within ten minutes. Press Enter here, or start Qualcite again, to open it another time.")
         print("Close this window to stop.")
         sys.stdout.flush()
         if a.open or own:
@@ -2364,6 +2364,7 @@ def cmd_serve(a):
     except KeyboardInterrupt:
         pass
     finally:
+        entry.drop_word("qualcite", port)
         DOOR.stop_all()                              # a Gatehouse this run started goes with it
     return 0
 

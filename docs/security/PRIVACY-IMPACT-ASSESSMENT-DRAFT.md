@@ -38,7 +38,7 @@ Qualcite keeps two places apart, and refuses to set a project up with one inside
 
 **The project folder** holds the anonymised rows only. It is wherever the researcher puts it. It is the one folder that may be handed to an AI tool.
 
-**On the computer itself**, outside both: the language model and its server (`%LOCALAPPDATA%\Qualcite`), the browser profiles of Qualcite's windows, and Qualcite's settings (`config` in its own folder). The profiles hold a session cookie while a window is open, the size chosen for the page, and, for a site, **the last searches made on its Search page, which may be names**.
+**On the computer itself**, outside both: the language model and its server (`%LOCALAPPDATA%\Qualcite`), the browser profiles of Qualcite's windows, and Qualcite's settings (`config` in its own folder). The profiles hold, while a window is open, the key that window was given (cleared when it closes), the size chosen for the page, and, for a site, **the last searches made on its Search page, which may be names**.
 
 ## 4. Who can reach it
 
@@ -47,8 +47,9 @@ Qualcite keeps two places apart, and refuses to set a project up with one inside
 | The researcher, signed in to Windows | Everything | Windows sign-in; the University's management of the laptop **[Adam]** |
 | Another person at the same Windows account | Everything | Nothing in Qualcite. Qualcite has no password of its own |
 | Another program running under the researcher's account (including malware) | Everything: it can read the files directly | **Nothing in Qualcite, and Qualcite does not claim to stop it** |
-| Another program that only asks Qualcite's or a site's address for a page | Since 6.4.0, nothing of the interviews: no page, search file, recording or key without a pass that only the window Qualcite opened is given | Fixes 1 and 2 of 6.4.0. Before 6.4.0 it could read every interview from an open site |
+| Another program that only asks Qualcite's or a site's address for a page | Since 6.4.0, nothing of the interviews: no page, search file, recording or key except to the window Qualcite itself opened | Fixes 1 and 2 of 6.4.0. Before 6.4.0 it could read every interview from an open site |
 | A page of another website, open in a browser on the computer | Since 6.4.0, nothing | The same, and headers that forbid another site loading the files. Before 6.4.0 only the browser's own rules stood in the way |
+| Another program that reads what programs were started with, and is quick | It can use a window's one-time ticket before the window does, and is then let in until the window arrives | The second use is noticed: the key or the site's place is changed at once, which shuts it out, and the researcher is told. In the moments between, it could read |
 | An AI tool given the project folder | Anonymised material. Since 6.4.0 it cannot make Qualcite fetch anything from the locked store by changing the project file or planting a link | Fix 4 of 6.4.0. Before 6.4.0 one changed line made *Write the AI export* copy a raw transcript into the export |
 | The outside AI's provider (through Gatehouse) | Only what the researcher adds to a dialogue: anonymised text, the codebook, counts, and what the researcher types | Gatehouse's wall; it is refused while an unreviewed replacement waits. See 5.4 |
 | A co-researcher given a package | A read-only copy of the site with every recording | Only the researcher's choice of whom to give it to. **The package is not encrypted** |

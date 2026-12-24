@@ -156,10 +156,8 @@ def check(zpath, name):
                     address = m.group(1)
                     break
             if address:
-                import http.cookiejar
-                opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 try:
-                    page = opener.open(address, timeout=15).read()          # the pass is given, and the page follows
+                    page = urllib.request.urlopen(address, timeout=15).read()       # the page, with its key, once
                 except OSError:
                     page = None
             if not page or b"Qualcite" not in page:

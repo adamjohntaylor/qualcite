@@ -64,20 +64,24 @@ DEFAULT_PORT = 8795                        # Qualcite itself is 8791; a site's o
 PORT_TRIES = 10
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"
 OLD_OWN, OLD_PLACE = "workshop", "Qualcite-prompt-workshop"     # its names in 3.2.2, when it was the prompt workshop
-KEY = secrets.token_urlsafe(24)            # made afresh at every start; the page is given it when it loads, and
-                                           # since 6.4.0 only a page in the browser that was let in:
-PASS = secrets.token_urlsafe(24)           # by this cookie, given for a ticket and for nothing else
-TICKETS = {}                               # ticket -> when it stops being good; each is good once
+KEY = secrets.token_urlsafe(24)            # made afresh at every start. Since 6.4.0 the page is given it only at an
+                                           # address that carries a ticket, good once; the page keeps it in the
+                                           # window's own session storage. No cookie: the browser would send one
+TICKETS = {}                               # to every port of this computer. ticket -> when it stops being good
+SPENT = {}                                 # ticket -> when it was used, so that a second use is noticed
 TICKETS_GUARD = threading.Lock()
-TICKET_KEPT = 300                          # seconds
-NOT_LET_IN = """<!doctype html>
+TICKET_KEPT = 90                           # seconds
+TAKEN = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Qualcite: Gatehouse</title>
 <style>body{font:16px/1.5 system-ui,"Segoe UI",sans-serif;color:#1f2933;background:#f3f4f6;margin:0}
 main{max-width:34em;margin:12vh auto 0;background:#fff;border:1px solid #d5d9df;border-radius:8px;padding:22px 28px 14px}
 h1{font-size:20px;margin:0 0 10px}p{margin:0 0 12px}</style></head>
-<body><main><h1>Gatehouse is not open in this window</h1>
-<p>Gatehouse opens only from Qualcite: on the Workflow page, the card AI Gatehouse, click Open Gatehouse.</p>
-<p>An address typed in, kept as a bookmark or copied from another window does not open it.</p>
+<body><main><h1>Something else on this computer used the way in before this window did</h1>
+<p>Gatehouse lets a window in once, by a ticket in its address. The ticket had already been used, so another
+program on this computer used it first. Whatever that was has been shut out: the key it was given no longer
+opens anything. This window was not let in either.</p>
+<p>Close this window, stop Gatehouse on Qualcite's Workflow page and start it again. If you see this more than
+once, have the computer looked at before you go on.</p>
 </main></body></html>
 """
 
@@ -97,17 +101,24 @@ def mint():
 
 
 def spend(given):
-    """True, once, for a ticket this run made that has not been used or run out."""
+    """'in', once, for a ticket this run made that has not been used or run out; 'again' for
+    one that has already let something in (whoever presents it now came second); else ''."""
     given = str(given or "").encode("utf-8", "replace")
     now, hit = time.time(), None
     with TICKETS_GUARD:
         for t, until in TICKETS.items():
             if secrets.compare_digest(t.encode("ascii"), given) and until >= now:
                 hit = t
-        if hit is None:
-            return False
-        del TICKETS[hit]
-        return True
+        if hit is not None:
+            del TICKETS[hit]
+            SPENT[hit] = now
+            return "in"
+        for t in [t for t, when in SPENT.items() if now - when > 900]:
+            del SPENT[t]
+        if any(secrets.compare_digest(t.encode("ascii"), given) for t in SPENT):
+            TICKETS.clear()
+            return "again"
+        return ""
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
 README = ("Gatehouse's own folder (Qualcite). Gatehouse keeps here what it makes: the dialogues and\n"
@@ -289,16 +300,6 @@ class Handler(BaseHTTPRequestHandler):
         given = self.headers.get("X-Qualcite-Key") or ""
         return secrets.compare_digest(given.encode("utf-8"), KEY.encode("utf-8"))
 
-    def passed(self):
-        """True for the browser that was let in by a ticket: it carries the pass (6.4.0)."""
-        want = PASS.encode("ascii")
-        for part in (self.headers.get("Cookie") or "").split(";"):
-            k, _eq, v = part.strip().partition("=")
-            if k == "qualcite_gate_%d" % self.server.server_port and \
-                    secrets.compare_digest(v.encode("utf-8", "replace"), want):
-                return True
-        return False
-
     def send_bytes(self, data, ctype, status=200, headers=()):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
@@ -328,22 +329,24 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self):
+        global KEY
         if not self.local_only():
             return self.fail(403, "Gatehouse answers on this computer only.")
         path = urlparse(self.path).path
         try:
-            if path == "/enter":                         # let in by a ticket, good once (6.4.0)
-                ticket = (parse_qs(urlparse(self.path).query).get("t") or [""])[0]
-                headers = [("Location", "/")]
-                if spend(ticket):
-                    headers.append(("Set-Cookie", "qualcite_gate_%d=%s; Path=/; HttpOnly; SameSite=Strict"
-                                    % (self.server.server_port, PASS)))
-                return self.send_bytes(b"", "text/plain", 302, headers)
-            if path in ("/", "/index.html"):
-                if not self.passed():                    # 6.4.0: the key is given to the window Qualcite opened only
-                    return self.send_bytes(NOT_LET_IN.encode("utf-8"), TYPES[".html"], 403)
+            if path in ("/", "/index.html", "/enter"):
+                # 6.4.0: the page carries the key only at an address with a ticket, good once; asked for
+                # in any other way it is given with no key and says how Gatehouse is opened (gate.js).
+                key = ""
+                if path == "/enter":
+                    how = spend((parse_qs(urlparse(self.path).query).get("t") or [""])[0])
+                    if how == "in":
+                        key = KEY
+                    elif how == "again":                 # something else used the ticket first: it is shut out
+                        KEY = secrets.token_urlsafe(24)
+                        return self.send_bytes(TAKEN.encode("utf-8"), TYPES[".html"], 403)
                 with open(os.path.join(HERE, "ui", "index.html"), encoding="utf-8") as f:
-                    page = f.read().replace("__KEY__", KEY).replace("__VERSION__", VERSION)
+                    page = f.read().replace("__KEY__", key).replace("__VERSION__", VERSION)
                 return self.send_bytes(page.encode("utf-8"), TYPES[".html"])
             if path == "/favicon.ico":
                 return self.send_bytes(b"", "image/x-icon", 204)
@@ -422,6 +425,7 @@ class LocalServer(ThreadingHTTPServer):
 # -- the settings, asked for by Qualcite's Settings page (3.3.2) ------------------
 def settings_state(s, place):
     return {"provider": s.provider, "address": s.address, "model": s.model, "has_key": s.has_key(),
+            "changed": s.d.get("changed") or None,
             "kept_in": place, "usual_place": settings_file.folder(),
             "providers": [{"id": k, "label": v["label"], "address": v["address"], "models": v["models"],
                            "notes": v.get("notes") or {}} for k, v in sorted(outside.PROVIDERS.items())]}
@@ -453,6 +457,13 @@ def settings_once(request, place=None):
             s.set(request.get("provider"), request.get("address"), request.get("model"))
             return dict(settings_state(s, place), key_forgotten=bool(getattr(s, "forgot", False)))
         elif do == "key":
+            # 6.4.0: the key is for the provider and address the card showed when it was typed. Where
+            # they are not what is kept now, something changed them since, and nothing is saved.
+            for name, now in (("provider", s.provider), ("address", s.address)):
+                if request.get(name) is not None and str(request.get(name)) != now:
+                    raise ValueError("Not saved. The provider or the address has been changed since this card was "
+                                     "drawn. The card now shows what is kept: look at the address, and type the "
+                                     "key again only if it is the one you mean.")
             s.set_key(request.get("key"))
         elif do == "forget":
             s.forget_key()

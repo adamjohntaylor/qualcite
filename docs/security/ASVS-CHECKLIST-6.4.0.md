@@ -40,12 +40,12 @@ Each item is **met**, **not met** or **not applicable**. "Met in part" is counte
 
 | Item | Asks | Verdict | What shows it |
 |---|---|---|---|
-| 3.2.1 | A response cannot be shown or loaded in the wrong setting | Met since 6.4.0 | `Cross-Origin-Resource-Policy: same-origin` and `nosniff` on every answer; nothing of a site without the pass. Test 1.13: a page of another site can no longer load the corpus file |
+| 3.2.1 | A response cannot be shown or loaded in the wrong setting | Met since 6.4.0 | `Cross-Origin-Resource-Policy: same-origin` and `nosniff` on every answer; nothing of a site outside its place. Test 1.13: a page of another site can no longer load the corpus file |
 | 3.2.2 | Text is put in the page as text | Met | `textContent` and `esc` throughout; test 2.1 |
-| 3.3.1 | Cookies are `Secure` and named `__Host-` or `__Secure-` | Not met | The pass is `HttpOnly` and `SameSite=Strict` but not `Secure`: the pages are served over plain `http` on `127.0.0.1`, which never leaves the computer. Could be added; not tried |
+| 3.3.1 | Cookies are `Secure` and named `__Host-` or `__Secure-` | Not applicable | No cookie is used. (The first build of 6.4.0 used one; a review pointed out that a browser sends a cookie for this computer to every port of it, and it was taken out before any release. Test 1.15) |
 | 3.4.1 | `Strict-Transport-Security` on every response | Not applicable | No encrypted transport is used: the traffic does not leave the computer |
 | 3.4.2 | `Access-Control-Allow-Origin` fixed or checked | Met | The header is never sent, so no other origin may read an answer |
-| 3.5.1, 3.5.2 | A change cannot be made from another website | Met | Every change needs a header a form cannot send (`X-From-Site`, `X-Qualcite`), the key or the pass, and where the browser names its origin, the program's own. Tests 1.6, 1.7 |
+| 3.5.1, 3.5.2 | A change cannot be made from another website | Met | Every change needs a header a form cannot send (`X-From-Site`, `X-Qualcite`), the key or the site's place, and where the browser names its origin, the program's own. Tests 1.6, 1.7 |
 | 3.5.3 | Changes use POST, not GET | Met in the main | Every change a page makes is a POST. One address read with GET (`paste/code`, used by no page) can now replace names in the codebook before it answers; it needs the key |
 
 ### V4 API and web service
@@ -74,11 +74,11 @@ Each item is **met**, **not met** or **not applicable**. "Met in part" is counte
 
 | Item | Asks | Verdict | What shows it |
 |---|---|---|---|
-| 7.2.1 | The pass is checked by the program, not the page | Met | `entry.has_pass` |
+| 7.2.1 | What lets a browser in is checked by the program, not the page | Met | `entry.same`, on the key and on a site's place |
 | 7.2.2 | Made afresh, not a fixed secret | Met | Made at each start of each program |
 | 7.2.3 | Random, at least 128 bits | Met | `secrets.token_urlsafe(24)`: 192 bits |
-| 7.2.4 | A new one at each sign-in | Not met in the letter | One pass lasts for one run of the program; each ticket used in that run is given the same pass |
-| 7.4.1 | Ended means ended | Met | Stopping the program ends it: the next start has a new pass, and the old one opens nothing. There is no "sign out" while it runs |
+| 7.2.4 | A new one at each sign-in | Not met in the letter | One key (a site: one place) lasts for one run of the program; each ticket used in that run is given the same one. It is changed when a ticket is presented a second time |
+| 7.4.1 | Ended means ended | Met | Stopping the program ends it: the next start has a new key and place, and the old ones open nothing. There is no "sign out" while it runs |
 | 7.4.2 | Ended when an account is removed | Not applicable | No accounts |
 
 ### V8 Authorisation
@@ -86,7 +86,7 @@ Each item is **met**, **not met** or **not applicable**. "Met in part" is counte
 | Item | Asks | Verdict | What shows it |
 |---|---|---|---|
 | 8.1.1 | Who may do what is written down | Met | `docs/DESIGN.md` section 24 |
-| 8.2.1 | Each function needs leave | Met since 6.4.0 | Nothing of a site without the pass; nothing of the workflow without the key, which is given only with the pass. Tests 1.1 to 1.5, 1.10 to 1.12 |
+| 8.2.1 | Each function needs leave | Met since 6.4.0 | Nothing of a site outside its place; nothing of the workflow without the key, which is given only for a ticket. Tests 1.1 to 1.5, 1.10 to 1.12 |
 | 8.2.2 | Each piece of data needs leave | Not applicable | One user; whoever is let in may see the whole study |
 | 8.3.1 | Enforced by the program, not the page | Met | As 7.2.1 |
 
@@ -119,8 +119,8 @@ Each item is **met**, **not met** or **not applicable**. "Met in part" is counte
 
 | Item | Asks | Verdict | What shows it |
 |---|---|---|---|
-| 14.2.1 | Nothing secret in an address | Not met in part | A ticket is in the address a browser is opened at; that is why it is good once. The workflow's key is in the address of a download, which a page cannot give a header |
-| 14.3.1 | Data is cleared from the browser when the session ends | Not met in part | The pass is a cookie for the browser session. Every answer says `Cache-Control: no-store`. The Search page of a site keeps recent searches in the browser's storage for the site's window, and they may be names. Left open |
+| 14.2.1 | Nothing secret in an address | Not met | By design, since a cookie cannot be used (3.3.1): a site's place is the first part of the address of each of its pages, for one run; a ticket is in the address a browser is opened at, which is why it is good once and a second use is acted on; the workflow's key is in the address of a download, which a page cannot give a header. No answer is cached, and no address is sent to another site (`no-referrer`) |
+| 14.3.1 | Data is cleared from the browser when the session ends | Not met in part | The key is kept in the window's session storage, which the browser clears when the window closes. Every answer says `Cache-Control: no-store`. The Search page of a site keeps recent searches in the browser's storage for the site's window, and they may be names. Left open |
 
 ### V15 Secure coding and architecture
 
@@ -134,8 +134,7 @@ Each item is **met**, **not met** or **not applicable**. "Met in part" is counte
 
 | Item | Asks | Verdict | What shows it |
 |---|---|---|---|
-| 3.3.2 | `SameSite` set on each cookie | Met | `SameSite=Strict` |
-| 3.3.4 | `HttpOnly` on a cookie a script should not read | Met | |
+| 3.3.2, 3.3.4 | `SameSite` and `HttpOnly` on cookies | Not applicable | No cookie is used |
 | 3.4.3 | A Content-Security-Policy with `object-src 'none'` and `base-uri 'none'` | Met since 6.4.0 | `entry.policy`; `tests/test_site.py`, `tests/test_app.py` |
 | 3.4.4 | `X-Content-Type-Options: nosniff` everywhere | Met since 6.4.0 | |
 | 3.4.5 | A referrer policy | Met since 6.4.0 | `no-referrer` |
@@ -149,7 +148,7 @@ Each item is **met**, **not met** or **not applicable**. "Met in part" is counte
 | 14.1.1, 14.1.2 | Sensitive data is named and its protection written down | Met | `CLAUDE-reference.md` (the locked store and the project folder); `PRIVACY-IMPACT-ASSESSMENT-DRAFT.md` |
 | 14.2.3 | Sensitive data is not sent to untrusted parties | Met for what was tested | Nothing is sent anywhere by the main program. What Gatehouse sends is anonymised text the researcher chooses. Not yet watched from outside the program (see the test report, "not run") |
 | 14.3.2 | `Cache-Control: no-store` | Met | On every answer of all three programs |
-| 14.3.3 | Nothing sensitive in the browser's storage | Not met in part | Recent searches on a site's Search page, as 14.3.1 |
+| 14.3.3 | Nothing sensitive in the browser's storage | Not met in part | Recent searches on a site's Search page, as 14.3.1. The run's key is in session storage, which the standard allows for a session's token |
 | 15.1.2 | A list of parts is kept | Met since 6.4.0 | `SBOM-6.4.0.md`, `sbom-6.4.0.cdx.json` |
 | 15.2.3 | No test code in what is deployed | Met | A release leaves out `tests` (`make_release.py --check` fails otherwise) |
 | 15.3.2 | Outgoing calls do not follow redirects | Met | Both connections refuse a redirect (tests) |
@@ -158,4 +157,4 @@ Each item is **met**, **not met** or **not applicable**. "Met in part" is counte
 
 ## Count
 
-Level 1, 70 items: 32 not applicable (passwords, signed tokens, OAuth, encryption in transit, databases and WebSockets, none of which Qualcite has, and two that need more than one user); 29 met, four of them "in the main" with the small part that is not said in the row (2.1.1, 3.5.3, 5.2.1, 15.3.1); 9 not met or met only in part (1.3.1, 1.5.1, 3.3.1, 5.2.2, 7.2.4, 14.2.1, 14.3.1, 15.1.1, 15.2.1).
+Level 1, 70 items: 33 not applicable (passwords, signed tokens, OAuth, encryption in transit, databases and WebSockets, none of which Qualcite has, and two that need more than one user); 29 met, four of them "in the main" with the small part that is not said in the row (2.1.1, 3.5.3, 5.2.1, 15.3.1); 8 not met or met only in part (1.3.1, 1.5.1, 5.2.2, 7.2.4, 14.2.1, 14.3.1, 15.1.1, 15.2.1).
