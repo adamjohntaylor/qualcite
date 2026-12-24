@@ -49,7 +49,7 @@ FILES = [
     "docs/CHANGELOG.md",
     "docs/DESIGN.md",                       # README.md links to it
     "docs/HOWTO-*.md",                      # every how-to note
-    "docs/security/*",                      # what was tested, the list of parts, the checklist, the privacy draft (6.4.0)
+    "docs/security/*",                      # what was tested, the list of parts, the checklist, the privacy assessment (6.4.0)
     "tools/setup.ps1",
     "tools/Install-pipeline-requirements.cmd",
     "tools/Create-desktop-shortcut.cmd",

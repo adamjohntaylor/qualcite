@@ -1,6 +1,6 @@
-# Qualcite 6.4.0: privacy impact assessment (a draft for Adam)
+# Qualcite 6.4.0: privacy impact assessment
 
-**Status: a draft, written by an AI session on 24 December 2026 for Dr Adam Taylor to correct and complete.** It describes what the program does with personal information, from its code and its checks. It does not describe any one study. Places marked **[Adam]** are his to fill in; nothing in them has been guessed.
+**Status:** written by an AI session (Claude Code) on 24 December 2026 from the program's code and its checks; corrected and signed off by Dr Adam Taylor the same day. It describes what the program does with personal information. It does not describe any one study.
 
 It covers the program. A study that uses Qualcite still needs its own assessment under its own ethics approval: who the participants are, what they were told, and what the University requires.
 
@@ -8,10 +8,10 @@ It covers the program. A study that uses Qualcite still needs its own assessment
 
 Qualcite is a program that runs on a researcher's own Windows computer. It takes recorded interviews (Zoom's transcript and recording), replaces names and other identifying wording, and produces: an anonymised project that can be coded by hand or by an AI; a research site, on the same computer, where the interviews are read with real names beside their recordings; and files for NVivo.
 
-- Ethics approval reference: **[Adam]**
-- The legal basis for holding the information (for example, the consent given, and the Acts and University policies that apply): **[Adam]**
-- How long the information is kept, and how it is destroyed: **[Adam]**
-- Who, by name or role, the approval lets see identifiable material: **[Adam]**
+- Ethics approval reference: The Ethics approval for a project should be written in the settings for project sites constructed with Qualcite. It will build without them, but data without them should not be trusted at face-value.
+- The legal basis for holding the information (for example, the consent given, and the Acts and University policies that apply): Consent for holding information is based on the HREC Ethics approval held.
+- How long the information is kept, and how it is destroyed: Information is generally to be kept for seven years.
+- Who, by name or role, the approval lets see identifiable material: Only researchers named in HREC Ethics approvals should see data in Qualcite constructed research sites.
 
 ## 2. What is held
 
@@ -34,7 +34,7 @@ Qualcite is a program that runs on a researcher's own Windows computer. It takes
 
 Qualcite keeps two places apart, and refuses to set a project up with one inside the other.
 
-**The locked store** holds everything in the "Yes" rows above. It is a folder `Qualcite-locked\<project>` in the researcher's University OneDrive. A local disk is refused. It is therefore held, and backed up, by Microsoft under the University's agreement **[Adam: confirm the tenancy and where its data is held]**.
+**The locked store** holds everything in the "Yes" rows above. It is a folder `Qualcite-locked\<project>` in the researcher's University OneDrive. A local disk is refused. It is therefore held, and backed up, by Microsoft under the University's agreement Tenancy will differ institution by institution.
 
 **The project folder** holds the anonymised rows only. It is wherever the researcher puts it. It is the one folder that may be handed to an AI tool.
 
@@ -44,7 +44,7 @@ Qualcite keeps two places apart, and refuses to set a project up with one inside
 
 | Who | What they can reach | What stands in the way |
 |---|---|---|
-| The researcher, signed in to Windows | Everything | Windows sign-in; the University's management of the laptop **[Adam]** |
+| The researcher, signed in to Windows | Everything | Windows sign-in; the University's management of the laptop |
 | Another person at the same Windows account | Everything | Nothing in Qualcite. Qualcite has no password of its own |
 | Another program running under the researcher's account (including malware) | Everything: it can read the files directly | **Nothing in Qualcite, and Qualcite does not claim to stop it** |
 | Another program that only asks Qualcite's or a site's address for a page | Since 6.4.0, nothing of the interviews: no page, search file, recording or key except to the window Qualcite itself opened | Fixes 1 and 2 of 6.4.0. Before 6.4.0 it could read every interview from an open site |
@@ -53,7 +53,7 @@ Qualcite keeps two places apart, and refuses to set a project up with one inside
 | An AI tool given the project folder | Anonymised material. Since 6.4.0 it cannot make Qualcite fetch anything from the locked store by changing the project file or planting a link | Fix 4 of 6.4.0. Before 6.4.0 one changed line made *Write the AI export* copy a raw transcript into the export |
 | The outside AI's provider (through Gatehouse) | Only what the researcher adds to a dialogue: anonymised text, the codebook, counts, and what the researcher types | Gatehouse's wall; it is refused while an unreviewed replacement waits. See 5.4 |
 | A co-researcher given a package | A read-only copy of the site with every recording | Only the researcher's choice of whom to give it to. **The package is not encrypted** |
-| Microsoft, as the provider of OneDrive and Windows | The locked store, as stored files | The University's agreement **[Adam]** |
+| Microsoft, as the provider of OneDrive and Windows | The locked store, as stored files | The University's agreement |
 | Other computers on the network | Nothing | Every program listens on `127.0.0.1` only |
 
 ## 5. Each way information leaves the locked store
@@ -64,7 +64,7 @@ Step 3 and the run replace every wording the Anonymisation Table holds and write
 
 ### 5.2 Words typed on the site
 
-A code's name, its description and a note on a coding are typed while reading real names, and are kept in the project folder. **Since 6.4.0** each goes through the table before it is kept, and *Write the AI export* does the same for what was typed earlier. **What remains:** only what the table holds is replaced; a new name typed there passes. Earlier copies of the project file in the project folder's `backups` still hold whatever was typed before 6.4.0 **[Adam: for a real project, these copies may need to be looked through or removed before the folder is given to an AI]**.
+A code's name, its description and a note on a coding are typed while reading real names, and are kept in the project folder. **Since 6.4.0** each goes through the table before it is kept, and *Write the AI export* does the same for what was typed earlier. **What remains:** only what the table holds is replaced; a new name typed there passes. Earlier copies of the project file in the project folder's `backups` still hold whatever was typed before 6.4.0 For a real project, these copies may need to be looked through or removed before the folder is given to an AI..
 
 ### 5.3 To the language model on the same computer
 
@@ -72,11 +72,11 @@ The local model reads raw wording. It is a program on the same computer, reached
 
 ### 5.4 To an outside AI, through Gatehouse
 
-Gatehouse is a separate program and the only part that can reach the internet, at one address. It is given the AI export (anonymised) and its own folder, and refuses the rest. Each turn of a dialogue sends: fixed rules, the researcher's description of the study, the codebook, counts, and interview text only where the researcher adds it. **The description of the study and what the researcher types are sent as typed** (Adam's decision, 16 December 2026): a name typed there goes to the provider. What the provider keeps, and for how long, is the provider's: Help gives the provider's own statements **[Adam: check them against the approval]**. **Since 6.4.0** the API key is forgotten if the address is changed, so it cannot be sent to an address it was not typed for.
+Gatehouse is a separate program and the only part that can reach the internet, at one address. It is given the AI export (anonymised) and its own folder, and refuses the rest. Each turn of a dialogue sends: fixed rules, the researcher's description of the study, the codebook, counts, and interview text only where the researcher adds it. **The description of the study and what the researcher types are sent as typed** (Adam's decision, 16 December 2026): a name typed there goes to the provider. What the provider keeps, and for how long, is the provider's: Help gives the provider's own statements and this Help text can be easily adjusted by the researcher in ../Qualcite/app/ui/help.txt. **Since 6.4.0** the API key is forgotten if the address is changed, so it cannot be sent to an address it was not typed for.
 
 ### 5.5 To a co-researcher, as a package
 
-A dated folder and zip: the site, read-only, with every recording, opened on another computer with no program. It carries the approval reference and the names of its holders on every page. **It is not encrypted, and nothing stops it being copied.** How it is carried (a University share, an encrypted drive) is outside Qualcite **[Adam]**.
+A dated folder and zip: the site, read-only, with every recording, opened on another computer with no program. It carries the approval reference and the names of its holders on every page. **It is not encrypted, and nothing stops it being copied.** How it is carried (a University share, an encrypted drive) is outside Qualcite.
 
 ### 5.6 To NVivo
 
@@ -103,19 +103,18 @@ Replacing names does not make people unidentifiable. This matters most in a smal
 
 **What Qualcite does about it:** the table can hold any wording, not only names, so a role, a place or an event can be replaced where the researcher lists it; the local model's draft suggests organisations and places as well as people. **What it does not do:** it does not measure how identifiable a passage is, does not warn about a small group, and does not generalise roles, dates or numbers by itself.
 
-**What reduces the risk, and is the researcher's to do [Adam]:**
+**What reduces the risk, and is the researcher's to do:**
 
 - Read each anonymised interview of a small group once with this list in hand, before any outside AI sees it.
 - Replace or generalise role, sector, place, dates and numbers where together they point to one person; consider whether group codes should be used at all for a group of fewer than about five.
 - Decide what quotations may be published, and whether composite or paraphrased quotations are needed for the smallest groups.
-- Tell participants plainly, in the consent, that in a small field they may be recognisable from what they say.
 - Treat the anonymised project as **confidential, not public**, whatever has been replaced.
 
 ## 7. Risks, and what reduces them
 
 | Risk | How likely, in the writer's view | What reduces it | What remains |
 |---|---|---|---|
-| Malware or another person on the researcher's account reads the locked store | Depends on the computer's own protection **[Adam]** | University management of the laptop; Windows sign-in and disk encryption **[Adam: confirm BitLocker]** | Not reduced by Qualcite |
+| Malware or another person on the researcher's account reads the locked store | Depends on the computer's own protection | University management of the laptop; Windows sign-in and disk encryption | Not reduced by Qualcite |
 | A participant is recognised from anonymised text by role, event or place | Real for a small group | Section 6 | Cannot be removed by a program |
 | A name the table does not hold reaches an outside AI | Possible | Review of the table; the optional second look; the researcher reading the export | A missed name goes out |
 | The researcher types a name into a dialogue with the outside AI or the study's description | Possible | Help says so | Sent as typed |

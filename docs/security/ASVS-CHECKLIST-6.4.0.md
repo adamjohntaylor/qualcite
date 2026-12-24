@@ -145,7 +145,7 @@ Each item is **met**, **not met** or **not applicable**. "Met in part" is counte
 | 13.2.4 | A list of what it may connect to, enforced | Met | The same; Gatehouse's wall |
 | 13.3.1 | Secrets in a vault, not in files | Not met | Gatehouse's API key and the model server's key are in files, outside Qualcite's folder and every project folder. Windows' own store for secrets is not used |
 | 13.4.2 to 13.4.5 | No debug mode, folder listings, TRACE or stray documentation | Met | None exists; an error returns a plain line. An unexpected fault returns the kind of error and its message, not a trace |
-| 14.1.1, 14.1.2 | Sensitive data is named and its protection written down | Met | `CLAUDE-reference.md` (the locked store and the project folder); `PRIVACY-IMPACT-ASSESSMENT-DRAFT.md` |
+| 14.1.1, 14.1.2 | Sensitive data is named and its protection written down | Met | `CLAUDE-reference.md` (the locked store and the project folder); `PRIVACY-IMPACT-ASSESSMENT-6.4.0.md` |
 | 14.2.3 | Sensitive data is not sent to untrusted parties | Met for what was tested | Nothing is sent anywhere by the main program. What Gatehouse sends is anonymised text the researcher chooses. Not yet watched from outside the program (see the test report, "not run") |
 | 14.3.2 | `Cache-Control: no-store` | Met | On every answer of all three programs |
 | 14.3.3 | Nothing sensitive in the browser's storage | Not met in part | Recent searches on a site's Search page, as 14.3.1. The run's key is in session storage, which the standard allows for a session's token |
