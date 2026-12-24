@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use Qualcite in research, please cite it as below."
+type: software
+title: "Qualcite: A research tool for qualitative researchers"
+authors:
+  - family-names: Taylor
+    given-names: "Adam J."
+    affiliation: "The University of Melbourne"
+doi: 10.26188/35471080
+url: "https://doi.org/10.26188/35471080"
+repository-code: "https://github.com/adamjohntaylor/qualcite"
+license: CC-BY-NC-SA-4.0
+preferred-citation:
+  type: software
+  title: "Qualcite: A research tool for qualitative researchers"
+  authors:
+    - family-names: Taylor
+      given-names: "Adam J."
+  year: 2026
+  publisher:
+    name: "The University of Melbourne"
+  doi: 10.26188/35471080
+  url: "https://doi.org/10.26188/35471080"

@@ -48,9 +48,11 @@ FILES = [
     "Setup.cmd",                            # sets a new computer up (tools/setup.ps1)
     "README.md",
     "LICENSE",
+    "CITATION.cff",                         # how to cite Qualcite (6.5.1)
     "docs/CHANGELOG.md",
     "docs/DESIGN.md",                       # README.md links to it
     "docs/HOWTO-*.md",                      # every how-to note
+    "docs/ethics/*",                        # the ethics pack for researchers (6.5.1)
     "docs/security/*",                      # what was tested, the list of parts, the checklist, the privacy assessment (6.4.0)
     "tools/setup.ps1",
     "tools/Install-pipeline-requirements.cmd",

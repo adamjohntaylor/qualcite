@@ -10,6 +10,11 @@ How to read it:
 
 ## Version 6
 
+- 6.5.1 (2026-12-24): **An ethics pack for researchers, and how to cite Qualcite.** Nothing in how Qualcite works has changed.
+  - **`docs/ethics/ETHICS-PACK.md`** is new. It is for a researcher who has to describe Qualcite to a Human Research Ethics Committee: paragraphs to adapt for the application, the data management plan and the participant information statement; answers to the eight questions of NHMRC's guide for research involving AI; what to call the anonymised copies (coded, not de-identified); the evidence on how well the anonymisation works, measured on an invented study, and what it misses; a way to check a sample of your own study and report it; and a plain list of what Qualcite does not do.
+  - **How to cite Qualcite** is in `README.md`, in the pack, and in a new file, `CITATION.cff`: Taylor, A. J. (2026). *Qualcite: A research tool for qualitative researchers* [Software]. The University of Melbourne. https://doi.org/10.26188/35471080
+  - **What you need to do:** nothing. A copy at 6.5.0 takes this version from its Settings page: *Check latest version*, then *Update available*.
+
 - 6.5.0 (2026-12-24): **Qualcite can check for a newer version and install it, from the Settings page.** The first thing on the Settings page, above the cards, is the link *Check latest version*.
   - **The first press checks.** Qualcite asks GitHub, where it is published, which version is the latest, and says beside the link whether you have it. **The second press updates:** where a newer version is published the link reads *Update available*, with both numbers and a link to what has changed. Press it again and Qualcite downloads that version, checks that the download is the file GitHub published, closes, puts the new program files in place in the same folder, and opens again by itself.
   - **Qualcite contacts GitHub only when you press the link.** It never checks by itself. A check sends the question and nothing else. GitHub sees this computer's internet address, as any website does. No research data is sent. This is the one thing Qualcite's own program files ask of the internet; it is done by a small separate program (the folder `updater`), and the main program still connects to nothing but the local model.

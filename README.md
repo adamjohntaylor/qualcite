@@ -149,6 +149,7 @@ Help, at the top of every page of Qualcite, is the first place to look. The note
 
 | For | Read |
 |---|---|
+| Writing an ethics application, a data management plan and words for participants | `docs/ethics/ETHICS-PACK.md` |
 | Setting a computer up | `docs/HOWTO-setup.md` |
 | Updating to a newer version | `docs/HOWTO-update.md` |
 | The Workflow page, card by card | `docs/HOWTO-workflow-page.md` |
@@ -171,7 +172,7 @@ Help, at the top of every page of Qualcite, is the first place to look. The note
 |---|---|
 | `Qualcite.cmd` | Starts Qualcite. The only file you need to double-click once Setup has run |
 | `Setup.cmd` | Sets a computer up. Safe to run again |
-| `README.md`, `LICENSE` | This file, and the licence's full legal code |
+| `README.md`, `LICENSE`, `CITATION.cff` | This file, the licence's full legal code, and how to cite Qualcite |
 | `app` | The program, its pages (`app\ui`), and what every built site carries |
 | `gatehouse` | Gatehouse, a program of its own |
 | `updater` | The updater, a program of its own: the only part that asks GitHub for a newer version, and only when you press the link |
@@ -200,6 +201,16 @@ lists the commands, and `py -3 -B app\qualcite.py run --help` (for example) says
 - A study is built again as a new project, keeping its table and decisions, with the command `carry` (Help, *Building a study again as a new project*).
 - A site built before version 6.1.0 opens in your browser beside a green window until it is built again.
 - An address or bookmark that opened Qualcite or a site before version 6.4.0 no longer does. Open each as described under *Starting and stopping*.
+
+## Citing Qualcite
+
+Taylor, A. J. (2026). *Qualcite: A research tool for qualitative researchers* [Software]. The University of Melbourne. https://doi.org/10.26188/35471080
+
+Give the version you used as well (it is at the foot of every page), and the language model, which the report of each run names. `docs/ethics/ETHICS-PACK.md` has a paragraph for a methods section.
+
+## Ethics
+
+`docs/ethics/ETHICS-PACK.md` is written for a researcher who has to describe Qualcite to an ethics committee. It has paragraphs to adapt for the application, the data management plan and the participant information statement; answers to NHMRC's questions about research involving AI; the evidence on how well the anonymisation works and what it misses; and a way to check your own study. It describes the program, not your study, and it is not ethics approval.
 
 ## Licence
 
