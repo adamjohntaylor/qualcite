@@ -10,6 +10,7 @@ How to read it:
 
 ## Version 6
 
+- 6.5.3 (2026-12-25): **A clearer message from *Check latest version*.** Where the program files in the Qualcite folder were changed while Qualcite was open (a copy kept with git, brought up to date in the meantime), the link said only that the updater gave no answer. It now says that the files are already the newer version and that Qualcite should be closed and started again.
 - 6.5.2 (2026-12-25): **Each section of Help ends with a link, *Back to top*, at the right**, above the line that divides it from the next section. The words are in `wording.txt`.
 - 6.5.1 (2026-12-24): **An ethics pack for researchers, and how to cite Qualcite.** Nothing in how Qualcite works has changed.
   - **`docs/ethics/ETHICS-PACK.md`** is new. It is for a researcher who has to describe Qualcite to a Human Research Ethics Committee: paragraphs to adapt for the application, the data management plan and the participant information statement; answers to the eight questions of NHMRC's guide for research involving AI; what to call the anonymised copies (coded, not de-identified); the evidence on how well the anonymisation works, measured on an invented study, and what it misses; a way to check a sample of your own study and report it; and a plain list of what Qualcite does not do.

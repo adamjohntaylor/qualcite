@@ -757,6 +757,15 @@ class ApartFromTheApp(unittest.TestCase):
         self.assertEqual(self.imports(door), {"json", "os", "re", "subprocess", "sys", "threading", "model"})
         self.assertEqual(updatedoor.command("check"), [sys.executable, "-B", os.path.join(ROOT, "updater", "updater.py"), "check"])
         self.assertEqual(updatedoor.command("fetch")[3:], ["fetch"])             # one word; no path, address or version
+        # 6.5.3: files changed under a Qualcite that is open are said to be so, in plain words
+        said = updatedoor.stale({"ok": True, "have": "6.10.0", "latest": "6.10.0"}, "6.9.0")
+        self.assertIn("already version 6.10.0", said)
+        self.assertIn("still running version 6.9.0", said)
+        self.assertIn("start it again", said)
+        self.assertIsNone(updatedoor.stale({"ok": True, "have": "6.9.0"}, "6.9.0"))
+        self.assertIsNone(updatedoor.stale({"ok": False, "said": "x", "have": "6.10.0"}, "6.9.0"))
+        self.assertIsNone(updatedoor.stale({"ok": True, "have": "<b>6.10.0"}, "6.9.0"))
+        self.assertIsNone(updatedoor.stale(None, "6.9.0"))
         cmd = updatedoor.swap_command("2026-12-24_101500_6.9.0-to-6.10.0", 4321, "anything else")
         self.assertEqual(cmd[1:], ["-B", os.path.join(ROOT, "updates", "2026-12-24_101500_6.9.0-to-6.10.0", "updater.py"),
                                    "swap", "4321", "window"])

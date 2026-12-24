@@ -39,6 +39,10 @@ VERSION_RX = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}$")
 WORK_RX = re.compile(r"\d{4}-\d\d-\d\d_\d{6}_\d{1,4}\.\d{1,4}\.\d{1,4}-to-\d{1,4}\.\d{1,4}\.\d{1,4}$")
 NOT_THERE = "The updater is not in Qualcite's folder, so Qualcite cannot check for a newer version from here."
 NO_ANSWER = "GitHub did not answer in time."
+# 6.5.3: the program files were changed while this Qualcite was open (by git, or by hand), so the files
+# and what is running are two versions. Found by Adam, who was told only "The updater gave no answer."
+STALE = ("The program files in the Qualcite folder are already version %s, and this window is still running "
+         "version %s. Close Qualcite and start it again.")
 STEPS = ("ask", "download", "verify", "unpack", "git")
 
 
@@ -73,6 +77,13 @@ def _line(raw):
 
 def _said(d, otherwise):
     return str(d.get("said") or otherwise)[:400] if isinstance(d, dict) else otherwise
+
+
+def stale(d, running):
+    """The sentence for an updater that found another version in the folder than the one
+    that is running; None where that is not what happened."""
+    have = str(d.get("have")) if isinstance(d, dict) and d.get("ok") is True else ""
+    return STALE % (have, running) if VERSION_RX.match(have) and have != running else None
 
 
 def last():
@@ -130,7 +141,7 @@ class Update:
             d = None
         if not d or d.get("ok") is not True or not VERSION_RX.match(str(d.get("latest"))) \
                 or d.get("have") != model.VERSION:
-            return dict(self.status(), could_not=_said(d, "The updater gave no answer."))
+            return dict(self.status(), could_not=stale(d, model.VERSION) or _said(d, "The updater gave no answer."))
         with self.lock:
             self.found = {"have": model.VERSION, "latest": d["latest"], "newer": d.get("newer") is True,
                           "notes": NOTES % d["latest"]}
