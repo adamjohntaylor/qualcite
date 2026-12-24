@@ -31,7 +31,8 @@ from test_app import Server             # noqa: E402
 ENDINGS = (".heading", ".sub-heading", ".button", ".label", ".pop-up-hint", ".pop-up-title", ".pop-up",
            ".question-title", ".question")
 LINKS = r'href="#/help/([a-z0-9-]+)"' 
-FILLED = {"n", "where", "ai", "ai_user", "if_groups"}     # the {names} the page fills in
+FILLED = {"n", "where", "ai", "ai_user", "if_groups",     # the {names} the page fills in
+          "have", "latest", "from", "when"}                # 6.5.0: the versions and the date of an update
 
 
 def read(*parts):

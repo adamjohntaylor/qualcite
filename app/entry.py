@@ -171,9 +171,15 @@ def same(given, want):
 
 
 # -- the word a second start must carry to have the running program show itself ----------
-def _word_file(kind, port):
+def run_folder():
+    """Where each running Qualcite and each open site keeps its word, in a file named for
+    its kind and port."""
     base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    return os.path.join(base, "Qualcite", "run", "%s-%d.txt" % (kind, int(port)))
+    return os.path.join(base, "Qualcite", "run")
+
+
+def _word_file(kind, port):
+    return os.path.join(run_folder(), "%s-%d.txt" % (kind, int(port)))
 
 
 def keep_word(kind, port):

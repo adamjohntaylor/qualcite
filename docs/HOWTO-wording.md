@@ -133,8 +133,8 @@ A blank line starts a new block. A line in a list or table that begins with none
 ## Three things to know
 
 - **A renamed heading or button is still named elsewhere.** Other pop-ups say things like *click Sort the inbox*; so do Help, some sentences Qualcite puts together, and the how-to notes in `docs`. Search `wording.txt` and `help.txt` for the old words and change them there too. The sentences in the program, and the notes, will still use the old name.
-- **Your changes are in this Qualcite folder only.** A newer release comes with its own `wording.txt` and `help.txt`, and is unzipped to a new folder (`docs/HOWTO-setup.md`). Make your changes again in the new files. Do not copy an old file over a new one: the new one may hold names the old one lacks, and each would show on the page as a name in square brackets.
-- **If your Qualcite folder is a copy of the GitHub repository kept with git,** and not a release, git counts each edit as a change of yours: commit it before you next update the folder.
+- **Your changes are in this Qualcite folder only.** A newer version comes with its own `wording.txt` and `help.txt`. An update made from the Settings page (`docs/HOWTO-update.md`) puts the new files in, keeps yours as you left them in a dated folder in `updates`, and tells you where. A release unzipped by hand goes to a new folder (`docs/HOWTO-setup.md`). Either way, make your changes again in the new files. Do not copy an old file over a new one: the new one may hold names the old one lacks, and each would show on the page as a name in square brackets.
+- **If your Qualcite folder is a copy of the GitHub repository kept with git,** and not a release, git counts each edit as a change of yours: commit it before you next update the folder. Until you do, *Check latest version* changes nothing and says so.
 
 ## When it goes wrong
 

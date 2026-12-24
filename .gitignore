@@ -24,3 +24,6 @@ config/archive/
 /media/
 # the production copy built by tools/make_release.py
 /dist/
+# what the updater keeps on this computer: the earlier program files of each update, and how the last one went
+/updates/
+/release.json

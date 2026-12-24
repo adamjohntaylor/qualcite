@@ -11,7 +11,9 @@ This file says what Qualcite does and does not do, what it needs, how to install
 
 ## What it does, and what it does not
 
-**It works on this computer.** Qualcite answers only to the computer it runs on and makes no connection to the internet. The names are found, the wording is tidied and misheard names are looked for by a language model that runs on this same computer (the local model). No transcript text leaves the computer in any of this.
+**It works on this computer.** Qualcite answers only to the computer it runs on, and none of its work is done over the internet. The names are found, the wording is tidied and misheard names are looked for by a language model that runs on this same computer (the local model). No transcript text leaves the computer in any of this.
+
+**It contacts the internet for one thing of its own, and only when you ask.** The link *Check latest version* on the Settings page asks GitHub which version of Qualcite is the latest, and a second press installs it. GitHub sees this computer's internet address, as any website does. No research data is sent: only the question. Qualcite never checks by itself. See *Updating* below.
 
 **An outside AI is optional, and is given anonymised text only.** There are two ways, and both are your choice:
 
@@ -35,7 +37,7 @@ This file says what Qualcite does and does not do, what it needs, how to install
 | OneDrive, signed in | The locked store, which holds everything identifiable, is kept in your OneDrive folder. A local disk is not accepted |
 | Memory | 16 GB or more, for the local model |
 | Disk | About 8 GB free on the drive that holds your user folder (the model file alone is 5.7 GB), and room for your recordings |
-| Internet | For setting up only |
+| Internet | For setting up, and for *Check latest version* when you press it. Not needed for the work itself |
 | Excel | To fill in the review workbook and read the Anonymisation Table, which are `.xlsx` files |
 
 `Setup.cmd` installs the rest for your Windows user, with no administrator rights: Python 3.13 and two add-ons (`openpyxl`, `lxml`), the model server (llama.cpp), the language model, and ffmpeg.
@@ -62,6 +64,18 @@ The whole of it, with what Setup installs and where, and what to do when it stop
 `Qualcite.cmd console` starts Qualcite the other way: a blue window stays open and Qualcite opens in your browser. The address the blue window prints works once, within ten minutes; press Enter in the blue window to open Qualcite another time. Close the blue window to stop.
 
 Qualcite uses port 8791 on this computer, and a site 8792. If another program has the port, the next free one is taken.
+
+## Updating
+
+On the **Settings** page, the first thing above the cards is the link **Check latest version**.
+
+- **The first press checks.** Qualcite asks GitHub which version is the latest published, and says beside the link whether you have it.
+- **The second press updates.** Where a newer version is published the link reads **Update available**. Press it again: Qualcite downloads that version, checks that the download is the file GitHub published, closes, puts the new program files in place in the same folder, and opens again by itself.
+- **Nothing of yours is touched:** not a project folder, a locked store, the `config` folder, Gatehouse's settings or the local model. The program files of the version you had are kept in a dated folder in `updates`. If the update fails, they are put back and the old version is started.
+- **Qualcite contacts GitHub only when you press the link.** A check sends the question and nothing else; GitHub sees this computer's internet address.
+- **A copy of version 6.4.3 or earlier has no link.** Bring it to the newest version once by hand (`docs/HOWTO-setup.md`, *A newer release*).
+
+The whole of it is in `docs/HOWTO-update.md`.
 
 ## The workflow in brief
 
@@ -114,7 +128,7 @@ Every project has two places, and neither is inside the other.
 
 ### What never leaves the computer
 
-Raw transcripts, recordings, the Anonymisation Table, the review workbook, the audit records, the tidied wording and the site are read and written on this computer only. Qualcite sends them nowhere. (OneDrive, where the locked store is kept, synchronises them to your OneDrive account as it does any other file.)
+Raw transcripts, recordings, the Anonymisation Table, the review workbook, the audit records, the tidied wording and the site are read and written on this computer only. Qualcite sends them nowhere. A check for a newer version sends none of them, and nothing about them. (OneDrive, where the locked store is kept, synchronises them to your OneDrive account as it does any other file.)
 
 What can leave, and only when you do it yourself:
 
@@ -136,6 +150,7 @@ Help, at the top of every page of Qualcite, is the first place to look. The note
 | For | Read |
 |---|---|
 | Setting a computer up | `docs/HOWTO-setup.md` |
+| Updating to a newer version | `docs/HOWTO-update.md` |
 | The Workflow page, card by card | `docs/HOWTO-workflow-page.md` |
 | The progress bars of the run | `docs/HOWTO-run-progress.md` |
 | The factory picture | `docs/HOWTO-factory-picture.md` |
@@ -159,6 +174,9 @@ Help, at the top of every page of Qualcite, is the first place to look. The note
 | `README.md`, `LICENSE` | This file, and the licence's full legal code |
 | `app` | The program, its pages (`app\ui`), and what every built site carries |
 | `gatehouse` | Gatehouse, a program of its own |
+| `updater` | The updater, a program of its own: the only part that asks GitHub for a newer version, and only when you press the link |
+| `release.json` | The list of this release's files, which the updater reads |
+| `updates` | Made on your computer by an update: the program files of the version before it, and how the last update went |
 | `docs` | The documents listed above |
 | `tools` | `setup.ps1` (run by `Setup.cmd`), `Install-pipeline-requirements.cmd` and `Create-desktop-shortcut.cmd` (each also done by Setup), and three tools you run yourself in PowerShell: `word_to_vtt.py`, `recordings_check.py` and `table_added.py` |
 | `config` | Made on your computer: the list of your projects and where each locked store is, and the local model's settings and key. Not shared; leave it where it is |

@@ -201,6 +201,11 @@ class Door:
             self._shut(w["proc"])
         return {"running": False, "port": 0}
 
+    def any_open(self):
+        """True while a Gatehouse this run started is running (6.5.0: no update then)."""
+        with self.lock:
+            return any(self._alive(pid) for pid in list(self.open))
+
     def stop_all(self):
         with self.lock:
             all_, self.open = list(self.open.values()), {}

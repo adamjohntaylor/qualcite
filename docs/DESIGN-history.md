@@ -1107,3 +1107,46 @@ Found on 6.3.1 the same day and added by Adam: a program that had the workflow's
 ### Checks
 
 `tests/test_security.py` (fixes 3 and 4), `tests/test_site.py` (`test_the_site_shows_nothing_without_the_pass` and its neighbours), `tests/test_app.py` (`Requests`), `tests/test_gatehouse.py` (the key forgotten; the page let in by a ticket; the hard link). Each fails on 6.3.1. The checks themselves are let in as a researcher is: the workflow by the address it prints, a site by a ticket its program makes, Gatehouse by a ticket asked for down its pipe. The retest also points a browser that has the site and Qualcite open at a listener on another port, which must be sent nothing that opens either.
+
+## 25. A newer version, asked for and installed from the Settings page (6.5.0, 2026-12-24)
+
+**Decided by Adam on 24 December 2026: a third amendment to "No network".** The first was the local model (section 16, 2.9.0); the second Gatehouse (section 18, 3.2.2). The third: **the updater**, the folder `updater`, a program of its own, may connect to GitHub, and to nowhere else, when the researcher presses the link *Check latest version* on the Settings page. The main program is unchanged: `tests/test_localmodel.py` was not loosened and still fails if any module of `app/` could connect anywhere but to the model server on this computer.
+
+### What was asked for
+
+A link that is the first entry on the Settings page, above every card, and nothing about updates anywhere else. The first press checks; the second updates, with no confirmation box (a sentence beside *Update available* says what will happen). GitHub is contacted only when the link is pressed: no check at start, no timer, no reminder. The latest version is the latest **published release**, compared as numbers; a copy newer than the latest release has the latest; nothing goes backwards.
+
+### What was built
+
+- **`updater/updater.py`**, one file, standard library, imports nothing of `app/` or `gatehouse/`. Commands, each printing lines of JSON: `check`; `fetch` (make an update ready, changing nothing of the program); `swap PID MODE` and `recover`, both run from a COPY of the file placed in the dated folder, so that it never runs from a file it replaces.
+- **Where it connects** (`permitted`, `_connect`, `ask`): `https://api.github.com` (the latest release, `/repos/adamjohntaylor/qualcite/releases/latest`; and the zip by its number, `/releases/assets/<id>`, never by an address taken from GitHub's answer), and `https://release-assets.githubusercontent.com`, the host GitHub redirected the download to when asked on 2026-12-24 (asked both by the API's address and by the browser's: the same host). One redirect, for a download only, to that host only. No key, no identifier: the headers are `User-Agent: Qualcite-updater`, `Accept`, `Accept-Encoding`, `X-GitHub-Api-Version`. The computer's proxy is honoured (`urllib.request.getproxies`, the environment's or the one set in Windows; a CONNECT tunnel, GitHub's certificate still checked). A PAC script is not read: a known limit.
+- **`app/updatedoor.py`**, the main program's side, as `gatehousedoor.py`: starts the updater with one word, reads its lines, starts the copy that makes the swap. No connection. `qualcite.py`: `GET /api/update` (where things stand; asks nobody), `POST /api/update/check`, `POST /api/update/go`. Neither uses anything the page sends. They pass the checks of every request since 6.4.0.
+- **`release.json`**, written by `tools/make_release.py` into each release: version, every file with its SHA-256, and `needs` (`python`, `packages`, `setup`). This is the list of files inside a release that the updater needs to move away what a later release no longer has, and to notice a file changed on the computer.
+- **The swap** (`keep_old`, `put_new`, `put_back`, `swap`, `recover`): every old file is copied into `updates/<date>_<old>-to-<new>/old` first; then each new file is put in place by one rename over the old. No file is ever missing or half-written. `updates/unfinished.txt` holds the dated folder's name for as long as the folder may hold a mixture, and `Qualcite.cmd` runs `recover` from the copy before it starts Qualcite when that file is there. (First built as `unfinished.cmd`, a batch file that the launcher called; a batch file cannot take itself away while it runs, found by the check of the power cut.) The copy holds `swapping.lock` locked while it works, so that a start in the middle waits and does not undo a swap under way.
+- **After the swap** the copy starts `Qualcite.cmd` (by its whole path) and waits up to ninety seconds for a file in `%LOCALAPPDATA%\Qualcite\run` named for a Qualcite started since; if none comes, the old files are put back and the old version started. This was met for real during the checks: the new version was not started (the launcher was named without its folder, and Windows was set not to look there), and the old version was put back.
+- **What must be said when no page is open to say it** (the update failed; edited words were kept; the version needs Setup) is said in a Windows message box once Qualcite has been started again, and on the Settings page from `updates/last.json`.
+
+### The clone: the release's commit, not the tip of `main`
+
+Adam asked for a decision between the two. **The release's tagged commit**, fast-forward only (`git merge --ff-only refs/tags/vX.Y.Z`). The link promises the latest published release, and the tip of `main` may hold work pushed from another computer that is not yet checked or tagged; `Qualcite-UPDATE.cmd` remains the way to take the tip. A clone at or past the tag has the latest version. Uncommitted changes or unpushed commits: nothing changed, `Qualcite-PUSH.cmd` named. git is run with no credential helper, only on `main`, only where `origin` is Qualcite's repository on GitHub. A clone that fails to start after the merge is not moved back: only a release copy is.
+
+### Where the code made the brief unwise, and what was done
+
+- **The test that stops the window closing during work** (`busy`) did not cover Gatehouse open, a built site open, or another Qualcite. `update_blocked` adds them. A site and another Qualcite are found by the files each keeps in `%LOCALAPPDATA%\Qualcite\run` while it runs, each port then asked on `127.0.0.1` (a program stopped by force leaves its file: the laptop held 235). `qualcite_on` became `asked_on`, still the one `HTTPConnection("127.0.0.1", ...)` of the file.
+- **"If the new release needs something this computer lacks, say so and point to Setup.cmd."** The newer `Setup.cmd` arrives only with the new files, so the update is made and the message follows it. Only a Python that is too old stops the update before anything changes.
+- **The header's hint** on every page said *Nothing is sent anywhere*; it now says *Nothing of your research is sent anywhere* (`app/ui/index.html`).
+
+### What points the updater at the checks' stand-in
+
+`QUALCITE_UPDATE_STANDIN=http://127.0.0.1:<port>`, honoured only where `tests/fake_github.py` is in the program folder the updater runs from (`stand_in`). A release has no `tests` folder; the page cannot set the environment; and the address can only be this computer. With the stand-in on, a clone's origin must be a folder on this computer, so a check can never move a clone of the real repository.
+
+### Checks
+
+`tests/test_updater.py` (48 checks: the versions; the one address; when it cannot check; the download; the swap, a failure half-way, a power cut; the clone; apart from the app; from the page, including one whole update on a temporary copy with no window). `tests/browser_update.py` (32 checks of the link in each state, run by itself). One whole update in a real Edge window, in a kept profile, in `scratch/update-2026-12-24` (never in git): a release unzipped as 6.4.9, taken to 6.5.0 through the page. Edge keeps a page's contents from other programs unless it is started with a debugging switch, so for that trial Edge was started through a wrapper adding the switch; closing a window started directly, by the number of the Edge that was started, was tried separately.
+
+### Known limits
+
+- A PAC script is not read.
+- An update is as trustworthy as what is published under the repository's name on GitHub; the digest shows the download is that file, not that the file is good.
+- A fault in a released updater can be put right only by hand on each computer, since the copy that makes the swap is the old version's.
+- Copies of 6.4.3 or earlier have no link.

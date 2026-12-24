@@ -499,7 +499,7 @@ def main():
             with open(help_file, encoding="utf-8") as f:
                 help_shipped = f.read()
             changed = help_shipped.replace("[help.places.heading]\nWhere things are kept", "[help.places.heading]\nWhere everything lives")
-            changed = changed.replace("[help.start.text]\n- **Start:**", "[help.start.text]\n- **Begin:**")
+            changed = changed.replace("\n- **Start:** double-click", "\n- **Begin:** double-click")    # (its second line since 6.4.2)
             with open(help_file, "w", encoding="utf-8", newline="\r\n") as f:
                 f.write("\ufeff" + changed)
             page.goto(base + "#/help/places")

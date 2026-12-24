@@ -699,3 +699,7 @@ body:has(main.fp-both) #credit{max-width:none}
 /* 6.4.0: what a window Qualcite did not open is shown */
 #not-let-in { max-width: 34em; margin: 12vh auto 0; background: #fff; border: 1px solid #d5d9df; border-radius: 8px; padding: 22px 28px 14px; }
 #not-let-in h1 { font-size: 20px; margin: 0 0 10px; }
+/* 6.5.0: the link Check latest version, the first entry on the Settings page */
+#upd{max-width:760px;margin:0 0 14px}#upd-line{margin:0 0 6px}#upd-go{font-weight:600;font-size:15px}
+#upd-line .info{margin-left:6px}#upd-go:disabled{color:var(--muted);cursor:default;text-decoration:none}#upd-info{margin-left:6px;color:var(--muted)}
+#upd-more p{margin:0 0 6px}#upd-more .notice,#upd-more .error{margin:6px 0}

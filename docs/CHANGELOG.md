@@ -10,6 +10,16 @@ How to read it:
 
 ## Version 6
 
+- 6.5.0 (2026-12-24): **Qualcite can check for a newer version and install it, from the Settings page.** The first thing on the Settings page, above the cards, is the link *Check latest version*.
+  - **The first press checks.** Qualcite asks GitHub, where it is published, which version is the latest, and says beside the link whether you have it. **The second press updates:** where a newer version is published the link reads *Update available*, with both numbers and a link to what has changed. Press it again and Qualcite downloads that version, checks that the download is the file GitHub published, closes, puts the new program files in place in the same folder, and opens again by itself.
+  - **Qualcite contacts GitHub only when you press the link.** It never checks by itself. A check sends the question and nothing else. GitHub sees this computer's internet address, as any website does. No research data is sent. This is the one thing Qualcite's own program files ask of the internet; it is done by a small separate program (the folder `updater`), and the main program still connects to nothing but the local model.
+  - **Nothing of yours is touched:** not a project folder, a locked store, the `config` folder (so Qualcite still knows your projects afterwards), Gatehouse's settings or the local model. The program files of the version you had are kept in a dated folder in `updates`, in the Qualcite folder.
+  - **If an update fails, the version you had is put back and started,** and a box says so. If the computer is turned off in the middle, the version you had is put back the next time you start Qualcite.
+  - **If you had changed `wording.txt` or `help.txt`,** the new version's file goes in, yours is kept in that dated folder, and you are told where.
+  - **An update is not made while Qualcite is working, or while Gatehouse or a built site is open.** The link says what to finish or close first.
+  - **What you need to do:** nothing, from this version on. **A copy of version 6.4.3 or earlier has no link:** bring it to this version once by hand, as `docs/HOWTO-setup.md` describes under *A newer release*. A new note, `docs/HOWTO-update.md`, describes the link in full, including what to tell whoever looks after the network.
+  - On a network whose proxy is set only by an automatic configuration script, the link cannot reach GitHub and says so; update by hand there.
+
 - 6.4.3 (2026-12-24): **The AI you use by copy and paste is called *Outside AI* until you name it.** It was called *Spark*, one university's service. The name is set on the Settings page and is a name only: Qualcite never contacts that AI.
   - **If you relied on the name *Spark* without ever setting it:** type it on the Settings page, card *This project*, or codings brought back by copy and paste from now on are recorded under *Outside AI (auto)*. Codings already recorded keep the name they have. A project where a name was set is not affected.
   - The privacy impact assessment in `docs/security/` is brought up to date for what changed in 6.4.1.

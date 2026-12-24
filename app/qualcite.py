@@ -67,6 +67,7 @@ work is done by the modules beside it:
     tidying.py    the wording tidied by the model; twin.py, the anonymised twins; secondlook.py
     nvivo.py      the identifiable NVivo file with recordings
     answers.py    answers pasted back from the researcher's AI; gatehousedoor.py starts Gatehouse
+    updatedoor.py starts the updater (the folder `updater`), which alone asks GitHub for a newer version
     wording.py    the fixed words of the pages and Help, read from app/ui/wording.txt and help.txt, which the researcher can edit
     siteserve.py  a built site's own program (not used by this file)
 """
@@ -115,6 +116,7 @@ import twin                                       # noqa: E402
 import unattended                                 # noqa: E402
 import wording                                    # noqa: E402
 import gatehousedoor                               # noqa: E402
+import updatedoor                                 # noqa: E402
 import window                                    # noqa: E402
 from model import ModelError                      # noqa: E402
 from study import Study                  # noqa: E402
@@ -761,18 +763,91 @@ IN_HAND_GUARD = threading.Lock()
 OUTSIDE = ("https://", )                          # what a link out of Qualcite's window may open in the browser
 
 
-def busy():
+def busy(own=0):
     """True while Qualcite is doing something that closing its window must not cut short:
     a draft, a run or one part of it, a second look, a package being written, the .qdpx
     file being brought up to date, or a change a page has asked for and not yet had its
-    answer to (building the site is one of those)."""
+    answer to (building the site is one of those). `own`: the changes in hand that are the
+    asker's own request (1 where a request asks this of itself). Since 6.5.0 an update being
+    made ready counts too: closing the window does not cut it short."""
     for kind in (DRAFTING, RUNNING, LOOKING, BUNDLING):
         if any(j.get("running") for j in list(kind.jobs.values())):
             return True
     with AUTO.guard:
         if AUTO.timers or AUTO.busy:
             return True
-    return IN_HAND["n"] > 0
+    return IN_HAND["n"] > own or UPDATING.state != "idle"
+
+
+# ==========================================================================
+# A newer version (6.5.0): asked for by the updater, a program apart (app/updatedoor.py)
+# ==========================================================================
+UPDATING = updatedoor.Update()
+NOT_NOW = " Nothing has been changed. Check again when that is done."
+
+
+def update_blocked(port, own=0):
+    """Why an update cannot be made at this moment, in plain words naming what to finish or
+    close first; '' where it can. The test that stops the window closing during work, and
+    what that test does not cover: Gatehouse open, a built site open, another Qualcite."""
+    for kind, what in ((DRAFTING, "The table is being drafted"), (RUNNING, "The project is being built (step 4)"),
+                       (LOOKING, "The anonymised copies are being checked"), (BUNDLING, "A package is being written")):
+        if any(j.get("running") for j in list(kind.jobs.values())):
+            return what + ". Wait until it has finished, or stop it."
+    with AUTO.guard:
+        if AUTO.timers or AUTO.busy:
+            return "The .qdpx file is being brought up to date. Try again in a moment."
+    if IN_HAND["n"] > own:
+        return "Qualcite is in the middle of something (a site being built, the model being tested, files being added). Wait until it has finished."
+    if DOOR.any_open():
+        return "Gatehouse is open. Stop Gatehouse first, on the Workflow page."
+    # Each running Qualcite and each open site keeps a file named for its port while it runs. One that was
+    # stopped by force leaves its file behind, so each port named is asked, all at once, the newest files only.
+    folder, named = entry.run_folder(), []
+    try:
+        for name in os.listdir(folder):
+            m = re.match(r"(site|qualcite)-(\d{2,5})\.txt$", name)
+            if m and not (m.group(1) == "qualcite" and int(m.group(2)) == port):
+                named.append((os.path.getmtime(os.path.join(folder, name)), m.group(1), int(m.group(2))))
+    except OSError:
+        pass
+    found = []
+
+    def ask(kind, at):
+        there = asked_on(at, "/_qualcite/ping" if kind == "site" else "/api/ping")
+        if there.get("app") == ("Qualcite site" if kind == "site" else "Qualcite"):
+            found.append(kind)
+    threads = [threading.Thread(target=ask, args=(kind, at), daemon=True) for _when, kind, at in sorted(named)[-80:]]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(4)
+    if "site" in found:
+        return "A site Qualcite built is open. Close its window first."
+    if "qualcite" in found:
+        return "Another Qualcite is running on this computer. Close it first."
+    return ""
+
+
+def update_go(httpd):
+    """The second press. Nothing the page sends is read: the updater asks GitHub again which
+    version is the latest. Refused while anything is under way."""
+    port = httpd.server_port
+    why = update_blocked(port, own=1)
+    if why:
+        raise ValueError(why)
+
+    def ready(work):
+        why = update_blocked(port)                       # something may have been started while it was made ready
+        if why:
+            return UPDATING.fail(why + NOT_NOW)
+        mode = "window" if OWN["on"] or QUIET["on"] else "console"
+        UPDATING.hand_over(work, os.getpid(), mode)
+        time.sleep(2.5)                                  # long enough for the page to ask once more and say so
+        if OWN["on"]:
+            window.close(WINDOW.pid())
+        httpd.shutdown()
+    return UPDATING.begin(ready)
 
 
 # ==========================================================================
@@ -1882,6 +1957,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"folder": gate_place()})
             if path == "/api/display":                   # words and bars, or the factory picture (3.6.3)
                 return self.send_json({"workflow": DESK.machine().display()})
+            if path == "/api/update":                    # where an update stands; asks nothing of anyone (6.5.0)
+                return self.send_json(UPDATING.status())
             if path == "/api/fs":
                 exts = tuple(x for x in qs.get("ext", "").lower().split(",") if x)
                 return self.send_json(list_folder(qs.get("path", ""), exts))
@@ -1947,6 +2024,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(dict(r, chosen=bool(gate_place())) if "kept_in" in r else r)
             if path == "/api/gatehouse/place":           # where its settings and key are kept on this computer (4.2.0)
                 return self.send_json(gate_place_set(data.get("folder")))
+            if path == "/api/update/check":              # the one moment Qualcite has GitHub asked anything, by the
+                return self.send_json(UPDATING.check())  # updater; nothing the page sent is used (6.5.0)
+            if path == "/api/update/go":                 # make the update: again nothing the page sent is used
+                return self.send_json(update_go(self.server))
             if path == "/api/display":                   # a setting of this computer, not of a project (3.6.3)
                 m = DESK.machine()
                 m.set_display(data.get("workflow"))
@@ -2264,22 +2345,29 @@ class LocalServer(ThreadingHTTPServer):
     daemon_threads = True
 
 
-def qualcite_on(port, show=False):
-    """What the program already listening on this port says of itself, if it is Qualcite;
-    None if it is another program. With `show`, a Qualcite started in a window of its own
-    is asked to open that window if it has been closed (6.0.0).
-    Asks 127.0.0.1 only; nothing leaves this computer."""
+def asked_on(port, path, headers=None, wait=1.5):
+    """What the program listening on this port of this computer says of itself at `path`
+    (a ping); {} where nothing answers or it is not understood. Asks 127.0.0.1 only;
+    nothing leaves this computer."""
     import http.client
     try:
-        c = http.client.HTTPConnection("127.0.0.1", port, timeout=4 if show else 1.5)
-        word = entry.read_word("qualcite", port) if show else ""       # only this computer's own start can ask
-        c.request("GET", "/api/ping", headers=dict({"Host": "localhost:%d" % port}, **({"X-Qualcite-Show": word} if word else {})))
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=wait)
+        c.request("GET", path, headers=dict({"Host": "localhost:%d" % port}, **(headers or {})))
         r = c.getresponse()
         said = json.loads(r.read(4096).decode("utf-8")) if r.status == 200 else {}
         c.close()
-        return said if said.get("app") == "Qualcite" else None
+        return said if isinstance(said, dict) else {}
     except Exception:                                   # another program, or nothing we understand
-        return None
+        return {}
+
+
+def qualcite_on(port, show=False):
+    """What the program already listening on this port says of itself, if it is Qualcite;
+    None if it is another program. With `show`, a Qualcite started in a window of its own
+    is asked to open that window if it has been closed (6.0.0)."""
+    word = entry.read_word("qualcite", port) if show else ""           # only this computer's own start can ask
+    said = asked_on(port, "/api/ping", {"X-Qualcite-Show": word} if word else None, 4 if show else 1.5)
+    return said if said.get("app") == "Qualcite" else None
 
 
 NO_EDGE = ("Qualcite is running, and has opened in your browser, because Microsoft Edge was not found "

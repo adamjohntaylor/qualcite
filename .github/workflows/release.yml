@@ -48,7 +48,7 @@ jobs:
 
       - name: Quick checks
         run: |
-          python -B -m compileall -q app gatehouse tools
+          python -B -m compileall -q app gatehouse updater tools
           node --check app/ui/app.js
           python -B -m unittest tests.test_wording tests.test_gatehouse.ApartFromTheApp
 

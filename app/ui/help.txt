@@ -61,8 +61,9 @@
 #
 #   Where Qualcite's folder has Qualcite-PUSH.cmd (a copy kept with git), run
 #   it, as after any change in Qualcite's folder. A copy unzipped from a
-#   release has no such file: keep a copy of this file, because a newer
-#   release brings its own.
+#   release has no such file. A newer version brings its own copy of this
+#   file: an update made from the Settings page keeps yours in the folder
+#   `updates` and tells you where.
 #   More: docs\HOWTO-wording.md in Qualcite's folder.
 
 
@@ -82,7 +83,7 @@ What Qualcite is
 Qualcite turns the transcripts Zoom gives you into an anonymised, coded research project, an NVivo file, and a site on which each interview can be read and played against its recording.
 
 - **One page of steps.** The Workflow page has four steps: 1 Zoom files, 2 Draft the table, 3 Check the table, 4 Build the project (the run). The run ends with the site built. Everything the run makes is reached from the bar in step 4, which stays on the page: click *site* to open the site, *qdpx* for the NVivo files, and the last segment, *report*, for the report. The **Now** line at the top says what to do next.
-- **Everything stays on this computer.** Qualcite does not use the internet. A language model that runs on this computer (the local model) finds misheard names and tidies the wording.
+- **Everything stays on this computer.** Qualcite does none of its work over the internet. A language model that runs on this computer (the local model) finds misheard names and tidies the wording. The one thing Qualcite itself asks of the internet is which version is the latest, and only when you press *Check latest version* on the Settings page: see <a href="#/help/update">Checking for a newer version</a>.
 - **An outside AI is optional**, and is only ever given anonymised text. See <a href="#/help/handover">Coding by an outside AI</a>.
 - **The site shows real names** and is kept with the other identifiable files. See <a href="#/help/site">The site</a>.
 
@@ -656,8 +657,9 @@ A package puts real wording and recordings on another person's computer, and it 
 Settings
 
 [help.settings.text]
-The Settings page has six cards: *This project*, *Participant groups*, *The locked store on this computer*, *Workflow Page User Interface*, *The local model* and *Gatehouse: the outside AI*.
+The Settings page starts with the link *Check latest version*, and then has six cards: *This project*, *Participant groups*, *The locked store on this computer*, *Workflow Page User Interface*, *The local model* and *Gatehouse: the outside AI*.
 
+Check latest version | The first thing on the page, above the cards. See <a href="#/help/update">Checking for a newer version</a>.
 Project name | In the card *This project*. Shown at the top of every page. Changing it renames no folder.
 Ethics approval reference | In *This project*. Written on every page of a package for a co-researcher. No package is written until it is entered. See <a href="#/help/package">Export the project</a>.
 Your name as coder | In *This project*. Recorded on every passage you code.
@@ -686,6 +688,43 @@ The card on the Settings page sets up the connection to the local model and show
 
 # ============================================================================
 
+[help.update.heading]
+Checking for a newer version
+
+[help.update.text]
+The first thing on the Settings page is the link **Check latest version**. Qualcite looks for a newer version only when you press it. It never looks by itself: not when it starts, and not on a timer.
+
+The first press | Asks GitHub, the website where Qualcite is published, which version is the latest. The answer is shown beside the link: *You have the latest version*, or that a newer one is published.
+The second press | Where a newer version is published the link reads **Update available**, with both version numbers and a link to what has changed. Pressing it again installs that version. Qualcite downloads it, checks that the download is the file GitHub published, closes, puts the new program files in place in the same folder, and opens again by itself. There is no box asking whether you are sure: the sentence beside the link says what will happen.
+With no internet | The link says that Qualcite could not check and that nothing has been changed. The rest of the page goes on working.
+
+## What is sent
+
+A check contacts GitHub. Only the question is sent: no name, no key, and nothing about a project, a transcript, a table or a setting. GitHub sees this computer's internet address, as any website does. No research data is sent. The asking is done by a small program of its own, the updater, which is never told where a project or a locked store is. The rest of Qualcite still connects to nothing but the local model on this computer.
+
+## What an update changes, and what it never touches
+
+- **Changed:** Qualcite's own program files, and nothing else.
+- **Never touched:** your project folders and their locked stores; the `config` folder, so Qualcite still knows your projects afterwards; Gatehouse's settings and key; the local model and its files; and any file of your own in the Qualcite folder.
+- **Kept:** the program files of the version you had, in a dated folder in `updates`, in the Qualcite folder.
+
+> If you had changed `wording.txt` or `help.txt`, the new version's file goes in and yours is kept in that dated folder, exactly as you left it. A box tells you where when Qualcite opens again, and the Settings page says it too. Copy your changes into the new file.
+
+## When Qualcite will not update
+
+An update is not made while Qualcite is working (drafting the table, building the project, checking the anonymised copies, writing a package, building a site, testing the model), or while Gatehouse or a built site is open. The link says what to finish or close first, and nothing is changed.
+
+## If it goes wrong
+
+- **An update that fails part of the way** is undone: the version you had is put back and started, and a box says that the update did not go through.
+- **If the computer is turned off in the middle,** start Qualcite as usual. The version you had is put back before it starts, and you are told.
+- **If the new version needs something this computer lacks,** a box says what, and asks you to run `Setup.cmd` in the Qualcite folder. Nothing is installed without you.
+
+~ A copy of the Qualcite folder that is kept with git is moved forward by git to the published release, and only when it has no changes of its own waiting: the link says to run `Qualcite-PUSH.cmd` first. A copy of version 6.4.3 or earlier has no link and is brought up to date once by hand. The whole of it is in `docs\HOWTO-update.md` in the Qualcite folder.
+
+
+# ============================================================================
+
 [help.wording.heading]
 Changing the words on the pages
 
@@ -700,7 +739,7 @@ A name in square brackets on the page | For example `[step1.heading]` where a he
 To change Help | Open `help.txt` in the same folder. Each section of Help is two entries, such as `[help.places.heading]` and `[help.places.text]`. In a section, a line beginning `- ` is a list, `> ` a note, `~ ` small print, and `## ` a small heading; the notes at the top of the file explain the rest. Save, and reload Help (F5).
 What is in neither file | Sentences that Qualcite puts together from numbers or from how the project stands, such as the **Now** line and the small print under the buttons; the names of the boxes you type in; the names of the eight parts of the run; Gatehouse's own page; and the site.
 If you rename a heading or a button | Other pop-ups, and this Help, may still use the old name. Search `wording.txt` and `help.txt` for the old words and change them there too.
-Afterwards | Where the Qualcite folder has `Qualcite-PUSH.cmd` (a copy kept with git), run it, as after any change in the Qualcite folder. Until you do, `Qualcite-UPDATE.cmd` stops and says that there are changes not yet sent. A copy unzipped from a release has neither file: keep a copy of the two files you changed, because a newer release brings its own.
+Afterwards | Where the Qualcite folder has `Qualcite-PUSH.cmd` (a copy kept with git), run it, as after any change in the Qualcite folder. Until you do, `Qualcite-UPDATE.cmd` stops and says that there are changes not yet sent. A copy unzipped from a release has neither file. A newer version brings its own copies of the two files: an update made from the Settings page puts them in, keeps yours in the folder `updates`, and tells you where (<a href="#/help/update">Checking for a newer version</a>).
 
 The steps in full are in `docs\HOWTO-wording.md` in the Qualcite folder.
 

@@ -2110,10 +2110,100 @@
     });
   }
 
+  /* 6.5.0 (Adam, 2026-12-24): the link Check latest version, the first entry on the Settings page.
+     The first press has Qualcite's updater (a program apart) ask GitHub which version is the latest published; where a
+     newer one is, the link reads Update available and the second press installs it: Qualcite closes and opens again.
+     Nothing is asked of GitHub until the link is pressed. The page sends nothing with either press: no version, no
+     address, no path. What the page shows is drawn from where the update stands (GET /api/update, which asks nobody). */
+  var UPD_STEPS = { ask: 'settings.update.step.ask.label', download: 'settings.update.step.download.label', verify: 'settings.update.step.verify.label',
+                    unpack: 'settings.update.step.unpack.label', git: 'settings.update.step.git.label', closing: 'settings.update.step.closing.label' };
+  var updTimer = null, updLatest = '';
+  function updWhen(iso) { var d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  function drawUpdate(u, asking) {
+    var go = $('#upd-go'), line = $('#upd-info'), more = $('#upd-more');
+    if (!go) return;
+    var f = u.found, fill = { have: esc(u.have), latest: esc(f ? f.latest : updLatest) }, html = '';
+    S.version = u.have;
+    if (f) updLatest = f.latest;
+    go.disabled = false; go.dataset.act = 'check';
+    if (asking) {                                        /* after a press, while asking */
+      go.textContent = Wt('settings.update.checking.button'); go.disabled = true; line.innerHTML = '';
+    } else if (u.state !== 'idle') {                     /* after the second press */
+      go.textContent = Wt('settings.update.updating.button'); go.disabled = true;
+      line.innerHTML = W(UPD_STEPS[u.step] || UPD_STEPS.ask, fill) + (u.step === 'download' && u.of ? ' ' + Math.min(100, Math.round(100 * u.done / u.of)) + '%' : '');
+    } else if (u.error) {                                /* the update was not made */
+      go.textContent = Wt('settings.update.check.button');
+      line.innerHTML = W('settings.update.in-use.label', fill);
+      html = '<div class="error" id="upd-err">' + W('settings.update.failed.label') + ' ' + esc(u.error) + '</div>';
+    } else if (u.could_not) {                            /* GitHub could not be reached */
+      go.textContent = Wt('settings.update.check.button');
+      line.innerHTML = W('settings.update.in-use.label', fill);
+      html = '<div class="notice" id="upd-not">' + W('settings.update.could-not.label') + ' <span class="small">' + esc(u.could_not) + '</span></div>';
+    } else if (f && f.newer) {                           /* a newer version is published */
+      go.textContent = Wt('settings.update.available.button'); go.dataset.act = 'go';
+      line.innerHTML = W('settings.update.newer.label', fill) + ' <a id="upd-notes" href="' + esc(f.notes) + '" target="_blank" rel="noopener noreferrer">' + W('settings.update.changed.label') + '</a>';
+      html = '<p id="upd-again">' + W('settings.update.again.label') + '</p>';
+    } else if (f) {                                      /* this is the latest version */
+      go.textContent = Wt('settings.update.check.button');
+      line.innerHTML = '<span id="upd-latest">' + W('settings.update.latest.label', fill) + '</span>';
+    } else {                                             /* nothing asked yet */
+      go.textContent = Wt('settings.update.check.button');
+      line.innerHTML = W('settings.update.in-use.label', fill);
+    }
+    /* how the last update on this computer went, until another has been asked about */
+    var L = u.last;
+    if (L && !asking && u.state === 'idle' && !u.error && !(f && f.newer)) {
+      var lf = { have: esc(u.have), latest: esc(L.to), from: esc(L.from), when: updWhen(L.when), where: '<code>' + esc(L.kept) + '</code>' };
+      if (L.ok && L.to === u.have) {
+        html += '<p class="small muted" id="upd-last">' + W('settings.update.last-ok.label', lf) + (L.kept ? ' ' + W('settings.update.last-kept.label', lf) : '') + '</p>';
+        var words = L.edited.filter(function (x) { return /(wording|help)\.txt$/.test(x); }).map(function (x) { return x.split('/').pop(); });
+        if (words.length) html += '<div class="notice" id="upd-edited">' + W('settings.update.last-edited.label', { n: words.map(function (x) { return '<code>' + esc(x) + '</code>'; }).join(' and '), where: lf.where }) + '</div>';
+        if (L.needs.length) html += '<div class="notice" id="upd-needs">' + W('settings.update.last-needs.label', { n: esc(L.needs.join('; ')) }) + '</div>';
+      } else if (!L.ok && L.from === u.have) {
+        html += '<div class="notice" id="upd-last">' + W('settings.update.last-failed.label', lf) + ' ' + esc(L.why) + '</div>';
+      }
+    }
+    more.innerHTML = html;
+  }
+  function updateWatch() {                               /* while an update is made ready: once a second, until Qualcite closes */
+    clearInterval(updTimer);
+    updTimer = setInterval(function () {
+      if (!$('#upd-go')) { clearInterval(updTimer); return; }
+      api('/api/update', undefined, true).then(function (u) {
+        drawUpdate(u);
+        if (u.state === 'idle') clearInterval(updTimer);
+      }, function () {                                   /* Qualcite has closed: what the page last said stays */
+        clearInterval(updTimer);
+        drawUpdate({ have: S.version, state: 'closing', step: 'closing', found: null, last: null });
+      });
+    }, 1000);
+  }
+  function updateLink() {
+    clearInterval(updTimer);
+    api('/api/update', undefined, true).then(function (u) { drawUpdate(u); if (u.state !== 'idle') updateWatch(); }, function () {});
+    $('#upd-go').onclick = function () {
+      var go = $('#upd-go');
+      if (go.disabled) return;
+      if (go.dataset.act === 'go') {                     /* the second press: no question is asked; the sentence beside it says what happens */
+        drawUpdate({ have: S.version, state: 'fetching', step: 'ask', found: null, last: null });
+        api('/api/update/go', {}, true).then(function (u) { drawUpdate(u); updateWatch(); },
+          function (e) { drawUpdate({ have: S.version, state: 'idle', error: e.message, found: null, last: null }); });
+        return;
+      }
+      drawUpdate({ have: S.version, state: 'idle', found: null, last: null }, true);
+      api('/api/update/check', {}, true).then(function (u) { drawUpdate(u); },
+        function (e) { drawUpdate({ have: S.version, state: 'idle', could_not: e.message, found: null, last: null }); });
+    };
+  }
+
   function settings() {
     chrome('settings');
     var s = S.sum, groups = s.groups.map(function (g) { return { code: g.code, label: g.label, set: g.set }; });
-    main.innerHTML = '<h1>' + W('settings.heading') + '</h1><div class="card" style="max-width:760px"><h2 style="margin-top:0">' + W('settings.project.heading') + info('se-i-proj', 'settings.project') + '</h2>' +
+    main.innerHTML = '<h1>' + W('settings.heading') + '</h1>' +
+      /* 6.5.0 (Adam): the first entry on the page, above every card. Drawn by drawUpdate. */
+      '<div id="upd"><p id="upd-line"><button type="button" class="link" id="upd-go">' + W('settings.update.check.button') + '</button>' + info('se-i-update', 'settings.update') +
+      ' <span id="upd-info"></span></p><div id="upd-more"></div></div>' +
+      '<div class="card" style="max-width:760px"><h2 style="margin-top:0">' + W('settings.project.heading') + info('se-i-proj', 'settings.project') + '</h2>' +
       '<label>Project name</label><input type="text" id="st-name" value="' + esc(s.name) + '">' +
       '<label for="st-approval">' + W('settings.project.approval.label') + info('se-i-approval', 'package.approval') + '</label><input type="text" id="st-approval" maxlength="300" value="' + esc(s.approval || '') + '" placeholder="' + esc(W('settings.project.approval.example.label')) + '">' +
       '<label>Your name as coder (recorded on each passage you code)</label><input type="text" id="st-coder" value="' + esc(s.coder) + '">' +
@@ -2139,6 +2229,7 @@
       '<div class="card" style="max-width:760px"><h2 style="margin-top:0">' + W('settings.local-model.heading') + info('se-i-model', 'settings.local-model') + '</h2><div id="sm"><p class="small muted wait"><span class="spin" aria-hidden="true"></span> Asking the model server...</p></div></div>' +
       '<div class="card" style="max-width:760px" id="sgh-card"><h2 style="margin-top:0">' + GATE_ICON + W('settings.gatehouse.heading') + info('se-i-gate', 'settings.gatehouse') + '</h2><div id="sgh"><p class="small muted wait"><span class="spin" aria-hidden="true"></span> Asking Gatehouse...</p></div></div>' +
       infoDialog('se-i-gate', 'settings.gatehouse') +
+      infoDialog('se-i-update', 'settings.update') +
       infoDialog('se-i-display', 'settings.display') +
       infoDialog('se-i-model', 'settings.local-model') +
       infoDialog('se-i-modeltest', 'settings.local-model.test') +
@@ -2148,6 +2239,7 @@
       infoDialog('se-i-paste', 'settings.paste-ai') +
       infoDialog('se-i-groups', 'settings.groups') +
       infoDialog('se-i-locked', 'settings.locked-store');
+    updateLink();
     $('#st-go').onclick = function () {
       $('#st-err').hidden = true;
       api(P('settings'), { name: $('#st-name').value, approval: $('#st-approval').value, coder: $('#st-coder').value, researchers: $('#st-res').value.split(','), paste_ai: $('#st-paste').value,
@@ -2467,7 +2559,7 @@
       live.push(c);
     });
     if (!live.length || $('#main .foldbar') || $('#main [data-foldall]')) return;
-    var bar = document.createElement('p'), at = $('#main .help .toc') || $('#main > .lede') || $('#main > h1');
+    var bar = document.createElement('p'), at = $('#main .help .toc') || $('#main > #upd') || $('#main > .lede') || $('#main > h1');     /* 6.5.0: under the Settings page's link, which is its first entry */
     bar.className = 'small foldbar';
     bar.innerHTML = '<button type="button" class="link" data-foldpage="1">' + W('common.fold-all.button') + '</button> &middot; ' +
       '<button type="button" class="link" data-foldpage="0">' + W('common.unfold-all.button') + '</button>';

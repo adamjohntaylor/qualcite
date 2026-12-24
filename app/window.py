@@ -182,6 +182,38 @@ def to_front(pid=0, title=TITLE, seconds=6.0):
         return False
 
 
+def close(pid=0, title=TITLE):
+    """Ask Qualcite's own window to close, as a click on its X does (6.5.0: before an
+    update puts a new version in place): every visible window with exactly this title that
+    belongs to the Edge Qualcite started, or, where that is not known, any with the title.
+    True if one was asked."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user = ctypes.windll.user32
+        found = []
+        proto = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+        def each(hwnd, _l):
+            if user.IsWindowVisible(hwnd):
+                text, cls = ctypes.create_unicode_buffer(300), ctypes.create_unicode_buffer(100)
+                user.GetWindowTextW(hwnd, text, 300)
+                user.GetClassNameW(hwnd, cls, 100)
+                owner = wintypes.DWORD(0)
+                user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+                if cls.value == WINDOW_CLASS and text.value == title and (not pid or owner.value == pid):
+                    found.append(hwnd)
+            return True
+        user.EnumWindows(proto(each), 0)
+        for hwnd in found:
+            user.PostMessageW(hwnd, 0x0010, 0, 0)        # WM_CLOSE
+        return bool(found)
+    except Exception:
+        return False
+
+
 def box(text, title=TITLE, warn=False):
     """A plain Windows message box with an OK button; returns when it is pressed. For a
     start with no console to print to. Off Windows it prints."""

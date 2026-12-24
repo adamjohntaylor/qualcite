@@ -1,6 +1,6 @@
 # Qualcite: the design
 
-This document describes Qualcite as it is at version 6.4.3. It is written for a reader who was not present while Qualcite was built: a researcher deciding whether to use it, a research-software engineer who has to find a way round the code, or a reviewer who has to judge what it does with interview data.
+This document describes Qualcite as it is at version 6.5.0. It is written for a reader who was not present while Qualcite was built: a researcher deciding whether to use it, a research-software engineer who has to find a way round the code, or a reviewer who has to judge what it does with interview data.
 
 It is a description, not a history. The dated record of the decisions that led here is kept in the repository as `docs/DESIGN-history.md`; it is not part of a release. Where this document and the code differ, the code is right.
 
@@ -173,7 +173,9 @@ Where Edge is not found, the program opens in the default browser and shows a sm
 
 **Why the site is a separate program.** The workflow is where transcripts are prepared; the site is where they are read and coded. The site needs a program behind it only for three things pages on a disk cannot do: show the project as it is now, play recordings from the locked store, and save coding and corrections. The workflow need not be running. Both programs change the same project file, so each reads it again when the other has written it (`Study.fresh`) before changing anything; the researcher works in one at a time.
 
-**Why Gatehouse is a separate program.** It is the only part of Qualcite that may reach an outside AI. Keeping it apart, with no code shared with `app/` and a wall round it (section 14), means that the main program's rule, "connects to nothing but a model server on this computer", can be checked by reading the main program alone.
+**A fourth program, with no page: the updater** (`updater/updater.py`, section 22). It listens on nothing and shows nothing. The workflow starts it when the researcher presses *Check latest version* on the Settings page, reads the lines it prints, and it ends. It is the only part of Qualcite that asks GitHub anything.
+
+**Why Gatehouse is a separate program.** It is the only part of Qualcite that may reach an outside AI. Keeping it apart, with no code shared with `app/` and a wall round it (section 14), means that the main program's rule, "connects to nothing but a model server on this computer", can be checked by reading the main program alone. The updater is a separate program for the same reason.
 
 ## 4. The Workflow page
 
@@ -567,8 +569,9 @@ Each rule below is kept by code and has checks that fail if it is broken. The ch
 - All three programs listen on `127.0.0.1` only.
 - In `app/`, only `localmodel.py` makes an outgoing connection, and only to a model server on this computer (section 10). The one other connection is the question a second start puts to `127.0.0.1`, whether Qualcite or the site is already running. `tests/test_localmodel.py` fails if any other module of `app/` gains the means to connect, and if any socket leaves the computer while the client works, whatever the proxy settings.
 - In `gatehouse/`, only `outside.py` connects, to one address (section 14). Nothing in `gatehouse/` imports from `app/`, nor `app/` from `gatehouse/`. `tests/test_gatehouse.py` holds this, and tries the wall from inside in a process of its own. Its checks run against a stand-in provider; none makes a paid call.
+- In `updater/`, the one file `updater.py` connects, over `https` only, to GitHub's API (`api.github.com`) and to the one host GitHub passes a release's download on to (`release-assets.githubusercontent.com`); any other redirect is refused. It runs only when the researcher presses the link on the Settings page, sends no key, no identifier and nothing of any project, and is never given the path of a project, a locked store or a settings file. Unlike the other two connections it honours the computer's proxy settings, since a university network may need them. Nothing in `updater/` imports from `app/` or `gatehouse/`, nor they from it. `tests/test_updater.py` holds this; its checks run against a stand-in for GitHub on this computer, which the updater accepts only where the stand-in's own file is in the program folder (a release has no `tests` folder). This is the third exception to "no network", after the local model and Gatehouse, decided on 24 December 2026 (section 22).
 - No page of Qualcite, Gatehouse or a built site loads a script, font or image from anywhere else.
-- `Setup.cmd` is the only part that uses the internet, and only while it runs.
+- `Setup.cmd` uses the internet only while it runs.
 
 ### 18.3 The project folder cannot lead anywhere else
 
@@ -636,6 +639,8 @@ This section is to be read as plainly as it is written. Nothing in this document
 - **Recordings are not anonymised.** A real name spoken aloud is heard.
 - **OneDrive.** The locked store is synchronised by OneDrive under the institution's arrangements. Gatehouse's API key, kept in its default folder, is synchronised with it.
 - **Edge.** What Microsoft Edge itself sends to Microsoft is not Qualcite's to control; the switches it is started with reduce it.
+- **An update is as trustworthy as what GitHub publishes under the repository's name.** The SHA-256 check shows that the download is the file GitHub published; it does not show that the file is good. Whoever could publish a release there could have it installed on each computer whose researcher pressed the link twice. The link *What has changed* is there to be read first.
+- **A check for a newer version tells GitHub this computer's internet address,** and that the question came from Qualcite's updater. Nothing else is sent, and nothing is asked until the link is pressed.
 - **A package** leaves the researcher's hands and cannot be recalled.
 - **Anonymised is not unidentifiable** (section 1).
 
@@ -668,7 +673,19 @@ Two buttons in the top bar make Qualcite's own pages smaller or larger, from 50%
 
 **Setup.** From a release zip, unzipped outside OneDrive, `Setup.cmd` runs `tools/setup.ps1`. For the Windows user only, with no administrator rights, it installs whatever is missing: Python 3.13 with `openpyxl` and `lxml`; llama.cpp's server; Microsoft's Visual C++ runtime files beside the server where Windows lacks them; the model file; and ffmpeg (used only by `tools/word_to_vtt.py --audio`). Each download is pinned at the top of `setup.ps1`, and the server and model are checked by SHA-256. It then tells Qualcite where the server and the model are, maps `O:` to OneDrive where that letter is free, puts a shortcut on the Desktop, and starts the model once to see that it works. It refuses to run from inside OneDrive, is safe to run again, and writes a log with no research data. `docs/HOWTO-setup.md` describes it.
 
-**Releases.** `tools/make_release.py` builds `dist/Qualcite-<version>.zip` from a list of what goes in: `app`, `gatehouse`, `images`, the launchers, `README.md`, `LICENSE`, the changelog, this document, the how-to notes, `docs/security/`, and the tools a researcher runs. It stops if it finds anything that looks like research data or a settings file. A version tag pushed to the repository runs `.github/workflows/release.yml`, which checks the tag against the version in `app/model.py`, runs quick checks, builds the zip, starts Qualcite from the unzipped copy, and publishes a release. `docs/RELEASING.md` describes it. The version number is `model.VERSION`; Gatehouse's is kept equal to it by a check.
+**Updates (6.5.0).** The first entry on the Settings page is the link *Check latest version*. Nothing about updates is anywhere else, and nothing is asked of GitHub until the link is pressed: no check at start, no timer.
+
+- **The first press checks.** The workflow runs `updater.py check` (`app/updatedoor.py`, which makes no connection itself). The updater asks GitHub's API for the latest published release of the repository (drafts and pre-releases do not count) and compares its number with this copy's, as numbers, so that 6.10.0 is later than 6.9.0. A copy that is newer than the latest release has the latest version; nothing ever goes backwards. With no internet the question is given up after six seconds and the page says that it could not check and that nothing has been changed.
+- **The second press updates.** The page sends nothing with either press that is used: no version, no address, no path. `updater.py fetch` asks GitHub again, downloads the release's zip to a temporary folder, checks its SHA-256 against the digest GitHub gives for that file (no digest, or no match: stop), and unzips it into a dated folder, `updates/<date>_<old>-to-<new>/new`, refusing the whole zip if any entry would land outside that folder or names `config`, `updates`, `.git` or a settings file. It checks that the version inside is the one offered and that the files are those the release's own list names (`release.json`, written by `tools/make_release.py`: every file with its SHA-256, and what the version needs). Up to here nothing of the program has changed.
+- **The swap is made by a copy of the updater** placed in that dated folder, so that it is not running from a file it replaces. The workflow starts it, closes its own window and ends. The copy waits for the workflow's process to end, copies every program file that will be replaced into `old` in the dated folder, and only then puts each new file in place by one rename over the old one. At every moment each file of the program is whole: the old one or the new one. A file the new release no longer has is moved into the dated folder. Only files a release supplies are touched; `config` and anything unrecognised are left alone.
+- **No half-updated copy.** If any step fails, or the new version is not running within ninety seconds, the old files are put back from `old`, the old version is started, and a message box says that the update did not go through. While the program folder may hold a mixture, the name of the dated folder is kept in `updates/unfinished.txt`; `Qualcite.cmd` looks for that file before it starts Qualcite and, where it is there, has the copy of the updater put the old version back. That is how a power cut in the middle is recovered: the researcher starts Qualcite as usual.
+- **Not while Qualcite is working.** An update is refused, with words that say what to finish or close, while a draft, a run, a second look or a package is under way, a change is in hand, the `.qdpx` file is being brought up to date, Gatehouse is open, a built site is open, or another Qualcite is running (`qualcite.update_blocked`: the test that stops the window closing during work, and what that test does not cover).
+- **Edited words are not lost silently.** A file that is not as its release supplied it was changed on this computer. Where that is `wording.txt` or `help.txt`, the new file goes in, the edited one is in `old`, and the researcher is told where, in a box when Qualcite opens again and on the Settings page (`updates/last.json`).
+- **What a new version needs.** `release.json` names the oldest Python the version runs on, the packages it imports, and a number raised whenever `Setup.cmd` comes to install something new. An update is not made on a Python that is too old. Anything else that is lacking is said after the update, with a pointer to `Setup.cmd`. The updater installs nothing.
+- **A git clone** (a `.git` is there) is never overwritten from the zip. git fetches the release's tag and the clone is moved to it, fast-forward only: to the release's commit, not to the tip of `main`, because the link promises the latest release and `main` may hold work not yet released. With uncommitted changes or unpushed commits nothing is changed and the page names `Qualcite-PUSH.cmd`. git is run with no credential helper and only where the clone's origin is Qualcite's repository on GitHub.
+- **Known limits.** A proxy set by an automatic configuration script (a PAC file) is not read; on such a network the link says that GitHub could not be reached. Copies of version 6.4.3 or earlier have no link and are brought to this version once by hand. `docs/HOWTO-update.md` describes all of it for a researcher.
+
+**Releases.** `tools/make_release.py` builds `dist/Qualcite-<version>.zip` from a list of what goes in: `app`, `gatehouse`, `updater`, `images`, the launchers, `README.md`, `LICENSE`, the changelog, this document, the how-to notes, `docs/security/`, and the tools a researcher runs, and writes `release.json` at its top, the list of its files that the updater reads. It stops if it finds anything that looks like research data or a settings file. A version tag pushed to the repository runs `.github/workflows/release.yml`, which checks the tag against the version in `app/model.py`, runs quick checks, builds the zip, starts Qualcite from the unzipped copy, and publishes a release. `docs/RELEASING.md` describes it. The version number is `model.VERSION`; Gatehouse's is kept equal to it by a check.
 
 **Licence.** Qualcite and Gatehouse are licensed under CC BY-NC-SA 4.0 (`LICENSE`). The sites Qualcite builds, and packages made from them, carry no licence.
 
@@ -712,6 +729,7 @@ Projects made by Qualcite 0.6.2 or earlier are recognised, not opened, and left 
 | `app/exchange.py`, `handover.py`, `paste.py` | the AI export and import; what is waiting and the instructions; the copy-and-paste route |
 | `app/answers.py` | what is pasted back for a prompt Gatehouse wrote |
 | `app/gatehousedoor.py` | all the main program has to do with Gatehouse |
+| `app/updatedoor.py` | all the main program has to do with the updater |
 | `app/qdpx.py`, `app/nvivo.py` | the anonymised `.qdpx`; the NVivo file with recordings |
 | `app/sitebuild.py`, `app/sitekit/` | the site's pages; what every site carries |
 | `app/siteserve.py` | a built site's own program |
@@ -719,8 +737,9 @@ Projects made by Qualcite 0.6.2 or earlier are recognised, not opened, and left 
 | `app/bundle.py` | a package for a co-researcher |
 | `app/wording.py`, `app/ui/` | the words of the pages; the interface |
 | `gatehouse/` | `gatehouse.py`, `wall.py`, `outside.py`, `settings.py`, `dialogue.py`, `ui/` |
+| `updater/` | `updater.py`: asks GitHub for the latest release, makes an update ready, and puts it in place |
 | `tools/` | setup, the release builder, the invented study, and tools the researcher runs |
-| `tests/` | `python -B -m unittest discover -s tests`; `browser_check.py` and `browser_factory.py` drive the pages in a headless browser |
+| `tests/` | `python -B -m unittest discover -s tests`; `browser_check.py`, `browser_factory.py` and `browser_update.py` drive the pages in a headless browser |
 
 Conventions an engineer should know before changing anything: `.py` and `.cmd` files are pure ASCII; a message for the researcher is plain language and never contains a name from a transcript (`model.ModelError`); the checks build their invented study with `make_synthetic_study.copy_of()`.
 

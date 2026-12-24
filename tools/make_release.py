@@ -25,6 +25,8 @@ Standard library only. Prints no path from a study: it reads the program folder 
 import argparse
 import fnmatch
 import glob
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -40,7 +42,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # -- what goes into the release -------------------------------------------------------
 # Folders are copied whole, less the patterns in LEAVE_OUT.
-FOLDERS = ["app", "gatehouse", "images"]
+FOLDERS = ["app", "gatehouse", "images", "updater"]      # updater/: asks GitHub for a newer version (6.5.0)
 FILES = [
     "Qualcite.cmd",
     "Setup.cmd",                            # sets a new computer up (tools/setup.ps1)
@@ -65,6 +67,17 @@ NEVER = ["*.vtt", "*.mp4", "*.m4a", "*.mp3", "*.xlsx", "*.qdpx", "*.docx",
 
 # Folders at the top of Qualcite that must never be in a release, whatever the list above says.
 NEVER_FOLDERS = ["media"]                    # the film about Qualcite: kept on Adam's computer only
+
+# Since 6.5.0 a release carries a list of itself, release.json: every file with its SHA-256, and what the
+# version needs of the computer. The updater (updater/updater.py) reads it: to know which files a release
+# supplied (so that one a later release no longer has is moved away, and one the researcher changed is
+# noticed), and to say what a computer lacks. It installs nothing: the researcher runs Setup.cmd.
+#   python    the oldest Python the program runs on; an update is not made on an older one
+#   packages  the Python packages the program imports (tools/setup.ps1 installs them)
+#   setup     a whole number, RAISED BY ONE whenever tools/setup.ps1 comes to install something it did not
+#             before (a newer model, a newer llama.cpp, another program), so that the updater says to run it
+MANIFEST = "release.json"
+NEEDS = {"python": [3, 8], "packages": ["openpyxl", "lxml"], "setup": 1}
 
 
 def version():
@@ -94,6 +107,22 @@ def wanted():
     return sorted(set(out))
 
 
+def sha256_of(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(262144), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def write_manifest(top, files, v, needs=None):
+    """release.json at the top of a release: its version, its files and what it needs."""
+    listed = {rel: sha256_of(os.path.join(top, *rel.split("/"))) for rel in files}
+    with open(os.path.join(top, MANIFEST), "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"version": v, "files": listed, "needs": NEEDS if needs is None else needs}, f, indent=1, sort_keys=True)
+        f.write("\n")
+
+
 def build():
     v = version()
     name = "Qualcite-" + v
@@ -114,13 +143,16 @@ def build():
         dest = os.path.join(top, *rel.split("/"))
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.copy2(os.path.join(ROOT, *rel.split("/")), dest)
+    if MANIFEST in files:
+        sys.exit("make_release: %s is written by this script and must not be in the list" % MANIFEST)
+    write_manifest(top, files, v)
     zpath = os.path.join(dist, name + ".zip")
     if os.path.exists(zpath):
         os.remove(zpath)
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
-        for rel in files:
+        for rel in files + [MANIFEST]:
             z.write(os.path.join(top, *rel.split("/")), name + "/" + rel)
-    print("Qualcite %s: %d files, %s KB" % (v, len(files), os.path.getsize(zpath) // 1024))
+    print("Qualcite %s: %d files and its list of them, %s KB" % (v, len(files), os.path.getsize(zpath) // 1024))
     print("written: dist/%s.zip" % name)
     return zpath, name
 
@@ -139,9 +171,12 @@ def check(zpath, name):
         with zipfile.ZipFile(zpath) as z:
             z.extractall(tmp)
         here = os.path.join(tmp, name)
-        for gone in ["tests", "upstream", "CLAUDE.md", "Qualcite-PUSH.cmd"] + NEVER_FOLDERS:
+        for gone in ["tests", "upstream", "CLAUDE.md", "Qualcite-PUSH.cmd", "updates", "config"] + NEVER_FOLDERS:
             if os.path.exists(os.path.join(here, gone)):
                 sys.exit("make_release --check: %s is in the release" % gone)
+        for there in [MANIFEST, os.path.join("updater", "updater.py")]:
+            if not os.path.isfile(os.path.join(here, there)):
+                sys.exit("make_release --check: %s is not in the release" % there)
         port = free_port()
         p = subprocess.Popen([sys.executable, "-B", os.path.join("app", "qualcite.py"), "serve",
                               "--port", str(port)], cwd=here,
@@ -182,7 +217,10 @@ def notes(path):
                 out.append(line)
     text = "".join(out).strip() or "Qualcite %s." % v
     with open(path, "w", encoding="utf-8") as f:
-        f.write(text + "\n\nDownload Qualcite-%s.zip below, unzip it, and double-click Qualcite.cmd. "
+        f.write(text + "\n\n**If you have Qualcite 6.5.0 or later:** open a project, go to the Settings page, and press "
+                "*Check latest version*, then *Update available*. Nothing below is needed.\n\n"
+                "**A new computer, or Qualcite 6.4.3 or earlier:** download Qualcite-%s.zip below, unzip it outside "
+                "OneDrive, and double-click Setup.cmd (docs/HOWTO-setup.md). "
                 "The zip is the production copy: it leaves out the checks and the development notes.\n" % v)
 
 
