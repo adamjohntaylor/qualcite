@@ -1,6 +1,6 @@
 # How to set up a computer to run Qualcite
 
-This note is for anyone putting Qualcite on a Windows computer from a release zip: a researcher on a new computer, or a co-researcher joining a study. You need it once for each computer. From version 6.5.0 a newer version is taken from Qualcite's Settings page (`docs/HOWTO-update.md`), and Setup is run again only where the new version says it needs something more. One file, `Setup.cmd`, does the work: it installs what Qualcite needs for your Windows user, tells Qualcite where it is, and puts a shortcut on the Desktop.
+This note is for anyone putting Qualcite on a Windows computer from a release zip: a researcher on a new computer, or a co-researcher joining a study. You need it once for each computer. From version 6.5.0 a newer version is taken from Qualcite's Projects page (`docs/HOWTO-update.md`), and Setup is run again only where the new version says it needs something more. One file, `Setup.cmd`, does the work: it installs what Qualcite needs for your Windows user, tells Qualcite where it is, and puts a shortcut on the Desktop.
 
 ## Before you start
 
@@ -68,7 +68,7 @@ On the Settings page, the card *The local model* should say *Ready*.
 
 The server, the model and ffmpeg are kept in `%LOCALAPPDATA%\Qualcite`, outside OneDrive, as Qualcite requires. A log of the setup, with no research data in it, is in `%LOCALAPPDATA%\Qualcite\setup-log.txt`.
 
-Setup uses the internet only while it runs. Qualcite's main program connects to nothing outside the computer. Two separate programs can, each only when you ask: the updater, when you press *Check latest version* on the Settings page (it asks GitHub which version is the latest, and sends nothing else: `docs/HOWTO-update.md`); and Gatehouse, once you have given it an API key on the Settings page and started it.
+Setup uses the internet only while it runs. Qualcite's main program connects to nothing outside the computer. Two separate programs can, each only when you ask: the updater, when you press *Check latest version* on the Projects page (it asks GitHub which version is the latest, and sends nothing else: `docs/HOWTO-update.md`); and Gatehouse, once you have given it an API key on the Settings page and started it.
 
 ## When it goes wrong
 
@@ -92,7 +92,7 @@ Setup is safe to run again at any time. It keeps what is done and checked, and a
 
 ## A newer release
 
-**From version 6.5.0, use the link.** On the Settings page, press *Check latest version*, and press it again where it reads *Update available*. The new version is put in place in the same Qualcite folder, so the list of projects, the settings of the computer and the Desktop shortcut all stay as they are, and none of the steps below is needed. `docs/HOWTO-update.md` describes it.
+**From version 6.5.0, use the link.** On the Projects page, the page Qualcite opens with, press *Check latest version* (in versions 6.5.0 to 6.5.3 it is the first thing on the Settings page of a project), and press it again where it reads *Update available*. The new version is put in place in the same Qualcite folder, so the list of projects, the settings of the computer and the Desktop shortcut all stay as they are, and none of the steps below is needed. `docs/HOWTO-update.md` describes it.
 
 **By hand,** for a copy of version 6.4.3 or earlier (which has no link), or where the link cannot reach GitHub:
 
@@ -106,7 +106,7 @@ Setup is safe to run again at any time. It keeps what is done and checked, and a
 ## Where to read more
 
 - `README.md`: what Qualcite is, and where a project's files are kept.
-- `docs/HOWTO-update.md`: taking a newer version from the Settings page.
+- `docs/HOWTO-update.md`: taking a newer version from the Projects page.
 - Help inside Qualcite, *Settings*, for the card *The local model*.
 - `docs/HOWTO-gatehouse.md`: Gatehouse, its settings and its key.
 - `docs/security/SBOM-6.4.0.md`: the list of the parts Qualcite is made of.

@@ -1,10 +1,10 @@
-# Updating Qualcite from its Settings page
+# Updating Qualcite from its Projects page
 
 This note is for anyone who uses Qualcite on a Windows computer and wants to move to a newer version without setting the computer up again. It applies from version 6.5.0. A copy of version 6.4.3 or earlier does not have the link described here: see *An older copy*, below.
 
 ## In short
 
-1. Open a project and go to the **Settings** page. The first thing on the page, above the cards, is the link **Check latest version**.
+1. Start Qualcite. It opens on the **Projects** page; from a project, click *Qualcite* at the top left to come back to it. The first thing under the heading, above the list of projects, is the link **Check latest version**. (In versions 6.5.0 to 6.5.3 the link is the first thing on the Settings page of a project.)
 2. Press it. Qualcite asks GitHub, the website where Qualcite is published, which version is the latest.
 3. If a newer version is published, the link changes to **Update available**. Press it again. Qualcite downloads the new version, closes, puts it in place, and opens again by itself.
 
@@ -45,7 +45,7 @@ After the second press:
 5. **Closes Qualcite** and waits until it has ended.
 6. **Keeps the old version.** A copy of every program file that is about to be replaced is put in `old`, in that dated folder.
 7. **Puts the new files in place**, in the same Qualcite folder, so the shortcut on the Desktop goes on working.
-8. **Starts Qualcite again**, in a window of its own. The Settings page shows the new number.
+8. **Starts Qualcite again**, in a window of its own. The Projects page shows the new number.
 
 Steps 1 to 4 happen while Qualcite is still open and change nothing of the program. If any of them fails, the page says why and Qualcite carries on as it was.
 
@@ -75,20 +75,20 @@ An update is not made while anything else is under way. The page names what to f
 
 ## If the new version needs something this computer lacks
 
-The updater installs nothing but Qualcite's own files. If the new version needs something more (another Python package, a newer model), the update is still made, and a box then says what is lacking and asks you to run **`Setup.cmd`** in the Qualcite folder. Setup is safe to run again and installs only what is missing. The Settings page says the same until the next update.
+The updater installs nothing but Qualcite's own files. If the new version needs something more (another Python package, a newer model), the update is still made, and a box then says what is lacking and asks you to run **`Setup.cmd`** in the Qualcite folder. Setup is safe to run again and installs only what is missing. The Projects page says the same until the next update.
 
 ## If you had changed the words
 
 `app\ui\wording.txt` and `app\ui\help.txt` are yours to edit (`docs/HOWTO-wording.md`). A new version brings its own copies, and they go in. If you had changed either file:
 
 - your file is kept, exactly as you left it, in `old\app\ui` in the dated folder;
-- a box tells you so when Qualcite opens again, with the folder's full path, and the Settings page repeats it.
+- a box tells you so when Qualcite opens again, with the folder's full path, and the Projects page repeats it.
 
 Copy your changes from the kept file into the new one. Do not copy the whole old file over the new one: an entry that the new version added would be missing, and would show on the page as its name in square brackets.
 
 ## If something goes wrong
 
-**The update fails part of the way.** The old files are put back from the dated folder, the old version is started, and a box says that the update did not go through. Nothing of yours was changed. You can try again from the Settings page.
+**The update fails part of the way.** The old files are put back from the dated folder, the old version is started, and a box says that the update did not go through. Nothing of yours was changed. You can try again from the Projects page.
 
 **The new version does not start.** If the new version has not started within a minute and a half, the same happens: the old files are put back and the old version is started.
 
@@ -100,7 +100,7 @@ Copy your changes from the kept file into the new one. Do not copy the whole old
 
 ## The `updates` folder
 
-Each update leaves one dated folder in `updates`, holding the old program files (a few megabytes) and a short record of what was done. Qualcite reads only `updates\last.json`, to say on the Settings page how the last update went. Once you are content with a new version you may delete the dated folders. Do not delete anything while `updates\unfinished.txt` is there.
+Each update leaves one dated folder in `updates`, holding the old program files (a few megabytes) and a short record of what was done. Qualcite reads only `updates\last.json`, to say on the Projects page how the last update went. Once you are content with a new version you may delete the dated folders. Do not delete anything while `updates\unfinished.txt` is there.
 
 ## A copy kept with git
 

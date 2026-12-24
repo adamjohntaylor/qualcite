@@ -1150,3 +1150,7 @@ Adam asked for a decision between the two. **The release's tagged commit**, fast
 - An update is as trustworthy as what is published under the repository's name on GitHub; the digest shows the download is that file, not that the file is good.
 - A fault in a released updater can be put right only by hand on each computer, since the copy that makes the swap is the old version's.
 - Copies of 6.4.3 or earlier have no link.
+
+### 6.6.0: the link is on the Projects page (2026-12-25)
+
+Adam, the day after 6.5.0: the link sat on the Settings page, which is within a project, and "perhaps it is more logically placed on the Qualcite home page". Agreed and moved: an update is of the program and not of a project; a computer with no project yet could not reach the link; and the Projects page is where nothing is in hand, so an update is seldom refused there. The link is the first entry under the heading of the Projects page, above the list of projects (`home()` in `app/ui/app.js`; its words are `projects.update.*` in `wording.txt`, renamed from `settings.update.*`). The Settings page keeps one line that points to it (`settings.update-moved.label`). Nothing else in this section changed: the page may still ask only "check" and "update", `updater/` was not changed, and what "the first entry on the Settings page" says above is now said of the Projects page. 6.5.3 the same day: where the program files were changed under a Qualcite that is open, the link says so (`updatedoor.stale`).

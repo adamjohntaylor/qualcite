@@ -15,7 +15,7 @@ WHAT PASSES BETWEEN THE TWO PROGRAMS, and nothing else:
   - lines of JSON the updater prints: the two version numbers, how far a download has
     got, the name of the dated folder it made ready, or why it stopped, in plain words;
   - the file `updates\\last.json` in Qualcite's folder, which the updater writes when
-    an update has ended and this module reads for the Settings page.
+    an update has ended and this module reads for the Projects page.
 
 The main program never connects to GitHub, and this module makes no connection of any
 kind (tests/test_localmodel.py and tests/test_updater.py hold that). Standard library only.

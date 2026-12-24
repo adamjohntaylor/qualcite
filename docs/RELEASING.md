@@ -35,7 +35,7 @@ The full set of checks is not run on GitHub; it is still `tools\Check-on-Windows
 
 ## What the updater needs of a release
 
-Since 6.5.0 a copy of Qualcite can update itself from the Settings page (`docs/HOWTO-update.md`; `updater/updater.py`). It takes **the latest published release**: a draft or a pre-release is not offered, and neither is a commit on `main` that has no release. So a release, once published, is what every copy that presses the link will install. Four things it relies on:
+Since 6.5.0 a copy of Qualcite can update itself from the Projects page (`docs/HOWTO-update.md`; `updater/updater.py`). It takes **the latest published release**: a draft or a pre-release is not offered, and neither is a commit on `main` that has no release. So a release, once published, is what every copy that presses the link will install. Four things it relies on:
 
 - **The zip's name** is `Qualcite-<version>.zip`, its one top folder is `Qualcite-<version>`, and the tag is `v<version>`. The workflow does all three.
 - **GitHub's digest for the zip.** GitHub gives a SHA-256 for a file uploaded to a release. The updater checks the download against it and stops if there is none. A zip attached by hand is given one too; do not replace a published zip with another under the same version, or a copy that had already checked would refuse it.

@@ -13,7 +13,7 @@ This file says what Qualcite does and does not do, what it needs, how to install
 
 **It works on this computer.** Qualcite answers only to the computer it runs on, and none of its work is done over the internet. The names are found, the wording is tidied and misheard names are looked for by a language model that runs on this same computer (the local model). No transcript text leaves the computer in any of this.
 
-**It contacts the internet for one thing of its own, and only when you ask.** The link *Check latest version* on the Settings page asks GitHub which version of Qualcite is the latest, and a second press installs it. GitHub sees this computer's internet address, as any website does. No research data is sent: only the question. Qualcite never checks by itself. See *Updating* below.
+**It contacts the internet for one thing of its own, and only when you ask.** The link *Check latest version* on the Projects page asks GitHub which version of Qualcite is the latest, and a second press installs it. GitHub sees this computer's internet address, as any website does. No research data is sent: only the question. Qualcite never checks by itself. See *Updating* below.
 
 **An outside AI is optional, and is given anonymised text only.** There are two ways, and both are your choice:
 
@@ -67,7 +67,7 @@ Qualcite uses port 8791 on this computer, and a site 8792. If another program ha
 
 ## Updating
 
-On the **Settings** page, the first thing above the cards is the link **Check latest version**.
+On the **Projects** page, the page Qualcite opens with, the first thing above the list of projects is the link **Check latest version**. (In versions 6.5.0 to 6.5.3 it is the first thing on the Settings page of a project.)
 
 - **The first press checks.** Qualcite asks GitHub which version is the latest published, and says beside the link whether you have it.
 - **The second press updates.** Where a newer version is published the link reads **Update available**. Press it again: Qualcite downloads that version, checks that the download is the file GitHub published, closes, puts the new program files in place in the same folder, and opens again by itself.

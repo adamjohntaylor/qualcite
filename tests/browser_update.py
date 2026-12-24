@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks of the link *Check latest version* on the Settings page (6.5.0), in a headless
+"""Checks of the link *Check latest version* (6.5.0; on the Projects page since 6.6.0), in a headless
 browser, in each of its states. Run it by itself:
 
     python -B tests/browser_update.py [--shots FOLDER]
@@ -79,8 +79,8 @@ def main():
                     os.makedirs(a.shots, exist_ok=True)
                     page.screenshot(path=os.path.join(a.shots, "%02d-%s.png" % (n[0], name)))
 
-            def settings():
-                page.goto(base + "#/p/%s/settings" % pid)
+            def settings():                    # the page that has the link: the Projects page since 6.6.0
+                page.goto(base)
                 page.reload()
                 page.wait_for_selector("#upd-go")
                 page.wait_for_function("() => document.querySelector('#upd-info').textContent.trim() !== ''")
@@ -106,43 +106,50 @@ def main():
             page.goto(base)
             page.reload()
             page.wait_for_selector("#main h1")
-            words = W("settings.update.check.button")
-            check("the Projects page and the header bar say nothing of updates",
-                  words not in page.locator("body").inner_text() and page.locator("#upd-go").count() == 0)
+            words = W("projects.update.check.button")
+            check("the header bar says nothing of updates", words not in page.locator("#top").inner_text())
             page.goto(base + "#/p/" + pid)
             page.wait_for_selector("#now", timeout=120000)
             check("the Workflow page says nothing of updates",
                   words not in page.locator("body").inner_text() and page.locator("#upd-go").count() == 0
                   and words not in page.locator("#top").inner_text())
+            page.goto(base + "#/p/%s/settings" % pid)
+            page.wait_for_selector("#upd-moved")
+            moved = page.locator("#upd-moved")
+            check("the Settings page has no link of its own, and one line that points to the Projects page",
+                  page.locator("#upd-go").count() == 0 and words in moved.inner_text()
+                  and moved.locator("a").get_attribute("href") == "#/" and page.locator("#main .card").count() >= 6, moved.inner_text())
+            moved.locator("a").click()
+            page.wait_for_selector("#upd-go")
             settings()
             first = page.evaluate("() => { const m = document.querySelector('#main'); const k = [...m.children]; "
-                                  "return [k[0].tagName, k[1].id, m.querySelectorAll('.card').length, "
-                                  "[...m.querySelectorAll('.card, .foldbar')].every(c => c.compareDocumentPosition("
+                                  "return [k[0].tagName, k[1].className, k[2].id, m.querySelectorAll('.card').length, "
+                                  "[...m.querySelectorAll('.card, .foldbar, table')].every(c => c.compareDocumentPosition("
                                   "document.querySelector('#upd')) & Node.DOCUMENT_POSITION_PRECEDING)]; }")
-            check("the link is the first entry on the Settings page, above every card",
-                  first[0] == "H1" and first[1] == "upd" and first[2] >= 6 and first[3] is True, str(first))
+            check("the link is the first entry on the Projects page, above the list of projects and every card",
+                  first[0] == "H1" and first[1] == "lede" and first[2] == "upd" and first[3] >= 2 and first[4] is True, str(first))
             check("normal: the link says Check latest version, a link and not a button to look at",
                   page.locator("#upd-go").inner_text() == words and page.locator("#upd-go").is_enabled()
                   and "link" in page.locator("#upd-go").get_attribute("class"))
-            check("normal: beside it, the version in use", line() == W("settings.update.in-use.label", have=OLD), line())
+            check("normal: beside it, the version in use", line() == W("projects.update.in-use.label", have=OLD), line())
             check("opening the pages asked GitHub nothing", gh.asked == [], str(gh.asked))
             shot("normal")
             page.click("#upd-line button.info")
-            check("its i button opens a pop-up that says what is sent", page.locator("#se-i-update").is_visible()
-                  and "internet address" in page.locator("#se-i-update").inner_text())
+            check("its i button opens a pop-up that says what is sent", page.locator("#h-i-update").is_visible()
+                  and "internet address" in page.locator("#h-i-update").inner_text())
             page.keyboard.press("Escape")
 
             # ---- this is the latest version -----------------------------------------------
             gh.mode = "slow"
             now = press()
             check("after a press, while asking: Checking, and it cannot be pressed",
-                  now[0] == W("settings.update.checking.button") and now[1] is True, str(now))
+                  now[0] == W("projects.update.checking.button") and now[1] is True, str(now))
             shot("checking")
             settled()
             check("this is the latest version: the link says Check latest version again",
                   page.locator("#upd-go").inner_text() == words and page.locator("#upd-go").is_enabled())
             check("this is the latest version: it says so, with the number",
-                  line() == W("settings.update.latest.label", have=OLD), line())
+                  line() == W("projects.update.latest.label", have=OLD), line())
             check("one press asked GitHub once", len(gh.asked) == 1, str(len(gh.asked)))
             shot("latest")
 
@@ -151,35 +158,35 @@ def main():
             press()
             settled("go")
             check("a newer version is published: the link says Update available",
-                  page.locator("#upd-go").inner_text() == W("settings.update.available.button"))
-            check("beside it, both numbers", W("settings.update.newer.label", have=OLD, latest=NEW) in line()
+                  page.locator("#upd-go").inner_text() == W("projects.update.available.button"))
+            check("beside it, both numbers", W("projects.update.newer.label", have=OLD, latest=NEW) in line()
                   and OLD in line() and NEW in line(), line())
             notes = page.locator("#upd-notes")
             check("a link to what has changed, which opens outside the page",
-                  notes.count() == 1 and notes.inner_text() == W("settings.update.changed.label")
+                  notes.count() == 1 and notes.inner_text() == W("projects.update.changed.label")
                   and notes.get_attribute("href") == "https://github.com/adamjohntaylor/qualcite/releases/tag/v" + NEW
                   and notes.get_attribute("target") == "_blank")
             again = more()
             check("a sentence says that pressing again installs it and that Qualcite will close and open again",
-                  again == W("settings.update.again.label") and "close" in again and "open again" in again, again)
+                  again == W("projects.update.again.label") and "close" in again and "open again" in again, again)
             shot("available")
             asked = len(gh.asked)
             settings()
             check("the page opened again still says Update available, and asked GitHub nothing more",
-                  page.locator("#upd-go").inner_text() == W("settings.update.available.button") and len(gh.asked) == asked)
+                  page.locator("#upd-go").inner_text() == W("projects.update.available.button") and len(gh.asked) == asked)
 
             # ---- after the second press ------------------------------------------------------
             gh.mode = "wrong-digest"                   # an update that will stop before anything is replaced
             now = press()
             check("after the second press: Updating, and it cannot be pressed",
-                  now[0] == W("settings.update.updating.button") and now[1] is True, str(now))
-            check("with what it is doing, in plain words", now[2].strip() == W("settings.update.step.ask.label"), now[2])
+                  now[0] == W("projects.update.updating.button") and now[1] is True, str(now))
+            check("with what it is doing, in plain words", now[2].strip() == W("projects.update.step.ask.label"), now[2])
             check("no box asks for confirmation", page.locator("dialog[open]").count() == 0)
             shot("updating")
             settled()
             said = more()
             check("an update that could not be made says so, and that nothing has been changed",
-                  W("settings.update.failed.label") in said and "SHA-256" in said and "Nothing has been changed" in said, said)
+                  W("projects.update.failed.label") in said and "SHA-256" in said and "Nothing has been changed" in said, said)
             check("and the link says Check latest version again", page.locator("#upd-go").inner_text() == words)
             check("nothing of the program was changed by it", tu.snapshot(program, but=()) == before)
             shot("not-made")
@@ -192,12 +199,13 @@ def main():
             check("GitHub could not be reached: the link says Check latest version",
                   page.locator("#upd-go").inner_text() == words and page.locator("#upd-go").is_enabled())
             check("it says it could not check and that nothing has been changed, not a technical error",
-                  W("settings.update.could-not.label") in said and "Nothing has been changed" in said
+                  W("projects.update.could-not.label") in said and "Nothing has been changed" in said
                   and not any(w in said for w in ("Errno", "Traceback", "WinError", "Exception", "refused")), said)
             shot("could-not")
-            page.check('input[name="sd-display"][value="words"]')
-            page.wait_for_function("() => document.querySelector('#toast') && !document.querySelector('#toast').hidden")
-            check("the rest of the page stays usable", json.load(open(p["machine"], encoding="utf-8")).get("workflow_display") == "words")
+            page.click("#np-open")
+            check("the rest of the page stays usable", page.locator("#np").is_visible()
+                  and page.locator('#main a[href="#/p/%s"]' % pid).count() == 1)
+            page.keyboard.press("Escape")
 
             # ---- how the last update went ---------------------------------------------------------
             kept = "updates\\2026-12-24_101500_6.8.0-to-%s\\old" % OLD
@@ -210,8 +218,8 @@ def main():
             last({"when": "2026-12-24T10:15:30+11:00", "kind": "release", "from": "6.8.0", "to": OLD, "ok": True, "why": "",
                   "kept": kept, "edited": ["app/ui/wording.txt", "app/qualcite.py"], "needs": ["the Python package example"]})
             said = more()
-            check("after an update: Settings shows the new number, and says where the earlier files are kept",
-                  line() == W("settings.update.in-use.label", have=OLD) and "from version 6.8.0 to version " + OLD in said
+            check("after an update: the Projects page shows the new number, and says where the earlier files are kept",
+                  line() == W("projects.update.in-use.label", have=OLD) and "from version 6.8.0 to version " + OLD in said
                   and os.path.join(program, kept) in said and "24 December 2026" in said, said)
             check("edited words are not lost silently: it says which file and where it is kept",
                   page.locator("#upd-edited").count() == 1 and "wording.txt" in page.locator("#upd-edited").inner_text()

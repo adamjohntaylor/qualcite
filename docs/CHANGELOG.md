@@ -10,6 +10,7 @@ How to read it:
 
 ## Version 6
 
+- 6.6.0 (2026-12-25): **The link *Check latest version* is on the Projects page**, the page Qualcite opens with, above the list of projects. An update is of the program and not of a project, so no project need be open to make one. The Settings page has a line that points to it. Help and the how-to say where it is. In versions 6.5.0 to 6.5.3 the link is the first thing on the Settings page of a project: press it there once to come to this version.
 - 6.5.3 (2026-12-25): **A clearer message from *Check latest version*.** Where the program files in the Qualcite folder were changed while Qualcite was open (a copy kept with git, brought up to date in the meantime), the link said only that the updater gave no answer. It now says that the files are already the newer version and that Qualcite should be closed and started again.
 - 6.5.2 (2026-12-25): **Each section of Help ends with a link, *Back to top*, at the right**, above the line that divides it from the next section. The words are in `wording.txt`.
 - 6.5.1 (2026-12-24): **An ethics pack for researchers, and how to cite Qualcite.** Nothing in how Qualcite works has changed.

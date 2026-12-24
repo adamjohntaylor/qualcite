@@ -206,6 +206,101 @@ Open
 [projects.remove.button]
 remove from list
 
+# The link at the top of the Projects page that looks for a newer version of Qualcite (6.5.0; on the
+# Settings page until 6.6.0).
+# {have} is the version in use, {latest} the latest one published, {from} the version before an
+# update, {when} a date, {where} a folder, {n} the names of files or of what is needed.
+
+[projects.update.check.button]
+Check latest version
+
+[projects.update.checking.button]
+Checking
+
+[projects.update.available.button]
+Update available
+
+[projects.update.updating.button]
+Updating
+
+[projects.update.in-use.label]
+Version {have} is in use.
+
+[projects.update.latest.label]
+You have the latest version, {have}.
+
+[projects.update.newer.label]
+Version {latest} is published. This computer has version {have}.
+
+[projects.update.changed.label]
+What has changed
+
+[projects.update.again.label]
+Press **Update available** to install it. Qualcite will close, and open again by itself. Your projects and settings are not touched.
+
+[projects.update.could-not.label]
+Qualcite could not check for a newer version. Nothing has been changed.
+
+[projects.update.failed.label]
+The update was not made.
+
+[projects.update.step.ask.label]
+Asking GitHub which version is the latest.
+
+[projects.update.step.download.label]
+Downloading version {latest}.
+
+[projects.update.step.verify.label]
+Checking that the download is the file GitHub published.
+
+[projects.update.step.unpack.label]
+Unpacking version {latest} beside the version in use. Nothing has been replaced yet.
+
+[projects.update.step.git.label]
+Fetching version {latest} with git.
+
+[projects.update.step.closing.label]
+Qualcite is closing to put version {latest} in place. It will open again by itself.
+
+[projects.update.last-ok.label]
+This computer was updated from version {from} to version {latest} on {when}.
+
+[projects.update.last-kept.label]
+The program files of version {from} are kept in {where}.
+
+[projects.update.last-edited.label]
+Before the update you had changed {n}. The new version's file is in use now. Yours is kept as you left it, in {where}: copy your changes from it into the new file if you still want them.
+
+[projects.update.last-needs.label]
+This version needs something this computer may lack: {n}. Run `Setup.cmd` in Qualcite's folder before the next run. It is safe to run again, and installs only what is missing.
+
+[projects.update.last-failed.label]
+An update to version {latest} on {when} did not go through. Qualcite is as it was, and nothing of yours was changed.
+
+[projects.update.pop-up-hint]
+About checking for a newer version
+
+[projects.update.pop-up-title]
+Check latest version
+
+[projects.update.pop-up]
+Qualcite looks for a newer version only when you press this link. It never looks by itself: not when it starts, and not on a timer.
+
+The first press | Asks GitHub, the website where Qualcite is published, which version is the latest. The answer is shown beside the link.
+The second press | Where a newer version is published the link reads **Update available**. Pressing it again installs that version: Qualcite downloads it, checks that the download is the file GitHub published, closes, puts the new program files in place, and opens again.
+
+## What is sent
+
+Only the question. GitHub sees this computer's internet address, as any website does. Nothing about a project, a table, a transcript or a setting is sent, and no name or key.
+
+## What is changed
+
+Only Qualcite's own program files. Your projects, their locked stores, the settings of this computer and the local model are not touched. The program files of the version you had are kept in a dated folder in `updates`, in Qualcite's folder. If you had changed `wording.txt` or `help.txt`, your file is kept there too, and Qualcite tells you.
+
+## If it cannot be done
+
+With no internet the link says it could not check, and nothing is changed. An update is not made while Qualcite is working, or while Gatehouse or a site is open: the link says what to finish or close first. If an update fails part of the way, the version you had is put back and started. <a href="#/help/update">More in Help</a>.
+
 
 # ---- The New project box ---------------------------------------------------
 
@@ -1438,96 +1533,7 @@ Use this folder
 [settings.gatehouse.folder.usual.button]
 Go back to the usual folder
 
-# 6.5.0: the link at the top of the Settings page that looks for a newer version of Qualcite.
-# {have} is the version in use, {latest} the latest one published, {from} the version before an
-# update, {when} a date, {where} a folder, {n} the names of files or of what is needed.
+# 6.6.0: the link that looks for a newer version is on the Projects page. This line says so.
 
-[settings.update.check.button]
-Check latest version
-
-[settings.update.checking.button]
-Checking
-
-[settings.update.available.button]
-Update available
-
-[settings.update.updating.button]
-Updating
-
-[settings.update.in-use.label]
-Version {have} is in use.
-
-[settings.update.latest.label]
-You have the latest version, {have}.
-
-[settings.update.newer.label]
-Version {latest} is published. This computer has version {have}.
-
-[settings.update.changed.label]
-What has changed
-
-[settings.update.again.label]
-Press **Update available** to install it. Qualcite will close, and open again by itself. Your projects and settings are not touched.
-
-[settings.update.could-not.label]
-Qualcite could not check for a newer version. Nothing has been changed.
-
-[settings.update.failed.label]
-The update was not made.
-
-[settings.update.step.ask.label]
-Asking GitHub which version is the latest.
-
-[settings.update.step.download.label]
-Downloading version {latest}.
-
-[settings.update.step.verify.label]
-Checking that the download is the file GitHub published.
-
-[settings.update.step.unpack.label]
-Unpacking version {latest} beside the version in use. Nothing has been replaced yet.
-
-[settings.update.step.git.label]
-Fetching version {latest} with git.
-
-[settings.update.step.closing.label]
-Qualcite is closing to put version {latest} in place. It will open again by itself.
-
-[settings.update.last-ok.label]
-This computer was updated from version {from} to version {latest} on {when}.
-
-[settings.update.last-kept.label]
-The program files of version {from} are kept in {where}.
-
-[settings.update.last-edited.label]
-Before the update you had changed {n}. The new version's file is in use now. Yours is kept as you left it, in {where}: copy your changes from it into the new file if you still want them.
-
-[settings.update.last-needs.label]
-This version needs something this computer may lack: {n}. Run `Setup.cmd` in Qualcite's folder before the next run. It is safe to run again, and installs only what is missing.
-
-[settings.update.last-failed.label]
-An update to version {latest} on {when} did not go through. Qualcite is as it was, and nothing of yours was changed.
-
-[settings.update.pop-up-hint]
-About checking for a newer version
-
-[settings.update.pop-up-title]
-Check latest version
-
-[settings.update.pop-up]
-Qualcite looks for a newer version only when you press this link. It never looks by itself: not when it starts, and not on a timer.
-
-The first press | Asks GitHub, the website where Qualcite is published, which version is the latest. The answer is shown beside the link.
-The second press | Where a newer version is published the link reads **Update available**. Pressing it again installs that version: Qualcite downloads it, checks that the download is the file GitHub published, closes, puts the new program files in place, and opens again.
-
-## What is sent
-
-Only the question. GitHub sees this computer's internet address, as any website does. Nothing about a project, a table, a transcript or a setting is sent, and no name or key.
-
-## What is changed
-
-Only Qualcite's own program files. Your projects, their locked stores, the settings of this computer and the local model are not touched. The program files of the version you had are kept in a dated folder in `updates`, in Qualcite's folder. If you had changed `wording.txt` or `help.txt`, your file is kept there too, and Qualcite tells you.
-
-## If it cannot be done
-
-With no internet the link says it could not check, and nothing is changed. An update is not made while Qualcite is working, or while Gatehouse or a site is open: the link says what to finish or close first. If an update fails part of the way, the version you had is put back and started. <a href="#/help/update">More in Help</a>.
+[settings.update-moved.label]
+To check for a newer version of Qualcite, go to the <a href="#/">Projects page</a>: the link *Check latest version* is at its top.
