@@ -334,7 +334,7 @@ class Study:
             per_code[c["code"]] += 1
         return {"id": self.p.id, "name": self.p.name, "folder": self.root, "coder": self.coder(),
                 "researchers": self.researchers(), "groups": self.p.groups, "approval": self.approval(),
-                "paste_ai": " ".join(str(self.settings.get("paste_ai") or "Spark").split()) or "Spark",
+                "paste_ai": " ".join(str(self.settings.get("paste_ai") or "Outside AI").split()) or "Outside AI",
                 "paste_url": self.paste_url(), "ai_user": self.ai_user(),
                 "no_group": len([s for s in self.p.ungrouped() if not s.get("missing")]),
                 "sources": [{"id": s["id"], "name": s["name"], "group": s.get("group"),

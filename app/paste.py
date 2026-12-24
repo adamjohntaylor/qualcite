@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""paste.py - the copy-and-paste route to an AI (the University's Spark, or any
+"""paste.py - the copy-and-paste route to an AI (a university's own AI service, or any
 AI the researcher is allowed to use that has no access to folders).
 
 One job goes this way, an interview at a time: a first pass at coding. (Tidying
@@ -36,7 +36,7 @@ import model                               # noqa: E402
 from study import SEP                      # noqa: E402
 from text import parse_turns               # noqa: E402
 
-DEFAULT_AI = "Spark"
+DEFAULT_AI = "Outside AI"                  # until 6.4.3 "Spark", one university's service; a name only
 SECTION_WORDS = 2500
 MAX_REPLY = 2000000
 

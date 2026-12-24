@@ -1265,7 +1265,7 @@ The AI used by copy and paste
 [settings.paste-ai.pop-up]
 Coding by an outside AI can also be done by copy and paste: you copy a piece of anonymised text, paste it into the AI yourself, and paste its reply back. This is the name the page uses for that AI.
 
-It starts as *Spark*, the University of Melbourne's own AI service. Change it if you use another. It is a name only: Qualcite never contacts the AI. Codings that come back this way are recorded under this name with *(auto)* after it.
+It starts as *Outside AI*. Change it to the name of the AI you use, for example your university's own AI service. It is a name only: Qualcite never contacts the AI. Codings that come back this way are recorded under this name with *(auto)* after it.
 
 **Its web address** is optional. If you give one, the Workflow page shows a link, *Open* and the AI's name, that opens it in a new tab. It is a link for you to click: Qualcite never asks that address for anything, and nothing is sent to it but what you paste there yourself. It must begin with `https:` and two slashes.
 

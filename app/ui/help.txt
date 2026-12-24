@@ -482,7 +482,7 @@ Roll back the codebook | Lists the copies, newest first, never deleted. *Restore
 
 ## By copy and paste
 
-For an AI that cannot be given a folder, such as a university's own AI service. The page calls it by the name set on the Settings page, which starts as *Spark*.
+For an AI that cannot be given a folder, such as a university's own AI service. The page calls it by the name set on the Settings page, which starts as *Outside AI*.
 
 1. Choose *by copy and paste*. Then pick an interview.
 2. Click **Copy**, paste into the AI, and send. Keep one conversation for one interview.

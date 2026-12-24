@@ -10,6 +10,10 @@ How to read it:
 
 ## Version 6
 
+- 6.4.3 (2026-12-24): **The AI you use by copy and paste is called *Outside AI* until you name it.** It was called *Spark*, one university's service. The name is set on the Settings page and is a name only: Qualcite never contacts that AI.
+  - **If you relied on the name *Spark* without ever setting it:** type it on the Settings page, card *This project*, or codings brought back by copy and paste from now on are recorded under *Outside AI (auto)*. Codings already recorded keep the name they have. A project where a name was set is not affected.
+  - The privacy impact assessment in `docs/security/` is brought up to date for what changed in 6.4.1.
+
 - 6.4.2 (2026-12-24): **The documents rewritten for a reader who was not there while Qualcite was built.** Nothing in how Qualcite works has changed.
   - Every document in the release was checked against the program and rewritten: `README.md`, the how-to notes in `docs/`, the design (`docs/DESIGN.md`, now a description of Qualcite as it is), this changelog, the security documents in `docs/security/` (the privacy impact assessment is unchanged), Help, and the notes beside the pipeline and the prompts.
   - Where a document no longer matched the program it was corrected. Examples: *Open Gatehouse* opens a window of its own, not a tab; the card that writes a package is *Export the project*; an address typed into a browser no longer opens Qualcite.

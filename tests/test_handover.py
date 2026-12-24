@@ -423,9 +423,9 @@ class HandOver(unittest.TestCase):
         row = next(x for x in self.report()["paste"]["code"] if x["name"] == "COORD_Helena")
         self.assertEqual((row["stage"], row["saved"], row["codings"]), ("ready", [1], 0))
         done = self.s.post(self.P + "paste/code/import", {"source": sid})
-        self.assertEqual((done["added"], done["failures"], done["user"]), (1, [], "Spark (auto)"))
+        self.assertEqual((done["added"], done["failures"], done["user"]), (1, [], "Outside AI (auto)"))
         s = self.s.get(self.P + "summary")
-        self.assertIn("Spark (auto)", s["users"])
+        self.assertIn("Outside AI (auto)", s["users"])
         self.assertIn("Uncertainty", [c["name"] for c in s["codes"]])
         self.assertEqual(self.s.post(self.P + "paste/code/import", {"source": sid})["added"], 0)     # twice adds nothing
         rep = self.report()
@@ -453,7 +453,7 @@ class HandOver(unittest.TestCase):
         self.assertEqual((done["added"], done["user"], done["dropped_codes"]), (1, "Another AI (auto)", 1))
         self.assertNotIn("Unwanted", [c["name"] for c in self.s.get(self.P + "summary")["codes"]])
         self.s.post(self.P + "settings", {"paste_ai": ""})
-        self.assertEqual(self.s.get(self.P + "summary")["paste_ai"], "Spark")
+        self.assertEqual(self.s.get(self.P + "summary")["paste_ai"], "Outside AI")
 
     def test_14_anonymised_again_after_it_was_built(self):
         self.s.post(self.P + "prep/add", {"sheet": "Roles and descriptions", "term": "seventy-three", "substitution": "[age]"})

@@ -55,7 +55,7 @@ work is done by the modules beside it:
     media.py      recordings, by source id, from the locked store
     exchange.py   AI coding: the export and the import of codings
     handover.py   what is waiting for an AI; the instructions an AI is given; the second look
-    paste.py      the copy-and-paste route to an AI (Spark): tidying and coding
+    paste.py      the copy-and-paste route to an AI: tidying and coding
     qdpx.py       the .qdpx file: the one writer, and the narrow reading back
     sitebuild.py  the site: pages of the project, written to the site's own folder
     bundle.py     a read-only copy of the site, with its recordings, for a co-researcher

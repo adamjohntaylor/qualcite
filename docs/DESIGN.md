@@ -1,6 +1,6 @@
 # Qualcite: the design
 
-This document describes Qualcite as it is at version 6.4.2. It is written for a reader who was not present while Qualcite was built: a researcher deciding whether to use it, a research-software engineer who has to find a way round the code, or a reviewer who has to judge what it does with interview data.
+This document describes Qualcite as it is at version 6.4.3. It is written for a reader who was not present while Qualcite was built: a researcher deciding whether to use it, a research-software engineer who has to find a way round the code, or a reviewer who has to judge what it does with interview data.
 
 It is a description, not a history. The dated record of the decisions that led here is kept in the repository as `docs/DESIGN-history.md`; it is not part of a release. Where this document and the code differ, the code is right.
 
