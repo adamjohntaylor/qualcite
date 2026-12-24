@@ -2483,6 +2483,13 @@
         s.className = 'hsec';
         h.parentNode.insertBefore(s, h);
         do { next = n.nextSibling; s.appendChild(n); n = next; } while (n && !(n.nodeType === 1 && n.tagName === 'H2'));
+        /* 6.5.2 (Adam): each section ends with a link back to the top of Help, at the right; the line
+           between two sections is the one above the next heading */
+        var top = document.createElement('p');
+        top.className = 'small totop';
+        top.innerHTML = '<a href="#/help">' + W('common.back-to-top.label') + '</a>';
+        top.firstChild.addEventListener('click', function (e) { e.preventDefault(); window.scrollTo(0, 0); });
+        s.appendChild(top);
       });
       foldDress();
       var el = section && document.getElementById(section);

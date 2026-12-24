@@ -496,6 +496,16 @@ def main():
                   [g[0] for g in got] == [n.split(".")[1] for n in names] and [g[1] for g in got] == [HW(n) for n in names]
                   and text(".help h1") == HW("help.heading") and page.locator(".help ul").count() > 5 and page.locator(".help p.note").count() >= 3
                   and page.locator(".help h3#word").count() == 1, str(got[:3]))
+            # 6.5.2 (Adam): each section of Help ends with a link back to the top, at the right
+            page.goto(base + "#/help/keys")
+            page.wait_for_selector(".help h2#keys")
+            page.evaluate("document.getElementById('keys').scrollIntoView()")
+            far = page.evaluate("scrollY")
+            tops = page.evaluate("() => [...document.querySelectorAll('.help section.hsec')].map(s => { const a = s.lastElementChild; return [a.className, a.textContent, getComputedStyle(a).textAlign]; })")
+            page.locator(".help section.hsec .totop a").last.click()
+            check("each section of Help ends with a link back to the top, at the right, and it goes there",
+                  len(tops) == len(names) and all(t == ["small totop", wording.text("common.back-to-top.label"), "right"] for t in tops)
+                  and far > 500 and page.evaluate("scrollY") == 0, "%s %s" % (far, tops[:2]))
             with open(help_file, encoding="utf-8") as f:
                 help_shipped = f.read()
             changed = help_shipped.replace("[help.places.heading]\nWhere things are kept", "[help.places.heading]\nWhere everything lives")

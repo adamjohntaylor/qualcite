@@ -127,6 +127,9 @@ Collapse all
 [common.unfold-all.button]
 Expand all
 
+[common.back-to-top.label]
+Back to top
+
 [common.printed.heading]
 What the program printed
 
