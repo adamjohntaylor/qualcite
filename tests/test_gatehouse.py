@@ -119,8 +119,17 @@ class Gate:
         return line[7:]
 
     def enter(self, ticket=None):
-        """(status, the page) a browser is given at the address with a ticket."""
-        return self.raw("GET", "/enter?t=" + (self.ticket() if ticket is None else ticket))
+        """(status, the page) a browser is given at the address with a ticket: since 6.4.1 it is
+        sent on to a landing, as a browser follows it."""
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        c.request("GET", "/enter?t=" + (self.ticket() if ticket is None else ticket), headers={"Host": "127.0.0.1:%d" % self.port})
+        r = c.getresponse()
+        status, to, body = r.status, r.getheader("Location") or "", r.read().decode("utf-8")
+        c.close()
+        if status == 302 and to.startswith("/in/"):
+            self.landing = to
+            return self.raw("GET", to)
+        return status, body
 
     def raw(self, method, path, body=None, headers=None, host=None):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
@@ -572,12 +581,20 @@ class TheProgram(unittest.TestCase):
         self.assertIn(s.key, body)
         self.assertNotIn(ticket, body)
         self.assertEqual(s.get("/api/state")[0], 200)
+        # 6.4.1: the ticket's address sent the window on to a landing, which gives the page again for a
+        # few seconds (Edge can load the address it is started with twice at once); nothing else does
+        self.assertRegex(s.landing, r"^/in/[\w-]{20,}$")
+        self.assertIn(s.key, s.raw("GET", s.landing)[1])
+        for wrong in ("/in/", "/in/wrong", s.landing + "x"):
+            self.assertIn('name="qualcite-key" content=""', s.raw("GET", wrong)[1])
+        landing = s.landing
         # used a second time: whoever came first is shut out, and the second is told
         status, body = s.enter(ticket)
         self.assertEqual(status, 403)
         self.assertIn("used the way in before this window did", body)
         self.assertNotIn(s.key, body)
         self.assertEqual(s.get("/api/state")[0], 403)                    # the key given for that ticket opens nothing
+        self.assertIn('name="qualcite-key" content=""', s.raw("GET", landing)[1])   # nor does its landing
 
     def test_4_it_starts_only_for_a_projects_two_folders_with_its_settings_outside(self):
         other = os.path.join(self.tmp, "research", "Other")

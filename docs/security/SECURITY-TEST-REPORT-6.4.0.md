@@ -128,7 +128,7 @@ Each repair also has lasting checks in Qualcite's own test suite, which fail on 
 | 6.3.1, 24 December 2026 | 27 | 14 | 13 |
 | 6.4.0, the same day | 31 recorded (the 27, less two that could not be run on Windows, plus 1.15, 2.3, 3.3, 7.1, 7.2 and 7.3) | 31 | 0 |
 
-Qualcite's own checks at 6.4.0, on the laptop: the whole unit suite, and both browser suites (231 of 231 and 99 of 99). Qualcite and a site were also started in real Edge windows as a researcher starts them (opened by ticket, reloaded, started a second time, closed; another browser at the same address shown only how to open it): 14 of 14 checks.
+Qualcite's own checks at 6.4.0, on the laptop: the whole unit suite, and both browser suites (231 of 231 and 99 of 99). Qualcite and a site were also started in real Edge windows as a researcher starts them (opened by ticket, reloaded, started a second time, closed; another browser at the same address shown only how to open it): 14 of 14 checks. **Those 14 started Edge in a new, empty profile, and missed a fault that stopped Qualcite opening on a computer that had started it before: see section 9.**
 
 ## 6. Not run
 
@@ -163,3 +163,19 @@ A test that was not run is not a pass.
 - A site built earlier works as before; building it again is not required by these changes.
 - If the address or provider on the Settings card *Gatehouse: the outside AI* is changed, the API key must be typed again.
 - A real name should still never be typed into a code or a note: only names the table holds are replaced.
+
+## 9. Added the same day: the repair of finding 2 shut Qualcite's own window out (6.4.1)
+
+6.4.0 was released on 24 December 2026. The same day Adam started it and was shown the page *Something else on this computer used the way in before this window did*, and was shown it again after closing everything. No other program was involved. This section records what happened, because it is a fault of the repair and of its testing.
+
+**What happened.** Microsoft Edge (version 159 on the laptop), started on an address in a profile it has used before, loads that address a second time about a tenth of a second after the first. Measured with a stand-in server that only listed the requests it was sent: one request where Edge of that profile was already running, two on every start where it was not. In 6.4.0 the second load presented the one-time ticket again. Qualcite did what section 3 describes for a ticket used twice: it changed its key and refused the window. So Qualcite could not be opened, at any start after the first on a computer. Gatehouse's page had the same fault. A built site did not, because its ticket's address answers with a redirect and Edge's second load is of the address it was sent on to.
+
+**Why the tests of 6.4.0 did not find it.** The check in real Edge windows (section 5, 14 of 14) started Edge in a new, empty profile each time. In a new profile Edge does not make the second load. A researcher's computer keeps the profile. The check did not start Qualcite as a researcher's computer does, and its 14 of 14 said nothing about a second start. The unit and browser suites use other browsers or none.
+
+**The repair (6.4.1).** The ticket's address answers a good ticket with a redirect, once, to a landing: an address with a long random word in it, which gives the page with the key for 20 seconds and then nothing. Edge's second load is of the landing. A ticket is still good once; a ticket presented twice still changes the key, and closes the landings.
+
+**What the repair costs.** For 20 seconds after a window is let in, the landing's address gives the key to anything that asks for it by that address. The address is sent only to whoever presented the ticket, and is not on a command line. It is in the browser's own record of the window (its history file, in the window's profile folder), which a program running as the researcher can read: the attacker this test does not cover (section 7, point 3). No CVSS score is given: this was a fault that stopped the program working, not a weakness that let anything in.
+
+**Checked, on the invented study, in Edge started in a profile kept between starts:** 6.4.0 let in 0 times of 6; 6.4.1 let in 8 times of 8. Lasting checks were added for the workflow and for Gatehouse (a second load of the landing is given the page; a wrong landing, a landing after its time, and a landing after a ticket was used twice are given the page without the key). **Not done at 6.4.1:** the retest script of section 5 was not run again; Gatehouse's window was not started in a kept profile (its page is let in by the same code, with lasting checks). A built site was started in a kept profile at 6.4.1: let in 5 times of 5.
+
+**What this shows.** Limit 1 of section 7 again: every check passed and the released program could not be opened. A start in a real window has to be tried the way a researcher's computer does it, more than once, before a release.

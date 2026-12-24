@@ -59,7 +59,7 @@ import outside                             # noqa: E402
 import settings as settings_file           # noqa: E402
 import wall                                # noqa: E402
 
-VERSION = "6.4.0"                         # kept in step with app/model.py by tests/test_gatehouse.py
+VERSION = "6.4.1"                         # kept in step with app/model.py by tests/test_gatehouse.py
 DEFAULT_PORT = 8795                        # Qualcite itself is 8791; a site's own program takes the next ones
 PORT_TRIES = 10
 EXPORT_NAME, OWN_NAME = "ai_export", "gatehouse"
@@ -71,6 +71,10 @@ TICKETS = {}                               # to every port of this computer. tic
 SPENT = {}                                 # ticket -> when it was used, so that a second use is noticed
 TICKETS_GUARD = threading.Lock()
 TICKET_KEPT = 90                           # seconds
+LANDINGS = {}                              # 6.4.1: where a ticket's address sends the browser on to; the landing
+LANDS_FOR = 20                             # gives the page with the key for these seconds. landing -> until when.
+                                           # Edge can load the address it is started with twice at once, and the
+                                           # second load must not present the ticket again (app/entry.py, Landings).
 TAKEN = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Qualcite: Gatehouse</title>
 <style>body{font:16px/1.5 system-ui,"Segoe UI",sans-serif;color:#1f2933;background:#f3f4f6;margin:0}
@@ -100,6 +104,24 @@ def mint():
     return ticket
 
 
+def landing():
+    """A new landing: an address that gives the page with the key, for LANDS_FOR seconds."""
+    now = time.time()
+    with TICKETS_GUARD:
+        for w in [w for w, until in LANDINGS.items() if until < now]:
+            del LANDINGS[w]
+        word = secrets.token_urlsafe(24)
+        LANDINGS[word] = now + LANDS_FOR
+    return word
+
+
+def landed(given):
+    given = str(given or "").encode("utf-8", "replace")
+    now = time.time()
+    with TICKETS_GUARD:
+        return any([until >= now and secrets.compare_digest(w.encode("ascii"), given) for w, until in LANDINGS.items()])
+
+
 def spend(given):
     """'in', once, for a ticket this run made that has not been used or run out; 'again' for
     one that has already let something in (whoever presents it now came second); else ''."""
@@ -117,6 +139,7 @@ def spend(given):
             del SPENT[t]
         if any(secrets.compare_digest(t.encode("ascii"), given) for t in SPENT):
             TICKETS.clear()
+            LANDINGS.clear()
             return "again"
         return ""
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -334,17 +357,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(403, "Gatehouse answers on this computer only.")
         path = urlparse(self.path).path
         try:
-            if path in ("/", "/index.html", "/enter"):
+            if path in ("/", "/index.html", "/enter") or path.startswith("/in/"):
                 # 6.4.0: the page carries the key only at an address with a ticket, good once; asked for
                 # in any other way it is given with no key and says how Gatehouse is opened (gate.js).
                 key = ""
                 if path == "/enter":
                     how = spend((parse_qs(urlparse(self.path).query).get("t") or [""])[0])
-                    if how == "in":
-                        key = KEY
+                    if how == "in":                      # sent on to a landing, which gives the page (6.4.1)
+                        return self.send_bytes(b"", TYPES[".html"], 302, [("Location", "/in/" + landing())])
                     elif how == "again":                 # something else used the ticket first: it is shut out
                         KEY = secrets.token_urlsafe(24)
                         return self.send_bytes(TAKEN.encode("utf-8"), TYPES[".html"], 403)
+                if path.startswith("/in/") and landed(path[4:]):
+                    key = KEY
                 with open(os.path.join(HERE, "ui", "index.html"), encoding="utf-8") as f:
                     page = f.read().replace("__KEY__", key).replace("__VERSION__", VERSION)
                 return self.send_bytes(page.encode("utf-8"), TYPES[".html"])

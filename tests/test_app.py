@@ -160,7 +160,10 @@ class Server:
             if m:
                 self.enter = m.group(2)
         assert self.enter, "Qualcite did not print an address to open it at: %r" % self.printed
-        status, _h, body = self.raw("GET", self.enter)       # the page, with this run's key, once
+        status, head, body = self.raw("GET", self.enter)     # the ticket's address sends on to a landing (6.4.1),
+        assert status == 302 and re.match(r"/in/[\w-]{20,}$", head.get("Location") or ""), "no landing: %r" % status
+        self.landing = head["Location"]                       # which gives the page, with this run's key
+        status, _h, body = self.raw("GET", self.landing)
         m = re.search(r'name="qualcite-key" content="([^"]+)"', body.decode("utf-8"))
         assert status == 200 and m, "the page did not carry a key"
         self.key = m.group(1)
@@ -377,6 +380,42 @@ class Requests(unittest.TestCase):
             self.assertEqual(other.raw("GET", "/enter?t=never-made")[0], 200)     # one never made is only not let in
         finally:
             other.stop()
+
+    def test_a_window_that_loads_its_address_twice_is_still_let_in(self):
+        """6.4.1. Microsoft Edge, started on an address, can load it again a tenth of a second
+        later. In 6.4.0 that second load presented the ticket a second time, and Qualcite took its
+        own window for another program: every start showed 'Something else on this computer used
+        the way in'. The ticket's address now sends the browser on, once, to a landing; it is the
+        landing Edge loads again, and for a few seconds the landing gives the page each time."""
+        import entry
+        other = Server(self.p["machine"])
+        try:
+            key = other.key.encode("ascii")
+            status, head, body = other.raw("GET", other.landing)         # the second load
+            self.assertEqual(status, 200)
+            self.assertIn(key, body)
+            self.assertNotIn("Set-Cookie", head)
+            self.assertEqual(other.raw("GET", "/api/projects", headers={"X-Qualcite-Key": other.key})[0], 200)
+            for wrong in ("/in/", "/in/wrong", "/in/" + other.key, other.landing + "x", other.landing + "/x"):
+                status, _h, body = other.raw("GET", wrong)
+                self.assertEqual(status, 200, wrong)
+                self.assertIn(b'name="qualcite-key" content=""', body, wrong)
+            # the ticket itself is still good once only, and its second use still shuts everything out:
+            self.assertEqual(other.raw("GET", other.enter)[0], 403)
+            status, _h, body = other.raw("GET", other.landing)           # the landing gives nothing from then on
+            self.assertIn(b'name="qualcite-key" content=""', body)
+        finally:
+            other.stop()
+        lands, real = entry.Landings(), time.time
+        word = lands.open()
+        self.assertTrue(lands.good(word))
+        self.assertFalse(lands.good(word + "x") or lands.good("") or lands.good(None))
+        try:                                                             # and only for a few seconds
+            time.time = lambda: real() + entry.LANDS_FOR + 1
+            self.assertFalse(lands.good(word))
+        finally:
+            time.time = real
+        self.assertLessEqual(entry.LANDS_FOR, 30)
 
     def test_every_answer_carries_the_headers_that_keep_it_to_qualcites_own_page(self):
         s = self.s

@@ -125,6 +125,7 @@ PORT_TRIES = 10            # if a port is taken by another program, the next one
 KEY = secrets.token_urlsafe(24)     # made afresh at every start. Since 6.4.0 the page is given it only at the
                                     # address Qualcite itself opens, which carries a ticket (app/entry.py); the
 TICKETS = entry.Tickets()           # page keeps it in the window's own session storage. No cookie is used.
+LANDINGS = entry.Landings()         # where a ticket's address sends the browser on to (6.4.1)
 WORD = {"is": ""}                   # what a second start must carry to have this Qualcite show itself
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
@@ -1812,18 +1813,29 @@ class Handler(BaseHTTPRequestHandler):
         path, qs = unquote(url.path), {k: v[0] for k, v in multi.items()}
         qs["within[]"] = multi.get("within", [])
         try:
-            if path in ("/", "/index.html", "/enter"):
+            if path in ("/", "/index.html", "/enter") or path.startswith("/in/"):
                 # 6.4.0. The page carries the key only at the address Qualcite itself opens, whose ticket
                 # is good once. The page keeps the key in the window's own session storage (kept apart for
                 # each port by the browser, as a cookie is not) and takes the ticket out of its address, so
                 # a reload finds the key there. Asked for in any other way, the page is given with no key
                 # and says how Qualcite is opened.
+                # 6.4.1. The ticket's address answers with a redirect to a landing, and the landing gives
+                # the page with the key, for a few seconds: Edge can load the address it is started with a
+                # second time at once, and that second load must not present the ticket again (entry.Landings).
                 key = ""
                 if path == "/enter" and TICKETS.spend(qs.get("t")):
+                    self.send_response(302)
+                    self.send_header("Location", "/in/" + LANDINGS.open())
+                    self.send_header("Content-Length", "0")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                if path.startswith("/in/") and LANDINGS.good(path[4:]):
                     key = KEY
                 elif path == "/enter" and TICKETS.used_before(qs.get("t")):
                     KEY = entry.secret()               # something else used the ticket first: it is shut out
                     TICKETS.void()
+                    LANDINGS.void()
                     data = entry.not_let_in("Qualcite", *entry.TAKEN)
                     self.send_response(403)
                     self.send_header("Content-Type", TYPES[".html"])

@@ -15,6 +15,8 @@ workflow's front page gave its key to anything that asked. Since 6.4.0:
     WHAT IT IS  Qualcite: the page with this run's key in it. The page keeps the key
     GIVEN       in the window's own session storage, which the browser keeps apart
                 for each address AND PORT, and takes the ticket out of its address.
+                (Since 6.4.1 the ticket's address sends the browser on to a landing,
+                which gives that page for a few seconds: see Landings.)
                 A site: its place, a long random word that is the first part of the
                 path of every page (/<place>/index.html). Nothing is served outside
                 it. The pages' links are relative, so they carry it.
@@ -59,6 +61,7 @@ KEPT_FOR = 90              # seconds a ticket given to a browser stays good if i
 PRINTED_FOR = 600          # seconds for one printed for the researcher to open by hand
 REMEMBERED = 900           # seconds a spent ticket is remembered, so that a second use is noticed
 MOST = 40                  # tickets kept at once: the oldest go first
+LANDS_FOR = 20             # seconds a landing gives the page with the key (6.4.1)
 
 
 class Tickets:
@@ -116,6 +119,45 @@ class Tickets:
         """Every ticket not yet used is thrown away."""
         with self.lock:
             self.live.clear()
+
+
+class Landings:
+    """Where a browser is sent when its ticket is taken (6.4.1): an address with a long random
+    word in it, which gives the page with the key for a few seconds, any number of times.
+
+    WHY. Microsoft Edge, started on an address, can load it a second time a tenth of a second
+    later (seen on the laptop, Edge 159, 2026-12-24: every start of a window where Edge was not
+    already running). Had the ticket's own address given the page, that second load would
+    present the ticket again and be taken for another program. So the ticket's address answers
+    with a redirect, once, and it is the landing that Edge loads again. The landing is told
+    only to whoever presented the ticket, is on no command line, and stops giving the key
+    after LANDS_FOR seconds: by then the page has the key in its session storage."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.open_until = {}                         # landing -> when it stops giving the key
+
+    def open(self):
+        word = secrets.token_urlsafe(24)
+        with self.lock:
+            self._tidy()
+            self.open_until[word] = time.time() + LANDS_FOR
+        return word
+
+    def _tidy(self):
+        now = time.time()
+        for w in [w for w, until in self.open_until.items() if until < now]:
+            del self.open_until[w]
+
+    def good(self, given):
+        given = str(given or "").encode("utf-8", "replace")
+        with self.lock:
+            self._tidy()
+            return any([secrets.compare_digest(w.encode("ascii"), given) for w in self.open_until])
+
+    def void(self):
+        with self.lock:
+            self.open_until.clear()
 
 
 def secret():
