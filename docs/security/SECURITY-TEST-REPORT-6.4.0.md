@@ -145,7 +145,7 @@ A test that was not run is not a pass.
 | Any real study | By rule: never from an AI session |
 | The start by `Qualcite.cmd console` with Enter pressed in its window, and the start where Edge is not found, in real use | Covered by automated checks with a stand-in for the browser; not tried by hand |
 | Playback of a recording with sound, coding and correcting, by hand | Covered by the browser suite; not tried by hand |
-| Whether OneDrive files report one link each, as the repair of finding 4 expects | Not checked: a session does not open OneDrive. The repair refuses only a file that reports more than one. For Adam to confirm on the real project before relying on 6.4.0 |
+| Whether OneDrive files report one link each, as the repair of finding 4 expects | Not checked by a session, which does not open OneDrive. **Checked by Adam on 24 December 2026** on one real project folder in OneDrive, with a command that counts and reads nothing: 336 files, none with more than one link |
 
 ## 7. Limits
 
